@@ -10,6 +10,8 @@ const esquema = z.object({
   EVOLUTION_URL: z.url(),
   EVOLUTION_API_KEY: z.string().min(1),
   TELEGRAM_BOT_TOKEN: z.string().min(1),
+  /** Endereço do n8n que recebe as mensagens do WhatsApp (opcional). */
+  N8N_WEBHOOK_WHATSAPP: z.union([z.url(), z.literal("")]).optional(),
   SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
 });
 

@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from "vitest";
+import { criarEvolution, IntegracaoIndisponivel } from "./evolution";
+
+const resposta = (status: number, corpo: unknown) =>
+  new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
+
+type Fetch = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+function evo(fetchFalso: Fetch, extra: { webhookUrl?: string } = {}) {
+  return criarEvolution({
+    url: "https://evo.teste/",
+    apiKey: "chave-secreta",
+    fetch: fetchFalso as typeof fetch,
+    timeoutMs: 50,
+    ...extra,
+  });
+}
+
+describe("Evolution", () => {
+  it("status open → conectado, close → desconectado, connecting → conectando", async () => {
+    for (const [state, esperado] of [
+      ["open", "conectado"],
+      ["close", "desconectado"],
+      ["connecting", "conectando"],
+    ]) {
+      const f = vi.fn<Fetch>(async () => resposta(200, { instance: { instanceName: "x", state } }));
+      expect(await evo(f).status("syn-a")).toBe(esperado);
+    }
+  });
+
+  it("instância que não existe → inexistente", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(404, { status: 404, error: "Not Found" }));
+    expect(await evo(f).status("syn-a")).toBe("inexistente");
+  });
+
+  it("envia a chave no cabeçalho apikey e monta a URL sem barra dupla", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(200, { instance: { state: "open" } }));
+    await evo(f).status("syn-a b");
+    const [url, init] = f.mock.calls[0];
+    expect(String(url)).toBe("https://evo.teste/instance/connectionState/syn-a%20b");
+    expect(new Headers(init?.headers).get("apikey")).toBe("chave-secreta");
+  });
+
+  it("demora demais → IntegracaoIndisponivel", async () => {
+    const lento: Fetch = (_u, init) =>
+      new Promise((_, rejeitar) =>
+        init?.signal?.addEventListener("abort", () => rejeitar(init.signal!.reason)),
+      );
+    await expect(evo(lento).status("syn-a")).rejects.toBeInstanceOf(IntegracaoIndisponivel);
+  });
+
+  it("fora do ar (erro de rede ou 5xx) → IntegracaoIndisponivel sem vazar a chave", async () => {
+    const caiu = vi.fn<Fetch>(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const e = await evo(caiu).status("syn-a").catch((x: Error) => x);
+    expect(e).toBeInstanceOf(IntegracaoIndisponivel);
+    expect(String((e as Error).message)).not.toContain("chave-secreta");
+    const erro500 = vi.fn<Fetch>(async () => resposta(502, {}));
+    await expect(evo(erro500).status("syn-a")).rejects.toBeInstanceOf(IntegracaoIndisponivel);
+  });
+
+  it("qrCode devolve a imagem; se já conectado devolve null", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(200, { base64: "data:image/png;base64,AAA", code: "x" }));
+    expect(await evo(f).qrCode("syn-a")).toEqual({ base64: "data:image/png;base64,AAA" });
+    const g = vi.fn<Fetch>(async () => resposta(200, { instance: { state: "open" } }));
+    expect(await evo(g).qrCode("syn-a")).toBeNull();
+  });
+
+  it("criarInstancia ignora grupos e configura o webhook quando informado", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, { instance: {} }));
+    await evo(f, { webhookUrl: "https://webhook.teste/wa" }).criarInstancia("syn-a");
+    const corpo = JSON.parse(String(f.mock.calls[0][1]?.body));
+    expect(corpo).toMatchObject({
+      instanceName: "syn-a",
+      integration: "WHATSAPP-BAILEYS",
+      qrcode: true,
+      groupsIgnore: true,
+      webhook: { url: "https://webhook.teste/wa", events: ["MESSAGES_UPSERT", "CONNECTION_UPDATE"] },
+    });
+  });
+});
