@@ -1,0 +1,261 @@
+# SYN — Contexto completo do projeto
+
+> **Última atualização:** 18/11/2026
+> **Para quem é este arquivo:** Matheus e Breno (sócios), o Claude do VS Code (Claude Code) e o Claude do navegador (Chrome).
+> **Como usar:** quando abrir uma conversa nova com qualquer Claude, ou quando algo der erro, mande este arquivo primeiro. Ele resume tudo o que foi feito desde o início.
+>
+> ⚠️ **Este arquivo NÃO contém senhas, tokens nem chaves.** Ele diz apenas **onde** cada segredo está guardado. Nunca cole segredos aqui.
+
+---
+
+## 1. O que é o projeto
+
+**SYN Atendimento IA**: um SaaS de atendimento automático pelo WhatsApp para **clínicas de estética** (meta inicial: até 3 clínicas).
+
+- O **cliente da clínica** conversa pelo **WhatsApp**.
+- Uma **IA** responde como recepcionista, qualifica o lead e transfere para um humano quando precisa. *(Ainda não ligada.)*
+- A equipe (sócios + clínica) recebe **notificações organizadas no Telegram**.
+- O **n8n** é o "motor" que liga tudo.
+- O **painel admin** (admin.syngroup.online) é o "volante": os sócios controlam tudo sem abrir o n8n.
+
+**Pessoas**
+
+| Quem | Papel |
+|---|---|
+| Matheus | Sócio. Iniciante em servidores: precisa de explicações simples, passo a passo, em português. |
+| Breno | Sócio. Nome do contato no WhatsApp do Matheus: "Breno - Socio". |
+
+**Regras de trabalho combinadas com o Claude**
+
+1. Uma etapa por vez, explicando como para um leigo, e esperar confirmação antes de seguir.
+2. **Nenhum bot responde no WhatsApp** sem o Matheus autorizar antes.
+3. O Claude **nunca digita senhas, tokens nem chaves** em campos. O Matheus cola. O Claude pode deixar a tela pronta, com o cursor no campo.
+4. Segredos nunca vão para o chat, para arquivos nem para o GitHub.
+5. Ações no navegador (Easypanel, n8n, Evolution, GitHub) → **Claude do navegador**. Código do painel → **Claude do VS Code**. Não criar a mesma coisa nos dois lados.
+6. Priorizar ferramentas gratuitas ou baratas. Não começar pela IA.
+
+---
+
+## 2. Infraestrutura
+
+| Item | Valor |
+|---|---|
+| VPS | Hostinger **KVM 1**: 1 vCPU, 4 GB RAM (~3,8 GB úteis), ~47 GB de disco, Ubuntu 24.04 |
+| IP da VPS | `187.53.117.137` |
+| Painel do servidor | **Easypanel** v2.38 → https://painel.syngroup.online (login: syndigital.br@gmail.com) |
+| Projeto no Easypanel | `agenciadeia` |
+| Domínio | `syngroup.online` (comprado na Hostinger) |
+| DNS | **Cloudflare** (plano grátis), conta syndigital.br@gmail.com |
+| SSL do Cloudflare | **Full (strict)** |
+| HTTPS | Let's Encrypt automático pelo Easypanel |
+
+**Subdomínios** (todos registro A → `187.53.117.137`)
+
+| Endereço | Aponta para | Nuvem Cloudflare |
+|---|---|---|
+| painel.syngroup.online | Easypanel | cinza |
+| n8n.syngroup.online | n8n (porta 5678) | cinza |
+| webhook.syngroup.online | n8n (porta 5678), recebe webhooks | cinza |
+| evolution.syngroup.online | Evolution API (porta 8080) | cinza |
+| admin.syngroup.online | Painel admin `syn-central` (porta 3000) | **cinza por enquanto → ligar laranja depois** |
+
+**Serviços no Easypanel (projeto agenciadeia)**
+
+| Serviço | Tipo | Observação |
+|---|---|---|
+| `n8n` | app | template n8n + Postgres + runner, imagens `:latest`. `WEBHOOK_URL=https://webhook.syngroup.online` |
+| `n8n-db` | postgres | banco do n8n. **Não mexer.** |
+| `n8n-runner` | app | runner do n8n |
+| `evolution-api` | app | Evolution API **v2.3.7** (`evoapicloud/evolution-api:latest`). `SERVER_URL=https://$(PRIMARY_DOMAIN)` (correto) |
+| `evolution-api-db` | postgres | banco da Evolution. **Não mexer.** |
+| `evolution-api-redis` | redis | cache da Evolution |
+| `syn-central-db` | postgres 18 | **banco do painel admin**: banco `syn_central`, usuário `syn`, host interno `agenciadeia_syn-central-db:5432` |
+| `syn-central` | app | **painel admin**, imagem Docker do GHCR (ver seção 7) |
+
+> O link "manager" da Evolution aparece com `http://`: é só visual (a Evolution monta o link pelo protocolo interno). O acesso externo é HTTPS.
+
+**Pendências de infraestrutura**
+
+- [ ] Confirmar se o swap de 2 GB está ativo (`free -h` no console da VPS)
+- [ ] Ativar a licença grátis do n8n (Settings → Usage and plan)
+- [ ] **Backup automático** dos bancos (n8n-db, evolution-api-db, syn-central-db). **Prioridade alta.**
+- [ ] Monitoramento (Uptime Kuma) com alerta no Telegram
+- [ ] Verificação em 2 etapas: Easypanel, GitHub, Cloudflare, painel admin
+
+---
+
+## 3. Onde estão os segredos (NUNCA os valores)
+
+| Segredo | Onde está guardado |
+|---|---|
+| Token do bot do Telegram | Credencial **"SYN \| Telegram Bot"** no n8n, e no @BotFather (conta do Telegram) |
+| API Key global da Evolution | Easypanel → evolution-api → Environment → `AUTHENTICATION_API_KEY` |
+| Senha do banco do painel | Easypanel → syn-central-db → Credentials |
+| `DATABASE_URL` do painel | Easypanel → syn-central → Environment (já preenchida) |
+| `APP_SECRET_KEY` do painel | Easypanel → syn-central → Environment (já preenchida) **+ cópia no bloco de notas do Matheus. Se perder, as chaves salvas no painel ficam ilegíveis.** |
+| Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
+| Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
+
+**Recomendação:** trocar o bloco de notas por um gerenciador de senhas (ex.: Bitwarden) compartilhado entre os sócios.
+
+> ⚠️ O token do Telegram chegou a ser exibido no chat do Claude do navegador. Se quiser segurança máxima, gere um novo no @BotFather (`/revoke`) e atualize a credencial no n8n.
+
+---
+
+## 4. Telegram
+
+| Item | Valor |
+|---|---|
+| Bot | **Syngroup Atendimento**, `@syngroup_atendimento_bot` |
+| Dono do bot | Conta do Telegram do Matheus que **o irmão usa**. Pendente: transferir a propriedade para uma conta só dos sócios (@BotFather → /mybots → Transfer ownership) |
+| Grupo | **SYN \| Central de Atendimento** (supergrupo) |
+| Chat ID do grupo | `-1004356948011` (o antigo, `-5557605973`, deixou de valer quando o grupo virou supergrupo) |
+| Bot no grupo | **Administrador**: recebe todas as mensagens |
+| Convite do grupo | https://t.me/+r3KR06z84l0zZTQx |
+| Breno no grupo | Link enviado. Confirmar se entrou. |
+
+**Formatação:** as mensagens usam `parse_mode: HTML` (`<b>`, `<code>`), emojis e separador `━━━━━━━━━━━━━━━━━━`. Texto vindo de usuário é escapado (`&`, `<`, `>`).
+
+**Lições aprendidas**
+
+- Cada bot aceita **um webhook só**: apenas **um** workflow ativo com Telegram Trigger por bot. Testar com "Execute" um workflow publicado com Telegram Trigger "rouba" o webhook da produção.
+- Se o grupo virar supergrupo, o **Chat ID muda** (`-100…`).
+- Um bot que não é admin só recebe comandos `/` no grupo.
+
+---
+
+## 5. WhatsApp (Evolution API)
+
+| Item | Valor |
+|---|---|
+| Manager | https://evolution.syngroup.online/manager (login com a API Key global) |
+| Instância | `syn-teste` |
+| Número conectado | **Número pessoal do Matheus** (aparece no celular como "Google Chrome (Evolution API)") |
+| Configurações | Reject Calls: off · **Ignore Groups: off** (precisa para o grupo de teste) · Always Online: off · Read Messages: off · Sync Full History: off · Read Status: off |
+| Webhook | Ligado, só no evento **MESSAGES_UPSERT**, sem "by events" e sem base64 |
+| URL do webhook | `https://webhook.syngroup.online/webhook/evolution/syn-teste-<código aleatório>`: o caminho completo está no node **"📥 Evolution \| Webhook"** do WF 02 |
+| Grupo de teste | **SYN \| Teste IA**: só Matheus e Breno. ID: `120363413697043116@g.us` |
+
+**Decisões**
+
+- Os testes são feitos **só no grupo "SYN | Teste IA"**. Nenhuma outra conversa recebe resposta automática.
+- A Evolution **não é a API oficial** do WhatsApp: existe risco de bloqueio. Regras: só responder (nunca disparar), atraso + "digitando…", volume baixo, chip aquecido.
+- Para clínicas reais: usar **chip separado**. Depois que validar, avaliar a **WhatsApp Cloud API oficial** (respostas a quem chamou primeiro, dentro de 24h, são gratuitas; paga-se só por modelos iniciados pela empresa). A arquitetura deixa a troca concentrada no WF 02 e no WF 04.
+- Anti-loop: toda resposta futura do bot começa com **🤖**, e o WF 02 ignora mensagens que começam com 🤖.
+- Ao conectar, a Evolution guardou ~2.100 contatos e ~34 mil mensagens do número pessoal **no banco da própria VPS** (nada vai para fora).
+- Na primeira tentativa de conectar o QR apareceu "não é possível conectar novos dispositivos no momento". Depois de reiniciar a instância e gerar um QR novo, funcionou.
+
+---
+
+## 6. n8n — workflows
+
+URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD5RVm3aKPGqJB`)
+
+| Workflow | ID | Status | O que faz |
+|---|---|---|---|
+| **WF 01 — Telegram \| Testes e notificações** | `Q2mUGxPsKk4FZp7M` | manual | ▶️ Testar manualmente → 📨 Telegram \| Mensagem de teste (envia "✅ TESTE DE CONEXÃO — SYN" ao grupo) |
+| **WF 01b — Telegram \| Comandos** | `nRcss1kxy5zlzxdX` | **publicado** | 📥 Telegram \| Mensagem recebida → 🔎 Mensagem válida do grupo? (chat = -1004356948011, texto não vazio, não é bot) → 📨 Telegram \| Confirmar recebimento ("📩 MENSAGEM RECEBIDA — SYN"). **Era só teste: pode ser despublicado** para não poluir o grupo. |
+| **WF 02 — WhatsApp \| Recebimento** | `gDV39ZxVv7vEtUUi` | **publicado** | 📥 Evolution \| Webhook → 🧹 Normalizar mensagem → 🔒 Só grupo SYN \| Teste IA → 📨 Telegram \| Avisar nova mensagem ("💬 NOVA MENSAGEM — GRUPO DE TESTE", "🤖 IA: desligada (modo teste)") |
+
+**Campos do node "🧹 Normalizar mensagem"** (WF 02): `evento`, `instancia`, `chatId` (remoteJid), `ehGrupo`, `enviadoPorMim` (fromMe), `remetente` (participant), `nome` (pushName), `mensagemId`, `texto` (conversation ou extendedTextMessage.text).
+
+**Configurações do WF 02:** não salva execuções com sucesso (privacidade: as mensagens pessoais que passam são descartadas). Salva só os erros.
+
+**Como ver o que rodou:** workflows publicados rodam "escondidos". Para ver, abra o workflow → aba **Executions**. O "verdinho ao vivo" só aparece quando você clica em **Execute** (modo teste).
+
+**Workflows planejados**
+
+- WF 03 — Atendimento | IA (histórico, base de conhecimento, intenção, transferência)
+- WF 04 — WhatsApp | Envio de respostas (via HTTP Request na Evolution, com a API Key numa credencial do n8n) — **só com autorização**
+- WF 05 — Atendimento humano (pausar IA, avisar no Telegram, retomar)
+- WF 06 — CRM | Leads e clientes
+- WF 07 — Monitoramento (erros, alertas, resumo diário com dados reais)
+
+**Modelos de notificação desejados no Telegram:** 🔥 Novo lead qualificado · 🆘 Atendimento humano solicitado · 🟢 Novo contato · 🔴 Alerta do sistema · 📊 Resumo diário. Botões inline só com ação real (ex.: abrir o WhatsApp do cliente via link `wa.me`, assumir atendimento → pausar a IA no banco).
+
+---
+
+## 7. Painel admin (syn-central)
+
+**Objetivo:** um painel bonito e visual, só para os sócios. Gerenciar clínicas (WhatsApp/QR Code, Telegram, IA, prompt, tokens, liga/desliga), ver números e conversas, status do servidor, sem abrir o n8n.
+
+**Princípio da arquitetura:** o painel **não edita o n8n**: ele grava configurações no **banco**, e o n8n lê o banco a cada mensagem (ex.: `ia_ativa`, prompt, grupo do Telegram). O n8n grava as mensagens no banco e o painel exibe.
+
+| Item | Valor |
+|---|---|
+| Código | Claude do VS Code (Claude Code), pasta `frontend/painel-admin`, branch `main` |
+| Repositório | https://github.com/syndigitalbr-design/syn-central (**privado**, conta syndigitalbr-design = syndigital.br@gmail.com) |
+| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + 140 testes) → job **publicar** (imagem Docker) |
+| Imagem | `ghcr.io/syndigitalbr-design/syn-painel-admin:latest` |
+| App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |
+| Banco | `syn-central-db` (migrations rodam sozinhas na primeira conexão) |
+| Health check | `GET /api/saude` → `{"ok":true}` |
+| Primeiro login | Easypanel → syn-central → **Console** → `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` (o Matheus digita a senha). Esse é o **dono**, que cria os outros acessos em Configurações → Acessos. |
+
+**Variáveis de ambiente (Easypanel → syn-central → Environment)**
+
+| Nome | Status |
+|---|---|
+| `DATABASE_URL` | ✅ preenchida (secreta, termina com `?sslmode=disable`, que é normal) |
+| `APP_SECRET_KEY` | ✅ preenchida (secreta, 44 caracteres base64) |
+| `SESSION_IDLE_MINUTES` | ✅ 30 |
+| `EVOLUTION_URL` | ✅ https://evolution.syngroup.online |
+| `N8N_WEBHOOK_WHATSAPP` | ⏸️ não preenchida (opcional) |
+| `PORT`, `HOSTNAME`, `NODE_ENV` | não preencher: a imagem já define |
+
+**Histórico do GitHub Actions**
+
+- #1 e #2 ❌: `Cannot find name 'PageProps' / 'LayoutProps'` → corrigido com `npx next typegen` antes do `tsc`.
+- #3 ❌: **testar passou**, **publicar falhou**: `"/app/public": not found` no build do Docker (provável pasta `public` vazia, que não vai para o git) → **aguardando correção do Claude do VS Code**.
+- Aviso: actions do Docker usam Node 20 (obsoleto): atualizar versões.
+
+**Próximos passos do painel**
+
+1. Corrigir o erro `/app/public` → Actions verde.
+2. Claude do navegador clica em **Deploy** no Easypanel e confere https://admin.syngroup.online.
+3. Matheus cria o login de dono pelo Console.
+4. (Opcional) Deploy automático: copiar o **Deploy Webhook** do app no Easypanel → GitHub → Settings → Secrets → Actions → `EASYPANEL_DEPLOY_URL` (o Matheus cola, porque é um segredo).
+5. **Segurança antes de usar de verdade:** ligar a **nuvem laranja** no registro `admin` → configurar **Cloudflare Access** liberando só syndigital.br@gmail.com, o e-mail do Matheus e o do Breno → bloqueio após várias senhas erradas → 2FA.
+6. Combinar com o Claude do VS Code os **nomes das tabelas e campos** para o Claude do navegador ligar os workflows do n8n ao banco do painel.
+
+**Plugins sugeridos para o Claude Code:** frontend-design, security-guidance, code-review, feature-dev (oficiais), claude-mem (já instalado), MCP Context7 e Playwright.
+
+---
+
+## 8. Contas
+
+| Conta | Situação |
+|---|---|
+| syndigital.br@gmail.com | Conta da empresa: Easypanel, Cloudflare, GitHub (`syndigitalbr-design`) |
+| GitHub pessoal (e.matheusenior@gmail.com) | **Suspensa.** Pedir reativação em support.github.com. Não criar conta nova para driblar a suspensão. |
+| Telegram | Conta usada pelo irmão do Matheus é dona do bot e do grupo |
+
+---
+
+## 9. Roadmap
+
+1. ✅ Infraestrutura (VPS, Easypanel, domínio, Cloudflare, n8n, Evolution)
+2. ✅ Telegram + n8n (bot, grupo, credencial, WF 01, WF 01b)
+3. ✅ WhatsApp recebendo (instância syn-teste, webhook, WF 02 travado no grupo de teste)
+4. 🔄 Painel admin no ar (falta corrigir o build e fazer o deploy)
+5. ⏳ Banco ligado ao n8n (n8n lê as configurações e grava as mensagens)
+6. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
+7. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
+8. ⏳ Backup, monitoramento, 2FA
+9. ⏳ Piloto com uma clínica real (chip separado)
+10. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
+
+---
+
+## 10. Se der erro: checklist rápido
+
+| Sintoma | Onde olhar primeiro |
+|---|---|
+| Notificação não chega no Telegram | n8n → workflow → aba **Executions** (erro em vermelho). Conferir o Chat ID `-1004356948011` e se o workflow está **Published**. |
+| Mensagem do WhatsApp não chega no n8n | Evolution Manager → syn-teste está **Connected**? Events → Webhook ligado com MESSAGES_UPSERT? WF 02 publicado? |
+| WhatsApp desconectou | Evolution Manager → syn-teste → Get QR Code → celular → Dispositivos conectados → Conectar |
+| admin.syngroup.online dá "not found" | O app syn-central foi publicado (Deploy)? O Actions está verde? |
+| admin.syngroup.online dá loop de redirecionamento | Cloudflare → SSL/TLS precisa estar em **Full (strict)** |
+| Actions vermelho | GitHub → syn-central → Actions → abrir a execução → copiar o erro em "Annotations" → mandar para o Claude do VS Code |
+| Evolution Manager não mostra coisas novas | Ele não atualiza sozinho: F5. Nomes de grupo novos demoram a aparecer. |
+| Extensão do Claude no Chrome travou | Fechar e abrir o painel do Claude, ou recarregar a aba. O Cloudflare bloqueia a extensão: lá, o Matheus clica. |
