@@ -2,6 +2,7 @@ import { Cabecalho } from "@/components/ui";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { SERVICOS_SYN } from "@/lib/saude";
 import { ServidorAoVivo } from "./ao-vivo";
+import { UsoAoVivo } from "./uso";
 
 export default async function Servidor() {
   await exigirAdmin();
@@ -9,7 +10,10 @@ export default async function Servidor() {
   return (
     <>
       <Cabecalho titulo="Servidor" descricao="Os serviços da SYN, verificados ao vivo." />
-      <ServidorAoVivo servicos={SERVICOS_SYN} />
+      <div className="space-y-8">
+        <ServidorAoVivo servicos={SERVICOS_SYN} />
+        <UsoAoVivo />
+      </div>
     </>
   );
 }

@@ -155,8 +155,7 @@ export function ServidorAoVivo({ servicos: lista }: { servicos: Servico[] }) {
 
       <p className="text-sm text-tinta-suave">
         A linha mostra o tempo de resposta do último minuto; faixa vermelha é um momento fora do ar. Verde é
-        rápido, amarelo é lento e vermelho indica problema. Uso de memória e disco fica no Easypanel.
-      </p>
+        rápido, amarelo é lento e vermelho indica problema.      </p>
     </div>
   );
 }
