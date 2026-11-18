@@ -300,3 +300,11 @@ export const crmNotas = pgTable(
   },
   (t) => [index("crm_notas_contato_idx").on(t.contatoId, t.criadoEm)],
 );
+
+/** Resultado da última verificação de cada chave de API (ok = válida; null = não deu para conferir). */
+export const verificacoesApi = pgTable("verificacoes_api", {
+  nome: text("nome").primaryKey(),
+  ok: boolean("ok"),
+  detalhe: text("detalhe").notNull(),
+  verificadaEm: quando("verificada_em"),
+});

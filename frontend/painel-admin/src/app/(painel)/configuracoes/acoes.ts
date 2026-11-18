@@ -43,25 +43,31 @@ export async function acaoSairOutros(_: Resultado, _f: FormData): Promise<Result
 export async function acaoSalvarApi(nome: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
   const { salvarChave } = await import("@/lib/integracoes/chaves");
+  const { grupoDaChave, verificarGrupo } = await import("@/lib/integracoes/verificar");
   const remover = form.get("remover") === "1";
-  const r = await tentar(remover ? "Removida." : "Salva.", async () =>
-    salvarChave(await db(), admin.id, nome, remover ? "" : String(form.get("valor") ?? "")),
-  );
+  const banco = await db();
+  try {
+    await salvarChave(banco, admin.id, nome, remover ? "" : String(form.get("valor") ?? ""));
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para salvar." };
+  }
+  // confere na hora se a chave funciona
+  const grupo = grupoDaChave(nome);
+  const resultado = grupo ? (await verificarGrupo(banco, grupo)).find((v) => v.nome === nome) : undefined;
   revalidatePath("/configuracoes");
-  return r;
+  if (remover) return { ok: "Removida." };
+  if (!resultado) return { ok: "Salva." };
+  if (resultado.ok === true) return { ok: `Salva e válida. ${resultado.detalhe}` };
+  if (resultado.ok === false) return { erro: `Salva, mas inválida: ${resultado.detalhe}` };
+  return { ok: `Salva. ${resultado.detalhe}` };
 }
 
-export async function acaoTestarApi(qual: "evolution" | "telegram", _: Resultado, _f: FormData): Promise<Resultado> {
+export async function acaoVerificarGrupo(grupo: string, _: Resultado, _f: FormData): Promise<Resultado> {
   await exigirAdmin();
-  try {
-    if (qual === "evolution") {
-      const { evolution } = await import("@/lib/integracoes/evolution");
-      const n = await (await evolution()).testar();
-      return { ok: `Evolution respondeu. ${n} ${n === 1 ? "conexão de WhatsApp" : "conexões de WhatsApp"} cadastradas.` };
-    }
-    const { telegram } = await import("@/lib/integracoes/telegram");
-    return { ok: `Telegram respondeu: bot @${await (await telegram()).quemSouEu()}.` };
-  } catch (e) {
-    return { erro: e instanceof Error ? e.message : "Não respondeu." };
-  }
+  const { verificarGrupo } = await import("@/lib/integracoes/verificar");
+  const r = await verificarGrupo(await db(), grupo);
+  revalidatePath("/configuracoes");
+  if (r.length === 0) return { erro: "Nenhuma chave preenchida neste grupo." };
+  const ruins = r.filter((v) => v.ok === false).length;
+  return ruins ? { erro: `${ruins} ${ruins === 1 ? "chave com problema" : "chaves com problema"}. Veja ao lado de cada uma.` } : { ok: "Tudo certo." };
 }

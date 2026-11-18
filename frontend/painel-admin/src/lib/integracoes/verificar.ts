@@ -1,0 +1,168 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { eq, inArray } from "drizzle-orm";
+import type { Db } from "@/db";
+import { verificacoesApi } from "@/db/schema";
+import { CHAVES, lerChave, type NomeChave } from "./chaves";
+import { criarEvolution } from "./evolution";
+import { IntegracaoIndisponivel } from "./http";
+import { criarTelegram } from "./telegram";
+
+export type Verificacao = { nome: NomeChave; ok: boolean | null; detalhe: string };
+
+type Dependencias = {
+  fetch?: typeof fetch;
+  /** Testa a chave da Anthropic. Padrão: lista os modelos pelo SDK oficial (não usa a IA, não cobra). */
+  testarAnthropic?: (chave: string) => Promise<void>;
+};
+
+const TEMPO_MS = 10_000;
+
+/** Lista os modelos da Anthropic: chave errada → AuthenticationError (401). Não gera texto nem cobra. */
+async function testarAnthropicPadrao(chave: string) {
+  const cliente = new Anthropic({ apiKey: chave, maxRetries: 0, timeout: TEMPO_MS });
+  await cliente.models.list({ limit: 1 });
+}
+
+function motivo(e: unknown) {
+  if (e instanceof Anthropic.AuthenticationError) return "Chave recusada pela Anthropic.";
+  if (e instanceof Anthropic.PermissionDeniedError) return "Chave sem permissão na Anthropic.";
+  if (e instanceof Anthropic.APIConnectionError) return "Não deu para falar com a Anthropic agora.";
+  return e instanceof Error ? e.message : "Erro desconhecido.";
+}
+
+/** GET simples com limite de tempo; devolve o status (ou null se não respondeu). */
+async function pedir(buscar: typeof fetch, url: string, cabecalhos: Record<string, string> = {}) {
+  try {
+    const r = await buscar(url, { headers: cabecalhos, signal: AbortSignal.timeout(TEMPO_MS), cache: "no-store", redirect: "manual" });
+    return r.status;
+  } catch {
+    return null;
+  }
+}
+
+/** Confere as chaves de um grupo (Evolution, Telegram, IA, n8n) e guarda o resultado. */
+export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias = {}): Promise<Verificacao[]> {
+  const buscar = deps.fetch ?? fetch;
+  const ler = (n: NomeChave) => lerChave(db, n);
+  const r: Verificacao[] = [];
+  const falta = (nome: NomeChave) => r.push({ nome, ok: false, detalhe: "Falta preencher." });
+
+  if (grupo === "WhatsApp (Evolution)") {
+    const [url, chave, webhook] = await Promise.all([ler("EVOLUTION_URL"), ler("EVOLUTION_API_KEY"), ler("N8N_WEBHOOK_WHATSAPP")]);
+    if (!url) falta("EVOLUTION_URL");
+    if (!chave) falta("EVOLUTION_API_KEY");
+    if (url && chave) {
+      try {
+        const n = await criarEvolution({ url, apiKey: chave, fetch: buscar, timeoutMs: TEMPO_MS }).testar();
+        r.push({ nome: "EVOLUTION_URL", ok: true, detalhe: "Evolution respondeu." });
+        r.push({ nome: "EVOLUTION_API_KEY", ok: true, detalhe: `Chave aceita: ${n} ${n === 1 ? "conexão" : "conexões"} de WhatsApp.` });
+      } catch (e) {
+        if (e instanceof IntegracaoIndisponivel) {
+          r.push({ nome: "EVOLUTION_URL", ok: false, detalhe: e.message });
+          r.push({ nome: "EVOLUTION_API_KEY", ok: null, detalhe: "Não deu para conferir: a Evolution não respondeu." });
+        } else {
+          r.push({ nome: "EVOLUTION_URL", ok: true, detalhe: "Evolution respondeu." });
+          r.push({ nome: "EVOLUTION_API_KEY", ok: false, detalhe: "Chave recusada pela Evolution." });
+        }
+      }
+    }
+    if (webhook) {
+      const s = await pedir(buscar, webhook);
+      r.push(
+        s !== null && s < 500
+          ? { nome: "N8N_WEBHOOK_WHATSAPP", ok: true, detalhe: "Endereço responde." }
+          : { nome: "N8N_WEBHOOK_WHATSAPP", ok: false, detalhe: s ? `Endereço respondeu erro ${s}.` : "Endereço não responde." },
+      );
+    }
+  }
+
+  if (grupo === "Telegram") {
+    const token = await ler("TELEGRAM_BOT_TOKEN");
+    if (!token) falta("TELEGRAM_BOT_TOKEN");
+    else {
+      try {
+        const bot = await criarTelegram({ token, fetch: buscar, timeoutMs: TEMPO_MS }).quemSouEu();
+        r.push({ nome: "TELEGRAM_BOT_TOKEN", ok: true, detalhe: `Bot @${bot}.` });
+      } catch (e) {
+        r.push({
+          nome: "TELEGRAM_BOT_TOKEN",
+          ok: e instanceof IntegracaoIndisponivel ? null : false,
+          detalhe: e instanceof Error ? e.message : "Erro desconhecido.",
+        });
+      }
+    }
+  }
+
+  if (grupo === "IA") {
+    const [anthropic, openai] = await Promise.all([ler("ANTHROPIC_API_KEY"), ler("OPENAI_API_KEY")]);
+    if (anthropic) {
+      try {
+        await (deps.testarAnthropic ?? testarAnthropicPadrao)(anthropic);
+        r.push({ nome: "ANTHROPIC_API_KEY", ok: true, detalhe: "Chave aceita pela Anthropic." });
+      } catch (e) {
+        r.push({ nome: "ANTHROPIC_API_KEY", ok: e instanceof Anthropic.APIConnectionError ? null : false, detalhe: motivo(e) });
+      }
+    }
+    if (openai) {
+      const s = await pedir(buscar, "https://api.openai.com/v1/models", { authorization: `Bearer ${openai}` });
+      r.push(
+        s === 200
+          ? { nome: "OPENAI_API_KEY", ok: true, detalhe: "Chave aceita pela OpenAI." }
+          : s === 401 || s === 403
+            ? { nome: "OPENAI_API_KEY", ok: false, detalhe: "Chave recusada pela OpenAI." }
+            : { nome: "OPENAI_API_KEY", ok: null, detalhe: "Não deu para falar com a OpenAI agora." },
+      );
+    }
+  }
+
+  if (grupo === "n8n") {
+    const [url, chave] = await Promise.all([ler("N8N_URL"), ler("N8N_API_KEY")]);
+    const base = url?.replace(/\/+$/, "");
+    if (base) {
+      const s = await pedir(buscar, `${base}/healthz`);
+      r.push(
+        s !== null && s < 500
+          ? { nome: "N8N_URL", ok: true, detalhe: "n8n respondeu." }
+          : { nome: "N8N_URL", ok: false, detalhe: "n8n não respondeu nesse endereço." },
+      );
+    }
+    if (chave && !base) r.push({ nome: "N8N_API_KEY", ok: null, detalhe: "Preencha o endereço do n8n para conferir a chave." });
+    if (chave && base) {
+      const s = await pedir(buscar, `${base}/api/v1/workflows?limit=1`, { "X-N8N-API-KEY": chave });
+      r.push(
+        s === 200
+          ? { nome: "N8N_API_KEY", ok: true, detalhe: "Chave aceita pelo n8n." }
+          : s === 401 || s === 403
+            ? { nome: "N8N_API_KEY", ok: false, detalhe: "Chave recusada pelo n8n." }
+            : { nome: "N8N_API_KEY", ok: null, detalhe: "Não deu para conferir a chave agora." },
+      );
+    }
+  }
+
+  // guarda o resultado; chave do grupo que ficou vazia perde o resultado antigo
+  const doGrupo = CHAVES.filter((c) => c.grupo === grupo).map((c) => c.nome);
+  const conferidas = new Set(r.map((x) => x.nome));
+  const vazias = doGrupo.filter((n) => !conferidas.has(n));
+  if (vazias.length) await db.delete(verificacoesApi).where(inArray(verificacoesApi.nome, vazias));
+  for (const v of r) {
+    const valores = { ok: v.ok, detalhe: v.detalhe, verificadaEm: new Date() };
+    await db
+      .insert(verificacoesApi)
+      .values({ nome: v.nome, ...valores })
+      .onConflictDoUpdate({ target: verificacoesApi.nome, set: valores });
+  }
+  return r;
+}
+
+/** Último resultado de cada chave. */
+export async function ultimasVerificacoes(db: Db) {
+  const linhas = await db.select().from(verificacoesApi);
+  return Object.fromEntries(linhas.map((l) => [l.nome, l])) as Record<string, (typeof linhas)[number]>;
+}
+
+export const grupoDaChave = (nome: string) => CHAVES.find((c) => c.nome === nome)?.grupo ?? null;
+
+/** Apaga o resultado de uma chave (quando ela é removida). */
+export async function esquecerVerificacao(db: Db, nome: string) {
+  await db.delete(verificacoesApi).where(eq(verificacoesApi.nome, nome));
+}

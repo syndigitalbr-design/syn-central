@@ -17,6 +17,7 @@
     "admin:senha": "tsx scripts/redefinir-senha.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
     "@electric-sql/pglite": "0.5.16",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.74.0",

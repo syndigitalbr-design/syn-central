@@ -29,6 +29,13 @@
       "when": 1795018540457,
       "tag": "0003_foto_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795020468657,
+      "tag": "0004_verificacoes_api",
+      "breakpoints": true
     }
   ]
 }

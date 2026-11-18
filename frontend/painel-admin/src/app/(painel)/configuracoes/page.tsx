@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { asc } from "drizzle-orm";
 import { Formulario } from "@/components/formulario";
 import { ListaOnline } from "@/components/presenca";
@@ -11,7 +12,8 @@ import { SENHA_MINIMA } from "@/lib/auth/admins";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { dataHora } from "@/lib/formato";
 import { resumoChaves } from "@/lib/integracoes/chaves";
-import { acaoSairOutros, acaoSalvarApi, acaoSalvarPerfil, acaoTestarApi, acaoTrocarSenha } from "./acoes";
+import { ultimasVerificacoes } from "@/lib/integracoes/verificar";
+import { acaoSairOutros, acaoSalvarApi, acaoSalvarPerfil, acaoTrocarSenha, acaoVerificarGrupo } from "./acoes";
 import { CampoFoto } from "./foto";
 
 const ABAS = [
@@ -77,9 +79,17 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
 }
 
 async function AbaApis() {
-  const chaves = await resumoChaves(await db());
+  const banco = await db();
+  const [chaves, verificadas] = await Promise.all([resumoChaves(banco), ultimasVerificacoes(banco)]);
   const grupos = [...new Set(chaves.map((c) => c.grupo))];
-  const testes: Record<string, "evolution" | "telegram"> = { "WhatsApp (Evolution)": "evolution", Telegram: "telegram" };
+  // chave preenchida que nunca foi conferida (ex.: veio do servidor): confere por trás
+  const pendentes = grupos.filter((g) => chaves.some((c) => c.grupo === g && c.origem && !verificadas[c.nome]));
+  if (pendentes.length) {
+    after(async () => {
+      const { verificarGrupo } = await import("@/lib/integracoes/verificar");
+      for (const g of pendentes) await verificarGrupo(await db(), g).catch(() => undefined);
+    });
+  }
   const faixas = ["verde", "amarelo", "roxo", "verde"] as const;
   return (
     <>
@@ -95,9 +105,13 @@ async function AbaApis() {
             titulo={g}
             faixa={faixas[gi % faixas.length]}
             acoes={
-              testes[g] ? (
-                <Formulario acao={acaoTestarApi.bind(null, testes[g])} textoBotao="Testar conexão" textoEnviando="Testando…" variante="secundario" className="flex flex-col items-end gap-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs" />
-              ) : undefined
+              <Formulario
+                acao={acaoVerificarGrupo.bind(null, g)}
+                textoBotao="Verificar de novo"
+                textoEnviando="Verificando…"
+                variante="secundario"
+                className="flex flex-col items-end gap-1 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs [&>p]:max-w-56 [&>p]:text-xs"
+              />
             }
           >
             <ul className="space-y-3">
@@ -129,6 +143,7 @@ async function AbaApis() {
                         className="min-w-0 flex-1 rounded-campo border-2 border-contorno bg-superficie-2 px-3 py-1.5 text-sm"
                       />
                     </Formulario>
+                    {c.origem && <SeloVerificacao v={verificadas[c.nome]} />}
                     {c.origem === "painel" && (
                       <Formulario acao={acaoSalvarApi.bind(null, c.nome)} textoBotao="Remover" textoEnviando="…" variante="discreto" className="mt-1 [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-xs" confirmar={`Remover ${c.rotulo}?`}>
                         <input type="hidden" name="remover" value="1" />
@@ -176,5 +191,26 @@ async function AbaAcessos() {
         </Painel>
       </div>
     </div>
+  );
+}
+
+/** Selo com o resultado da última verificação da chave. */
+function SeloVerificacao({ v }: { v?: { ok: boolean | null; detalhe: string; verificadaEm: Date } }) {
+  if (!v) {
+    return <p className="mt-1 text-xs font-bold text-tinta-suave">Verificando… recarregue em instantes.</p>;
+  }
+  const [cor, titulo] =
+    v.ok === true
+      ? ["bg-secundaria text-[#211d3a]", "✓ Válida"]
+      : v.ok === false
+        ? ["bg-falha text-white", "✗ Inválida"]
+        : ["bg-acao text-[#211d3a]", "? Não deu para conferir"];
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+      <span className={`rounded-full border-2 border-contorno px-2 py-0.5 font-bold ${cor}`}>{titulo}</span>
+      <span className="text-tinta-suave">
+        {v.detalhe} (conferida em {dataHora(v.verificadaEm)})
+      </span>
+    </p>
   );
 }
