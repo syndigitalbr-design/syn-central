@@ -34,3 +34,23 @@ export async function salvarDadosClinica(id: string, _: Resultado, form: FormDat
   revalidatePath(`/clinicas/${id}`, "layout");
   return { ok: "Dados salvos." };
 }
+
+export async function apagarClinicaAcao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const { apagarClinica } = await import("@/lib/clinicas");
+  try {
+    await apagarClinica(await db(), admin.id, id, String(form.get("confirmacao") ?? ""));
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para apagar." };
+  }
+  revalidatePath("/", "layout");
+  redirect("/clinicas");
+}
+
+export async function criarFichaCrm(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const { criarFichaDaClinica } = await import("@/lib/crm");
+  const fichaId = await criarFichaDaClinica(await db(), admin.id, id);
+  revalidatePath("/", "layout");
+  redirect(`/crm/${fichaId}`);
+}

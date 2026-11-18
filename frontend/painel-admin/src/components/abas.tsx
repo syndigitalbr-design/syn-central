@@ -14,7 +14,7 @@ export function Abas({
 }) {
   const caminho = usePathname();
   return (
-    <nav aria-label={rotulo} className="-mx-4 mb-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+    <nav aria-label={rotulo} className="mb-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
       <ul className="flex min-w-max gap-1.5">
         {itens.map(([sufixo, texto]) => {
           const href = sufixo ? `${base}/${sufixo}` : base;

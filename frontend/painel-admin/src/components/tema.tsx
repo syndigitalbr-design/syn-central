@@ -16,7 +16,7 @@ function aplicar(t: Tema) {
 }
 
 /** Alterna entre escuro (padrão) e claro. */
-export function BotaoTema({ claro = false }: { claro?: boolean }) {
+export function BotaoTema({ claro = false, sempreComTexto = false }: { claro?: boolean; sempreComTexto?: boolean }) {
   const [tema, setTema] = useState<Tema>("escuro");
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function BotaoTema({ claro = false }: { claro?: boolean }) {
       }`}
     >
       <Icone aria-hidden className="size-4" />
-      <span className="max-md:sr-only">{tema === "escuro" ? "Tema escuro" : "Tema claro"}</span>
+      <span className={sempreComTexto ? "" : "max-md:sr-only"}>{tema === "escuro" ? "Tema escuro" : "Tema claro"}</span>
     </button>
   );
 }

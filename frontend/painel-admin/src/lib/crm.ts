@@ -184,3 +184,33 @@ export async function virarClinica(db: Db, adminId: string | null, id: string): 
   await registrarAuditoria(db, { adminId, acao: "crm.virar_clinica", alvo: clinicaId, sucesso: true });
   return clinicaId;
 }
+
+/** Ficha do CRM ligada à clínica (ou null), com as últimas anotações. */
+export async function contatoDaClinica(db: Db, clinicaId: string) {
+  const [c] = await db.select({ id: crmContatos.id }).from(crmContatos).where(eq(crmContatos.clinicaId, clinicaId));
+  return c ? obterContato(db, c.id) : null;
+}
+
+/** Clínica cadastrada direto (sem passar pelo CRM): cria a ficha dela já como cliente. */
+export async function criarFichaDaClinica(db: Db, adminId: string | null, clinicaId: string): Promise<string> {
+  const existente = await contatoDaClinica(db, clinicaId);
+  if (existente) return existente.id;
+  const [c] = await db.select().from(clinicas).where(eq(clinicas.id, clinicaId));
+  if (!c) throw new Error("Clínica não encontrada.");
+  const [novo] = await db
+    .insert(crmContatos)
+    .values({
+      empresa: c.nome, responsavel: c.responsavel, telefone: c.telefone, nicho: c.nicho,
+      etapa: "fechado", valorMensalCentavos: c.mensalidadeCentavos, clinicaId, criadoPor: adminId, origem: "Cadastro direto",
+    })
+    .returning({ id: crmContatos.id });
+  await db.insert(crmNotas).values({ contatoId: novo.id, adminId, texto: "Ficha criada a partir da clínica já cadastrada." });
+  await registrarAuditoria(db, { adminId, acao: "crm.criar", alvo: novo.id, depois: { empresa: c.nome, etapa: "fechado" }, sucesso: true });
+  return novo.id;
+}
+
+/** Situação atual das clínicas ligadas aos contatos (para o quadro do CRM). */
+export async function situacaoDasClinicas(db: Db) {
+  const linhas = await db.select({ id: clinicas.id, status: clinicas.status }).from(clinicas);
+  return Object.fromEntries(linhas.map((l) => [l.id, l.status])) as Record<string, string>;
+}

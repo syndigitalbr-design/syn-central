@@ -95,11 +95,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       </p>
 
       {/* números principais */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-5">
         {cartoes.map((c, i) => (
           <div key={c.campo} className={`cartao flex flex-col gap-1 border-t-[6px] p-3 ${["border-t-secundaria", "border-t-acao", "border-t-secundaria", "border-t-[#9d8cf0]", "border-t-acao"][i]}`}>
             <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
-            <p className="font-titulo text-2xl leading-tight font-extrabold tabular-nums">{c.valor}</p>
+            <p className="font-titulo text-lg leading-tight font-extrabold tabular-nums sm:text-2xl">{c.valor}</p>
             <p className="text-xs">
               <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} />{" "}
               <span className="text-tinta-suave">(antes {c.ant})</span>

@@ -61,3 +61,15 @@ describe("CRM", () => {
     expect((await resumoCrm(db, "2026-11-18")).conversao).toBe(100);
   });
 });
+
+describe("CRM e clínicas juntos", () => {
+  it("clínica cadastrada direto ganha ficha de cliente, sem duplicar", async () => {
+    const { criarClinica } = await import("./clinicas");
+    const { contatoDaClinica, criarFichaDaClinica } = await import("./crm");
+    const clinicaId = await criarClinica(db, null, { nome: "Clínica Direta", nicho: "fisio", responsavel: "Ana" });
+    expect(await contatoDaClinica(db, clinicaId)).toBeNull();
+    const id = await criarFichaDaClinica(db, null, clinicaId);
+    expect(await criarFichaDaClinica(db, null, clinicaId)).toBe(id);
+    expect(await contatoDaClinica(db, clinicaId)).toMatchObject({ empresa: "Clínica Direta", etapa: "fechado", responsavel: "Ana" });
+  });
+});

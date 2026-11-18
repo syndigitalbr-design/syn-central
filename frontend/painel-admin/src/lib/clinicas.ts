@@ -159,3 +159,24 @@ export async function atualizarClinica(
     sucesso: true,
   });
 }
+
+/**
+ * Apaga a clínica e tudo dela (configurações, conversas, mensagens, números).
+ * Lançamentos financeiros e o contato do CRM continuam, só perdem a ligação.
+ * A conexão de WhatsApp na Evolution NÃO é apagada (pode ser religada depois).
+ * Exige digitar o nome da clínica, para não apagar por engano.
+ */
+export async function apagarClinica(db: Db, adminId: string | null, id: string, confirmacao: string) {
+  const [c] = await db.select().from(clinicas).where(eq(clinicas.id, id));
+  if (!c) throw new Error("Clínica não encontrada");
+  if (confirmacao.trim().toLowerCase() !== c.nome.trim().toLowerCase()) {
+    throw new Error(`Para apagar, digite exatamente o nome da clínica: ${c.nome}`);
+  }
+  const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
+  await db.delete(clinicas).where(eq(clinicas.id, id));
+  await registrarAuditoria(db, {
+    adminId, acao: "clinica.apagar", alvo: c.nome,
+    antes: { nome: c.nome, slug: c.slug, status: c.status, instancia: w?.instancia ?? null }, sucesso: true,
+  });
+  return { instancia: w?.instancia ?? null };
+}

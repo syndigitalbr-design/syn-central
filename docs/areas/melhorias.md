@@ -21,6 +21,7 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 | 5 | 18/11/2026 | Importar lista de possíveis clientes por planilha (CSV) no CRM | Claude | Médio | Baixo | Sugerida |
 | 6 | 18/11/2026 | Uso de memória e disco do servidor na tela Servidor (hoje só no Easypanel) [5] | Claude | Médio | Médio | Sugerida |
 | 7 | 18/11/2026 | Painel da clínica: acesso para a própria clínica ligar/desligar a IA | Matheus | Alto | Alto | Fase futura (já decidido) |
+| 8 | 18/11/2026 | CRM e Clínicas ainda mais juntos [6] | Matheus | Alto | Médio | Parte feita, resto sugerido |
 | — | 18/11/2026 | ~~Trocar o código de 2 etapas~~ [1] | Matheus | — | — | Feito: login só e-mail e senha |
 
 ### Notas
@@ -51,11 +52,19 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 5. **Memória e disco do servidor:** a API do Easypanel mostra uso de CPU, memória e disco de cada
    serviço; dá para trazer para a tela Servidor com um alerta quando passar de 85%.
 
+6. **CRM e Clínicas juntos** (Matheus, 18/11). **Já feito:** "Virou cliente" cria a clínica; a
+   clínica mostra a ficha do CRM (origem e anotações) ou um botão para criar a ficha; no CRM, quem
+   é cliente mostra a situação da clínica com atalho. **Próximos passos sugeridos:**
+   - Ao cadastrar clínica nova pela tela Clínicas, criar a ficha do CRM sozinha.
+   - Aba "Cliente" na clínica com histórico de pagamentos (lançamentos dela) e anotações do CRM.
+   - Clínica pausada ou apagada volta para o CRM como "perdido", com o motivo.
+   - Alerta no CRM quando um cliente fica muitos dias sem mensagens (risco de cancelar).
+
 ## O que NÃO é desta área
 - Implementar ideias. Nada é construído a partir desta conversa.
 
 ## Estado atual
-Lista criada em 18/11/2026, com 7 ideias. A nº 1 (telefone sincronizado) está aprovada pelo Matheus.
+Lista criada em 18/11/2026, com 8 ideias. A nº 1 (telefone sincronizado) está aprovada pelo Matheus.
 
 ## Próximos passos
 - Revisar a lista com o Breno e escolher a ordem.

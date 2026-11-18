@@ -14,12 +14,12 @@ const itens = [
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 
-export function Navegacao() {
+export function Navegacao({ vertical = false }: { vertical?: boolean }) {
   const caminho = usePathname();
   return (
     <nav
       aria-label="Seções do painel"
-      className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0"
+      className={vertical ? "flex flex-col gap-1" : "-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0"}
     >
       {itens.map(({ href, texto, Icone, cor }) => {
         const ativo = caminho === href || caminho.startsWith(`${href}/`);

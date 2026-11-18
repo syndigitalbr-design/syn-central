@@ -3,6 +3,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { auditoria } from "@/db/schema";
 import {
+  apagarClinica,
   atualizarClinica,
   criarClinica,
   gerarSlug,
@@ -84,5 +85,26 @@ describe("clínicas no banco", () => {
     await atualizarClinica(db, null, id, { ...base, mensalidadeReais: "1.250,50" });
     expect((await obterClinica(db, id))?.mensalidadeCentavos).toBe(125050);
     await expect(atualizarClinica(db, null, id, { ...base, mensalidadeReais: "abc" })).rejects.toThrow();
+  });
+});
+
+describe("apagar clínica", () => {
+  it("exige o nome certo, apaga tudo dela e mantém lançamentos e CRM sem a ligação", async () => {
+    const db = await criarDbTeste();
+    const { lancamentos, crmContatos } = await import("@/db/schema");
+    const { criarLancamento } = await import("./financeiro");
+    const { criarContato, virarClinica } = await import("./crm");
+    const contato = await criarContato(db, null, { empresa: "Clínica Bye" });
+    const id = await virarClinica(db, null, contato);
+    await criarLancamento(db, null, { tipo: "receita", categoria: "mensalidade", descricao: "Mensalidade", valorReais: "100", data: "2026-11-01", clinicaId: id });
+    await expect(apagarClinica(db, null, id, "outro nome")).rejects.toThrow(/digite exatamente/);
+    await apagarClinica(db, null, id, "  clínica bye ");
+    expect(await obterClinica(db, id)).toBeNull();
+    const [l] = await db.select().from(lancamentos);
+    expect(l.clinicaId).toBeNull();
+    const [c] = await db.select().from(crmContatos);
+    expect(c.clinicaId).toBeNull();
+    const a = await db.select().from(auditoria);
+    expect(a.some((x) => x.acao === "clinica.apagar")).toBe(true);
   });
 });

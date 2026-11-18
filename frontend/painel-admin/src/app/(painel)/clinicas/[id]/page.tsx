@@ -1,36 +1,84 @@
+import Link from "next/link";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel, Selecao } from "@/components/ui";
+import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
-import { salvarDadosClinica } from "../acoes";
+import { contatoDaClinica, NOMES_ETAPA } from "@/lib/crm";
+import { dataHora } from "@/lib/formato";
+import { apagarClinicaAcao, criarFichaCrm, salvarDadosClinica } from "../acoes";
 
 export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
+  const ficha = await contatoDaClinica(await db(), id);
   return (
-    <Painel titulo="Dados da clínica" className="max-w-2xl">
-      <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados">
-        <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={NICHOS.map(([v, t]) => [v, t])} />
-          <Selecao rotulo="Situação" name="status" defaultValue={c.status} opcoes={STATUS_CLINICA.map(([v, t]) => [v, t])} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
-          <Campo rotulo="Telefone do responsável" name="telefone" defaultValue={c.telefone ?? ""} />
-        </div>
-        <Campo
-          rotulo="Mensalidade (R$)"
-          name="mensalidadeReais"
-          inputMode="decimal"
-          defaultValue={(c.mensalidadeCentavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-          ajuda="Quanto a clínica paga por mês. Enquanto ela estiver ativa, entra sozinho como receita no Dashboard."
-          className="max-w-xs"
-        />
-        <p className="text-sm text-tinta-suave">
-          Identificador interno: <code className="codigo">{c.slug}</code> (não muda, é usado no nome do WhatsApp).
-        </p>
-      </Formulario>
-    </Painel>
+    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Painel titulo="Dados da clínica" faixa="amarelo">
+        <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados" className="space-y-3">
+          <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={NICHOS.map(([v, t]) => [v, t])} />
+            <Selecao rotulo="Situação" name="status" defaultValue={c.status} opcoes={STATUS_CLINICA.map(([v, t]) => [v, t])} />
+            <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
+            <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" defaultValue={c.telefone ?? ""} />
+            <Campo
+              rotulo="Mensalidade (R$)"
+              name="mensalidadeReais"
+              inputMode="decimal"
+              defaultValue={(c.mensalidadeCentavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              ajuda="Enquanto ativa, entra sozinha como receita no Dashboard."
+            />
+          </div>
+          <p className="text-xs text-tinta-suave">
+            Identificador interno: <code className="codigo">{c.slug}</code> (não muda; é usado no nome da conexão de WhatsApp).
+          </p>
+        </Formulario>
+      </Painel>
+
+      <div className="space-y-4">
+        <Painel titulo="No CRM" faixa="verde">
+          {ficha ? (
+            <div className="space-y-2 text-sm">
+              <p>
+                <span className="rounded-full bg-secundaria/30 px-2 font-bold">{NOMES_ETAPA[ficha.etapa]}</span>{" "}
+                {ficha.origem && <span className="text-tinta-suave">veio por: {ficha.origem}</span>}
+              </p>
+              {ficha.notas.slice(0, 3).map((n) => (
+                <p key={n.id} className="rounded-xl bg-superficie-2 px-3 py-1.5">
+                  {n.texto} <span className="text-xs text-tinta-suave">({n.autor ?? "Sistema"}, {dataHora(n.criadoEm)})</span>
+                </p>
+              ))}
+              <Link href={`/crm/${ficha.id}`} className="botao botao-secundario px-3 py-1 text-sm">
+                Abrir a ficha no CRM
+              </Link>
+            </div>
+          ) : (
+            <Formulario acao={criarFichaCrm.bind(null, id)} textoBotao="Criar ficha no CRM" textoEnviando="Criando…" variante="secundario">
+              <p className="text-sm text-tinta-suave">
+                Esta clínica foi cadastrada direto, sem passar pelo CRM. Crie a ficha para guardar contatos e anotações dela.
+              </p>
+            </Formulario>
+          )}
+        </Painel>
+
+        <Painel titulo="Apagar clínica" faixa="roxo">
+          <Formulario
+            acao={apagarClinicaAcao.bind(null, id)}
+            textoBotao="Apagar para sempre"
+            textoEnviando="Apagando…"
+            variante="perigo"
+            confirmar={`Apagar ${c.nome} e todas as conversas e números dela? Não dá para desfazer.`}
+            className="space-y-2"
+          >
+            <p className="text-sm text-tinta-suave">
+              Apaga configurações, conversas e números. Os lançamentos financeiros e a ficha do CRM ficam guardados. A
+              conexão de WhatsApp na Evolution não é apagada.
+            </p>
+            <Campo rotulo={`Digite "${c.nome}" para confirmar`} name="confirmacao" required autoComplete="off" />
+          </Formulario>
+        </Painel>
+      </div>
+    </div>
   );
 }
