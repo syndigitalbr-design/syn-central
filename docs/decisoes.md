@@ -5,6 +5,11 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus · **`docs/SYN-CONTEXTO.md` é a fonte única da verdade** do projeto.
+  Todo Claude lê esse arquivo no começo de cada sessão. Toda mudança importante atualiza a
+  documentação (SYN-CONTEXTO ou um arquivo de `docs/` linkado por ele) e o `docs/CHANGELOG.md`
+  no mesmo commit. · Três Claudes e dois sócios trabalhando juntos precisam de um só lugar
+  confiável.
 - **2026-11-18** · Matheus · **Dono da SYN Central: syndigital.br@gmail.com**, acesso total, não
   pode ser removido nem ter a senha trocada pelo site (só pelo terminal do servidor). **Só o dono
   cria acessos**, em Configurações → Acessos, digitando o e-mail por extenso duas vezes e

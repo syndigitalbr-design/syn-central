@@ -1,0 +1,45 @@
+# Registro de mudanças (changelog)
+
+> Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](SYN-CONTEXTO.md).
+> Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
+> O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
+
+## 18/11/2026
+
+- **docs** — `docs/SYN-CONTEXTO.md` vira a fonte única da verdade. Documentação completa do
+  painel em `docs/painel-admin/` (estrutura, telas, rotas, segurança, integrações, banco,
+  deploy, operação) e este registro de mudanças. O CLAUDE.md manda ler o SYN-CONTEXTO no começo
+  de toda sessão.
+- **deploy** — Actions corrigido: gera os tipos das rotas antes da checagem (erro `PageProps`);
+  pasta `public` agora vai para o git (erro `/app/public: not found`); todas as ações do GitHub
+  atualizadas para versões com Node 24.
+- **painel** — Configurações → APIs: botão **Pegar a chave** em cada chave, com passo a passo.
+- **painel** — Servidor: **uso do servidor ao vivo** vindo do Easypanel (núcleos, processador,
+  memória, disco, tempo ligado e cada serviço). Serviço novo aparece com selo "novo", parado
+  com "parado", apagado some. Link de cada serviço para o Easypanel.
+- **painel** — Rolagem corrigida (conteúdo rola por conta própria; fim da rolagem dupla).
+- **painel** — Chave do Easypanel em Configurações → APIs, com verificação. Card do Painel
+  sem botão "Abrir" (você já está nele).
+- **painel** — **Dono** (`syndigital.br@gmail.com`) com acesso total; só ele cria, troca a
+  senha e remove acessos (e-mail digitado por extenso). A senha do dono só muda pelo servidor.
+- **painel** — Configurações → Aparência: cores do painel (paletas prontas ou cor por cor).
+- **painel** — Cada chave de API mostra se é válida (✓ / ✗ / ?).
+- **painel** — QR Code do WhatsApp sob demanda, válido por 1 minuto.
+- **painel** — Foto do WhatsApp na clínica; busca e filtros na lista de clínicas.
+- **painel** — Apagar clínica (com o nome digitado); CRM ligado às clínicas; celular.
+- **painel** — CRM (etapas e anotações), "quem está online", APIs nas Configurações.
+- **painel** — Login só com e-mail e senha (sem Google e sem código de 2 etapas); tema escuro
+  padrão; Dashboard com filtros de período e tipos de gráfico.
+- **painel** — Dashboard financeiro e lançamentos; visual SYN Central (cores da marca).
+- **painel** — Primeira versão: clínicas com abas WhatsApp, Telegram, IA, Regras, Conversas e
+  Números; telas Servidor e Auditoria; Dockerfile e GitHub Actions.
+- **banco** — Migrations 0000 a 0005 (ver [banco.md](painel-admin/banco.md)).
+
+## 17/11/2026
+
+- **planejamento** — Planejamento atualizado e especificação do painel admin.
+- **painel** — Base do projeto (Next.js, testes, configuração, criptografia e senhas).
+
+## 11/11/2026
+
+- **projeto** — Estrutura inicial: pastas por área, CLAUDE.md, documentos de cada área.

@@ -1,5 +1,10 @@
 # Publicar o painel admin em admin.syngroup.online
 
+> ⚠️ **Guia antigo, mantido só como histórico.** Os nomes reais mudaram (repositório
+> `syndigitalbr-design/syn-central`, app `syn-central`, banco `syn-central-db`). O guia
+> atualizado é [docs/painel-admin/deploy.md](../docs/painel-admin/deploy.md), e a fonte única da
+> verdade é [docs/SYN-CONTEXTO.md](../docs/SYN-CONTEXTO.md).
+
 Escrito para: Matheus e Breno. Cada passo diz **quem faz**. Os passos marcados
 "Claude" eu faço na conversa, quando vocês chegarem neles.
 

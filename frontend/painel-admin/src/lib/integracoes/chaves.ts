@@ -15,7 +15,7 @@ export const CHAVES = [
   { nome: "N8N_URL", grupo: "n8n", rotulo: "Endereço do n8n", secreta: false, exemplo: "https://n8n.syngroup.online" },
   { nome: "N8N_API_KEY", grupo: "n8n", rotulo: "Chave da API do n8n", secreta: true, exemplo: "", onde: "https://n8n.syngroup.online/settings/api", passo: "Clique em Create an API key, dê um nome (ex.: SYN Central) e copie." },
   { nome: "EASYPANEL_URL", grupo: "Easypanel (servidor)", rotulo: "Endereço do Easypanel", secreta: false, exemplo: "https://painel.syngroup.online" },
-  { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Settings → API → Generate token", onde: "https://painel.syngroup.online/settings", passo: "Em Settings, procure API e clique em Generate token. Copie o código." },
+  { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Cole aqui a API Key do Easypanel", onde: "https://painel.syngroup.online/settings", passo: "Em Settings → Users, clique em Generate API Key e copie o código." },
 ] as const;
 
 export type NomeChave = (typeof CHAVES)[number]["nome"];

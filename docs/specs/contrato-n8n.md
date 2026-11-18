@@ -6,11 +6,33 @@ mensagens, eventos). Assim, mudar algo no painel vale na hora, sem abrir o n8n.
 
 Área responsável pelo n8n: `/n8n`. Só a área `/banco` muda tabelas (veja CLAUDE.md).
 
+Índice geral da documentação: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md). Todos os campos e
+tipos: [banco.md](../painel-admin/banco.md).
+
 ## Acesso
-- O n8n conecta no banco do painel com um **usuário próprio** (`n8n_app`), que tem
-  permissão de leitura nas tabelas de configuração e de escrita só nas tabelas de atendimento.
-  O passo a passo para criar esse usuário fica em `infra/publicar-painel.md`.
-- A credencial fica no cofre de credenciais do n8n, nunca dentro do fluxo.
+- Banco: `syn_central` no serviço `syn-central-db`. Endereço **interno** (de dentro da VPS,
+  que é onde o n8n roda): host `agenciadeia_syn-central-db`, porta `5432`.
+- O n8n conecta com um **usuário próprio** (`n8n_app`), com leitura nas tabelas de
+  configuração e escrita só nas de atendimento. Nunca usar o usuário `syn` do painel no n8n.
+  Como criar: [deploy.md → Acesso do n8n ao banco](../painel-admin/deploy.md#acesso-do-n8n-ao-banco).
+- A credencial fica no cofre de credenciais do n8n (tipo **Postgres**, SSL desligado por ser
+  rede interna), nunca dentro do fluxo.
+
+## Resumo: o que o n8n pode fazer em cada tabela
+
+| Tabela | n8n | Campos que importam |
+|---|---|---|
+| `clinicas` | só lê | `id`, `nome`, `status` |
+| `clinica_whatsapp` | só lê | `clinica_id`, `instancia` (liga o webhook à clínica) |
+| `clinica_telegram` | só lê | `chat_id` |
+| `clinica_ia` | lê; muda só `ligada` e `gasto_mes_centavos` | `ligada`, `prompt`, `modelo`, `limite_mensal_centavos`, `gasto_mes_centavos` |
+| `clinica_regras` | só lê | `horarios`, `numeros_ignorados`, `pausa_humana_minutos` |
+| `contatos` | lê, cria, atualiza o nome | `clinica_id`, `telefone`, `nome` |
+| `conversas` | lê, cria, atualiza | `status`, `transferida`, `encerrada_em` |
+| `mensagens` | lê, cria | `direcao`, `origem`, `texto` |
+| `eventos` | cria | `tipo`, `dados` |
+| `custos_ia` | só cria | `clinica_id`, `centavos` |
+| demais tabelas | **nenhum acesso** | — |
 
 ## 1. Ler a configuração (toda mensagem recebida)
 O webhook da Evolution traz o nome da instância (`instance`). Com ele:

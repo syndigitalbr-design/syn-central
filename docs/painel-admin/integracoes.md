@@ -1,0 +1,105 @@
+# Painel admin: integrações (com quem o painel conversa)
+
+> Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
+> Sem chaves aqui: elas ficam em Configurações → APIs (cifradas no banco) ou no Easypanel.
+
+## Onde ficam as chaves
+
+Todas as chaves são cadastradas em **Configurações → APIs**. Cada uma tem um botão
+**Pegar a chave** que abre a página onde ela é gerada. Também podem vir de uma variável de
+ambiente com o mesmo nome no Easypanel; a do painel vale mais.
+
+| Nome da chave | Grupo | Secreta? | Para que serve |
+|---|---|---|---|
+| `EVOLUTION_URL` | WhatsApp (Evolution) | não | Endereço da Evolution: `https://evolution.syngroup.online` |
+| `EVOLUTION_API_KEY` | WhatsApp (Evolution) | **sim** | Chave global da Evolution (Easypanel → evolution-api → Environment → `AUTHENTICATION_API_KEY`) |
+| `N8N_WEBHOOK_WHATSAPP` | WhatsApp (Evolution) | não | Webhook do n8n que as instâncias **novas** usam para avisar mensagens |
+| `TELEGRAM_BOT_TOKEN` | Telegram | **sim** | Token do bot `@syngroup_atendimento_bot` (@BotFather) |
+| `ANTHROPIC_API_KEY` | IA | **sim** | Chave da Anthropic (Claude). Hoje só é conferida; a IA ainda não roda pelo painel |
+| `OPENAI_API_KEY` | IA | **sim** | Chave da OpenAI (GPT). Idem |
+| `N8N_URL` | n8n | não | `https://n8n.syngroup.online` |
+| `N8N_API_KEY` | n8n | **sim** | Chave da API do n8n (n8n → Settings → n8n API) |
+| `EASYPANEL_URL` | Easypanel (servidor) | não | `https://painel.syngroup.online` |
+| `EASYPANEL_API_TOKEN` | Easypanel (servidor) | **sim** | Chave da API do Easypanel (Settings → Users → Generate API Key) |
+
+Ao salvar, o painel **confere** a chave e mostra ✓ Válida / ✗ Inválida / ? Não deu para conferir.
+O resultado fica na tabela `verificacoes_api`. Todas as chamadas têm limite de 10 s.
+**A chave vai sempre no cabeçalho, nunca no endereço** (para não aparecer em logs).
+
+## Evolution API (WhatsApp)
+
+Cabeçalho: `apikey: <EVOLUTION_API_KEY>`. Código: `src/lib/integracoes/evolution.ts`.
+
+| Método e caminho | Quando | Para quê |
+|---|---|---|
+| `POST /instance/create` | Clínica → WhatsApp → Conectar | Cria a instância `syn-<slug-da-clínica>` (Baileys, com QR Code, ignora grupos). Se `N8N_WEBHOOK_WHATSAPP` estiver preenchido, já liga o webhook com os eventos `MESSAGES_UPSERT` e `CONNECTION_UPDATE` |
+| `GET /instance/connect/{instância}` | Gerar QR Code | Pega o QR Code (o mesmo que a Evolution mostra no manager) |
+| `GET /instance/connectionState/{instância}` | A cada 3 s com o QR aberto | Confere se conectou |
+| `GET /instance/fetchInstances` | Verificar a chave | Conta quantas conexões existem (prova que a chave funciona) |
+| `GET /instance/fetchInstances?instanceName=…` | Depois de conectar (e a cada 6 h) | Pega número, nome do perfil e foto |
+| `POST /chat/fetchProfilePictureUrl/{instância}` | Se a foto não veio acima | Pega a foto de perfil |
+| `DELETE /instance/logout/{instância}` | Desconectar WhatsApp | Desconecta o celular (a instância continua existindo) |
+
+A foto de perfil é baixada e guardada pequena no banco (`clinica_whatsapp.foto`).
+
+## Telegram
+
+Código: `src/lib/integracoes/telegram.ts`. Endereço: `https://api.telegram.org/bot<token>/…`
+(a API do Telegram exige o token no endereço; o painel nunca grava esse endereço em log).
+
+| Chamada | Quando | Para quê |
+|---|---|---|
+| `getMe` | Verificar a chave | Confere o token e mostra o @ do bot |
+| `sendMessage` | Clínica → Telegram → Enviar teste | Manda uma mensagem de teste para o `chat_id` da clínica |
+
+Os relatórios de atendimento no Telegram são feitos pelo **n8n**, não pelo painel.
+
+## IA (Anthropic e OpenAI)
+
+Hoje o painel **só confere** as chaves. Quem vai usar a IA é o n8n (WF 03, planejado).
+
+| Chamada | Para quê |
+|---|---|
+| Anthropic: `models.list({ limit: 1 })` pelo SDK oficial | Confere a chave sem gerar texto e sem custo |
+| OpenAI: `GET https://api.openai.com/v1/models` | Confere a chave sem custo |
+
+O prompt, o modelo e o limite de gasto de cada clínica ficam na tabela `clinica_ia`.
+
+## n8n
+
+| Chamada | Para quê |
+|---|---|
+| `GET {N8N_URL}/healthz` | Confere se o n8n está no ar |
+| `GET {N8N_URL}/api/v1/workflows?limit=1` com cabeçalho `X-N8N-API-KEY` | Confere a chave |
+
+O painel **não edita** fluxos do n8n. A ligação é pelo banco: ver
+[contrato com o n8n](../specs/contrato-n8n.md).
+
+## Easypanel (uso do servidor)
+
+Cabeçalho: `authorization: Bearer <EASYPANEL_API_TOKEN>`. Código: `src/lib/integracoes/easypanel.ts`.
+Todas as rotas abaixo ficam em `{EASYPANEL_URL}/api/…` (Easypanel 2.38).
+
+| Rota | Para quê |
+|---|---|
+| `getLegacyMonitorSystemStats` | Núcleos, % de processador, memória, disco e tempo ligado da VPS. Também usada para conferir a chave |
+| `getMonitorTableData` | Processador e memória de cada serviço que está rodando |
+| `getStorageStats` | Espaço que os arquivos de cada serviço ocupam |
+| `listProjectsAndServices` | Lista de todos os serviços, inclusive parados. **Essa resposta traz senhas e variáveis**: o painel usa só nome, projeto e tipo e descarta o resto antes de mandar para a tela |
+
+## Testes "está no ar?" (tela Servidor)
+
+Lista fixa em `src/lib/saude.ts`. Qualquer resposta abaixo de 500 em até 3 s conta como "no ar".
+
+| Serviço | Endereço testado |
+|---|---|
+| Painel | `https://admin.syngroup.online/api/saude` |
+| n8n | `https://n8n.syngroup.online/healthz` |
+| Evolution | `https://evolution.syngroup.online/` |
+| Webhook | `https://webhook.syngroup.online/` |
+| Easypanel | `https://painel.syngroup.online/` |
+
+## Regra para integrações novas
+
+Toda chave nova entra em `CHAVES` (`src/lib/integracoes/chaves.ts`) com `onde` (link para pegar
+a chave) e `passo` (frase curta do que clicar), e ganha uma verificação em `verificar.ts`.

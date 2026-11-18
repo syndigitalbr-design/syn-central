@@ -1,0 +1,92 @@
+# Painel admin: login, sessão, acessos e criptografia
+
+> Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
+> Sem senhas, tokens ou chaves aqui: só onde ficam.
+
+## Camadas de proteção (de fora para dentro)
+
+1. **Cloudflare Access** (a ligar): antes da tela de login, a Cloudflare pede o e-mail e manda um
+   código. Só e-mails da lista passam. Precisa da **nuvem laranja** no registro `admin`.
+2. **Login do painel**: e-mail + senha. Não existe cadastro pela tela.
+3. **Cada tela e cada ação** confere o login no banco de novo (não confia só no cookie).
+4. **Auditoria**: tudo fica registrado, inclusive tentativas de login erradas.
+
+## Login
+
+- E-mail + senha. Login com Google e código de 2 etapas (aplicativo autenticador) foram
+  **retirados** a pedido dos sócios. A coluna `totp_segredo_cifrado` continua na tabela,
+  preenchida com um valor aleatório que não é usado.
+- **Bloqueio por tentativas:** 5 senhas erradas seguidas → aquele e-mail fica bloqueado por
+  **15 minutos**. Acertar a senha zera a contagem. Trocar a senha da pessoa (pelo dono ou pelo
+  `redefinir-senha.mjs`) também libera o bloqueio na hora e derruba as sessões abertas dela.
+- E-mail que não existe leva o mesmo tempo para responder que um e-mail certo (para ninguém
+  descobrir quais e-mails existem).
+- Senha mínima: **10 caracteres**.
+
+## Como a senha é guardada
+
+Nunca guardamos a senha, só um "resumo" dela feito com **scrypt** (um método lento de propósito,
+para dificultar quem tentar adivinhar). Formato na coluna `admins.senha_hash`:
+`scrypt$32768$8$1$<sal>$<resumo>`. O "sal" é aleatório para cada senha.
+
+## Sessão (ficar logado)
+
+- Ao entrar, o painel cria um código aleatório de 32 bytes e guarda no navegador num cookie
+  chamado `syn_sessao`. No banco (tabela `sessoes`) fica só o **resumo SHA-256** desse código:
+  quem ler o banco não consegue usar a sessão de ninguém.
+- O cookie é `httpOnly` (o JavaScript da página não lê), `sameSite=strict` (não vai para outros
+  sites) e `secure` no servidor (só por HTTPS).
+- **Inatividade:** 30 minutos sem usar → a sessão expira (`SESSION_IDLE_MINUTES`).
+  O último uso é gravado no máximo uma vez por minuto. As telas que se atualizam sozinhas
+  (Servidor, "quem está online") **não** contam como uso.
+- "Sair dos outros aparelhos" apaga todas as suas sessões menos a atual.
+- O `proxy.ts` (porteiro) manda para `/entrar` quem chega sem o cookie, menos em `/entrar`,
+  `/api/saude` e `/api/local`.
+
+## Dono e acessos
+
+- **Dono:** `syndigital.br@gmail.com` (fixo no código, `src/lib/auth/acessos.ts`).
+  - Acesso total. Não pode ser removido.
+  - A senha dele **não muda pelo site**, nem por ele. É a chave reserva caso algo dê errado.
+  - Para mudar a senha do dono: Easypanel → `syn-central` → **Console** →
+    `node redefinir-senha.mjs syndigital.br@gmail.com` (o Matheus digita a senha nova).
+- **Demais acessos:** só o dono cria, em Configurações → Acessos:
+  - digita o nome, o **e-mail por extenso duas vezes** (é a aprovação escrita) e a senha duas vezes;
+  - pode trocar a senha de qualquer acesso (isso derruba as sessões abertas da pessoa);
+  - pode remover um acesso digitando o e-mail dele por extenso.
+- Quem não é dono vê a lista de acessos, mas não mexe.
+- Cada pessoa nova também precisa entrar na lista da **Cloudflare Access**.
+
+## Criptografia das chaves de API (APP_SECRET_KEY)
+
+As chaves salvas em Configurações → APIs ficam no banco, na tabela `integracoes`,
+**sempre embaralhadas** (cifradas):
+
+- Método: **AES-256-GCM** (padrão de mercado; além de esconder, detecta se alguém mexeu no dado).
+- Chave do embaralhamento: a variável `APP_SECRET_KEY` (32 bytes em base64), que fica só no
+  Easypanel → `syn-central` → Environment, com cópia guardada pelo Matheus.
+- Formato gravado: `v1:<iv>:<tag>:<dados>` (tudo em base64; o `iv` é aleatório a cada vez).
+- A tela nunca recebe a chave inteira: mostra só o final (`••••1234`).
+- Ordem de prioridade: chave salva no painel **vale mais** que a variável de ambiente de mesmo nome.
+
+⚠️ **Se a `APP_SECRET_KEY` mudar ou se perder**, as chaves salvas no painel ficam ilegíveis.
+O conserto é cadastrar as chaves de novo em Configurações → APIs. Os logins continuam
+funcionando (senhas não dependem dela).
+
+## Quem está online
+
+Cada aba aberta avisa o servidor a cada 15 s (`/api/presenca`). Fica "online" quem avisou nos
+últimos 45 s. Essa lista fica só na memória do servidor (some se o painel reiniciar) e não
+renova o login.
+
+## Auditoria
+
+Tabela `auditoria`: quem (`admin_id`), o quê (`acao`), em quê (`alvo`), antes/depois e se deu certo.
+Chaves de API **nunca** são gravadas na auditoria (só o nome da chave).
+
+Nomes de ação usados hoje: `login.senha`, `admin.criar`, `senha.trocar`, `senha.redefinir`,
+`sessoes.encerrar`, `perfil.atualizar`, `acesso.criar`, `acesso.senha`, `acesso.remover`,
+`clinica.criar`, `clinica.atualizar`, `clinica.apagar`, `whatsapp.conectar`, `whatsapp.vincular`,
+`whatsapp.desconectar`, `telegram.salvar`, `ia.salvar`, `ia.ligar`, `ia.desligar`, `regras.salvar`,
+`lancamento.criar`, `lancamento.apagar`, `crm.criar`, `crm.atualizar`, `crm.etapa`,
+`crm.virar_clinica`, `api.salvar`, `api.remover`, `aparencia.cores`.

@@ -5,6 +5,25 @@
 > **Como usar:** quando abrir uma conversa nova com qualquer Claude, ou quando algo der erro, mande este arquivo primeiro. Ele resume tudo o que foi feito desde o início.
 >
 > ⚠️ **Este arquivo NÃO contém senhas, tokens nem chaves.** Ele diz apenas **onde** cada segredo está guardado. Nunca cole segredos aqui.
+>
+> 📌 **Fonte única da verdade.** Este arquivo e os documentos linkados abaixo valem mais que qualquer outro documento antigo. Toda mudança importante no projeto atualiza a documentação **no mesmo commit** e ganha uma linha no [registro de mudanças](CHANGELOG.md).
+
+## 0. Mapa da documentação
+
+| Assunto | Documento |
+|---|---|
+| O que mudou e quando | [CHANGELOG.md](CHANGELOG.md) |
+| Painel: tecnologias, versões, pastas, comandos | [painel-admin/estrutura.md](painel-admin/estrutura.md) |
+| Painel: todas as telas e o que cada botão faz | [painel-admin/telas.md](painel-admin/telas.md) |
+| Painel: rotas de API e ações dos formulários | [painel-admin/rotas-api.md](painel-admin/rotas-api.md) |
+| Painel: login, sessão, dono, acessos, criptografia | [painel-admin/seguranca.md](painel-admin/seguranca.md) |
+| Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
+| Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |
+| **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) |
+| Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
+| Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
+| Decisões que valem para todas as áreas | [decisoes.md](decisoes.md) |
+| Planejamento do produto | [planejamento.md](planejamento.md) |
 
 ---
 
@@ -95,6 +114,9 @@
 | `APP_SECRET_KEY` do painel | Easypanel → syn-central → Environment (já preenchida) **+ cópia no bloco de notas do Matheus. Se perder, as chaves salvas no painel ficam ilegíveis.** |
 | Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
 | Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
+| Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
+| Senhas de acesso ao painel | Banco do painel, tabela `admins`, só o resumo scrypt (ninguém consegue ler a senha) |
+| Senha do usuário `n8n_app` (a criar) | Credencial Postgres no n8n + gerenciador de senhas do Matheus |
 
 **Recomendação:** trocar o bloco de notas por um gerenciador de senhas (ex.: Bitwarden) compartilhado entre os sócios.
 
@@ -185,7 +207,8 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 |---|---|
 | Código | Claude do VS Code (Claude Code), pasta `frontend/painel-admin`, branch `main` |
 | Repositório | https://github.com/syndigitalbr-design/syn-central (**privado**, conta syndigitalbr-design = syndigital.br@gmail.com) |
-| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + 140 testes) → job **publicar** (imagem Docker) |
+| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + 140 testes) → job **publicar** (imagem Docker). Passo a passo em [deploy.md](painel-admin/deploy.md) |
+| Documentação completa | Telas, rotas, segurança, integrações, banco, deploy e operação: ver o **Mapa da documentação** (seção 0) |
 | Imagem | `ghcr.io/syndigitalbr-design/syn-painel-admin:latest` |
 | App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |
 | Banco | `syn-central-db` (migrations rodam sozinhas na primeira conexão) |
@@ -206,17 +229,19 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 **Histórico do GitHub Actions**
 
 - #1 e #2 ❌: `Cannot find name 'PageProps' / 'LayoutProps'` → corrigido com `npx next typegen` antes do `tsc`.
-- #3 ❌: **testar passou**, **publicar falhou**: `"/app/public": not found` no build do Docker (provável pasta `public` vazia, que não vai para o git) → **aguardando correção do Claude do VS Code**.
-- Aviso: actions do Docker usam Node 20 (obsoleto): atualizar versões.
+- #3 ❌: **testar passou**, **publicar falhou**: `"/app/public": not found` no build do Docker (pasta `public` vazia, que não ia para o git) → **corrigido** no commit `8245e67` (`public/.gitkeep`), que disparou a execução #4.
+- Aviso de Node 20 → **corrigido**: checkout v5, setup-node v5, setup-buildx v4, login v4, metadata v6, build-push v7 (todas em Node 24).
 
 **Próximos passos do painel**
 
-1. Corrigir o erro `/app/public` → Actions verde.
+1. Conferir se a execução #4 (ou a mais recente) ficou **verde** nos dois jobs.
 2. Claude do navegador clica em **Deploy** no Easypanel e confere https://admin.syngroup.online.
 3. Matheus cria o login de dono pelo Console.
 4. (Opcional) Deploy automático: copiar o **Deploy Webhook** do app no Easypanel → GitHub → Settings → Secrets → Actions → `EASYPANEL_DEPLOY_URL` (o Matheus cola, porque é um segredo).
 5. **Segurança antes de usar de verdade:** ligar a **nuvem laranja** no registro `admin` → configurar **Cloudflare Access** liberando só syndigital.br@gmail.com, o e-mail do Matheus e o do Breno → bloqueio após várias senhas erradas → 2FA.
-6. Combinar com o Claude do VS Code os **nomes das tabelas e campos** para o Claude do navegador ligar os workflows do n8n ao banco do painel.
+6. ✅ Nomes das tabelas e campos para o n8n: documentados em [specs/contrato-n8n.md](specs/contrato-n8n.md) e [painel-admin/banco.md](painel-admin/banco.md). Antes de ligar os workflows: criar o usuário `n8n_app` ([deploy.md → Acesso do n8n ao banco](painel-admin/deploy.md#acesso-do-n8n-ao-banco)).
+7. Cadastrar as chaves de API de novo no painel do servidor (Configurações → APIs): as do PC não vão junto.
+8. Backup automático do `syn-central-db` ([operacao.md](painel-admin/operacao.md#backup-do-banco-syn_central)).
 
 **Plugins sugeridos para o Claude Code:** frontend-design, security-guidance, code-review, feature-dev (oficiais), claude-mem (já instalado), MCP Context7 e Playwright.
 
@@ -237,7 +262,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 1. ✅ Infraestrutura (VPS, Easypanel, domínio, Cloudflare, n8n, Evolution)
 2. ✅ Telegram + n8n (bot, grupo, credencial, WF 01, WF 01b)
 3. ✅ WhatsApp recebendo (instância syn-teste, webhook, WF 02 travado no grupo de teste)
-4. 🔄 Painel admin no ar (falta corrigir o build e fazer o deploy)
+4. 🔄 Painel admin no ar (build corrigido; falta Actions verde, deploy, criar o dono e a Cloudflare Access)
 5. ⏳ Banco ligado ao n8n (n8n lê as configurações e grava as mensagens)
 6. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
 7. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
@@ -248,6 +273,8 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 ---
 
 ## 10. Se der erro: checklist rápido
+
+Lista completa do painel (login, chaves, banco, rollback): [painel-admin/operacao.md](painel-admin/operacao.md).
 
 | Sintoma | Onde olhar primeiro |
 |---|---|

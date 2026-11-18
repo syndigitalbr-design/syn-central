@@ -2,6 +2,18 @@
 
 Este arquivo é lido automaticamente pelo Claude em TODA conversa aberta nesta pasta.
 
+## LEIA PRIMEIRO: docs/SYN-CONTEXTO.md
+No começo de **toda** sessão, antes de qualquer outra coisa, leia `docs/SYN-CONTEXTO.md`.
+Ele é a **fonte única da verdade** do projeto (infraestrutura, onde estão os segredos,
+WhatsApp, Telegram, n8n, painel, roadmap) e tem o mapa de todos os outros documentos.
+Se algo aqui ou em outro documento discordar dele, vale o SYN-CONTEXTO.
+
+**Documentação junto com o código:** toda mudança importante no projeto atualiza, **no mesmo
+commit**, o documento certo (`docs/SYN-CONTEXTO.md` ou um arquivo de `docs/` linkado por ele) e
+ganha uma linha em `docs/CHANGELOG.md` (data, área, o que mudou, em português simples).
+Nunca coloque senhas, tokens ou chaves na documentação: só diga onde estão.
+Antes de enviar ao GitHub, rode `git pull` (o arquivo de contexto também é editado direto no GitHub).
+
 ## O que estamos construindo
 SYN (Syngroup): atendente com IA no WhatsApp de cada clínica (odonto, estética,
 fisio), no próprio número da clínica. A IA tira dúvidas, agenda, manda lembretes e
