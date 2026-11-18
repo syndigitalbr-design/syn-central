@@ -19,7 +19,7 @@ export function Formulario({
   acao: AcaoFormulario;
   textoBotao: string;
   textoEnviando?: string;
-  variante?: "primario" | "secundario" | "perigo";
+  variante?: "primario" | "secundario" | "perigo" | "discreto";
   children?: ReactNode;
   className?: string;
   /** Pergunta antes de enviar (para ações perigosas). */

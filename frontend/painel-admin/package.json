@@ -13,7 +13,8 @@
     "build:script": "esbuild scripts/criar-admin.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/criar-admin.mjs --external:@electric-sql/pglite --external:pg-native --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
     "exemplo": "tsx scripts/exemplo.ts",
     "painel": "next build && next start -p 3000",
-    "painel:desligar": "node -e \"fetch('http://localhost:3000/api/local/desligar',{method:'POST'}).then(r=>r.text()).then(console.log).catch(()=>console.log('O painel já estava desligado.'))\""
+    "painel:desligar": "node -e \"fetch('http://localhost:3000/api/local/desligar',{method:'POST'}).then(r=>r.text()).then(console.log).catch(()=>console.log('O painel já estava desligado.'))\"",
+    "admin:senha": "tsx scripts/redefinir-senha.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.16",

@@ -33,3 +33,19 @@ export async function criarAdmin(
   await registrarAuditoria(db, { adminId: a.id, acao: "admin.criar", alvo: email, sucesso: true });
   return { id: a.id };
 }
+
+/** Troca a senha de um acesso pelo e-mail (uso administrativo) e encerra as sessões dele. */
+export async function redefinirSenha(db: Db, email: string, senha: string): Promise<void> {
+  if (senha.length < SENHA_MINIMA) throw new Error(`A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres`);
+  const { eq } = await import("drizzle-orm");
+  const { sessoes } = await import("@/db/schema");
+  const alvo = normalizarEmail(email);
+  const [a] = await db
+    .update(admins)
+    .set({ senhaHash: await hashSenha(senha), falhasLogin: 0, bloqueadoAte: null })
+    .where(eq(admins.email, alvo))
+    .returning({ id: admins.id });
+  if (!a) throw new Error(`Não existe acesso com o e-mail ${alvo}`);
+  await db.delete(sessoes).where(eq(sessoes.adminId, a.id));
+  await registrarAuditoria(db, { adminId: a.id, acao: "senha.redefinir", alvo, sucesso: true });
+}

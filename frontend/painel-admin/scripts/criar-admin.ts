@@ -56,6 +56,7 @@ async function main() {
   const { criarAdmin } = await import("../src/lib/auth/admins");
   const db = await abrirDb(env().DATABASE_URL);
   await criarAdmin(db, { nome, email, senha });
+  await (db as unknown as { $client?: { close?: () => Promise<void> } }).$client?.close?.();
   console.log(`\nAcesso criado para ${email}. Já dá para entrar com e-mail e senha.`);
   process.exit(0);
 }

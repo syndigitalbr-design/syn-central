@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/db";
+import type { Resultado } from "@/components/formulario";
+import { tentar } from "@/lib/acao";
+import { exigirAdmin } from "@/lib/auth/sessao";
+import {
+  adicionarNota,
+  atualizarContato,
+  criarContato,
+  type DadosContato,
+  type Etapa,
+  moverEtapa,
+  virarClinica,
+} from "@/lib/crm";
+
+const campos = (form: FormData): DadosContato => ({
+  empresa: String(form.get("empresa") ?? ""),
+  responsavel: String(form.get("responsavel") ?? ""),
+  telefone: String(form.get("telefone") ?? ""),
+  email: String(form.get("email") ?? ""),
+  nicho: String(form.get("nicho") ?? ""),
+  cidade: String(form.get("cidade") ?? ""),
+  origem: String(form.get("origem") ?? ""),
+  etapa: String(form.get("etapa") ?? "novo") as Etapa,
+  valorMensal: String(form.get("valorMensal") ?? ""),
+  proximoContato: String(form.get("proximoContato") ?? ""),
+  observacoes: String(form.get("observacoes") ?? ""),
+});
+
+export async function acaoNovoContato(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  let id: string;
+  try {
+    id = await criarContato(await db(), admin.id, campos(form));
+  } catch (e) {
+    if (e instanceof z.ZodError) return { erro: e.issues[0]?.message ?? "Dados inválidos." };
+    throw e;
+  }
+  revalidatePath("/crm");
+  redirect(`/crm/${id}`);
+}
+
+export async function acaoSalvarContato(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const r = await tentar("Contato salvo.", async () => atualizarContato(await db(), admin.id, id, campos(form)));
+  revalidatePath("/crm", "layout");
+  return r;
+}
+
+export async function acaoMoverEtapa(id: string, etapa: Etapa): Promise<void> {
+  const admin = await exigirAdmin();
+  await moverEtapa(await db(), admin.id, id, etapa);
+  revalidatePath("/crm", "layout");
+}
+
+export async function acaoNota(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const r = await tentar("Anotação salva.", async () =>
+    adicionarNota(await db(), admin.id, id, String(form.get("texto") ?? "")),
+  );
+  revalidatePath(`/crm/${id}`);
+  return r;
+}
+
+export async function acaoVirarClinica(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  let clinicaId: string;
+  try {
+    clinicaId = await virarClinica(await db(), admin.id, id);
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para criar a clínica." };
+  }
+  revalidatePath("/", "layout");
+  redirect(`/clinicas/${clinicaId}`);
+}

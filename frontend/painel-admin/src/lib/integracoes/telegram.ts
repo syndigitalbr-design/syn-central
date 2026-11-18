@@ -1,4 +1,3 @@
-import { env } from "@/lib/env";
 import { chamarServico } from "./http";
 
 /** Chat ID do Telegram: número, negativo para grupos (ex.: -1001234567890). */
@@ -22,6 +21,16 @@ function traduzirErro(status: number, descricao: string): string {
 
 export function criarTelegram(cfg: { token: string; fetch?: typeof fetch; timeoutMs?: number }) {
   return {
+    /** Confere o token: devolve o @ do bot. */
+    async quemSouEu(): Promise<string> {
+      const { status, dados } = await chamarServico("Telegram", `https://api.telegram.org/bot${cfg.token}/getMe`, {
+        fetch: cfg.fetch,
+        timeoutMs: cfg.timeoutMs,
+      });
+      if (status >= 400 || dados.ok === false) throw new Error(traduzirErro(status, String(dados.description ?? "")));
+      return String((dados.result as { username?: string } | undefined)?.username ?? "bot");
+    },
+
     async enviar(chatId: string, texto: string): Promise<void> {
       const { status, dados } = await chamarServico(
         "Telegram",
@@ -40,6 +49,11 @@ export function criarTelegram(cfg: { token: string; fetch?: typeof fetch; timeou
   };
 }
 
-export function telegram() {
-  return criarTelegram({ token: env().TELEGRAM_BOT_TOKEN });
+/** Telegram com o token de Configurações → APIs (ou do servidor). */
+export async function telegram() {
+  const { db } = await import("@/db");
+  const { lerChave } = await import("./chaves");
+  const token = await lerChave(await db(), "TELEGRAM_BOT_TOKEN");
+  if (!token) throw new Error("O bot do Telegram ainda não foi configurado. Cadastre o token em Configurações → APIs.");
+  return criarTelegram({ token });
 }

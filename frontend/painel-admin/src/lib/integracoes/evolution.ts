@@ -1,4 +1,3 @@
-import { env } from "@/lib/env";
 import { chamarServico } from "./http";
 
 export { IntegracaoIndisponivel } from "./http";
@@ -80,6 +79,13 @@ export function criarEvolution(cfg: Config) {
       return typeof dados.base64 === "string" ? { base64: dados.base64 } : null;
     },
 
+    /** Confere endereço e chave: devolve quantas conexões (instâncias) existem. */
+    async testar(): Promise<number> {
+      const { status, dados } = await chamar("GET", "/instance/fetchInstances");
+      if (status >= 400) throw new Error(`A Evolution respondeu erro ${status}.`);
+      return Array.isArray(dados) ? dados.length : 0;
+    },
+
     async desconectar(instancia: string): Promise<void> {
       await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
     },
@@ -88,11 +94,18 @@ export function criarEvolution(cfg: Config) {
 
 export type Evolution = ReturnType<typeof criarEvolution>;
 
-export function evolution(): Evolution {
-  const e = env();
-  return criarEvolution({
-    url: e.EVOLUTION_URL,
-    apiKey: e.EVOLUTION_API_KEY,
-    webhookUrl: e.N8N_WEBHOOK_WHATSAPP || undefined,
-  });
+/** Evolution com as chaves de Configurações → APIs (ou do servidor). */
+export async function evolution(): Promise<Evolution> {
+  const { db } = await import("@/db");
+  const { lerChave } = await import("./chaves");
+  const banco = await db();
+  const [url, apiKey, webhookUrl] = await Promise.all([
+    lerChave(banco, "EVOLUTION_URL"),
+    lerChave(banco, "EVOLUTION_API_KEY"),
+    lerChave(banco, "N8N_WEBHOOK_WHATSAPP"),
+  ]);
+  if (!url || !apiKey) {
+    throw new Error("A Evolution ainda não foi configurada. Cadastre o endereço e a chave em Configurações → APIs.");
+  }
+  return criarEvolution({ url, apiKey, webhookUrl: webhookUrl || undefined });
 }

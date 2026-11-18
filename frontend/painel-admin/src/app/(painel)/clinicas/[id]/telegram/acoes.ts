@@ -28,8 +28,8 @@ export async function acaoTesteTelegram(id: string, _: Resultado, _f: FormData):
   const c = await obterClinica(banco, id);
   if (!c?.telegram.chatId) return { erro: "Salve o Chat ID do grupo antes de enviar o teste." };
   const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const r = await tentar("Mensagem de teste enviada. Confira o grupo.", () =>
-    telegram().enviar(
+  const r = await tentar("Mensagem de teste enviada. Confira o grupo.", async () =>
+    (await telegram()).enviar(
       c.telegram.chatId!,
       `✅ Teste do painel SYN\nClínica: ${c.nome}\nEnviado por ${admin.nome} em ${quando}`,
     ),

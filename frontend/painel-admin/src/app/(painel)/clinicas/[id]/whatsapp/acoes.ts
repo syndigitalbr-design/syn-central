@@ -18,7 +18,7 @@ const atualizar = (id: string) => revalidatePath(`/clinicas/${id}`, "layout");
 export async function acaoConectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
   const r = await tentar("Instância criada. Escaneie o QR Code.", async () =>
-    conectarWhatsapp(await db(), evolution(), admin.id, id),
+    conectarWhatsapp(await db(), await evolution(), admin.id, id),
   );
   atualizar(id);
   return r;
@@ -28,7 +28,7 @@ export async function acaoVincular(id: string, _: Resultado, form: FormData): Pr
   const admin = await exigirAdmin();
   const nome = String(form.get("instancia") ?? "");
   const r = await tentar("Instância vinculada.", async () =>
-    vincularInstancia(await db(), evolution(), admin.id, id, nome),
+    vincularInstancia(await db(), await evolution(), admin.id, id, nome),
   );
   atualizar(id);
   return r;
@@ -37,7 +37,7 @@ export async function acaoVincular(id: string, _: Resultado, form: FormData): Pr
 export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
   const r = await tentar("WhatsApp desconectado.", async () =>
-    desconectarWhatsapp(await db(), evolution(), admin.id, id),
+    desconectarWhatsapp(await db(), await evolution(), admin.id, id),
   );
   atualizar(id);
   return r;
@@ -50,11 +50,11 @@ export async function verWhatsapp(id: string): Promise<EstadoQr> {
   await exigirAdmin();
   const banco = await db();
   try {
-    const status = await sincronizarWhatsapp(banco, evolution(), id);
+    const status = await sincronizarWhatsapp(banco, await evolution(), id);
     if (status === "conectado" || status === "sem_instancia") return { status };
     const { obterClinica } = await import("@/lib/clinicas");
     const c = await obterClinica(banco, id);
-    const qr = await evolution().qrCode(c!.whatsapp.instancia!);
+    const qr = await (await evolution()).qrCode(c!.whatsapp.instancia!);
     return { status, qr: qr?.base64 };
   } catch (e) {
     return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };

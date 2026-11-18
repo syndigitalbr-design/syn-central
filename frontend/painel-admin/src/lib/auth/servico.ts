@@ -149,3 +149,13 @@ export async function atualizarPerfil(
   await db.update(admins).set({ nome, fotoUrl: foto }).where(eq(admins.id, adminId));
   await registrarAuditoria(db, { adminId, acao: "perfil.atualizar", depois: { nome, foto: !!foto }, sucesso: true });
 }
+
+/** Sai de todos os outros aparelhos (mantém só esta sessão). Devolve quantas fechou. */
+export async function encerrarOutrasSessoes(db: Db, adminId: string, tokenAtual: string): Promise<number> {
+  const fechadas = await db
+    .delete(sessoes)
+    .where(and(eq(sessoes.adminId, adminId), ne(sessoes.tokenHash, hashToken(tokenAtual))))
+    .returning({ id: sessoes.id });
+  await registrarAuditoria(db, { adminId, acao: "sessoes.encerrar", depois: { fechadas: fechadas.length }, sucesso: true });
+  return fechadas.length;
+}

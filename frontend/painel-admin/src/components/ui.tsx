@@ -115,42 +115,51 @@ export function Sinal({ estado, rotulo, viva = false }: { estado: EstadoSinal; r
   );
 }
 
-/** Bloco de conteúdo com título opcional. */
+const FAIXAS = {
+  amarelo: "border-t-[6px] border-t-acao",
+  verde: "border-t-[6px] border-t-secundaria",
+  roxo: "border-t-[6px] border-t-[#9d8cf0]",
+} as const;
+
+/** Bloco de conteúdo com título opcional. `faixa` põe uma tarja colorida no topo. */
 export function Painel({
   titulo,
   descricao,
   acoes,
   children,
   className = "",
+  faixa,
 }: {
   titulo?: string;
   descricao?: string;
   acoes?: ReactNode;
   children: ReactNode;
   className?: string;
+  faixa?: keyof typeof FAIXAS;
 }) {
   return (
-    <section className={`cartao ${className}`}>
+    <section className={`cartao ${faixa ? FAIXAS[faixa] : ""} ${className}`}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-dashed border-linha px-5 py-3">
-          <div>
-            {titulo && <h2 className="text-lg font-bold">{titulo}</h2>}
-            {descricao && <p className="mt-0.5 max-w-prose text-sm text-tinta-suave">{descricao}</p>}
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-2 border-dashed border-linha px-4 py-2.5">
+          <div className="min-w-0">
+            {titulo && <h2 className="text-base font-extrabold">{titulo}</h2>}
+            {descricao && <p className="max-w-prose text-xs text-tinta-suave">{descricao}</p>}
           </div>
           {acoes}
         </header>
       )}
-      <div className="px-5 py-4">{children}</div>
+      <div className="px-4 py-3">{children}</div>
     </section>
   );
 }
 
+/** Título da tela: compacto, colado no topo, descrição na mesma linha. */
 export function Cabecalho({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-3xl font-extrabold">{titulo}</h1>
-        {descricao && <p className="mt-1 max-w-prose text-tinta-suave">{descricao}</p>}
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+        <h1 className="text-2xl font-extrabold">{titulo}</h1>
+        {descricao && <p className="text-sm text-tinta-suave">{descricao}</p>}
       </div>
       {acoes}
     </div>

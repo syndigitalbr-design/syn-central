@@ -88,16 +88,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <Filtros atalho={atalho} periodo={periodo} agrupamento={gUrl} />
       <p className="text-sm text-tinta-suave">
         De {dataBr(periodo.de)} a {dataBr(periodo.ate)}, comparando com {dataBr(anteriorP.de)} a {dataBr(anteriorP.ate)}.
       </p>
 
       {/* números principais */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {cartoes.map((c) => (
-          <div key={c.campo} className="cartao flex flex-col gap-1 p-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {cartoes.map((c, i) => (
+          <div key={c.campo} className={`cartao flex flex-col gap-1 border-t-[6px] p-3 ${["border-t-secundaria", "border-t-acao", "border-t-secundaria", "border-t-[#9d8cf0]", "border-t-acao"][i]}`}>
             <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
             <p className="font-titulo text-2xl leading-tight font-extrabold tabular-nums">{c.valor}</p>
             <p className="text-xs">
@@ -109,12 +109,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         ))}
       </div>
 
-      <Painel titulo="Evolução" descricao="Escolha o que ver e o tipo de gráfico. Passe o mouse para ver os valores.">
+      <Painel faixa="amarelo" titulo="Evolução" descricao="Escolha o que ver e o tipo de gráfico. Passe o mouse para ver os valores.">
         <GraficoInterativo atual={atual.pontos} anterior={anterior.pontos} agrupamento={agrupamento} />
       </Painel>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-        <Painel titulo="Para onde foi o dinheiro" descricao="Despesas do período por tipo.">
+        <Painel faixa="verde" titulo="Para onde foi o dinheiro" descricao="Despesas do período por tipo.">
           {despesas.length === 0 ? (
             <p className="text-tinta-suave">
               Nenhuma despesa no período.{" "}
@@ -145,7 +145,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           )}
         </Painel>
 
-        <Painel titulo="Clínicas no período" descricao="Receita lançada para cada clínica, custo de IA e o que sobrou.">
+        <Painel faixa="roxo" titulo="Clínicas no período" descricao="Receita lançada para cada clínica, custo de IA e o que sobrou.">
           <div className="mb-4 flex flex-wrap gap-2 text-sm">
             {(
               [

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { Aviso, Sinal } from "@/components/ui";
 import type { SaudeServico, Servico } from "@/lib/saude";
 
@@ -136,6 +137,16 @@ export function ServidorAoVivo({ servicos: lista }: { servicos: Servico[] }) {
               </p>
               <p className="text-sm text-tinta-suave">{s?.detalhe ?? "Verificando…"}</p>
               <LinhaMs valores={historico[base.nome] ?? []} />
+              {base.site && (
+                <a
+                  href={base.site}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center justify-center gap-1.5 self-start rounded-full border-2 border-contorno bg-acao px-3 py-1 text-sm font-bold text-[#211d3a] shadow-[2px_2px_0_var(--sombra)] transition-transform hover:-translate-y-0.5"
+                >
+                  Abrir {base.nome} <ExternalLink aria-hidden className="size-3.5" strokeWidth={2.5} />
+                </a>
+              )}
             </li>
           );
         })}

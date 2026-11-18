@@ -10,27 +10,55 @@ Guardar e avaliar ideias sem atrapalhar o que está sendo construído.
 - Ideias aprovadas viram item em /planejamento
 
 ## Lista de ideias
-| Data | Ideia | Quem sugeriu | Valor | Esforço | Situação |
-|---|---|---|---|---|---|
-| 18/11/2026 | Trocar o código de 2 etapas do painel admin (app autenticador). Opções: código pelo WhatsApp ou tirar a 2ª etapa (ver nota 1) | Matheus | Médio | Baixo | Aguardando, não fazer agora |
+Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a nota com os detalhes.
+
+| # | Data | Ideia | Quem sugeriu | Valor | Esforço | Situação |
+|---|---|---|---|---|---|---|
+| 1 | 18/11/2026 | Telefone do responsável sincronizado com os contatos do celular, com botões de ligar e WhatsApp [2] | Matheus | Alto | Médio | **Aprovada, próxima da fila** |
+| 2 | 18/11/2026 | Lembrete de "próximo contato" do CRM no Telegram de manhã [3] | Claude | Alto | Baixo | Sugerida |
+| 3 | 18/11/2026 | Cadastro de novos acessos pela tela (hoje só pelo terminal do servidor) [4] | Claude | Médio | Baixo | Sugerida |
+| 4 | 18/11/2026 | Arrastar os cartões do CRM entre as colunas (hoje são setas) | Claude | Médio | Médio | Sugerida |
+| 5 | 18/11/2026 | Importar lista de possíveis clientes por planilha (CSV) no CRM | Claude | Médio | Baixo | Sugerida |
+| 6 | 18/11/2026 | Uso de memória e disco do servidor na tela Servidor (hoje só no Easypanel) [5] | Claude | Médio | Médio | Sugerida |
+| 7 | 18/11/2026 | Painel da clínica: acesso para a própria clínica ligar/desligar a IA | Matheus | Alto | Alto | Fase futura (já decidido) |
+| — | 18/11/2026 | ~~Trocar o código de 2 etapas~~ [1] | Matheus | — | — | Feito: login só e-mail e senha |
 
 ### Notas
-1. **Login do painel sem app autenticador** (Matheus, 18/11). Hoje o login pede senha e
-   um código do app autenticador. Recomendação do Claude: quando o **Cloudflare Access**
-   estiver ligado (ele manda um código por e-mail antes de abrir o painel), **tirar o código
-   do app** e ficar só com Access + senha. A proteção continua em 2 etapas e ninguém precisa
-   instalar nada. Código pelo WhatsApp não é recomendado: ele depende da Evolution, que o
-   próprio painel gerencia. Se o WhatsApp cair, vocês ficam trancados para fora justamente
-   quando precisam consertar. Mudança pequena em `frontend/painel-admin/src/lib/auth`.
+1. **Login sem app autenticador** (18/11). Feito: o login ficou só com e-mail e senha. Por isso a
+   Cloudflare Access passou a ser obrigatória na publicação (ela pede um código no e-mail antes
+   de a tela de login aparecer).
+
+2. **Telefone sincronizado com os contatos** (Matheus, 18/11). Na clínica, aba Visão geral,
+   campo "Telefone do responsável":
+   - **Salvar no celular:** ao salvar a clínica, um fluxo do **n8n** cria ou atualiza o contato
+     no **Google Contatos** da conta da SYN (nome: "Responsável — Clínica X"). Os celulares de
+     vocês sincronizados com essa conta recebem o contato sozinhos.
+   - **Puxar dos contatos:** digitando só o nome, o painel pergunta ao n8n se já existe alguém com
+     esse nome no Google Contatos e sugere o telefone.
+   - **Botões ao lado do telefone:** "WhatsApp" (abre a conversa direto, `wa.me`) e "Ligar"
+     (`tel:`). O CRM já tem esses botões.
+   - **Como fazer:** o painel avisa o n8n por um webhook (`/contatos/sincronizar`); o n8n usa o nó
+     Google Contacts com a conta da SYN. É preciso autorizar o n8n no Google uma vez.
+   - **Cuidados:** só o telefone do responsável vai para os contatos, não os pacientes (LGPD).
+   - **Áreas:** /n8n (fluxo), /frontend (botões e sugestão), /infra (credencial Google no n8n).
+
+3. **Lembrete do CRM no Telegram:** todo dia às 8h, o n8n manda no grupo interno a lista de
+   contatos com "próximo contato" para hoje ou atrasado, com link para a ficha.
+
+4. **Novos acessos pela tela:** hoje é preciso o terminal do Easypanel. Uma tela em
+   Configurações → Acessos para convidar alguém (com aprovação dos dois sócios) evitaria isso.
+
+5. **Memória e disco do servidor:** a API do Easypanel mostra uso de CPU, memória e disco de cada
+   serviço; dá para trazer para a tela Servidor com um alerta quando passar de 85%.
 
 ## O que NÃO é desta área
 - Implementar ideias. Nada é construído a partir desta conversa.
 
 ## Estado atual
-Ainda não começou.
+Lista criada em 18/11/2026, com 7 ideias. A nº 1 (telefone sincronizado) está aprovada pelo Matheus.
 
 ## Próximos passos
-- (definir na primeira conversa)
+- Revisar a lista com o Breno e escolher a ordem.
 
 ## Pendências para outras áreas
-- (nenhuma)
+- **/n8n:** fluxo de sincronização com Google Contatos (ideia 1) e lembrete diário do CRM (ideia 2).

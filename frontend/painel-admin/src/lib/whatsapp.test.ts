@@ -17,6 +17,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     status: vi.fn(async () => "conectando" as const),
     qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA" })),
     desconectar: vi.fn(async () => {}),
+    testar: vi.fn(async () => 1),
     ...sobrescrever,
   };
 }

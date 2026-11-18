@@ -40,6 +40,8 @@ export const sessoes = pgTable("sessoes", {
   etapa: text("etapa", { enum: ["2fa", "ativa"] }).notNull(),
   criadaEm: quando("criada_em"),
   ultimoUso: quando("ultimo_uso"),
+  /** Última vez que a tela deu sinal de vida (para "quem está online"). Não renova o login. */
+  vistoEm: timestamp("visto_em", { withTimezone: true }),
 });
 
 // ── Clínicas e configuração (o n8n lê daqui) ───────────────────────────
@@ -241,4 +243,54 @@ export const lancamentos = pgTable(
     criadoEm: quando("criado_em"),
   },
   (t) => [index("lancamentos_data_idx").on(t.data)],
+);
+
+// ── Chaves de API (Configurações → APIs) ───────────────────────────────
+/** Chaves das integrações, sempre cifradas. Têm prioridade sobre as variáveis de ambiente. */
+export const integracoes = pgTable("integracoes", {
+  nome: text("nome").primaryKey(),
+  valorCifrado: text("valor_cifrado").notNull(),
+  atualizadoEm: quando("atualizado_em"),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
+});
+
+// ── CRM (clientes e possíveis clientes da SYN) ─────────────────────────
+export const ETAPAS_CRM = ["novo", "conversando", "proposta", "fechado", "perdido"] as const;
+
+export const crmContatos = pgTable(
+  "crm_contatos",
+  {
+    id: id(),
+    empresa: text("empresa").notNull(),
+    responsavel: text("responsavel"),
+    telefone: text("telefone"),
+    email: text("email"),
+    nicho: text("nicho"),
+    cidade: text("cidade"),
+    etapa: text("etapa", { enum: ETAPAS_CRM }).notNull().default("novo"),
+    valorMensalCentavos: integer("valor_mensal_centavos").notNull().default(0),
+    origem: text("origem"),
+    proximoContato: date("proximo_contato"),
+    observacoes: text("observacoes"),
+    /** Preenchido quando o contato vira clínica cliente. */
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+    criadoEm: quando("criado_em"),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [index("crm_etapa_idx").on(t.etapa)],
+);
+
+export const crmNotas = pgTable(
+  "crm_notas",
+  {
+    id: id(),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .references(() => crmContatos.id, { onDelete: "cascade" }),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
+    texto: text("texto").notNull(),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("crm_notas_contato_idx").on(t.contatoId, t.criadoEm)],
 );

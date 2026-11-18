@@ -2,7 +2,7 @@ import { Formulario } from "@/components/formulario";
 import { Aviso, Campo, Painel, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { evolution, IntegracaoIndisponivel } from "@/lib/integracoes/evolution";
+import { evolution } from "@/lib/integracoes/evolution";
 import { sinalWhatsapp } from "@/lib/rotulos";
 import { sincronizarWhatsapp } from "@/lib/whatsapp";
 import { acaoConectar, acaoDesconectar, acaoVincular } from "./acoes";
@@ -15,9 +15,9 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
   let status = c.whatsapp.status;
   let erro: string | null = null;
   try {
-    status = await sincronizarWhatsapp(await db(), evolution(), id);
+    status = await sincronizarWhatsapp(await db(), await evolution(), id);
   } catch (e) {
-    erro = e instanceof IntegracaoIndisponivel ? e.message : "Não foi possível consultar a Evolution.";
+    erro = e instanceof Error ? e.message : "Não foi possível consultar a Evolution.";
   }
   const [estado, texto] = erro ? (["falha", "Evolution indisponível"] as const) : sinalWhatsapp[status];
 
@@ -37,7 +37,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         {status === "sem_instancia" && !erro && (
           <div className="space-y-3">
             <p className="max-w-prose">
-              Esta clínica ainda não tem WhatsApp. Ao conectar, criamos o canal{" "}
+              Esta clínica ainda não tem WhatsApp. Ao clicar em conectar, criamos na Evolution uma conexão chamada{" "}
               <code className="codigo">syn-{c.slug}</code> e mostramos o QR Code para escanear
               com o celular da clínica.
             </p>
@@ -49,7 +49,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
 
         {status === "conectado" && !erro && (
           <p>
-            Conectado pelo canal <code className="codigo">{c.whatsapp.instancia}</code>. As
+            Conectado pela conexão <code className="codigo">{c.whatsapp.instancia}</code> da Evolution. As
             mensagens dos pacientes já chegam ao atendimento.
           </p>
         )}
@@ -72,16 +72,16 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
 
       {status === "sem_instancia" && (
         <Painel
-          titulo="Usar um canal que já existe"
-          descricao="Se o número já está na Evolution (como o syn-teste), digite o nome do canal para ligá-lo a esta clínica."
+          titulo="Usar uma conexão que já existe"
+          descricao="Na Evolution, cada número de WhatsApp conectado ganha um nome (lá aparece como “instância”). O número de teste de vocês, por exemplo, se chama syn-teste. Se o número desta clínica já está conectado lá, digite o nome para ligar os dois."
         >
           <Formulario
             acao={acaoVincular.bind(null, id)}
-            textoBotao="Vincular canal"
+            textoBotao="Ligar a esta clínica"
             textoEnviando="Conferindo…"
             variante="secundario"
           >
-            <Campo rotulo="Nome do canal na Evolution" name="instancia" placeholder="syn-teste" required className="max-w-sm" />
+            <Campo rotulo="Nome da conexão na Evolution" name="instancia" placeholder="syn-teste" required className="max-w-sm" />
           </Formulario>
         </Painel>
       )}

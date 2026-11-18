@@ -116,7 +116,19 @@ async function main() {
     }
   }
 
-  console.log("Pronto: 3 clínicas de exemplo, 2 conversas e 6 meses de dinheiro.");
+  // ── CRM: possíveis clientes ──
+  const { criarContato, moverEtapa, adicionarNota } = await import("../src/lib/crm");
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const ontem = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const c1 = await criarContato(db, null, { empresa: "Odonto Vida", responsavel: "Dr. Paulo", telefone: "(19) 99876-5432", cidade: "Campinas", nicho: "Odonto", valorMensal: "497", origem: "Indicação", proximoContato: hojeIso });
+  const c2 = await criarContato(db, null, { empresa: "Estética Lumière", responsavel: "Juliana", telefone: "(11) 98765-1111", cidade: "São Paulo", nicho: "Estética", valorMensal: "697", origem: "Instagram", proximoContato: ontem });
+  await criarContato(db, null, { empresa: "FisioCenter", responsavel: "Marcos", cidade: "Santos", nicho: "Fisio", origem: "Google" });
+  await moverEtapa(db, null, c1, "conversando");
+  await moverEtapa(db, null, c2, "proposta");
+  await adicionarNota(db, null, c2, "Pediu proposta para 2 unidades. Retornar com valor fechado.");
+  await (db as unknown as { $client?: { close?: () => Promise<void> } }).$client?.close?.();
+
+  console.log("Pronto: 3 clínicas de exemplo, 2 conversas, 6 meses de dinheiro e 3 contatos no CRM.");
   process.exit(0);
 }
 
