@@ -7,15 +7,15 @@ import { cifrar, decifrar } from "@/lib/seguranca/cripto";
 /** As chaves que dá para configurar pela tela (Configurações → APIs). */
 export const CHAVES = [
   { nome: "EVOLUTION_URL", grupo: "WhatsApp (Evolution)", rotulo: "Endereço da Evolution", secreta: false, exemplo: "https://evolution.syngroup.online" },
-  { nome: "EVOLUTION_API_KEY", grupo: "WhatsApp (Evolution)", rotulo: "Chave global da Evolution", secreta: true, exemplo: "" },
-  { nome: "N8N_WEBHOOK_WHATSAPP", grupo: "WhatsApp (Evolution)", rotulo: "Webhook do n8n para mensagens", secreta: false, exemplo: "https://webhook.syngroup.online/webhook/..." },
-  { nome: "TELEGRAM_BOT_TOKEN", grupo: "Telegram", rotulo: "Token do bot", secreta: true, exemplo: "123456:ABC..." },
-  { nome: "ANTHROPIC_API_KEY", grupo: "IA", rotulo: "Chave da Anthropic (Claude)", secreta: true, exemplo: "sk-ant-..." },
-  { nome: "OPENAI_API_KEY", grupo: "IA", rotulo: "Chave da OpenAI (GPT)", secreta: true, exemplo: "sk-..." },
+  { nome: "EVOLUTION_API_KEY", grupo: "WhatsApp (Evolution)", rotulo: "Chave global da Evolution", secreta: true, exemplo: "", onde: "https://painel.syngroup.online/projects/agenciadeia/app/evolution-api/environment", passo: "No Easypanel, serviço evolution-api → Environment: copie o valor de AUTHENTICATION_API_KEY." },
+  { nome: "N8N_WEBHOOK_WHATSAPP", grupo: "WhatsApp (Evolution)", rotulo: "Webhook do n8n para mensagens", secreta: false, exemplo: "https://webhook.syngroup.online/webhook/...", onde: "https://n8n.syngroup.online", passo: "No n8n, abra o fluxo do WhatsApp, clique no nó Webhook e copie a Production URL." },
+  { nome: "TELEGRAM_BOT_TOKEN", grupo: "Telegram", rotulo: "Token do bot", secreta: true, exemplo: "123456:ABC...", onde: "https://t.me/BotFather", passo: "No Telegram, fale com o BotFather: /mybots → escolha o bot → API Token." },
+  { nome: "ANTHROPIC_API_KEY", grupo: "IA", rotulo: "Chave da Anthropic (Claude)", secreta: true, exemplo: "sk-ant-...", onde: "https://console.anthropic.com/settings/keys", passo: "Clique em Create Key, dê um nome (ex.: SYN) e copie a chave. Ela só aparece uma vez." },
+  { nome: "OPENAI_API_KEY", grupo: "IA", rotulo: "Chave da OpenAI (GPT)", secreta: true, exemplo: "sk-...", onde: "https://platform.openai.com/api-keys", passo: "Clique em Create new secret key e copie a chave. Ela só aparece uma vez." },
   { nome: "N8N_URL", grupo: "n8n", rotulo: "Endereço do n8n", secreta: false, exemplo: "https://n8n.syngroup.online" },
-  { nome: "N8N_API_KEY", grupo: "n8n", rotulo: "Chave da API do n8n", secreta: true, exemplo: "" },
+  { nome: "N8N_API_KEY", grupo: "n8n", rotulo: "Chave da API do n8n", secreta: true, exemplo: "", onde: "https://n8n.syngroup.online/settings/api", passo: "Clique em Create an API key, dê um nome (ex.: SYN Central) e copie." },
   { nome: "EASYPANEL_URL", grupo: "Easypanel (servidor)", rotulo: "Endereço do Easypanel", secreta: false, exemplo: "https://painel.syngroup.online" },
-  { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Settings → API → Generate token" },
+  { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Settings → API → Generate token", onde: "https://painel.syngroup.online/settings", passo: "Em Settings, procure API e clique em Generate token. Copie o código." },
 ] as const;
 
 export type NomeChave = (typeof CHAVES)[number]["nome"];

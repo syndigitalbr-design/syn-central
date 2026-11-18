@@ -38,6 +38,26 @@ describe("Easypanel: uso do servidor", () => {
     expect(u.servicos[2]).toMatchObject({ cpuPct: 0, memMb: 0, explicacao: "Serviço do projeto outro." });
   });
 
+  it("junta a lista de serviços: parado aparece, link do Easypanel, senha nunca passa", () => {
+    const lista = {
+      projects: [{ name: "agenciadeia" }],
+      services: [
+        { name: "n8n", projectName: "agenciadeia", type: "app", env: "SEGREDO=1", token: "tok-secreto" },
+        { name: "syn-central-db", projectName: "agenciadeia", type: "postgres", password: "senha-secreta" },
+      ],
+    };
+    const u = montarUso(SISTEMA, TABELA, DISCOS, lista, "https://painel.teste");
+    const parado = u.servicos.find((s) => s.servico === "syn-central-db");
+    expect(parado).toMatchObject({ nome: "Banco da SYN Central", tipo: "Banco de dados", rodando: false, memMb: 0 });
+    expect(u.servicos.at(-1)?.servico).toBe("syn-central-db"); // parados vão para o fim
+    expect(u.servicos.find((s) => s.servico === "n8n")).toMatchObject({
+      tipo: "Aplicativo",
+      rodando: true,
+      link: "https://painel.teste/projects/agenciadeia/app/n8n",
+    });
+    expect(JSON.stringify(u)).not.toMatch(/SEGREDO|tok-secreto|senha-secreta/);
+  });
+
   it("resposta estranha não quebra a tela", () => {
     const u = montarUso(null, { erro: "x" }, "lixo");
     expect(u.servicos).toEqual([]);

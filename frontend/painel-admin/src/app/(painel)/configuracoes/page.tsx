@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { after } from "next/server";
 import { Formulario } from "@/components/formulario";
@@ -153,6 +154,19 @@ async function AbaApis() {
                         className="min-w-0 flex-1 rounded-campo border-2 border-contorno bg-superficie-2 px-3 py-1.5 text-sm"
                       />
                     </Formulario>
+                    {"onde" in c && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <a
+                          href={c.onde}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border-2 border-contorno bg-acao px-3 py-0.5 text-xs font-bold text-[#211d3a] shadow-[2px_2px_0_var(--sombra)] transition-transform hover:-translate-y-0.5"
+                        >
+                          Pegar a chave <ExternalLink aria-hidden className="size-3" strokeWidth={2.5} />
+                        </a>
+                        <span className="text-xs text-tinta-suave">{c.passo}</span>
+                      </div>
+                    )}
                     {c.origem && <SeloVerificacao v={verificadas[c.nome]} />}
                     {c.origem === "painel" && (
                       <Formulario acao={acaoSalvarApi.bind(null, c.nome)} textoBotao="Remover" textoEnviando="…" variante="discreto" className="mt-1 [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-xs" confirmar={`Remover ${c.rotulo}?`}>

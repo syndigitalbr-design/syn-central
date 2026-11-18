@@ -27,6 +27,12 @@ export type UsoServico = {
   memPct: number;
   /** Espaço que os arquivos do serviço ocupam no disco (null = o Easypanel não informa). */
   discoMb: number | null;
+  /** Tipo em português (Aplicativo, Banco de dados…). */
+  tipo: string;
+  /** Está rodando agora (aparece no monitor do Easypanel). */
+  rodando: boolean;
+  /** Página do serviço no Easypanel (null = serviço interno do próprio Easypanel). */
+  link: string | null;
 };
 
 export type UsoServidor = { maquina: UsoMaquina; servicos: UsoServico[] };
@@ -43,6 +49,20 @@ const NOMES: Record<string, [string, string]> = {
   panel: ["Easypanel", "O painel que gerencia o servidor."],
   "painel-admin": ["SYN Central", "Esta central."],
   "painel-db": ["Banco da SYN Central", "Clínicas, acessos e finanças desta central."],
+  "syn-central": ["SYN Central", "Esta central."],
+  "syn-central-db": ["Banco da SYN Central", "Clínicas, acessos e finanças desta central."],
+};
+
+const TIPOS: Record<string, string> = {
+  app: "Aplicativo",
+  postgres: "Banco de dados",
+  mysql: "Banco de dados",
+  mariadb: "Banco de dados",
+  mongo: "Banco de dados",
+  redis: "Cache",
+  compose: "Conjunto",
+  wordpress: "Site WordPress",
+  box: "Caixa",
 };
 
 const num = (v: unknown) => {
@@ -52,8 +72,12 @@ const num = (v: unknown) => {
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const umaCasa = (n: number) => Math.round(n * 10) / 10;
 
-/** Transforma as respostas cruas do Easypanel no formato da tela. */
-export function montarUso(sistema: unknown, tabela: unknown, discos: unknown): UsoServidor {
+/**
+ * Transforma as respostas cruas do Easypanel no formato da tela.
+ * `lista` (opcional) é a lista de todos os serviços: entra só nome, projeto, tipo; senhas e
+ * variáveis que vêm junto são ignoradas aqui e nunca saem do servidor.
+ */
+export function montarUso(sistema: unknown, tabela: unknown, discos: unknown, lista?: unknown, base = ""): UsoServidor {
   const s = obj(sistema);
   const cpu = obj(s.cpuInfo);
   const mem = obj(s.memInfo);
@@ -66,12 +90,30 @@ export function montarUso(sistema: unknown, tabela: unknown, discos: unknown): U
     espaco.set(chave, (espaco.get(chave) ?? 0) + num(x.size));
   }
 
-  const servicos = (Array.isArray(tabela) ? tabela : []).map((linha) => {
+  const cadastrados = new Map<string, string>();
+  for (const x of Array.isArray(obj(lista).services) ? (obj(lista).services as unknown[]) : []) {
+    const sv = obj(x);
+    if (sv.name && sv.projectName) cadastrados.set(`${sv.projectName}/${sv.name}`, String(sv.type ?? ""));
+  }
+  const ehDoSistema = (projeto: string) => projeto === "easypanel";
+  const linkDe = (projeto: string, servico: string, tipo: string) =>
+    base && !ehDoSistema(projeto) && tipo ? `${base}/projects/${encodeURIComponent(projeto)}/${tipo}/${encodeURIComponent(servico)}` : null;
+  const extra = (projeto: string, servico: string, rodando: boolean) => {
+    const t = cadastrados.get(`${projeto}/${servico}`) ?? "";
+    return {
+      tipo: ehDoSistema(projeto) ? "Sistema" : (TIPOS[t] ?? (t || "Serviço")),
+      rodando,
+      link: linkDe(projeto, servico, t),
+    };
+  };
+  const nomeDe = (projeto: string, servico: string) => NOMES[servico] ?? [servico, `Serviço do projeto ${projeto}.`];
+
+  const servicos: UsoServico[] = (Array.isArray(tabela) ? tabela : []).map((linha) => {
     const x = obj(linha);
     const st = obj(x.stats);
     const projeto = String(x.projectName ?? "");
     const servico = String(x.serviceName ?? "");
-    const [nome, explicacao] = NOMES[servico] ?? [servico, `Serviço do projeto ${projeto}.`];
+    const [nome, explicacao] = nomeDe(projeto, servico);
     const bytes = espaco.get(`${projeto}/${servico}`);
     return {
       projeto,
@@ -82,9 +124,29 @@ export function montarUso(sistema: unknown, tabela: unknown, discos: unknown): U
       memMb: Math.round(num(obj(st.memory).usage) / 1024 / 1024),
       memPct: umaCasa(num(obj(st.memory).percent)),
       discoMb: bytes === undefined ? null : umaCasa(bytes / 1024 / 1024),
+      ...extra(projeto, servico, true),
     };
   });
-  servicos.sort((a, b) => b.memMb - a.memMb);
+  // serviços cadastrados que não estão rodando (parados ou recém-criados)
+  const rodando = new Set(servicos.map((s) => `${s.projeto}/${s.servico}`));
+  for (const chave of cadastrados.keys()) {
+    if (rodando.has(chave)) continue;
+    const [projeto, servico] = chave.split("/");
+    const [nome, explicacao] = nomeDe(projeto, servico);
+    const bytes = espaco.get(chave);
+    servicos.push({
+      projeto,
+      servico,
+      nome,
+      explicacao,
+      cpuPct: 0,
+      memMb: 0,
+      memPct: 0,
+      discoMb: bytes === undefined ? null : umaCasa(bytes / 1024 / 1024),
+      ...extra(projeto, servico, false),
+    });
+  }
+  servicos.sort((a, b) => Number(b.rodando) - Number(a.rodando) || b.memMb - a.memMb || a.nome.localeCompare(b.nome));
 
   return {
     maquina: {
@@ -117,12 +179,13 @@ export function criarEasypanel(cfg: { url: string; token: string; fetch?: typeof
   };
   return {
     async uso(): Promise<UsoServidor> {
-      const [sistema, tabela, discos] = await Promise.all([
+      const [sistema, tabela, discos, lista] = await Promise.all([
         pedir("getLegacyMonitorSystemStats"),
         pedir("getMonitorTableData"),
-        pedir("getStorageStats").catch(() => []), // o espaço por serviço é extra: sem ele a tela segue
+        pedir("getStorageStats").catch(() => []), // extras: sem eles a tela segue
+        pedir("listProjectsAndServices").catch(() => null),
       ]);
-      return montarUso(sistema, tabela, discos);
+      return montarUso(sistema, tabela, discos, lista, base);
     },
   };
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cpu, HardDrive, MemoryStick, Timer } from "lucide-react";
+import { Cpu, ExternalLink, HardDrive, MemoryStick, Timer } from "lucide-react";
 import { Aviso } from "@/components/ui";
-import type { UsoServidor } from "@/lib/integracoes/easypanel";
+import type { UsoServico, UsoServidor } from "@/lib/integracoes/easypanel";
 
 const INTERVALO_MS = 2_000;
 
@@ -20,6 +20,29 @@ function tempoLigado(seg: number) {
   if (d) return `${d} ${d === 1 ? "dia" : "dias"} e ${h} h`;
   if (h) return `${h} h e ${m} min`;
   return `${m} min`;
+}
+
+const chaveDe = (s: UsoServico) => `${s.projeto}/${s.servico}`;
+
+/** Nome do serviço com selos (novo, parado, tipo) e link para o Easypanel. */
+function NomeServico({ s, novo }: { s: UsoServico; novo: boolean }) {
+  return (
+    <>
+      <span className="flex flex-wrap items-center gap-1.5">
+        {s.link ? (
+          <a href={s.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold hover:underline" title="Abrir no Easypanel">
+            {s.nome} <ExternalLink aria-hidden className="size-3 opacity-60" strokeWidth={2.5} />
+          </a>
+        ) : (
+          <span className="font-bold">{s.nome}</span>
+        )}
+        {novo && <span className="rounded-full bg-acao px-1.5 text-[11px] font-bold text-[#211d3a]">novo</span>}
+        {!s.rodando && <span className="rounded-full bg-falha/20 px-1.5 text-[11px] font-bold text-falha">parado</span>}
+        <span className="rounded-full bg-superficie-2 px-1.5 text-[11px] text-tinta-suave">{s.tipo}</span>
+      </span>
+      <span className="block text-xs text-tinta-suave">{s.explicacao}</span>
+    </>
+  );
 }
 
 /** Cor pelo nível de uso: tranquilo, atenção, apertado. */
@@ -57,6 +80,8 @@ function Bloco({ icone, titulo, valor, detalhe, pct }: { icone: React.ReactNode;
 export function UsoAoVivo() {
   const [r, setR] = useState<Resposta | null>(null);
   const [semConexao, setSemConexao] = useState(false);
+  /** Serviços que já existiam quando a tela abriu: o que surgir depois ganha o selo "novo". */
+  const [iniciais, setIniciais] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -73,6 +98,7 @@ export function UsoAoVivo() {
           const dados = (await resp.json()) as Resposta;
           if (!ativo) return;
           setR(dados);
+          if ("servicos" in dados) setIniciais((v) => v ?? new Set(dados.servicos.map(chaveDe)));
           setSemConexao(false);
         } catch {
           if (ativo) setSemConexao(true);
@@ -108,7 +134,7 @@ export function UsoAoVivo() {
     <section className="space-y-4" aria-label="Uso do servidor">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 className="text-2xl font-extrabold">Uso do servidor</h2>
-        <p className="text-sm text-tinta-suave">Dados do Easypanel, atualizados a cada 2 segundos.</p>
+        <p className="text-sm text-tinta-suave">Dados do Easypanel, a cada 2 segundos: serviço novo aparece e serviço apagado some sozinho.</p>
       </div>
 
       {(erro || semConexao) && <Aviso tipo="erro">{erro ?? "Sem conexão com o painel. Tentando de novo…"}</Aviso>}
@@ -147,12 +173,13 @@ export function UsoAoVivo() {
       <ul className="cartao divide-y-2 divide-dashed divide-linha sm:hidden">
         {!uso && <li className="p-4 text-center text-tinta-suave">{erro ? "Sem dados agora." : "Carregando…"}</li>}
         {uso?.servicos.map((s) => (
-          <li key={`${s.projeto}/${s.servico}`} className="space-y-1.5 p-3">
-            <p className="flex items-baseline justify-between gap-2">
-              <span className="font-bold">{s.nome}</span>
-              <span className="text-xs tabular-nums text-tinta-suave">processador {nf(s.cpuPct)}%</span>
-            </p>
-            <p className="text-xs text-tinta-suave">{s.explicacao}</p>
+          <li key={chaveDe(s)} className="space-y-1.5 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <NomeServico s={s} novo={!!iniciais && !iniciais.has(chaveDe(s))} />
+              </div>
+              <span className="shrink-0 text-xs tabular-nums text-tinta-suave">processador {nf(s.cpuPct)}%</span>
+            </div>
             <div className="flex items-center gap-2 text-sm tabular-nums">
               <span className="w-16 shrink-0">{mb(s.memMb)}</span>
               <div className="flex-1">
@@ -192,10 +219,9 @@ export function UsoAoVivo() {
                 </tr>
               )}
               {uso?.servicos.map((s) => (
-                <tr key={`${s.projeto}/${s.servico}`}>
+                <tr key={chaveDe(s)} className={s.rodando ? "" : "opacity-70"}>
                   <th scope="row" className="px-4 py-2.5 text-left font-normal">
-                    <span className="block font-bold">{s.nome}</span>
-                    <span className="block text-xs text-tinta-suave">{s.explicacao}</span>
+                    <NomeServico s={s} novo={!!iniciais && !iniciais.has(chaveDe(s))} />
                   </th>
                   <td className="px-3 py-2.5 text-right tabular-nums">{nf(s.cpuPct)}%</td>
                   <td className="px-3 py-2.5">
