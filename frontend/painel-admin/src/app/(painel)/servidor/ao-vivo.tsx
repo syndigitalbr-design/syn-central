@@ -67,8 +67,9 @@ export function ServidorAoVivo({ servicos: lista }: { servicos: Servico[] }) {
         try {
           const r = await fetch("/api/servidor", { cache: "no-store" });
           if (r.status === 401) {
-            setErro("Sua sessão expirou. Recarregue a página e entre de novo.");
-            return; // para de atualizar
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarrega tudo de propósito ao expirar
+            window.location.href = "/entrar"; // sessão expirou: volta para o login
+            return;
           }
           const dados = (await r.json()) as SaudeServico[];
           if (!ativo) return;

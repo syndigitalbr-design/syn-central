@@ -25,6 +25,11 @@ export function ProvedorPresenca({ children }: { children: ReactNode }) {
       if (!document.hidden) {
         try {
           const r = await fetch("/api/presenca", { method: "POST", cache: "no-store" });
+          if (r.status === 401) {
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarrega tudo de propósito ao expirar
+            window.location.href = "/entrar"; // sessão expirou: volta para o login
+            return;
+          }
           if (r.ok && ativo) setEstado(await r.json());
         } catch {
           // sem conexão: tenta de novo no próximo ciclo

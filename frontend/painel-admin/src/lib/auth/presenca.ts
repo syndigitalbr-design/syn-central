@@ -11,7 +11,9 @@ export const JANELA_ONLINE_MS = 45_000;
  * O painel roda num servidor só, então a memória dele é a fonte certa. Reiniciar zera
  * (em 15 s cada aba aberta avisa de novo).
  */
-const sinais = new Map<string, { adminId: string; visto: number }>();
+// no globalThis: uma lista só para o processo inteiro (o Next tem várias cópias deste arquivo)
+const global_ = globalThis as unknown as { __synPresenca?: Map<string, { adminId: string; visto: number }> };
+const sinais = (global_.__synPresenca ??= new Map());
 
 /** A tela aberta avisa "estou aqui" (não renova o prazo do login). */
 export function marcarPresenca(aparelho: string, adminId: string, agora: Date): void {

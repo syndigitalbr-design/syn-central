@@ -92,23 +92,23 @@ export async function abrirDb(url: string): Promise<Db> {
   return db as unknown as Db;
 }
 
-let aberto: Promise<Db> | undefined;
+/**
+ * O Next divide o site em vários pedaços, e cada pedaço tem a própria cópia deste arquivo.
+ * Guardar a conexão no `globalThis` garante UM banco só para o processo inteiro
+ * (antes, páginas e endereços /api abriam bancos separados e um não via o outro).
+ */
+const global_ = globalThis as unknown as { __synDb?: Promise<Db> };
 
 /** Conexão única do app (servidor). */
 export function db(): Promise<Db> {
-  if (!aberto) {
-    aberto = import("@/lib/env").then(({ env }) => abrirDb(env().DATABASE_URL));
-  }
-  return aberto;
+  global_.__synDb ??= import("@/lib/env").then(({ env }) => abrirDb(env().DATABASE_URL));
+  return global_.__synDb;
 }
 
-/**
- * Fecha o banco com calma (grava tudo no disco). Importante no banco embutido
- * do PC: desligar sem fechar pode estragar a pasta .dados-locais.
- */
+/** Fecha o banco com calma (no banco de teste do PC, grava a última cópia antes). */
 export async function fecharDb(): Promise<void> {
-  if (!aberto) return;
-  const banco = (await aberto) as unknown as { $client?: { close?: () => Promise<void> } };
+  if (!global_.__synDb) return;
+  const banco = (await global_.__synDb) as unknown as { $client?: { close?: () => Promise<void> } };
   await banco.$client?.close?.();
-  aberto = undefined;
+  global_.__synDb = undefined;
 }
