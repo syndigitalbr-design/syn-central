@@ -20,12 +20,12 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp.status];
   return (
     <>
-      <Link href="/clinicas" className="text-sm text-tinta-suave hover:text-tinta">
+      <Link href="/clinicas" className="pilula -ml-3 text-sm">
         Voltar para clínicas
       </Link>
       <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight">{c.nome}</h1>
+          <h1 className="text-4xl font-extrabold">{c.nome}</h1>
           <p className="mt-1 text-tinta-suave">
             {nomeNicho(c.nicho)}, {nomeStatus(c.status).toLowerCase()}
           </p>

@@ -3,10 +3,10 @@ import type { ComponentProps, ReactNode } from "react";
 type Variante = "primario" | "secundario" | "perigo" | "discreto";
 
 const estilosBotao: Record<Variante, string> = {
-  primario: "bg-acao text-white hover:bg-acao-escura",
-  secundario: "bg-superficie text-tinta border border-linha-forte hover:bg-papel",
-  perigo: "bg-superficie text-falha border border-falha/50 hover:bg-falha hover:text-white",
-  discreto: "text-tinta-suave hover:text-tinta underline-offset-4 hover:underline",
+  primario: "botao botao-primario",
+  secundario: "botao botao-secundario",
+  perigo: "botao botao-perigo",
+  discreto: "rounded-full px-3 py-1.5 font-bold text-tinta-suave transition-colors hover:bg-superficie-2 hover:text-tinta",
 };
 
 export function Botao({
@@ -14,13 +14,11 @@ export function Botao({
   className = "",
   ...props
 }: ComponentProps<"button"> & { variante?: Variante }) {
-  return (
-    <button
-      {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-campo px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${estilosBotao[variante]} ${className}`}
-    />
-  );
+  return <button {...props} className={`${estilosBotao[variante]} ${className}`} />;
 }
+
+const estiloCampo =
+  "w-full rounded-campo border-2 border-contorno bg-superficie px-3.5 py-2.5 text-[15px] text-tinta placeholder:text-tinta-suave/60 transition-shadow hover:bg-superficie-2 focus:bg-superficie focus:shadow-[3px_3px_0_var(--acao)] focus:outline-none";
 
 export function Campo({
   rotulo,
@@ -31,13 +29,10 @@ export function Campo({
 }: ComponentProps<"input"> & { rotulo: string; ajuda?: string; erro?: string }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-sm font-medium">{rotulo}</span>
-      <input
-        {...props}
-        className="w-full rounded-campo border border-linha-forte bg-superficie px-3 py-2 text-[15px] placeholder:text-apagado focus:border-acao focus:outline-none"
-      />
+      <span className="mb-1.5 block text-sm font-bold">{rotulo}</span>
+      <input {...props} className={estiloCampo} />
       {erro ? (
-        <span className="mt-1 block text-sm text-falha">{erro}</span>
+        <span className="mt-1 block text-sm font-semibold text-falha">{erro}</span>
       ) : ajuda ? (
         <span className="mt-1 block text-sm text-tinta-suave">{ajuda}</span>
       ) : null}
@@ -52,11 +47,8 @@ export function AreaTexto({
 }: ComponentProps<"textarea"> & { rotulo: string; ajuda?: string }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{rotulo}</span>
-      <textarea
-        {...props}
-        className="w-full rounded-campo border border-linha-forte bg-superficie px-3 py-2 text-[15px] leading-relaxed focus:border-acao focus:outline-none"
-      />
+      <span className="mb-1.5 block text-sm font-bold">{rotulo}</span>
+      <textarea {...props} className={`${estiloCampo} leading-relaxed`} />
       {ajuda && <span className="mt-1 block text-sm text-tinta-suave">{ajuda}</span>}
     </label>
   );
@@ -69,11 +61,8 @@ export function Selecao({
 }: ComponentProps<"select"> & { rotulo: string; opcoes: [string, string][] }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{rotulo}</span>
-      <select
-        {...props}
-        className="w-full rounded-campo border border-linha-forte bg-superficie px-3 py-2 text-[15px] focus:border-acao focus:outline-none"
-      >
+      <span className="mb-1.5 block text-sm font-bold">{rotulo}</span>
+      <select {...props} className={`${estiloCampo} cursor-pointer`}>
         {opcoes.map(([valor, texto]) => (
           <option key={valor} value={valor}>
             {texto}
@@ -88,13 +77,18 @@ export function Selecao({
 export function Aviso({ tipo, children }: { tipo: "erro" | "ok" | "info"; children: ReactNode }) {
   const cor =
     tipo === "erro"
-      ? "border-falha/40 bg-falha/5 text-falha"
+      ? "border-falha bg-falha/12 text-tinta"
       : tipo === "ok"
-        ? "border-ok/40 bg-ok/5 text-ok"
-        : "border-linha bg-superficie text-tinta-suave";
+        ? "border-ok bg-ok/12 text-tinta"
+        : "border-linha-forte bg-superficie-2 text-tinta-suave";
+  const icone = tipo === "erro" ? "⚠️" : tipo === "ok" ? "✅" : "💡";
   return (
-    <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-campo border px-3 py-2 text-sm ${cor}`}>
-      {children}
+    <p
+      role={tipo === "erro" ? "alert" : "status"}
+      className={`flex gap-2 rounded-campo border-2 px-3.5 py-2.5 text-sm font-semibold ${cor}`}
+    >
+      <span aria-hidden>{icone}</span>
+      <span>{children}</span>
     </p>
   );
 }
@@ -102,23 +96,26 @@ export function Aviso({ tipo, children }: { tipo: "erro" | "ok" | "info"; childr
 export type EstadoSinal = "ok" | "atencao" | "falha" | "apagado";
 
 const corSinal: Record<EstadoSinal, string> = {
-  ok: "bg-ok shadow-[0_0_0_3px_rgb(31_138_91/0.18)]",
-  atencao: "bg-atencao shadow-[0_0_0_3px_rgb(199_134_26/0.2)]",
-  falha: "bg-falha shadow-[0_0_0_3px_rgb(178_58_58/0.18)]",
+  ok: "bg-ok",
+  atencao: "bg-atencao",
+  falha: "bg-falha",
   apagado: "bg-apagado",
 };
 
-/** A "lâmpada" de status da mesa de controle. */
-export function Sinal({ estado, rotulo }: { estado: EstadoSinal; rotulo: string }) {
+/** A "lâmpada" de status. `viva` faz pulsar (só na tela do Servidor). */
+export function Sinal({ estado, rotulo, viva = false }: { estado: EstadoSinal; rotulo: string; viva?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2 text-sm" title={rotulo}>
-      <span aria-hidden className={`size-2.5 rounded-full ${corSinal[estado]}`} />
+    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold" title={rotulo}>
+      <span
+        aria-hidden
+        className={`size-3 shrink-0 rounded-full border-2 border-contorno ${corSinal[estado]} ${viva && estado === "ok" ? "lampada-viva" : ""}`}
+      />
       <span>{rotulo}</span>
     </span>
   );
 }
 
-/** Bloco de conteúdo com título opcional (sem sombra: a borda separa). */
+/** Bloco de conteúdo com título opcional. */
 export function Painel({
   titulo,
   descricao,
@@ -133,11 +130,11 @@ export function Painel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-painel border border-linha bg-superficie ${className}`}>
+    <section className={`cartao ${className}`}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-linha px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-dashed border-linha px-5 py-4">
           <div>
-            {titulo && <h2 className="text-lg font-semibold">{titulo}</h2>}
+            {titulo && <h2 className="text-xl font-bold">{titulo}</h2>}
             {descricao && <p className="mt-0.5 max-w-prose text-sm text-tinta-suave">{descricao}</p>}
           </div>
           {acoes}
@@ -150,9 +147,9 @@ export function Painel({
 
 export function Cabecalho({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[28px] font-bold leading-tight">{titulo}</h1>
+        <h1 className="text-4xl font-extrabold">{titulo}</h1>
         {descricao && <p className="mt-1 max-w-prose text-tinta-suave">{descricao}</p>}
       </div>
       {acoes}

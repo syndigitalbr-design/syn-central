@@ -32,3 +32,11 @@ export async function exigirAdmin(): Promise<AdminLogado> {
   if (!a) redirect("/entrar");
   return a;
 }
+
+/** Confere o login sem renovar o prazo (para telas que se atualizam sozinhas). */
+export async function adminAtualSemRenovar(): Promise<AdminLogado | null> {
+  const token = (await cookies()).get(COOKIE_SESSAO)?.value;
+  if (!token) return null;
+  const { env } = await import("@/lib/env");
+  return sessaoAtual(await db(), token, new Date(), env().SESSION_IDLE_MINUTES, false);
+}

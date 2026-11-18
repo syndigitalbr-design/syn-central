@@ -129,6 +129,8 @@ export async function sessaoAtual(
   token: string,
   agora: Date,
   minutosOcioso: number = env().SESSION_IDLE_MINUTES,
+  /** false = só confere, sem renovar o prazo (usado pelas atualizações automáticas da tela). */
+  renovar = true,
 ): Promise<AdminLogado | null> {
   if (!token) return null;
   const [linha] = await db
@@ -142,7 +144,7 @@ export async function sessaoAtual(
     await db.delete(sessoes).where(eq(sessoes.id, linha.sessao.id));
     return null;
   }
-  await db.update(sessoes).set({ ultimoUso: agora }).where(eq(sessoes.id, linha.sessao.id));
+  if (renovar) await db.update(sessoes).set({ ultimoUso: agora }).where(eq(sessoes.id, linha.sessao.id));
   const { id, nome, email } = linha.admin;
   return { id, nome, email };
 }

@@ -38,6 +38,7 @@ Isso é esperado: elas só funcionam com as chaves reais, no servidor.
 | `npm test` | Roda os testes automáticos |
 | `npm run build` | Monta a versão de produção |
 | `npm run admin:criar -- "Nome" email` | Cria um acesso (senha + código de 2 etapas) |
+| `npm run exemplo` | Põe uma clínica de exemplo com conversas no banco de teste do PC (com o painel desligado) |
 | `npm run db:gerar` | Gera migração depois de mudar `src/db/schema.ts` (só a área /banco) |
 
 ## Onde está cada coisa

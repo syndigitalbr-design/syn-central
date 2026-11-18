@@ -46,13 +46,13 @@ export default async function AbaTelegram({ params }: PageProps<"/clinicas/[id]/
             href={c.telegram.link}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-acao hover:underline"
+            className="botao botao-secundario"
           >
             Abrir grupo no Telegram <ExternalLink aria-hidden className="size-4" />
           </a>
         )}
-        <details className="rounded-painel border border-linha bg-superficie px-5 py-4 text-sm">
-          <summary className="cursor-pointer font-semibold">Como descobrir o Chat ID</summary>
+        <details className="cartao px-5 py-4 text-sm">
+          <summary className="cursor-pointer font-bold hover:text-acao">Como descobrir o Chat ID</summary>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-tinta-suave">
             <li>Adicione o bot da SYN ao grupo da clínica.</li>
             <li>Adicione também o @RawDataBot ao grupo.</li>

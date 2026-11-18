@@ -9,7 +9,7 @@ export default async function NovaClinica() {
   await exigirAdmin();
   return (
     <>
-      <Link href="/clinicas" className="text-sm text-tinta-suave hover:text-tinta">
+      <Link href="/clinicas" className="pilula -ml-3 text-sm">
         Voltar para clínicas
       </Link>
       <div className="mt-2">

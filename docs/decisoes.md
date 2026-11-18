@@ -5,6 +5,9 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus · O painel passa a se chamar **SYN Central** (vai reunir
+  clínicas, BI, CRM). Visual "cartoon" (contorno grosso, sombra sólida, roxo-uva) com
+  tema claro/escuro. · O visual anterior parecia site empresarial e sem graça.
 - **2026-11-18** · Matheus (Claude implementou) · Banco do painel num serviço Postgres
   próprio no Easypanel (`painel-db`). O n8n acessa com o usuário `n8n_app`: lê a config
   das clínicas, grava atendimentos e só pode alterar `ligada` e `gasto_mes_centavos` da IA.

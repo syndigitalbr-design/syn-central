@@ -47,20 +47,20 @@ export default async function Auditoria() {
         titulo="Auditoria"
         descricao="Tudo o que foi feito no painel, por quem e quando. Tentativas que falharam também aparecem."
       />
-      <div className="overflow-x-auto rounded-painel border border-linha bg-superficie">
+      <div className="cartao overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[15px]">
-          <thead className="border-b border-linha text-sm text-tinta-suave">
+          <thead className="border-b-2 border-contorno text-sm text-tinta-suave">
             <tr>
-              <th className="px-4 py-3 font-medium">Quando</th>
-              <th className="px-4 py-3 font-medium">Quem</th>
-              <th className="px-4 py-3 font-medium">O quê</th>
-              <th className="px-4 py-3 font-medium">Onde</th>
-              <th className="px-4 py-3 font-medium">Resultado</th>
+              <th className="px-4 py-3 font-bold">Quando</th>
+              <th className="px-4 py-3 font-bold">Quem</th>
+              <th className="px-4 py-3 font-bold">O quê</th>
+              <th className="px-4 py-3 font-bold">Onde</th>
+              <th className="px-4 py-3 font-bold">Resultado</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-linha">
             {linhas.map((l) => (
-              <tr key={l.id}>
+              <tr key={l.id} className="item-lista">
                 <td className="whitespace-nowrap px-4 py-2.5 text-tinta-suave">{dataHora(l.criadoEm)}</td>
                 <td className="px-4 py-2.5">{l.admin ?? "Desconhecido"}</td>
                 <td className="px-4 py-2.5">{ACOES[l.acao] ?? l.acao}</td>

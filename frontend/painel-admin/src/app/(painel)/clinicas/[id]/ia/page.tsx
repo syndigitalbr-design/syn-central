@@ -40,11 +40,11 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       </Painel>
 
       <Painel titulo="Gasto do mês" descricao="Quanto a IA desta clínica já custou neste mês, perto do limite.">
-        <p className="font-titulo text-2xl font-semibold">
+        <p className="font-titulo text-3xl font-extrabold">
           R$ {reais(ia.gastoMesCentavos)}{" "}
           <span className="text-base font-normal text-tinta-suave">de R$ {reais(ia.limiteMensalCentavos)}</span>
         </p>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-papel" role="presentation">
+        <div className="mt-3 h-4 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="presentation">
           <div
             className={`h-full ${usoPct >= 90 ? "bg-falha" : usoPct >= 70 ? "bg-atencao" : "bg-ok"}`}
             style={{ width: `${usoPct}%` }}

@@ -31,14 +31,14 @@ export default async function AbaConversas({ params, searchParams }: PageProps<"
 
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-      <ul className="max-h-[70dvh] divide-y divide-linha overflow-y-auto rounded-painel border border-linha bg-superficie">
+      <ul className="cartao max-h-[70dvh] divide-y-2 divide-dashed divide-linha overflow-y-auto">
         {lista.map((c) => (
           <li key={c.id}>
             <Link
               href={`?c=${c.id}`}
               scroll={false}
               aria-current={c.id === atual?.id ? "true" : undefined}
-              className={`block px-4 py-3 hover:bg-papel/60 ${c.id === atual?.id ? "bg-papel" : ""}`}
+              className={`item-lista block px-4 py-3 ${c.id === atual?.id ? "bg-superficie-2" : ""}`}
             >
               <p className="flex items-center justify-between gap-2">
                 <span className="truncate font-semibold">{c.nome ?? telefone(c.telefone)}</span>
@@ -47,7 +47,11 @@ export default async function AbaConversas({ params, searchParams }: PageProps<"
               <p className="text-sm text-tinta-suave">
                 {c.nome && <>{telefone(c.telefone)}, </>}
                 {c.mensagens} {c.mensagens === 1 ? "mensagem" : "mensagens"}
-                {c.transferida && <span className="text-atencao">, passou para humano</span>}
+                {c.transferida && (
+                  <span className="ml-1.5 inline-block rounded-full border-2 border-contorno bg-atencao px-2 text-xs font-bold text-[#1e1b3a]">
+                    passou para humano
+                  </span>
+                )}
               </p>
             </Link>
           </li>
@@ -65,8 +69,8 @@ export default async function AbaConversas({ params, searchParams }: PageProps<"
               return (
                 <li key={m.id} className={`flex ${doPaciente ? "justify-start" : "justify-end"}`}>
                   <div
-                    className={`max-w-[80%] rounded-painel px-3.5 py-2 text-[15px] ${
-                      doPaciente ? "bg-papel" : m.origem === "ia" ? "bg-acao/10" : "bg-atencao/10"
+                    className={`max-w-[80%] rounded-2xl border-2 border-contorno px-3.5 py-2 text-[15px] shadow-[2px_2px_0_var(--sombra)] ${
+                      doPaciente ? "bg-superficie-2" : m.origem === "ia" ? "bg-acao/20" : "bg-atencao/25"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{m.texto}</p>

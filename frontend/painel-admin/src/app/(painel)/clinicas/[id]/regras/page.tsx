@@ -21,7 +21,7 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
         titulo="Horário de atendimento"
         descricao="Fora deste horário, a IA avisa que a clínica está fechada e anota o pedido. Dia sem horário fica fechado."
       >
-        <div className="divide-y divide-linha">
+        <div className="divide-y-2 divide-dashed divide-linha">
           {DIAS.map(([dia, nome]) => {
             const [abre = "", fecha = ""] = regras.horarios[dia]?.[0] ?? [];
             return (

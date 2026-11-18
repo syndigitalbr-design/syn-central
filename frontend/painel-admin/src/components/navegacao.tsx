@@ -13,7 +13,7 @@ const itens = [
 export function Navegacao() {
   const caminho = usePathname();
   return (
-    <nav aria-label="Seções do painel" className="flex gap-1 md:flex-col">
+    <nav aria-label="Seções do painel" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0">
       {itens.map(({ href, texto, Icone }) => {
         const ativo = caminho === href || caminho.startsWith(`${href}/`);
         return (
@@ -21,11 +21,13 @@ export function Navegacao() {
             key={href}
             href={href}
             aria-current={ativo ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-campo px-3 py-2 text-[15px] transition-colors ${
-              ativo ? "bg-white/12 font-semibold text-white" : "text-white/70 hover:bg-white/6 hover:text-white"
+            className={`flex shrink-0 items-center gap-3 rounded-full border-2 px-4 py-2 text-[15px] font-bold transition-all ${
+              ativo
+                ? "border-contorno bg-superficie text-tinta shadow-[3px_3px_0_var(--sombra)]"
+                : "border-transparent text-white/85 hover:translate-x-0.5 hover:bg-white/15 hover:text-white"
             }`}
           >
-            <Icone aria-hidden className="size-4" />
+            <Icone aria-hidden className="size-[18px]" strokeWidth={2.5} />
             {texto}
           </Link>
         );

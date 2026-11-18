@@ -38,7 +38,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
           <div className="space-y-3">
             <p className="max-w-prose">
               Esta clínica ainda não tem WhatsApp. Ao conectar, criamos o canal{" "}
-              <code className="rounded bg-papel px-1">syn-{c.slug}</code> e mostramos o QR Code para escanear
+              <code className="codigo">syn-{c.slug}</code> e mostramos o QR Code para escanear
               com o celular da clínica.
             </p>
             <Formulario acao={acaoConectar.bind(null, id)} textoBotao="Conectar WhatsApp" textoEnviando="Criando…" />
@@ -49,7 +49,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
 
         {status === "conectado" && !erro && (
           <p>
-            Conectado pelo canal <code className="rounded bg-papel px-1">{c.whatsapp.instancia}</code>. As
+            Conectado pelo canal <code className="codigo">{c.whatsapp.instancia}</code>. As
             mensagens dos pacientes já chegam ao atendimento.
           </p>
         )}

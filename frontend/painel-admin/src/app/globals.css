@@ -1,48 +1,239 @@
 @import "tailwindcss";
 
-/* Mesa de controle SYN: porcelana fria, tinta verde-petróleo, cores só para sinal. */
-@theme {
-  --color-papel: #eef1f0;
-  --color-superficie: #ffffff;
-  --color-tinta: #14302e;
-  --color-tinta-suave: #4d6461;
-  --color-linha: #cbd5d2;
-  --color-linha-forte: #9fb0ac;
-  --color-acao: #0f6e6a;
-  --color-acao-escura: #0a5350;
-  --color-ok: #1f8a5b;
-  --color-atencao: #c7861a;
-  --color-falha: #b23a3a;
-  --color-apagado: #b7c2bf;
+/*
+ * SYN Central — visual "cartoon": contorno grosso, cantos redondos, sombra sólida
+ * deslocada. Cores principais: uva (ação), menta (ok), sol (atenção), coral (falha).
+ * Todas as cores vêm de variáveis, trocadas pelo tema claro/escuro.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-  --font-titulo: var(--font-bricolage), system-ui, sans-serif;
-  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+@theme inline {
+  --color-papel: var(--papel);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+  --color-contorno: var(--contorno);
+  --color-acao: var(--acao);
+  --color-acao-escura: var(--acao-escura);
+  --color-acao-texto: var(--acao-texto);
+  --color-lateral: var(--lateral);
+  --color-ok: var(--ok);
+  --color-atencao: var(--atencao);
+  --color-falha: var(--falha);
+  --color-apagado: var(--apagado);
 
-  --radius-campo: 6px;
-  --radius-painel: 10px;
+  --font-titulo: var(--font-baloo), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+
+  --radius-campo: 12px;
+  --radius-painel: 20px;
+}
+
+:root {
+  color-scheme: light;
+  --papel: #f1eefb;
+  --superficie: #ffffff;
+  --superficie-2: #f4f1ff;
+  --tinta: #1e1b3a;
+  --tinta-suave: #5c5880;
+  --linha: #e3def7;
+  --linha-forte: #c9c2ea;
+  --contorno: #1e1b3a;
+  --sombra: #1e1b3a;
+  --acao: #6c4cf5;
+  --acao-escura: #5434e0;
+  --acao-texto: #ffffff;
+  --lateral: #6c4cf5;
+  --ok: #17b26a;
+  --atencao: #f5a524;
+  --falha: #ef4e5a;
+  --apagado: #cdc8e6;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --papel: #14122a;
+  --superficie: #1f1c3b;
+  --superficie-2: #2a2650;
+  --tinta: #f1eeff;
+  --tinta-suave: #aaa5d0;
+  --linha: #332e5c;
+  --linha-forte: #4a4478;
+  --contorno: #070616;
+  --sombra: #070616;
+  --acao: #8b71ff;
+  --acao-escura: #a28cff;
+  --acao-texto: #120f2b;
+  --lateral: #2b2170;
+  --ok: #34d399;
+  --atencao: #fbbf24;
+  --falha: #fb7185;
+  --apagado: #4a4478;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --papel: #14122a;
+    --superficie: #1f1c3b;
+    --superficie-2: #2a2650;
+    --tinta: #f1eeff;
+    --tinta-suave: #aaa5d0;
+    --linha: #332e5c;
+    --linha-forte: #4a4478;
+    --contorno: #070616;
+    --sombra: #070616;
+    --acao: #8b71ff;
+    --acao-escura: #a28cff;
+    --acao-texto: #120f2b;
+    --lateral: #2b2170;
+    --ok: #34d399;
+    --atencao: #fbbf24;
+    --falha: #fb7185;
+    --apagado: #4a4478;
+  }
 }
 
 html {
   font-family: var(--font-sans);
-  color: var(--color-tinta);
-  background: var(--color-papel);
-  font-feature-settings: "tnum" 1;
+  color: var(--tinta);
+  background: var(--papel);
 }
 
 body {
-  background: var(--color-papel);
+  background: var(--papel);
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--font-titulo);
-  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-acao);
+  outline: 3px solid var(--atencao);
   outline-offset: 2px;
+}
+
+@layer components {
+  /* Cartão de desenho animado: contorno + sombra sólida */
+  .cartao {
+    background: var(--superficie);
+    border: 2px solid var(--contorno);
+    border-radius: var(--radius-painel);
+    box-shadow: 4px 4px 0 var(--sombra);
+  }
+
+  /* Botão que "levanta" no mouse e "afunda" no clique */
+  .botao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 2px solid var(--contorno);
+    border-radius: 999px;
+    padding: 0.55rem 1.15rem;
+    font-weight: 800;
+    font-size: 0.95rem;
+    box-shadow: 3px 3px 0 var(--sombra);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease;
+  }
+  .botao:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--sombra);
+  }
+  .botao:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--sombra);
+  }
+  .botao:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .botao-primario {
+    background: var(--acao);
+    color: var(--acao-texto);
+  }
+  .botao-primario:hover:not(:disabled) {
+    background: var(--acao-escura);
+  }
+  .botao-secundario {
+    background: var(--superficie);
+    color: var(--tinta);
+  }
+  .botao-secundario:hover:not(:disabled) {
+    background: var(--superficie-2);
+  }
+  .botao-perigo {
+    background: var(--superficie);
+    color: var(--falha);
+  }
+  .botao-perigo:hover:not(:disabled) {
+    background: var(--falha);
+    color: #fff;
+  }
+
+  /* Pílula clicável (filtros, abas) */
+  .pilula {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    padding: 0.4rem 0.95rem;
+    font-weight: 700;
+    color: var(--tinta-suave);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      transform 120ms ease;
+  }
+  .pilula:hover {
+    background: var(--superficie-2);
+    color: var(--tinta);
+    border-color: var(--linha-forte);
+  }
+  .pilula[aria-current] {
+    background: var(--acao);
+    color: var(--acao-texto);
+    border-color: var(--contorno);
+    box-shadow: 2px 2px 0 var(--sombra);
+  }
+
+  /* Item de lista que reage ao mouse */
+  .item-lista {
+    transition: background-color 120ms ease;
+  }
+  .item-lista:hover {
+    background: var(--superficie-2);
+  }
+
+  .codigo {
+    border-radius: 6px;
+    background: var(--superficie-2);
+    padding: 0 0.3rem;
+    font-size: 0.9em;
+  }
+}
+
+/* Lâmpada "viva" (Servidor): pulso suave só quando está ok */
+@keyframes pulso {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+.lampada-viva {
+  animation: pulso 1.2s ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

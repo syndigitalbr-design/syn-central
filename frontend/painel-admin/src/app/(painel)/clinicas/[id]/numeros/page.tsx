@@ -43,23 +43,21 @@ export default async function AbaNumeros({ params, searchParams }: PageProps<"/c
             href={`?periodo=${v}`}
             scroll={false}
             aria-current={v === p ? "true" : undefined}
-            className={`rounded-campo border px-3 py-1.5 text-sm ${
-              v === p ? "border-acao bg-acao text-white" : "border-linha-forte bg-superficie hover:bg-papel"
-            }`}
+            className="pilula"
           >
             {texto}
           </Link>
         ))}
       </nav>
       <Painel>
-        <dl className="divide-y divide-linha">
+        <dl className="divide-y-2 divide-dashed divide-linha">
           {linhas.map(([rotulo, valor, nota]) => (
             <div key={rotulo} className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 py-3">
               <dt>
                 <span className="font-medium">{rotulo}</span>
                 {nota && <span className="block text-sm text-tinta-suave">{nota}</span>}
               </dt>
-              <dd className="font-titulo text-3xl font-semibold">{valor}</dd>
+              <dd className="font-titulo text-4xl font-extrabold">{valor}</dd>
             </div>
           ))}
         </dl>

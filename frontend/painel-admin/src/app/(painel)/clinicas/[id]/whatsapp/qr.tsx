@@ -42,7 +42,7 @@ export function QrWhatsapp({ id }: { id: string }) {
       <img
         src={estado.qr}
         alt="QR Code para conectar o WhatsApp da clínica"
-        className="size-64 rounded-campo border border-linha bg-white p-2"
+        className="size-64 rounded-2xl border-2 border-contorno bg-white p-2 shadow-[4px_4px_0_var(--sombra)]"
       />
       <ol className="max-w-xs list-decimal space-y-2 pl-5 text-[15px]">
         <li>No celular da clínica, abra o WhatsApp.</li>

@@ -109,6 +109,14 @@ describe("login", () => {
     expect(await sessaoAtual(db, r.token, mais(T0, 81 * MIN))).toBeNull();
   });
 
+  it("conferir sem renovar não estende o prazo (atualização automática da tela)", async () => {
+    const r = await confirmar2fa(db, await logar(), codigoTotp(segredo, T0.getTime()), T0);
+    if (!r.ok) throw new Error("deveria logar");
+    expect(await sessaoAtual(db, r.token, mais(T0, 20 * MIN), 30, false)).not.toBeNull();
+    // não renovou aos 20 min → aos 31 min expira
+    expect(await sessaoAtual(db, r.token, mais(T0, 31 * MIN), 30, false)).toBeNull();
+  });
+
   it("sair encerra a sessão", async () => {
     const r = await confirmar2fa(db, await logar(), codigoTotp(segredo, T0.getTime()), T0);
     if (!r.ok) throw new Error("deveria logar");

@@ -20,7 +20,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
           <Campo rotulo="Telefone do responsável" name="telefone" defaultValue={c.telefone ?? ""} />
         </div>
         <p className="text-sm text-tinta-suave">
-          Identificador interno: <code className="rounded bg-papel px-1">{c.slug}</code> (não muda, é usado no nome do WhatsApp).
+          Identificador interno: <code className="codigo">{c.slug}</code> (não muda, é usado no nome do WhatsApp).
         </p>
       </Formulario>
     </Painel>
