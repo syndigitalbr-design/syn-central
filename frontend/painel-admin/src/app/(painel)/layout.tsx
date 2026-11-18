@@ -17,7 +17,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
           </div>
         </div>
         <Navegacao />
-        <div className="mt-auto hidden border-t border-white/10 pt-4 md:block">
+        <div className="mt-auto border-t border-white/10 pt-4">
           <p className="truncate px-1 text-sm font-medium">{admin.nome}</p>
           <p className="truncate px-1 text-xs text-white/60">{admin.email}</p>
           <form action={sairDoPainel} className="mt-3">
