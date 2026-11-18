@@ -1,35 +1,52 @@
-import { createHash } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { Db } from "@/db";
-import { admins, sessoes } from "@/db/schema";
+import { admins } from "@/db/schema";
 
 /** Quanto tempo sem sinal para deixar de contar como "online". */
 export const JANELA_ONLINE_MS = 45_000;
 
-const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+/**
+ * Presença fica só na memória do servidor (não grava no banco a cada 15 s).
+ * Chave = aparelho/aba (token da sessão); valor = quem é e quando deu sinal.
+ * O painel roda num servidor só, então a memória dele é a fonte certa. Reiniciar zera
+ * (em 15 s cada aba aberta avisa de novo).
+ */
+const sinais = new Map<string, { adminId: string; visto: number }>();
 
 /** A tela aberta avisa "estou aqui" (não renova o prazo do login). */
-export async function marcarPresenca(db: Db, token: string, agora: Date): Promise<void> {
-  await db
-    .update(sessoes)
-    .set({ vistoEm: agora })
-    .where(and(eq(sessoes.tokenHash, hashToken(token)), eq(sessoes.etapa, "ativa")));
+export function marcarPresenca(aparelho: string, adminId: string, agora: Date): void {
+  sinais.set(aparelho, { adminId, visto: agora.getTime() });
+}
+
+/** Ao sair, a pessoa deixa de aparecer na hora. */
+export function removerPresenca(aparelho: string): void {
+  sinais.delete(aparelho);
 }
 
 export type PessoaOnline = { id: string; nome: string; email: string; fotoUrl: string | null; aparelhos: number };
 
 /** Quem está com o site aberto agora (uma linha por pessoa, com quantos aparelhos). */
 export async function quemEstaOnline(db: Db, agora: Date): Promise<PessoaOnline[]> {
-  const linhas = await db
-    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl })
-    .from(sessoes)
-    .innerJoin(admins, eq(admins.id, sessoes.adminId))
-    .where(and(eq(sessoes.etapa, "ativa"), gt(sessoes.vistoEm, new Date(agora.getTime() - JANELA_ONLINE_MS))));
-  const mapa = new Map<string, PessoaOnline>();
-  for (const l of linhas) {
-    const p = mapa.get(l.id);
-    if (p) p.aparelhos++;
-    else mapa.set(l.id, { ...l, aparelhos: 1 });
+  const limite = agora.getTime() - JANELA_ONLINE_MS;
+  const contagem = new Map<string, number>();
+  for (const [aparelho, s] of sinais) {
+    if (s.visto < limite) {
+      if (s.visto < limite - 10 * 60_000) sinais.delete(aparelho); // limpeza
+      continue;
+    }
+    contagem.set(s.adminId, (contagem.get(s.adminId) ?? 0) + 1);
   }
-  return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  if (contagem.size === 0) return [];
+  const pessoas = await db
+    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl })
+    .from(admins)
+    .where(inArray(admins.id, [...contagem.keys()]));
+  return pessoas
+    .map((p) => ({ ...p, aparelhos: contagem.get(p.id) ?? 1 }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+}
+
+/** Só para os testes. */
+export function limparPresencas() {
+  sinais.clear();
 }

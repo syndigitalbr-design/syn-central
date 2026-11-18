@@ -43,7 +43,7 @@ next-env.d.ts
 !.env.example
 
 # banco local de teste (PGlite)
-.dados-locais*/
+.dados-locais*
 
 # script compilado
 /dist/

@@ -32,7 +32,9 @@ com 79 testes passando e o build de produção testado.
   interativo (barras/linhas/área, comparação com período anterior), cartões com variação.
   Servidor com linha de 1 minuto (tamanho fixo). Rodar no PC: `npm run painel` (modo rápido);
   desligar: `npm run painel:desligar` (fecha o banco sem estragar).
-- Banco de teste do PC: é embutido e corrompe se o painel for derrubado à força. Se der erro
+- Banco de teste do PC (18/11, corrigido): roda na memória e salva cópia em `.dados-locais.tar`
+  quando algo muda (no máx. a cada 10 s); aguenta queda à força. Antes, gravando direto na pasta,
+  corrompia. Se algum dia der erro
   500 com "CREATE SCHEMA", renomeie `.dados-locais`, rode `admin:criar` e `exemplo` de novo.
 
 ## Próximos passos

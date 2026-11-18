@@ -29,7 +29,12 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
 export async function sairDoPainel(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(COOKIE_SESSAO)?.value;
-  if (token) await sair(await db(), token);
+  if (token) {
+    await sair(await db(), token);
+    const { createHash } = await import("node:crypto");
+    const { removerPresenca } = await import("@/lib/auth/presenca");
+    removerPresenca(createHash("sha256").update(token).digest("hex"));
+  }
   jar.delete(COOKIE_SESSAO);
   redirect("/entrar");
 }
