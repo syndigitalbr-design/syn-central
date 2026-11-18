@@ -44,12 +44,19 @@ export function ProvedorPresenca({ children }: { children: ReactNode }) {
         ping();
       }
     };
+    // alguém entrou ou saiu (aviso da linha ao vivo): confere na hora, sem esperar os 15 s
+    const aoMudarPresenca = () => {
+      clearTimeout(timer);
+      ping();
+    };
     ping();
     document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("syn:presenca", aoMudarPresenca);
     return () => {
       ativo = false;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("syn:presenca", aoMudarPresenca);
     };
   }, [router]);
 

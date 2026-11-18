@@ -2,30 +2,9 @@ import { desc, eq, sql } from "drizzle-orm";
 import { Cabecalho, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { admins, auditoria, clinicas } from "@/db/schema";
+import { rotuloDaAcao } from "@/lib/acoes";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { dataHora } from "@/lib/formato";
-
-const ACOES: Record<string, string> = {
-  "admin.criar": "Criou acesso ao painel",
-  "login.senha": "Digitou a senha",
-  "login.2fa": "Digitou o código de 2 etapas",
-  "senha.trocar": "Trocou a senha",
-  "perfil.atualizar": "Alterou o perfil",
-  logout: "Saiu do painel",
-  "clinica.criar": "Cadastrou clínica",
-  "clinica.atualizar": "Alterou dados da clínica",
-  "whatsapp.conectar": "Conectou WhatsApp",
-  "whatsapp.vincular": "Vinculou canal de WhatsApp",
-  "whatsapp.desconectar": "Desconectou WhatsApp",
-  "telegram.salvar": "Alterou Telegram",
-  "telegram.teste": "Enviou teste no Telegram",
-  "ia.salvar": "Alterou configuração da IA",
-  "ia.ligar": "Ligou a IA",
-  "ia.desligar": "Desligou a IA",
-  "regras.salvar": "Alterou regras",
-  "lancamento.criar": "Fez um lançamento",
-  "lancamento.apagar": "Apagou um lançamento",
-};
 
 export default async function Auditoria() {
   await exigirAdmin();
@@ -67,7 +46,7 @@ export default async function Auditoria() {
               <tr key={l.id} className="item-lista">
                 <td className="whitespace-nowrap px-4 py-2.5 text-tinta-suave">{dataHora(l.criadoEm)}</td>
                 <td className="px-4 py-2.5">{l.admin ?? "Desconhecido"}</td>
-                <td className="px-4 py-2.5">{ACOES[l.acao] ?? l.acao}</td>
+                <td className="px-4 py-2.5">{rotuloDaAcao(l.acao)}</td>
                 <td className="px-4 py-2.5 text-tinta-suave">{l.clinica ?? (l.alvo?.includes("@") ? l.alvo : "")}</td>
                 <td className="px-4 py-2.5">
                   <Sinal estado={l.sucesso ? "ok" : "falha"} rotulo={l.sucesso ? "Feito" : "Falhou"} />

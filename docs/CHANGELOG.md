@@ -6,6 +6,12 @@
 
 ## 18/11/2026
 
+- **painel** — **Tudo ao vivo, sem F5.** Quando alguém muda algo, todos os logados (inclusive quem
+  fez) veem um aviso no canto da tela: verde = adicionou, vermelho = excluiu, amarelo = alterou,
+  com barrinha de 6 s. As telas se atualizam sozinhas; "quem está online" muda na hora; status do
+  WhatsApp e verificação das chaves aparecem para todos. Versão nova do painel: aviso e a tela
+  recarrega sozinha uma vez. Anotação no CRM passou a entrar na Auditoria. Funciona por uma
+  "linha aberta" (`/api/ao-vivo`), sem tabela nova no banco.
 - **painel/deploy** — `criar-admin.mjs` e `redefinir-senha.mjs` agora mostram o **erro real do
   Postgres** (código, detalhe e o que fazer) em vez de só "Failed query", e **não imprimem mais
   os valores** enviados ao banco (antes apareciam o resumo da senha e o segredo cifrado). Novo

@@ -47,7 +47,7 @@ frontend/painel-admin/
     ├── app/                telas e rotas (ver telas.md e rotas-api.md)
     │   ├── entrar/         tela de login
     │   ├── (painel)/       todas as telas que exigem login
-    │   └── api/            rotas de API (saude, servidor, servidor/uso, presenca, local/desligar)
+    │   └── api/            rotas de API (saude, servidor, servidor/uso, presenca, ao-vivo, local/desligar)
     ├── components/         peças de tela reaproveitadas (botões, abas, gaveta do celular…)
     ├── db/
     │   ├── schema.ts       a definição de TODAS as tabelas (fonte da verdade do banco)
@@ -62,6 +62,8 @@ frontend/painel-admin/
         ├── crm.ts, financeiro.ts, periodo.ts
         ├── cores.ts, tema.ts   cores do painel
         ├── saude.ts            lista de serviços da SYN e teste "está no ar?"
+        ├── ao-vivo.ts          avisos ao vivo: repassa cada mudança para todas as telas abertas
+        ├── acoes.ts            catálogo das ações: frase e cor de cada aviso (ação nova → acrescente aqui)
         ├── auditoria.ts        grava o histórico de ações
         └── env.ts              lê e confere as variáveis de ambiente
 ```

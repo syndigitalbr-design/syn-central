@@ -1,6 +1,7 @@
 import { inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { admins } from "@/db/schema";
+import { avisarPresencaMudou } from "@/lib/ao-vivo";
 
 /** Quanto tempo sem sinal para deixar de contar como "online". */
 export const JANELA_ONLINE_MS = 45_000;
@@ -17,12 +18,15 @@ const sinais = (global_.__synPresenca ??= new Map());
 
 /** A tela aberta avisa "estou aqui" (não renova o prazo do login). */
 export function marcarPresenca(aparelho: string, adminId: string, agora: Date): void {
+  const antes = sinais.get(aparelho);
   sinais.set(aparelho, { adminId, visto: agora.getTime() });
+  // chegou agora (ou voltou depois de sumir): as outras telas atualizam "quem está online"
+  if (!antes || antes.visto < agora.getTime() - JANELA_ONLINE_MS) avisarPresencaMudou();
 }
 
 /** Ao sair, a pessoa deixa de aparecer na hora. */
 export function removerPresenca(aparelho: string): void {
-  sinais.delete(aparelho);
+  if (sinais.delete(aparelho)) avisarPresencaMudou();
 }
 
 export type PessoaOnline = { id: string; nome: string; email: string; fotoUrl: string | null; aparelhos: number };

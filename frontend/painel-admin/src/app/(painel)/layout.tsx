@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { ProvedorAoVivo } from "@/components/ao-vivo";
 import { Avatar } from "@/components/avatar";
 import { GavetaCelular } from "@/components/gaveta";
 import { Navegacao } from "@/components/navegacao";
@@ -40,6 +41,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
 
   return (
     <ProvedorPresenca>
+      <ProvedorAoVivo>
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
@@ -72,6 +74,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
           <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>
+      </ProvedorAoVivo>
     </ProvedorPresenca>
   );
 }

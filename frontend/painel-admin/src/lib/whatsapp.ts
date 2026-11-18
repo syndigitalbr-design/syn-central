@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, clinicaWhatsapp } from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import type { Evolution, StatusEvolution } from "./integracoes/evolution";
 
@@ -19,10 +20,16 @@ async function lerWhatsapp(db: Db, clinicaId: string) {
 }
 
 async function gravar(db: Db, clinicaId: string, instancia: string | null, status: StatusBanco) {
+  const [antes] = await db
+    .select({ instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status })
+    .from(clinicaWhatsapp)
+    .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
   await db
     .update(clinicaWhatsapp)
     .set({ instancia, status, atualizadoEm: new Date() })
     .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+  // só avisa se mudou de verdade: a tela confere o status ao abrir e não pode entrar em ciclo
+  if (antes?.status !== status || antes?.instancia !== instancia) avisarTelaMudou();
 }
 
 /** Roda a ação e registra na auditoria, com sucesso ou falha. */
@@ -132,9 +139,11 @@ export async function atualizarPerfilWhatsapp(
   const perfil = await evo.perfil(w.instancia);
   if (!perfil) return "sem_conexao";
   const foto = perfil.fotoUrl ? await (opcoes.baixar ?? baixarImagem)(perfil.fotoUrl) : null;
+  const mudou = foto !== w.foto || perfil.numero !== w.numero || perfil.nome !== w.nomePerfil;
   await db
     .update(clinicaWhatsapp)
     .set({ foto, fotoAtualizadaEm: agora, numero: perfil.numero, nomePerfil: perfil.nome })
     .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+  if (mudou) avisarTelaMudou();
   return "atualizado";
 }

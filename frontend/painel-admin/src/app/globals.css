@@ -256,9 +256,33 @@ h3 {
   animation: aceno 1.4s ease-in-out 0.3s 1;
 }
 
+/* Avisos ao vivo (canto da tela): entram deslizando; a barrinha encolhe em 6 s e o aviso sai */
+@keyframes aviso-entra {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aviso-tempo {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.aviso-entrada {
+  animation: aviso-entra 0.22s ease-out;
+}
+.aviso-barrinha {
+  animation: aviso-tempo 6s linear forwards;
+}
+/* mouse em cima do aviso: o tempo para */
+.aviso-pausa:hover .aviso-barrinha {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
+  }
+  /* a barrinha é o relógio do aviso (sem ela o aviso nunca sai): continua, sem deslizar */
+  .aviso-barrinha {
+    animation: aviso-tempo 6s linear forwards !important;
   }
 }

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { verificacoesApi } from "@/db/schema";
+import { avisarTelaMudou } from "../ao-vivo";
 import { CHAVES, lerChave, type NomeChave } from "./chaves";
 import { criarEvolution } from "./evolution";
 import { IntegracaoIndisponivel } from "./http";
@@ -163,6 +164,11 @@ export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias =
   const doGrupo = CHAVES.filter((c) => c.grupo === grupo).map((c) => c.nome);
   const conferidas = new Set(r.map((x) => x.nome));
   const vazias = doGrupo.filter((n) => !conferidas.has(n));
+  const anteriores = await db.select().from(verificacoesApi).where(inArray(verificacoesApi.nome, doGrupo));
+  const eraAssim = new Map(anteriores.map((a) => [a.nome, `${a.ok}|${a.detalhe}`]));
+  // só avisa as telas se o resultado mudou (a tela de APIs confere sozinha ao abrir)
+  const mudou =
+    vazias.some((n) => eraAssim.has(n)) || r.some((v) => eraAssim.get(v.nome) !== `${v.ok}|${v.detalhe}`);
   if (vazias.length) await db.delete(verificacoesApi).where(inArray(verificacoesApi.nome, vazias));
   for (const v of r) {
     const valores = { ok: v.ok, detalhe: v.detalhe, verificadaEm: new Date() };
@@ -171,6 +177,7 @@ export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias =
       .values({ nome: v.nome, ...valores })
       .onConflictDoUpdate({ target: verificacoesApi.nome, set: valores });
   }
+  if (mudou) avisarTelaMudou();
   return r;
 }
 

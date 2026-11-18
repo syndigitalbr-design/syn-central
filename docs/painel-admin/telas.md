@@ -12,12 +12,18 @@ Toda tela, menos `/entrar`, exige login. Toda ação que muda algo fica registra
 | Item | O que faz |
 |---|---|
 | Cartão amarelo "Olá, Nome! 👋" | Mostra sua foto e e-mail. Clicar abre Configurações → Perfil |
-| "N online agora" | Quantas pessoas estão com o painel aberto (atualiza a cada 15 s) |
+| "N online agora" | Quantas pessoas estão com o painel aberto. Muda **na hora** quando alguém abre o painel; quem fecha some em ~5 s |
+| **Avisos no canto** (embaixo à direita; no celular, embaixo) | Quando **qualquer pessoa** muda algo, todos os logados veem, inclusive quem fez ("Você…"). **Verde** = adicionou, **vermelho** = excluiu, **amarelo** = alterou. A barrinha embaixo marca 6 s; o mouse em cima pausa; o **X** fecha. No máximo 4 ao mesmo tempo |
 | Menu | Clínicas, Servidor, Dashboard, CRM, Auditoria, Configurações |
 | Tema claro / Tema escuro | Troca o tema (fica salvo só no seu navegador). O escuro é o padrão |
 | Sair | Encerra o login neste aparelho |
 
 Se o login expirar (30 min sem usar), qualquer tela volta para `/entrar`.
+
+**Nada precisa de F5.** O que uma pessoa muda aparece na hora na tela de todo mundo (listas,
+números, status do WhatsApp, verificação das chaves). Quando sai uma versão nova do painel,
+aparece o aviso "Nova versão do painel. Atualizando…" e a tela recarrega sozinha uma vez.
+Se a internet cair, a tela reconecta sozinha e se atualiza ao voltar.
 
 ## /entrar — Login
 

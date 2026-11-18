@@ -213,6 +213,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 | App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |
 | Banco | `syn-central-db` (migrations rodam sozinhas na primeira conexão ao banco: no primeiro login, ou ao rodar qualquer script do Console. O `/api/saude` **não** toca no banco). Conferir: Console → `node conferir-banco.mjs` |
 | Health check | `GET /api/saude` → `{"ok":true}` |
+| Tempo real | **Nada precisa de F5.** Quando alguém muda algo, todos os logados veem um aviso no canto (verde = adicionou, vermelho = excluiu, amarelo = alterou, com barrinha de 6 s) e a tela se atualiza sozinha. Versão nova do painel → a tela recarrega sozinha uma vez. Como funciona: [telas.md](painel-admin/telas.md#partes-fixas-aparecem-em-todas-as-telas) e [rotas-api.md](painel-admin/rotas-api.md) (`/api/ao-vivo`) |
 | Primeiro login | Easypanel → syn-central → **Console** → (1) `node conferir-banco.mjs` (roda as migrations que faltarem e lista as tabelas e os acessos já criados) → (2) `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` (o Matheus digita a senha). Esse é o **dono**, que cria os outros acessos em Configurações → Acessos. Se der erro, o script mostra o motivo real do Postgres e o que fazer (nunca mostra senha nem segredo). |
 
 **Variáveis de ambiente (Easypanel → syn-central → Environment)**

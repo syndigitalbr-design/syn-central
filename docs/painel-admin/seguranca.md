@@ -75,9 +75,18 @@ funcionando (senhas não dependem dela).
 
 ## Quem está online
 
-Cada aba aberta avisa o servidor a cada 15 s (`/api/presenca`). Fica "online" quem avisou nos
-últimos 45 s. Essa lista fica só na memória do servidor (some se o painel reiniciar) e não
+Cada aba aberta avisa o servidor a cada 15 s (`/api/presenca`) e também mantém a linha ao vivo
+(`/api/ao-vivo`). Fica "online" quem avisou nos últimos 45 s; abrir o painel aparece na hora e
+fechar some em ~5 s. Essa lista fica só na memória do servidor (some se o painel reiniciar) e não
 renova o login.
+
+## Avisos ao vivo
+
+Toda linha nova da Auditoria **que deu certo** e que muda algo vira um aviso para **todos os
+logados** (login, saída e teste do Telegram não viram aviso). O aviso leva só o primeiro nome de
+quem fez e uma frase ("cadastrou a clínica X"); **nunca** leva senhas, chaves ou o antes/depois.
+A linha ao vivo confere o login a cada 20 s: acesso removido ou login vencido fecha a linha e
+manda a tela para `/entrar`. O catálogo de frases e cores fica em `src/lib/acoes.ts`.
 
 ## Auditoria
 

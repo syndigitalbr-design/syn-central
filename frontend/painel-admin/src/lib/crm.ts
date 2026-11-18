@@ -100,6 +100,7 @@ export async function adicionarNota(db: Db, adminId: string | null, id: string, 
   if (t.length > 3000) throw new Error("Anotação grande demais.");
   await db.insert(crmNotas).values({ contatoId: id, adminId, texto: t });
   await db.update(crmContatos).set({ atualizadoEm: new Date() }).where(eq(crmContatos.id, id));
+  await registrarAuditoria(db, { adminId, acao: "crm.nota", alvo: id, sucesso: true });
 }
 
 export async function listarContatos(db: Db, filtro: { busca?: string; etapa?: string } = {}) {
