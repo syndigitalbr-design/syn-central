@@ -44,3 +44,6 @@ next-env.d.ts
 
 # banco local de teste (PGlite)
 .dados-locais/
+
+# script compilado
+/dist/

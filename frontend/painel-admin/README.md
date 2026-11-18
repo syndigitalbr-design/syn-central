@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Painel admin SYN
 
-## Getting Started
+A central de controle da SYN: clínicas, WhatsApp (Evolution), Telegram, IA, regras,
+conversas, números, saúde do servidor e auditoria. Só para Matheus e Breno.
 
-First, run the development server:
+- Desenho: [docs/specs/2026-11-17-painel-admin.md](../../docs/specs/2026-11-17-painel-admin.md)
+- Contrato com o n8n: [docs/specs/contrato-n8n.md](../../docs/specs/contrato-n8n.md)
+- Como publicar: [infra/publicar-painel.md](../../infra/publicar-painel.md)
 
-```bash
+## Abrir no seu PC (para testar)
+
+No VS Code: **Terminal → Novo Terminal** e rode:
+
+```
+cd frontend/painel-admin
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000. O banco de teste fica na pasta `.dados-locais`, só no seu PC.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Na primeira vez, copie `.env.example` para `.env` e crie um acesso de teste:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+npm run admin:criar -- "Seu nome" seu@email.com
+```
 
-## Learn More
+Escaneie o QR Code com o app autenticador do celular.
 
-To learn more about Next.js, take a look at the following resources:
+Com as chaves falsas do `.env`, as telas do WhatsApp e do Telegram mostram erro.
+Isso é esperado: elas só funcionam com as chaves reais, no servidor.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Comandos
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Liga o painel no PC |
+| `npm test` | Roda os testes automáticos |
+| `npm run build` | Monta a versão de produção |
+| `npm run admin:criar -- "Nome" email` | Cria um acesso (senha + código de 2 etapas) |
+| `npm run db:gerar` | Gera migração depois de mudar `src/db/schema.ts` (só a área /banco) |
 
-## Deploy on Vercel
+## Onde está cada coisa
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Pasta | O quê |
+|---|---|
+| `src/app/entrar` | Tela de login (senha, depois código) |
+| `src/app/(painel)` | Telas com login: clínicas e abas, servidor, auditoria |
+| `src/lib` | Regras de negócio (cada uma com seu `.test.ts`) |
+| `src/lib/integracoes` | Conversa com Evolution e Telegram (só pelo servidor) |
+| `src/lib/auth` | Login, sessão, bloqueio por tentativas |
+| `src/db` | Estrutura do banco; `migracoes/` tem o SQL gerado |
+| `scripts/criar-admin.ts` | Script de criar acesso |

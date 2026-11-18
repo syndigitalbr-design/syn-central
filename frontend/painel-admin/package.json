@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "db:gerar": "drizzle-kit generate",
-    "admin:criar": "tsx scripts/criar-admin.ts"
+    "admin:criar": "tsx scripts/criar-admin.ts",
+    "build:script": "esbuild scripts/criar-admin.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/criar-admin.mjs --external:@electric-sql/pglite --external:pg-native --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.16",

@@ -6,7 +6,10 @@ const nextConfig: NextConfig = {
   // "standalone" gera uma pasta enxuta para rodar no servidor (Docker).
   output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
+  // a pasta do painel é a raiz (o build roda sempre de dentro dela)
+  outputFileTracingRoot: process.cwd(),
   turbopack: {
+    root: process.cwd(),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

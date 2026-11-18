@@ -13,11 +13,24 @@ Criar o site/painel onde as empresas e nós administramos o sistema.
 - Cálculo das métricas (é do /bi)
 - Estrutura do banco (é do /banco)
 
-## Estado atual
-Ainda não começou.
+## Estado atual (18/11/2026)
+Painel admin **pronto no código**, ainda não publicado. Pasta `frontend/painel-admin`.
+As 12 tarefas do plano (docs/superpowers/plans/2026-11-17-painel-admin.md) estão feitas,
+com 79 testes passando e o build de produção testado.
+- Login com senha + código de 2 etapas, bloqueio após 5 erros, sessão expira em 30 min.
+- Clínicas: lista com sinais (WhatsApp, Telegram, IA), cadastro e abas Visão geral,
+  WhatsApp (QR Code, vincular canal existente, desconectar), Telegram (chat ID, teste),
+  IA (ligar/desligar, prompt, modelo, limite de gasto), Regras (horários, pausa humana,
+  números ignorados), Conversas e Números.
+- Servidor (saúde dos 5 serviços) e Auditoria (tudo que foi feito, inclusive falhas).
+- Testado no navegador com chaves falsas. WhatsApp e Telegram reais só depois de publicar.
 
 ## Próximos passos
-- (definir na primeira conversa)
+1. Publicar seguindo [infra/publicar-painel.md](../../infra/publicar-painel.md)
+   (sócios: GitHub, Easypanel, Cloudflare; Claude: envio do código).
+2. Testar no ar: vincular `syn-teste` a uma clínica de teste e enviar teste no Telegram.
+3. Fase futura: acesso da clínica para ligar e desligar a IA.
 
 ## Pendências para outras áreas
-- (nenhuma)
+- **/n8n:** adaptar os fluxos ao [contrato](../specs/contrato-n8n.md), lendo a config do banco do painel.
+- **/infra:** publicação, Cloudflare Access e backup diário (passo a passo em infra/publicar-painel.md).

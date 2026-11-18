@@ -1,0 +1,68 @@
+# Monta o painel admin no GitHub (o servidor só roda o resultado).
+# A cada mudança em frontend/painel-admin na branch main:
+#   1. roda os testes  2. monta a imagem  3. publica no GitHub (ghcr.io)
+#   4. avisa o Easypanel para atualizar (se o segredo EASYPANEL_DEPLOY_URL existir)
+name: painel-admin
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/painel-admin/**", ".github/workflows/painel-admin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: painel-admin
+  cancel-in-progress: true
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/painel-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/painel-admin/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+  publicar:
+    needs: testar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/syn-painel-admin
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: frontend/painel-admin
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Avisar o Easypanel
+        env:
+          URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
+        if: env.URL != ''
+        run: curl -fsS -X POST "$URL"

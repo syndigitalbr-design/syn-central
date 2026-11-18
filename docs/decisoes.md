@@ -5,6 +5,17 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus (Claude implementou) · Banco do painel num serviço Postgres
+  próprio no Easypanel (`painel-db`). O n8n acessa com o usuário `n8n_app`: lê a config
+  das clínicas, grava atendimentos e só pode alterar `ligada` e `gasto_mes_centavos` da IA.
+  Contrato em docs/specs/contrato-n8n.md. · Isolamento e "o banco manda, o n8n obedece".
+- **2026-11-18** · Matheus (Claude implementou) · Cloudflare Access protege a Evolution só
+  no caminho `/manager`. · Proteger o domínio inteiro bloquearia o n8n e o painel, que
+  chamam a API da Evolution.
+- **2026-11-18** · Matheus (Claude implementou) · Clínicas novas ganham o canal de
+  WhatsApp `syn-<nome-da-clinica>` com grupos ignorados; o webhook do n8n vem de
+  `N8N_WEBHOOK_WHATSAPP`. · Padrão de nomes e produção sem grupos.
+
 - **2026-11-17** · Matheus · Construir agora só o **painel admin SYN** (Matheus e
   Breno). Acesso para clientes ligarem/desligarem a IA fica para fase futura. ·
   Prioridade é controlar a operação sem abrir n8n/Evolution.

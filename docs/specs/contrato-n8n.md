@@ -7,7 +7,7 @@ mensagens, eventos). Assim, mudar algo no painel vale na hora, sem abrir o n8n.
 Área responsável pelo n8n: `/n8n`. Só a área `/banco` muda tabelas (veja CLAUDE.md).
 
 ## Acesso
-- O n8n conecta no banco do painel com um **usuário próprio** (`n8n_leitor`), que tem
+- O n8n conecta no banco do painel com um **usuário próprio** (`n8n_app`), que tem
   permissão de leitura nas tabelas de configuração e de escrita só nas tabelas de atendimento.
   O passo a passo para criar esse usuário fica em `infra/publicar-painel.md`.
 - A credencial fica no cofre de credenciais do n8n, nunca dentro do fluxo.
