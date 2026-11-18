@@ -27,6 +27,7 @@ COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
 COPY --from=build --chown=app:app /app/migracoes ./migracoes
 COPY --from=build --chown=app:app /app/dist/criar-admin.mjs ./criar-admin.mjs
+COPY --from=build --chown=app:app /app/dist/redefinir-senha.mjs ./redefinir-senha.mjs
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

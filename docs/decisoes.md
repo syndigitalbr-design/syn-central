@@ -5,6 +5,10 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus · **Dono da SYN Central: syndigital.br@gmail.com**, acesso total, não
+  pode ser removido nem ter a senha trocada pelo site (só pelo terminal do servidor). **Só o dono
+  cria acessos**, em Configurações → Acessos, digitando o e-mail por extenso duas vezes e
+  definindo a senha. · Controle total e uma chave reserva se algo der errado.
 - **2026-11-18** · Matheus · Login da SYN Central só com **e-mail e senha**, sem Google e sem
   código de app autenticador. Proteção: senha + bloqueio após 5 erros + **Cloudflare Access
   obrigatório** na publicação. Substitui as duas decisões abaixo sobre Google/2 etapas. · Só os

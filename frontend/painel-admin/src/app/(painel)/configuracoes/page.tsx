@@ -1,19 +1,27 @@
 import Link from "next/link";
 import { after } from "next/server";
-import { asc } from "drizzle-orm";
 import { Formulario } from "@/components/formulario";
 import { ListaOnline } from "@/components/presenca";
 import { BotaoTema } from "@/components/tema";
 import { Avatar } from "@/components/avatar";
 import { Cabecalho, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
-import { admins } from "@/db/schema";
 import { SENHA_MINIMA } from "@/lib/auth/admins";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { dataHora } from "@/lib/formato";
 import { resumoChaves } from "@/lib/integracoes/chaves";
 import { ultimasVerificacoes } from "@/lib/integracoes/verificar";
-import { acaoSairOutros, acaoSalvarApi, acaoSalvarPerfil, acaoTrocarSenha, acaoVerificarGrupo } from "./acoes";
+import {
+  acaoCriarAcesso,
+  acaoRemoverAcesso,
+  acaoSairOutros,
+  acaoSalvarApi,
+  acaoSalvarPerfil,
+  acaoSenhaDeOutro,
+  acaoTrocarSenha,
+  acaoVerificarGrupo,
+} from "./acoes";
+import { ehDono, listarAcessos } from "@/lib/auth/acessos";
 import { CampoFoto } from "./foto";
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
@@ -51,6 +59,14 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
               <p className="text-sm text-tinta-suave">E-mail de acesso: {admin.email}</p>
             </Formulario>
           </Painel>
+          {ehDono(admin.email) ? (
+            <Painel titulo="Senha do dono" faixa="verde">
+              <p className="text-sm text-tinta-suave">
+                Por segurança, a senha do dono (syndigital.br@gmail.com) não muda pelo site, nem por você. Ela é a chave
+                reserva: só pode ser trocada pelo terminal do servidor, se algum dia der problema.
+              </p>
+            </Painel>
+          ) : (
           <Painel titulo="Trocar senha" descricao="As outras sessões abertas são encerradas." faixa="verde">
             <Formulario acao={acaoTrocarSenha} textoBotao="Trocar senha" textoEnviando="Trocando…">
               <Campo rotulo="Senha atual" name="atual" type="password" autoComplete="current-password" required />
@@ -60,11 +76,12 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
               </div>
             </Formulario>
           </Painel>
+          )}
         </div>
       )}
 
       {aba === "apis" && <AbaApis />}
-      {aba === "acessos" && <AbaAcessos />}
+      {aba === "acessos" && <AbaAcessos eu={admin} />}
 
       {aba === "aparencia" && <AbaAparencia />}
     </>
@@ -152,32 +169,105 @@ async function AbaApis() {
   );
 }
 
-async function AbaAcessos() {
-  const pessoas = await (await db())
-    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, criadoEm: admins.criadoEm })
-    .from(admins)
-    .orderBy(asc(admins.nome));
+async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
+  const pessoas = await listarAcessos(await db());
+  const souDono = ehDono(eu.email);
+  const campo = "w-full rounded-campo border-2 border-contorno bg-superficie-2 px-3 py-1.5 text-sm";
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Painel titulo="Online agora" descricao="Quem está com a SYN Central aberta neste momento. Atualiza sozinho." faixa="verde">
-        <ListaOnline />
-      </Painel>
       <div className="space-y-4">
-        <Painel titulo="Quem tem acesso" faixa="amarelo">
-          <ul className="space-y-2">
+        {souDono ? (
+          <Painel
+            titulo="Criar acesso"
+            descricao="Só você, o dono, cria acessos. Digite o e-mail por extenso duas vezes: é a sua aprovação escrita."
+            faixa="amarelo"
+          >
+            <Formulario acao={acaoCriarAcesso} textoBotao="Criar acesso" textoEnviando="Criando…" className="space-y-3">
+              <Campo rotulo="Nome da pessoa" name="nome" required autoComplete="off" />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo rotulo="E-mail (Gmail)" name="email" type="email" required autoComplete="off" placeholder="nome@gmail.com" />
+                <Campo rotulo="Repita o e-mail por extenso" name="emailConfirmacao" type="email" required autoComplete="off" />
+                <Campo
+                  rotulo="Senha que a pessoa vai usar"
+                  name="senha"
+                  type="password"
+                  required
+                  minLength={SENHA_MINIMA}
+                  autoComplete="new-password"
+                  ajuda={`Mínimo ${SENHA_MINIMA} caracteres.`}
+                />
+                <Campo rotulo="Repita a senha" name="senhaConfirmacao" type="password" required autoComplete="new-password" />
+              </div>
+              <p className="text-xs text-tinta-suave">
+                A pessoa também precisa estar liberada na Cloudflare Access, a porta da frente do site.
+              </p>
+            </Formulario>
+          </Painel>
+        ) : (
+          <Painel titulo="Criar acesso" faixa="amarelo">
+            <p className="text-sm text-tinta-suave">
+              Só o dono (syndigital.br@gmail.com) cria, remove ou troca a senha de acessos.
+            </p>
+          </Painel>
+        )}
+        <Painel titulo="Online agora" descricao="Quem está com a SYN Central aberta neste momento." faixa="verde">
+          <ListaOnline />
+        </Painel>
+      </div>
+
+      <div className="space-y-4">
+        <Painel titulo="Quem tem acesso" faixa="roxo">
+          <ul className="space-y-3">
             {pessoas.map((p) => (
-              <li key={p.id} className="flex items-center gap-3">
-                <Avatar nome={p.nome} foto={p.fotoUrl} tamanho="size-9" />
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{p.nome}</p>
-                  <p className="truncate text-xs text-tinta-suave">{p.email}, desde {dataHora(p.criadoEm).slice(0, 10)}</p>
+              <li key={p.id} className="rounded-xl border-2 border-linha p-2.5">
+                <div className="flex items-center gap-3">
+                  <Avatar nome={p.nome} foto={p.fotoUrl} tamanho="size-9" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2 font-bold">
+                      <span className="truncate">{p.nome}</span>
+                      {p.dono && (
+                        <span className="rounded-full border-2 border-contorno bg-acao px-2 text-xs text-[#211d3a]">
+                          Dono, acesso total
+                        </span>
+                      )}
+                    </p>
+                    <p className="truncate text-xs text-tinta-suave">
+                      {p.email}, desde {dataHora(p.criadoEm).slice(0, 10)}
+                    </p>
+                  </div>
                 </div>
+                {souDono && !p.dono && (
+                  <details className="mt-2 text-sm">
+                    <summary className="cursor-pointer font-bold text-tinta-suave hover:text-tinta">Trocar senha ou remover</summary>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <Formulario
+                        acao={acaoSenhaDeOutro.bind(null, p.id)}
+                        textoBotao="Trocar senha"
+                        textoEnviando="…"
+                        variante="secundario"
+                        className="space-y-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs"
+                      >
+                        <input name="senha" type="password" required minLength={SENHA_MINIMA} placeholder="Senha nova" autoComplete="new-password" className={campo} aria-label={`Senha nova de ${p.nome}`} />
+                        <input name="senhaConfirmacao" type="password" required placeholder="Repita a senha" autoComplete="new-password" className={campo} aria-label="Repita a senha" />
+                      </Formulario>
+                      <Formulario
+                        acao={acaoRemoverAcesso.bind(null, p.id)}
+                        textoBotao="Remover acesso"
+                        textoEnviando="…"
+                        variante="perigo"
+                        className="space-y-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs"
+                        confirmar={`Remover o acesso de ${p.email}?`}
+                      >
+                        <input name="confirmacao" required placeholder={p.email} autoComplete="off" className={campo} aria-label={`Digite ${p.email} para remover`} />
+                      </Formulario>
+                    </div>
+                  </details>
+                )}
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-tinta-suave">Novos acessos são criados pelo terminal do servidor (veja infra/publicar-painel.md).</p>
         </Painel>
-        <Painel titulo="Seus aparelhos" faixa="roxo">
+        <Painel titulo="Seus aparelhos" faixa="verde">
           <Formulario acao={acaoSairOutros} textoBotao="Sair dos outros aparelhos" textoEnviando="Saindo…" variante="perigo" confirmar="Desconectar sua conta de todos os outros aparelhos?">
             <p className="text-sm text-tinta-suave">Use se esqueceu a conta aberta em outro computador ou celular.</p>
           </Formulario>

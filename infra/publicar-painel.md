@@ -64,18 +64,19 @@ O painel cria as tabelas sozinho na primeira vez que liga.
    Actions → New repository secret**. Nome: `EASYPANEL_DEPLOY_URL`. Valor: o webhook.
    A partir daí, cada mudança aprovada no GitHub atualiza o painel sozinha.
 
-## Parte 4 — Criar os acessos de vocês dois
+## Parte 4 — O acesso do dono e os demais
 
-O login é só e-mail e senha. Por isso a **Parte 5 (Cloudflare Access) é obrigatória**: ela
-pede um código no e-mail antes mesmo de a tela de login aparecer.
+- **Dono:** `syndigital.br@gmail.com`. Tem acesso total, não pode ser removido e a senha
+  dele **não muda pelo site** (nem por ele). Ela é a chave reserva.
+- **Demais acessos:** só o dono cria, em **Configurações → Acessos**, digitando o e-mail por
+  extenso duas vezes e definindo a senha da pessoa. Lá ele também troca a senha ou remove.
 
+Criar o dono (uma vez só, no servidor):
 1. No Easypanel, abram o serviço `painel-admin` → aba **Console** (terminal).
-2. Rodem, com o nome e o e-mail de cada um:
-   ```
-   node criar-admin.mjs "Matheus" email@exemplo.com
-   ```
-3. Digitem a senha duas vezes (mínimo 10 caracteres; ela não aparece na tela).
-4. Entrem em `https://admin.syngroup.online`. Foto e nome se ajustam em **Configurações**.
+2. Rodem: `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` e digitem a senha duas vezes.
+3. Se um dia a senha do dono precisar mudar: `node redefinir-senha.mjs syndigital.br@gmail.com`.
+
+Cada pessoa nova também precisa entrar na lista da Cloudflare Access (Parte 5).
 
 ## Parte 5 — Cloudflare Access (uma porta antes do painel)
 

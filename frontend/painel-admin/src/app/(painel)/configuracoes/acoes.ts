@@ -7,6 +7,45 @@ import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { COOKIE_SESSAO, exigirAdmin } from "@/lib/auth/sessao";
 import { atualizarPerfil, trocarSenha } from "@/lib/auth/servico";
+import { criarAcesso, redefinirSenhaDeOutro, removerAcesso } from "@/lib/auth/acessos";
+
+export async function acaoCriarAcesso(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const r = await tentar(`Acesso criado para ${email}. Passe a senha para a pessoa por um canal seguro.`, async () =>
+    criarAcesso(await db(), admin.id, {
+      nome: String(form.get("nome") ?? ""),
+      email,
+      emailConfirmacao: String(form.get("emailConfirmacao") ?? ""),
+      senha: String(form.get("senha") ?? ""),
+      senhaConfirmacao: String(form.get("senhaConfirmacao") ?? ""),
+    }),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoSenhaDeOutro(alvoId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  return tentar("Senha trocada. A pessoa foi desconectada e entra com a senha nova.", async () =>
+    redefinirSenhaDeOutro(
+      await db(),
+      admin.id,
+      alvoId,
+      String(form.get("senha") ?? ""),
+      String(form.get("senhaConfirmacao") ?? ""),
+    ),
+  );
+}
+
+export async function acaoRemoverAcesso(alvoId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const r = await tentar("Acesso removido.", async () =>
+    removerAcesso(await db(), admin.id, alvoId, String(form.get("confirmacao") ?? "")),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
 
 export async function acaoSalvarPerfil(_: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();

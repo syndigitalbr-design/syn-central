@@ -122,6 +122,10 @@ export async function trocarSenha(
 ): Promise<void> {
   const [a] = await db.select().from(admins).where(eq(admins.id, adminId));
   if (!a) throw new Error("Conta não encontrada.");
+  const { ehDono } = await import("./acessos");
+  if (ehDono(a.email)) {
+    throw new Error("A senha do dono não muda pelo site, por segurança. Ela só é trocada pelo terminal do servidor.");
+  }
   if (!(await verificarSenha(atual, a.senhaHash))) {
     await registrarAuditoria(db, { adminId, acao: "senha.trocar", sucesso: false });
     throw new Error("A senha atual está errada.");
