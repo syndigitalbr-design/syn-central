@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Mesa de controle SYN: porcelana fria, tinta verde-petróleo, cores só para sinal. */
+@theme {
+  --color-papel: #eef1f0;
+  --color-superficie: #ffffff;
+  --color-tinta: #14302e;
+  --color-tinta-suave: #4d6461;
+  --color-linha: #cbd5d2;
+  --color-linha-forte: #9fb0ac;
+  --color-acao: #0f6e6a;
+  --color-acao-escura: #0a5350;
+  --color-ok: #1f8a5b;
+  --color-atencao: #c7861a;
+  --color-falha: #b23a3a;
+  --color-apagado: #b7c2bf;
+
+  --font-titulo: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+
+  --radius-campo: 6px;
+  --radius-painel: 10px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-family: var(--font-sans);
+  color: var(--color-tinta);
+  background: var(--color-papel);
+  font-feature-settings: "tnum" 1;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-papel);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-titulo);
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-acao);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
