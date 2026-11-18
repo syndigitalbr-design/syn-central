@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 /** Aplica o tema salvo antes de desenhar a página (evita piscar claro→escuro). */
-const scriptTema = `try{var t=localStorage.getItem("syn-tema");if(t==="claro")document.documentElement.dataset.theme="light";else if(t==="escuro")document.documentElement.dataset.theme="dark"}catch(e){}`;
+const scriptTema = `try{if(localStorage.getItem("syn-tema")==="claro")document.documentElement.dataset.theme="light"}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

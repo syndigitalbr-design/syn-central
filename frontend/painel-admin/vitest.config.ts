@@ -8,6 +8,8 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     // banco embutido + scrypt são lentos quando vários testes rodam juntos
     testTimeout: 30_000,
+    // poucos de cada vez: cada teste sobe um banco embutido (pesado)
+    maxWorkers: 2,
     hookTimeout: 30_000,
     // valores falsos, só para os testes (nenhum é segredo real)
     env: {

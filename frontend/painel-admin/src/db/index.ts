@@ -39,3 +39,14 @@ export function db(): Promise<Db> {
   }
   return aberto;
 }
+
+/**
+ * Fecha o banco com calma (grava tudo no disco). Importante no banco embutido
+ * do PC: desligar sem fechar pode estragar a pasta .dados-locais.
+ */
+export async function fecharDb(): Promise<void> {
+  if (!aberto) return;
+  const banco = (await aberto) as unknown as { $client?: { close?: () => Promise<void> } };
+  await banco.$client?.close?.();
+  aberto = undefined;
+}

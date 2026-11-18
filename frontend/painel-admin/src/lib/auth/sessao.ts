@@ -6,7 +6,6 @@ import { db } from "@/db";
 import { sessaoAtual, type AdminLogado } from "./servico";
 
 export const COOKIE_SESSAO = "syn_sessao";
-export const COOKIE_2FA = "syn_2fa";
 
 /** Cookie que o JavaScript do navegador não lê e que não vai para outros sites. */
 export function opcoesCookie(maxAgeSegundos?: number) {

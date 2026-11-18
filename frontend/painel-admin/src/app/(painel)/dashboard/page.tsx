@@ -1,106 +1,142 @@
 import Link from "next/link";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { gerarMensalidades, mesDe, NOMES_CATEGORIA } from "@/lib/financeiro";
+import { reais } from "@/lib/formato";
 import {
-  atendimentoGeral,
-  despesasPorCategoria,
-  gerarMensalidades,
-  mesDe,
-  NOMES_CATEGORIA,
-  resumoClinicas,
-  serieMensal,
-  somarMeses,
-} from "@/lib/financeiro";
-import { mesLongo, reais } from "@/lib/formato";
+  agrupamentoAuto,
+  ATALHOS,
+  type Agrupamento,
+  type Atalho,
+  clinicasDoPeriodo,
+  dadosPeriodo,
+  despesasDoPeriodo,
+  hojeBrasilia,
+  lerPeriodo,
+  periodoAnterior,
+  periodoDoAtalho,
+  type Ponto,
+} from "@/lib/periodo";
 import { nomeStatus } from "@/lib/rotulos";
-import { GraficoLucro } from "./grafico-lucro";
-import { mesDaUrl, SeletorMes } from "./mes";
+import { Filtros } from "./filtros";
+import { GraficoInterativo } from "./grafico";
 
-/** Variação contra o mês anterior, em texto. */
-function variacao(atual: number, anterior: number, mesAnterior: string) {
-  if (anterior === 0) return atual === 0 ? "igual ao mês anterior" : `sem dados em ${mesLongo(mesAnterior).split(" ")[0]}`;
+const dataBr = (d: string) => d.split("-").reverse().join("/");
+
+/** Mini-gráfico de tendência para os cartões. */
+function Tendencia({ valores }: { valores: number[] }) {
+  if (valores.length < 2) return null;
+  const min = Math.min(...valores);
+  const max = Math.max(...valores);
+  const pts = valores
+    .map((v, i) => `${((i / (valores.length - 1)) * 100).toFixed(1)},${(26 - ((v - min) / (max - min || 1)) * 22).toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
+      <polyline points={pts} fill="none" className="stroke-secundaria" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Variacao({ atual, anterior, menorMelhor = false }: { atual: number; anterior: number; menorMelhor?: boolean }) {
+  if (anterior === 0) return <span className="text-tinta-suave">novo</span>;
   const pct = Math.round(((atual - anterior) / Math.abs(anterior)) * 100);
-  if (pct === 0) return "igual ao mês anterior";
-  return `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}% contra ${mesLongo(mesAnterior).split(" ")[0]}`;
+  if (pct === 0) return <span className="text-tinta-suave">sem mudança</span>;
+  const bom = menorMelhor ? pct < 0 : pct > 0;
+  return (
+    <span className={`font-bold ${bom ? "text-ok" : "text-falha"}`}>
+      {pct > 0 ? "▲" : "▼"} {Math.abs(pct)}%
+    </span>
+  );
 }
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
-  const { mes: mesParam } = await searchParams;
-  const mes = mesDaUrl(mesParam);
+  const sp = await searchParams;
+  const hoje = hojeBrasilia(new Date());
+  const livre = lerPeriodo(sp.de, sp.ate);
+  const atalho: Atalho | null = livre
+    ? null
+    : ATALHOS.some(([k]) => k === sp.atalho)
+      ? (sp.atalho as Atalho)
+      : "30d";
+  const periodo = livre ?? periodoDoAtalho(atalho!, hoje);
+  const gUrl = ["dia", "semana", "mes"].includes(String(sp.g)) ? (sp.g as Agrupamento) : "auto";
+  const agrupamento: Agrupamento = gUrl === "auto" ? agrupamentoAuto(periodo) : gUrl;
+  const anteriorP = periodoAnterior(periodo);
+
   const banco = await db();
   // a mensalidade do mês atual entra sozinha (uma vez por clínica ativa)
-  if (mes === mesDe(new Date())) await gerarMensalidades(banco, mes);
+  await gerarMensalidades(banco, mesDe(new Date()));
 
-  const [serie, categorias, clinicas, atendimento] = await Promise.all([
-    serieMensal(banco, mes, 12),
-    despesasPorCategoria(banco, mes),
-    resumoClinicas(banco, mes),
-    atendimentoGeral(banco, mes),
+  const [atual, anterior, despesas, clinicas] = await Promise.all([
+    dadosPeriodo(banco, periodo, agrupamento),
+    dadosPeriodo(banco, anteriorP, agrupamento),
+    despesasDoPeriodo(banco, periodo),
+    clinicasDoPeriodo(banco, periodo),
   ]);
-  const agora = serie[serie.length - 1];
-  const antes = serie[serie.length - 2];
-  const mesAnterior = somarMeses(mes, -1);
-  const maiorCategoria = Math.max(1, ...categorias.map((c) => c.centavos));
+  const t = atual.totais;
+  const a = anterior.totais;
+  const serie = (campo: keyof Ponto) => atual.pontos.map((p) => p[campo] as number);
+  const maiorDespesa = Math.max(1, ...despesas.map((d) => d.centavos));
 
-  const cartoesDinheiro = [
-    { rotulo: "Receita", valor: agora.receita, anterior: antes.receita, cor: "" },
-    { rotulo: "Despesas", valor: agora.despesa, anterior: antes.despesa, cor: "" },
-    {
-      rotulo: agora.lucro >= 0 ? "Lucro" : "Prejuízo",
-      valor: agora.lucro,
-      anterior: antes.lucro,
-      cor: agora.lucro >= 0 ? "bg-secundaria/35" : "bg-falha/25",
-    },
+  const cartoes = [
+    { nome: "Receita", valor: reais(t.receita), ant: reais(a.receita), at: t.receita, an: a.receita, campo: "receita" as const },
+    { nome: "Despesas", valor: reais(t.despesa), ant: reais(a.despesa), at: t.despesa, an: a.despesa, campo: "despesa" as const, menorMelhor: true },
+    { nome: t.lucro >= 0 ? "Lucro" : "Prejuízo", valor: reais(Math.abs(t.lucro)), ant: reais(a.lucro), at: t.lucro, an: a.lucro, campo: "lucro" as const },
+    { nome: "Mensagens recebidas", valor: t.recebidas.toLocaleString("pt-BR"), ant: a.recebidas.toLocaleString("pt-BR"), at: t.recebidas, an: a.recebidas, campo: "recebidas" as const },
+    { nome: "Agendamentos", valor: t.agendamentos.toLocaleString("pt-BR"), ant: a.agendamentos.toLocaleString("pt-BR"), at: t.agendamentos, an: a.agendamentos, campo: "agendamentos" as const },
   ];
 
   return (
-    <div className="space-y-7">
-      <SeletorMes mes={mes} caminho="/dashboard" />
+    <div className="space-y-5">
+      <Filtros atalho={atalho} periodo={periodo} agrupamento={gUrl} />
+      <p className="text-sm text-tinta-suave">
+        De {dataBr(periodo.de)} a {dataBr(periodo.ate)}, comparando com {dataBr(anteriorP.de)} a {dataBr(anteriorP.ate)}.
+      </p>
 
-      {/* Dinheiro do mês */}
-      <section aria-labelledby="t-dinheiro" className="space-y-4">
-        <h2 id="t-dinheiro" className="text-2xl font-extrabold">Dinheiro do mês</h2>
-        <div className="grid gap-5 sm:grid-cols-3">
-          {cartoesDinheiro.map((c) => (
-            <div key={c.rotulo} className={`cartao p-5 ${c.cor}`}>
-              <p className="font-bold text-tinta-suave">{c.rotulo}</p>
-              <p className="mt-1 font-titulo text-4xl font-extrabold tabular-nums">{reais(Math.abs(c.valor))}</p>
-              <p className="mt-1 text-sm text-tinta-suave">{variacao(c.valor, c.anterior, mesAnterior)}</p>
-            </div>
-          ))}
-        </div>
-        {agora.custoIa > 0 && (
-          <p className="text-sm text-tinta-suave">
-            As despesas incluem {reais(agora.custoIa)} de IA, somados automaticamente a partir do uso de cada clínica.
-          </p>
-        )}
-        <Painel titulo="Lucro nos últimos 12 meses" descricao="Verde para cima é lucro, vermelho para baixo é prejuízo.">
-          <GraficoLucro serie={serie} mesAtual={mes} />
-        </Painel>
-      </section>
+      {/* números principais */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {cartoes.map((c) => (
+          <div key={c.campo} className="cartao flex flex-col gap-1 p-4">
+            <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
+            <p className="font-titulo text-2xl leading-tight font-extrabold tabular-nums">{c.valor}</p>
+            <p className="text-xs">
+              <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} />{" "}
+              <span className="text-tinta-suave">(antes {c.ant})</span>
+            </p>
+            <Tendencia valores={serie(c.campo)} />
+          </div>
+        ))}
+      </div>
 
-      <div className="grid gap-7 lg:grid-cols-2">
-        {/* Despesas por tipo */}
-        <Painel titulo="Para onde foi o dinheiro" descricao={`Despesas de ${mesLongo(mes)} por tipo.`}>
-          {categorias.length === 0 ? (
+      <Painel titulo="Evolução" descricao="Escolha o que ver e o tipo de gráfico. Passe o mouse para ver os valores.">
+        <GraficoInterativo atual={atual.pontos} anterior={anterior.pontos} agrupamento={agrupamento} />
+      </Painel>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <Painel titulo="Para onde foi o dinheiro" descricao="Despesas do período por tipo.">
+          {despesas.length === 0 ? (
             <p className="text-tinta-suave">
-              Nenhuma despesa neste mês.{" "}
-              <Link href={`/dashboard/lancamentos?mes=${mes}`} className="font-bold underline-offset-4 hover:underline">
+              Nenhuma despesa no período.{" "}
+              <Link href="/dashboard/lancamentos" className="font-bold underline-offset-4 hover:underline">
                 Lançar uma despesa
               </Link>
             </p>
           ) : (
             <ul className="space-y-3">
-              {categorias.map((c) => (
-                <li key={c.categoria}>
+              {despesas.map((d) => (
+                <li key={d.categoria}>
                   <div className="mb-1 flex justify-between gap-3 text-sm">
-                    <span className="font-bold">{NOMES_CATEGORIA[c.categoria] ?? c.categoria}</span>
-                    <span className="tabular-nums">{reais(c.centavos)}</span>
+                    <span className="font-bold">{NOMES_CATEGORIA[d.categoria] ?? d.categoria}</span>
+                    <span className="tabular-nums">
+                      {reais(d.centavos)}{" "}
+                      <span className="text-tinta-suave">({Math.round((d.centavos / t.despesa) * 100)}%)</span>
+                    </span>
                   </div>
-                  <div className="h-4 rounded-full bg-superficie-2">
+                  <div className="h-3 rounded-full bg-superficie-2">
                     <div
-                      className="h-full rounded-full border-2 border-contorno bg-grafico-barra"
-                      style={{ width: `${Math.max(4, (c.centavos / maiorCategoria) * 100)}%` }}
+                      className="h-full rounded-full bg-grafico-barra"
+                      style={{ width: `${Math.max(3, (d.centavos / maiorDespesa) * 100)}%` }}
                     />
                   </div>
                 </li>
@@ -109,82 +145,51 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           )}
         </Painel>
 
-        {/* Atendimento */}
-        <Painel titulo="Atendimento" descricao={`Todas as clínicas juntas em ${mesLongo(mes)}.`}>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+        <Painel titulo="Clínicas no período" descricao="Receita lançada para cada clínica, custo de IA e o que sobrou.">
+          <div className="mb-4 flex flex-wrap gap-2 text-sm">
             {(
               [
-                ["Mensagens recebidas", atendimento.recebidas],
-                ["Respondidas pela IA", atendimento.respondidas],
-                ["Novos interessados", atendimento.leads],
-                ["Agendamentos", atendimento.agendamentos],
-                ["Passaram para humano", atendimento.transferencias],
+                ["Ativas", clinicas.contagem.ativa],
+                ["Em implantação", clinicas.contagem.implantacao],
+                ["Pausadas", clinicas.contagem.pausada],
+                ["Novas no período", clinicas.contagem.novas],
               ] as const
             ).map(([rotulo, valor]) => (
-              <div key={rotulo}>
-                <dt className="text-sm font-bold text-tinta-suave">{rotulo}</dt>
-                <dd className="font-titulo text-3xl font-extrabold tabular-nums">{valor}</dd>
-              </div>
+              <span key={rotulo} className="rounded-full border-2 border-contorno bg-superficie-2 px-3 py-0.5">
+                <strong className="tabular-nums">{valor}</strong> {rotulo}
+              </span>
             ))}
-          </dl>
-        </Painel>
-      </div>
-
-      {/* Clínicas */}
-      <Painel
-        titulo="Clínicas"
-        descricao="Quanto cada clínica paga e quanto custa de IA no mês. Clínica que não está ativa não conta como receita."
-      >
-        <div className="mb-5 flex flex-wrap gap-3">
-          {(
-            [
-              ["Ativas", clinicas.contagem.ativa, "bg-secundaria/35"],
-              ["Em implantação", clinicas.contagem.implantacao, "bg-acao/35"],
-              ["Pausadas", clinicas.contagem.pausada, "bg-superficie-2"],
-              ["Novas no mês", clinicas.contagem.novasNoMes, "bg-superficie-2"],
-            ] as const
-          ).map(([rotulo, valor, cor]) => (
-            <div key={rotulo} className={`rounded-2xl border-2 border-contorno px-4 py-2 ${cor}`}>
-              <span className="font-titulo text-2xl font-extrabold tabular-nums">{valor}</span>{" "}
-              <span className="text-sm font-bold">{rotulo}</span>
-            </div>
-          ))}
-        </div>
-        {clinicas.clinicas.length === 0 ? (
-          <p className="text-tinta-suave">Nenhuma clínica cadastrada.</p>
-        ) : (
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left tabular-nums">
-              <thead className="border-b-2 border-contorno text-sm text-tinta-suave">
+            <table className="w-full min-w-[520px] text-left text-sm tabular-nums">
+              <thead className="border-b-2 border-contorno text-tinta-suave">
                 <tr>
-                  <th className="px-2 py-2 font-bold">Clínica</th>
-                  <th className="px-2 py-2 font-bold">Situação</th>
-                  <th className="px-2 py-2 text-right font-bold">Mensalidade</th>
-                  <th className="px-2 py-2 text-right font-bold">Custo de IA</th>
-                  <th className="px-2 py-2 text-right font-bold">Lucro</th>
+                  <th className="px-2 py-1.5 font-bold">Clínica</th>
+                  <th className="px-2 py-1.5 font-bold">Situação</th>
+                  <th className="px-2 py-1.5 text-right font-bold">Receita</th>
+                  <th className="px-2 py-1.5 text-right font-bold">IA</th>
+                  <th className="px-2 py-1.5 text-right font-bold">Sobrou</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-linha">
-                {clinicas.clinicas.map((c) => (
+                {clinicas.linhas.map((c) => (
                   <tr key={c.id} className="item-lista">
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-2">
                       <Link href={`/clinicas/${c.id}`} className="font-bold underline-offset-4 hover:underline">
                         {c.nome}
                       </Link>
                     </td>
-                    <td className="px-2 py-2.5 text-tinta-suave">{nomeStatus(c.status)}</td>
-                    <td className="px-2 py-2.5 text-right">{reais(c.mensalidade)}</td>
-                    <td className="px-2 py-2.5 text-right">{reais(c.custoIa)}</td>
-                    <td className={`px-2 py-2.5 text-right font-bold ${c.lucro < 0 ? "text-falha" : ""}`}>
-                      {reais(c.lucro)}
-                    </td>
+                    <td className="px-2 py-2 text-tinta-suave">{nomeStatus(c.status)}</td>
+                    <td className="px-2 py-2 text-right">{reais(c.receita)}</td>
+                    <td className="px-2 py-2 text-right">{reais(c.custoIa)}</td>
+                    <td className={`px-2 py-2 text-right font-bold ${c.lucro < 0 ? "text-falha" : ""}`}>{reais(c.lucro)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </Painel>
+        </Painel>
+      </div>
     </div>
   );
 }

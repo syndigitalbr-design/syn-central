@@ -25,7 +25,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
       </Link>
       <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-extrabold">{c.nome}</h1>
+          <h1 className="text-3xl font-extrabold">{c.nome}</h1>
           <p className="mt-1 text-tinta-suave">
             {nomeNicho(c.nicho)}, {nomeStatus(c.status).toLowerCase()}
           </p>

@@ -1,11 +1,10 @@
 /**
- * Cria um admin do painel (só Matheus e Breno).
+ * Cria um acesso à SYN Central (só os sócios).
  * Uso:  npm run admin:criar -- "Nome" email@exemplo.com
  * A senha é pedida no terminal (não aparece na tela nem fica no histórico).
  */
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import QRCode from "qrcode";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -32,9 +31,7 @@ function criarLeitor() {
     process.stdout.write(texto);
     mostrando = false;
     const pronta = linhas.shift();
-    return pronta !== undefined
-      ? Promise.resolve(pronta)
-      : new Promise<string>((ok) => (esperando = ok));
+    return pronta !== undefined ? Promise.resolve(pronta) : new Promise<string>((ok) => (esperando = ok));
   };
   return { perguntar, fechar: () => rl.close() };
 }
@@ -46,7 +43,7 @@ async function main() {
     process.exit(1);
   }
   const leitor = criarLeitor();
-  const senha = await leitor.perguntar("Senha (mín. 12 caracteres): ");
+  const senha = await leitor.perguntar("Senha (mín. 10 caracteres): ");
   const confirma = await leitor.perguntar("Repita a senha: ");
   leitor.fechar();
   if (senha !== confirma) {
@@ -58,13 +55,8 @@ async function main() {
   const { env } = await import("../src/lib/env");
   const { criarAdmin } = await import("../src/lib/auth/admins");
   const db = await abrirDb(env().DATABASE_URL);
-  const r = await criarAdmin(db, { nome, email, senha });
-
-  console.log("\nAdmin criado. Agora, no celular, abra o Google Authenticator (ou similar),");
-  console.log('toque em "+" e escaneie o QR abaixo:\n');
-  console.log(await QRCode.toString(r.otpauth, { type: "terminal", small: true }));
-  console.log("Se preferir digitar, a chave é:", r.segredo.match(/.{4}/g)!.join(" "));
-  console.log("\nGuarde essa chave num lugar seguro. Ela não será mostrada de novo.");
+  await criarAdmin(db, { nome, email, senha });
+  console.log(`\nAcesso criado para ${email}. Já dá para entrar com e-mail e senha.`);
   process.exit(0);
 }
 

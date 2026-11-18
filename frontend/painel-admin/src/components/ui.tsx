@@ -132,9 +132,9 @@ export function Painel({
   return (
     <section className={`cartao ${className}`}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-dashed border-linha px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-dashed border-linha px-5 py-3">
           <div>
-            {titulo && <h2 className="text-xl font-bold">{titulo}</h2>}
+            {titulo && <h2 className="text-lg font-bold">{titulo}</h2>}
             {descricao && <p className="mt-0.5 max-w-prose text-sm text-tinta-suave">{descricao}</p>}
           </div>
           {acoes}
@@ -147,9 +147,9 @@ export function Painel({
 
 export function Cabecalho({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-4xl font-extrabold">{titulo}</h1>
+        <h1 className="text-3xl font-extrabold">{titulo}</h1>
         {descricao && <p className="mt-1 max-w-prose text-tinta-suave">{descricao}</p>}
       </div>
       {acoes}

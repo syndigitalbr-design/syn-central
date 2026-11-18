@@ -13,17 +13,7 @@ const esquema = z.object({
   /** Endereço do n8n que recebe as mensagens do WhatsApp (opcional). */
   N8N_WEBHOOK_WHATSAPP: z.union([z.url(), z.literal("")]).optional(),
   SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
-  /** Login com Google (opcional: sem os dois, o botão do Google não aparece). */
-  GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional(),
-  /** Endereço público do painel (ex.: https://admin.syngroup.online). */
-  APP_URL: z.union([z.url(), z.literal("")]).optional(),
 });
-
-/** O login com Google está configurado? */
-export function googleLigado(e: Env): e is Env & { GOOGLE_CLIENT_ID: string; GOOGLE_CLIENT_SECRET: string } {
-  return !!e.GOOGLE_CLIENT_ID && !!e.GOOGLE_CLIENT_SECRET;
-}
 
 export type Env = z.infer<typeof esquema>;
 

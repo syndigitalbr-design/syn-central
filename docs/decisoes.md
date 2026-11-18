@@ -5,9 +5,14 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
-- **2026-11-18** · Matheus · Login principal da SYN Central passa a ser **Entrar com Google**
+- **2026-11-18** · Matheus · Login da SYN Central só com **e-mail e senha**, sem Google e sem
+  código de app autenticador. Proteção: senha + bloqueio após 5 erros + **Cloudflare Access
+  obrigatório** na publicação. Substitui as duas decisões abaixo sobre Google/2 etapas. · Só os
+  sócios podem entrar, do jeito mais simples.
+- **2026-11-18** · Matheus · Tema **escuro é o padrão** (fundo #111827, roxo #211D3A). · Preferência visual.
+- **2026-11-18** · Matheus · ~~Login principal da SYN Central passa a ser **Entrar com Google**
   (só e-mails de admin; foto e nome vêm do Google). Senha + código do app fica como reserva. ·
-  Mais prático e o Google já protege a conta com 2 etapas.
+  Mais prático e o Google já protege a conta com 2 etapas.~~ (substituída acima)
 - **2026-11-18** · Matheus · **Dashboard financeiro misto**: mensalidade de cada clínica entra
   sozinha como receita; custo da IA vem do n8n (tabela custos_ia); demais custos lançados à mão. ·
   Controle de gastos e lucro da empresa num lugar só.

@@ -5,7 +5,7 @@
  * deslocada.
  * Todas as cores vêm de variáveis, trocadas pelo tema claro/escuro.
  */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
   --color-papel: var(--papel);
@@ -23,6 +23,9 @@
   --color-grafico-pos: var(--grafico-pos);
   --color-grafico-neg: var(--grafico-neg);
   --color-grafico-barra: var(--grafico-barra);
+  --color-serie-1: var(--serie-1);
+  --color-serie-2: var(--serie-2);
+  --color-serie-3: var(--serie-3);
   --color-lateral: var(--lateral);
   --color-ok: var(--ok);
   --color-atencao: var(--atencao);
@@ -36,17 +39,45 @@
   --radius-painel: 20px;
 }
 
-/* Cores da marca: roxo profundo #211D3A (principal), amarelo #F5C542 (destaque),
-   turquesa #35D6B0 (secundária). Tema claro sem fundo branco. */
+/* Cores da marca: roxo profundo #211D3A, amarelo #F5C542 (destaque),
+   turquesa #35D6B0 (secundária), fundo #111827. O ESCURO é o padrão. */
 :root {
+  color-scheme: dark;
+  --papel: #111827;
+  --superficie: #211d3a;
+  --superficie-2: #2d2852;
+  --tinta: #f3f0ff;
+  --tinta-suave: #aba6cc;
+  --linha: #36305e;
+  --linha-forte: #4d4680;
+  --contorno: #070512;
+  --sombra: #070512;
+  --acao: #f5c542;
+  --acao-escura: #ffd45c;
+  --acao-texto: #211d3a;
+  --lateral: #211d3a;
+  --secundaria: #35d6b0;
+  --ok: #35d6b0;
+  --atencao: #ff9f43;
+  --falha: #ff6b6b;
+  --apagado: #4d4680;
+  --grafico-pos: #1f9f82;
+  --grafico-neg: #e85555;
+  --grafico-barra: #9d8cf0;
+  --serie-1: #1fa386;
+  --serie-2: #bf8a1c;
+  --serie-3: #8471e0;
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
-  --papel: #cbc4e0;
-  --superficie: #ebe7f6;
-  --superficie-2: #ddd7ee;
-  --tinta: #211d3a;
-  --tinta-suave: #4f4970;
-  --linha: #c3bcdb;
-  --linha-forte: #a39bc4;
+  --papel: #e5e7eb;
+  --superficie: #f3f4f6;
+  --superficie-2: #e2e0ee;
+  --tinta: #111827;
+  --tinta-suave: #4b5263;
+  --linha: #d1d5db;
+  --linha-forte: #9ca3af;
   --contorno: #211d3a;
   --sombra: #211d3a;
   --acao: #f5c542;
@@ -54,69 +85,21 @@
   --acao-texto: #211d3a;
   --lateral: #211d3a;
   --secundaria: #35d6b0;
-  --ok: #1fae8c;
-  --atencao: #f08a24;
-  --falha: #e5484d;
-  --apagado: #a39bc4;
-  /* gráficos (validados para daltonismo e contraste) */
+  --ok: #138a6d;
+  --atencao: #c2620c;
+  --falha: #d63c42;
+  --apagado: #9ca3af;
   --grafico-pos: #178f73;
   --grafico-neg: #d63c42;
   --grafico-barra: #5a4bc4;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --papel: #15122a;
-  --superficie: #211d3a;
-  --superficie-2: #2c2750;
-  --tinta: #f3f0ff;
-  --tinta-suave: #aaa4cf;
-  --linha: #352f5e;
-  --linha-forte: #4b4479;
-  --contorno: #09071a;
-  --sombra: #09071a;
-  --acao: #f5c542;
-  --acao-escura: #ffd45c;
-  --acao-texto: #211d3a;
-  --lateral: #1b1731;
-  --secundaria: #35d6b0;
-  --ok: #35d6b0;
-  --atencao: #ff9f43;
-  --falha: #ff6b6b;
-  --apagado: #4b4479;
-  --grafico-pos: #1f9f82;
-  --grafico-neg: #e85555;
-  --grafico-barra: #9d8cf0;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --papel: #15122a;
-    --superficie: #211d3a;
-    --superficie-2: #2c2750;
-    --tinta: #f3f0ff;
-    --tinta-suave: #aaa4cf;
-    --linha: #352f5e;
-    --linha-forte: #4b4479;
-    --contorno: #09071a;
-    --sombra: #09071a;
-    --acao: #f5c542;
-    --acao-escura: #ffd45c;
-    --acao-texto: #211d3a;
-    --lateral: #1b1731;
-    --secundaria: #35d6b0;
-    --ok: #35d6b0;
-    --atencao: #ff9f43;
-    --falha: #ff6b6b;
-    --apagado: #4b4479;
-  --grafico-pos: #1f9f82;
-  --grafico-neg: #e85555;
-  --grafico-barra: #9d8cf0;
-  }
+  --serie-1: #178f73;
+  --serie-2: #b7790b;
+  --serie-3: #5a4bc4;
 }
 
 html {
+  /* um pouco menor que o padrão (16px) para caber tudo em telas de notebook a 100% */
+  font-size: 15px;
   font-family: var(--font-sans);
   color: var(--tinta);
   background: var(--papel);

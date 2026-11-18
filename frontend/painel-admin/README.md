@@ -14,7 +14,7 @@ No VS Code: **Terminal → Novo Terminal** e rode:
 ```
 cd frontend/painel-admin
 npm install
-npm run dev
+npm run painel
 ```
 
 Abra http://localhost:3000. O banco de teste fica na pasta `.dados-locais`, só no seu PC.
@@ -25,7 +25,6 @@ Na primeira vez, copie `.env.example` para `.env` e crie um acesso de teste:
 npm run admin:criar -- "Seu nome" seu@email.com
 ```
 
-Escaneie o QR Code com o app autenticador do celular.
 
 Com as chaves falsas do `.env`, as telas do WhatsApp e do Telegram mostram erro.
 Isso é esperado: elas só funcionam com as chaves reais, no servidor.
@@ -34,10 +33,12 @@ Isso é esperado: elas só funcionam com as chaves reais, no servidor.
 
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | Liga o painel no PC |
+| `npm run painel` | Liga o painel no PC no modo rápido (use este) |
+| `npm run painel:desligar` | Desliga o painel com calma, sem estragar o banco de teste |
+| `npm run dev` | Modo de construção (mais lento; só para quem está programando) |
 | `npm test` | Roda os testes automáticos |
 | `npm run build` | Monta a versão de produção |
-| `npm run admin:criar -- "Nome" email` | Cria um acesso (senha + código de 2 etapas) |
+| `npm run admin:criar -- "Nome" email` | Cria um acesso (e-mail + senha) |
 | `npm run exemplo` | Põe uma clínica de exemplo com conversas no banco de teste do PC (com o painel desligado) |
 | `npm run db:gerar` | Gera migração depois de mudar `src/db/schema.ts` (só a área /banco) |
 
