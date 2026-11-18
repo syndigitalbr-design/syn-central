@@ -1,0 +1,189 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const quando = (nome: string) =>
+  timestamp(nome, { withTimezone: true }).notNull().defaultNow();
+
+// ── Acesso ─────────────────────────────────────────────────────────────
+export const admins = pgTable("admins", {
+  id: id(),
+  nome: text("nome").notNull(),
+  email: text("email").notNull().unique(),
+  senhaHash: text("senha_hash").notNull(),
+  totpSegredoCifrado: text("totp_segredo_cifrado").notNull(),
+  ultimoTotpContador: integer("ultimo_totp_contador").notNull().default(0),
+  falhasLogin: integer("falhas_login").notNull().default(0),
+  bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
+  criadoEm: quando("criado_em"),
+});
+
+/** etapa: "2fa" (senha ok, falta código) ou "ativa". Só o hash do token fica aqui. */
+export const sessoes = pgTable("sessoes", {
+  id: id(),
+  adminId: uuid("admin_id")
+    .notNull()
+    .references(() => admins.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  etapa: text("etapa", { enum: ["2fa", "ativa"] }).notNull(),
+  criadaEm: quando("criada_em"),
+  ultimoUso: quando("ultimo_uso"),
+});
+
+// ── Clínicas e configuração (o n8n lê daqui) ───────────────────────────
+export const clinicas = pgTable("clinicas", {
+  id: id(),
+  nome: text("nome").notNull(),
+  slug: text("slug").notNull().unique(),
+  nicho: text("nicho").notNull(),
+  responsavel: text("responsavel"),
+  telefone: text("telefone"),
+  status: text("status", { enum: ["implantacao", "ativa", "pausada"] })
+    .notNull()
+    .default("implantacao"),
+  criadaEm: quando("criada_em"),
+});
+
+const refClinica = () =>
+  uuid("clinica_id")
+    .primaryKey()
+    .references(() => clinicas.id, { onDelete: "cascade" });
+
+export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
+  clinicaId: refClinica(),
+  instancia: text("instancia").unique(),
+  status: text("status", {
+    enum: ["sem_instancia", "desconectado", "conectando", "conectado"],
+  })
+    .notNull()
+    .default("sem_instancia"),
+  atualizadoEm: quando("atualizado_em"),
+});
+
+export const clinicaTelegram = pgTable("clinica_telegram", {
+  clinicaId: refClinica(),
+  chatId: text("chat_id"),
+  link: text("link"),
+});
+
+export const clinicaIa = pgTable("clinica_ia", {
+  clinicaId: refClinica(),
+  ligada: boolean("ligada").notNull().default(false),
+  prompt: text("prompt").notNull().default(""),
+  modelo: text("modelo").notNull().default(""),
+  limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
+  gastoMesCentavos: integer("gasto_mes_centavos").notNull().default(0),
+});
+
+/** horarios: { seg: [["08:00","18:00"]], ..., dom: [] } */
+export type Horarios = Record<
+  "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom",
+  [string, string][]
+>;
+
+export const clinicaRegras = pgTable("clinica_regras", {
+  clinicaId: refClinica(),
+  horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
+  numerosIgnorados: text("numeros_ignorados").array().notNull().default([]),
+  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
+});
+
+// ── Atendimento (o n8n grava aqui) ─────────────────────────────────────
+const fkClinica = () =>
+  uuid("clinica_id")
+    .notNull()
+    .references(() => clinicas.id, { onDelete: "cascade" });
+
+export const contatos = pgTable(
+  "contatos",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    telefone: text("telefone").notNull(),
+    nome: text("nome"),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [unique().on(t.clinicaId, t.telefone)],
+);
+
+export const conversas = pgTable(
+  "conversas",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .references(() => contatos.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["aberta", "encerrada"] })
+      .notNull()
+      .default("aberta"),
+    transferida: boolean("transferida").notNull().default(false),
+    iniciadaEm: quando("iniciada_em"),
+    encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
+  },
+  (t) => [index("conversas_clinica_idx").on(t.clinicaId, t.iniciadaEm)],
+);
+
+export const mensagens = pgTable(
+  "mensagens",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    conversaId: uuid("conversa_id")
+      .notNull()
+      .references(() => conversas.id, { onDelete: "cascade" }),
+    direcao: text("direcao", { enum: ["entrada", "saida"] }).notNull(),
+    origem: text("origem", { enum: ["paciente", "ia", "humano"] }).notNull(),
+    texto: text("texto").notNull(),
+    criadaEm: quando("criada_em"),
+  },
+  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm)],
+);
+
+export const eventos = pgTable(
+  "eventos",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    conversaId: uuid("conversa_id").references(() => conversas.id, {
+      onDelete: "set null",
+    }),
+    tipo: text("tipo", {
+      enum: [
+        "mensagem_recebida",
+        "mensagem_respondida",
+        "lead",
+        "agendamento",
+        "transferencia",
+      ],
+    }).notNull(),
+    dados: jsonb("dados").notNull().default({}),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("eventos_clinica_idx").on(t.clinicaId, t.criadoEm)],
+);
+
+// ── Auditoria ──────────────────────────────────────────────────────────
+export const auditoria = pgTable(
+  "auditoria",
+  {
+    id: id(),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
+    acao: text("acao").notNull(),
+    alvo: text("alvo"),
+    antes: jsonb("antes"),
+    depois: jsonb("depois"),
+    sucesso: boolean("sucesso").notNull(),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("auditoria_data_idx").on(t.criadoEm)],
+);
