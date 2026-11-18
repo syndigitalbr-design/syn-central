@@ -1,0 +1,148 @@
+import { asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "@/db";
+import {
+  clinicaIa,
+  clinicaRegras,
+  clinicas,
+  clinicaTelegram,
+  clinicaWhatsapp,
+} from "@/db/schema";
+import { registrarAuditoria } from "./auditoria";
+
+export const NICHOS = [
+  ["odonto", "Odontologia"],
+  ["estetica", "Estética"],
+  ["fisio", "Fisioterapia"],
+  ["outro", "Outro"],
+] as const satisfies readonly [string, string][];
+
+export const STATUS_CLINICA = [
+  ["implantacao", "Em implantação"],
+  ["ativa", "Ativa"],
+  ["pausada", "Pausada"],
+] as const satisfies readonly [string, string][];
+
+export const esquemaClinica = z.object({
+  nome: z.string().trim().min(2, "Digite o nome da clínica").max(80),
+  nicho: z.enum(NICHOS.map(([v]) => v) as [string, ...string[]]),
+  responsavel: z.string().trim().max(80).optional().transform((v) => v || null),
+  telefone: z.string().trim().max(30).optional().transform((v) => v || null),
+});
+export type DadosClinica = z.input<typeof esquemaClinica>;
+
+export const esquemaAtualizar = esquemaClinica.extend({
+  status: z.enum(["implantacao", "ativa", "pausada"]),
+});
+
+const TAM_MAX = 40;
+
+/** Nome → identificador simples e único (usado no nome da instância do WhatsApp). */
+export function gerarSlug(nome: string, existentes: string[]): string {
+  const base =
+    nome
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, TAM_MAX)
+      .replace(/-+$/, "") || "clinica";
+  const usados = new Set(existentes);
+  if (!usados.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const candidato = `${base.slice(0, TAM_MAX - String(n).length - 1)}-${n}`;
+    if (!usados.has(candidato)) return candidato;
+  }
+}
+
+export async function criarClinica(db: Db, adminId: string | null, dados: DadosClinica) {
+  const d = esquemaClinica.parse(dados);
+  const existentes = (await db.select({ s: clinicas.slug }).from(clinicas)).map((r) => r.s);
+  const slug = gerarSlug(d.nome, existentes);
+  const id = await db.transaction(async (tx) => {
+    const [c] = await tx
+      .insert(clinicas)
+      .values({ ...d, slug })
+      .returning({ id: clinicas.id });
+    await tx.insert(clinicaWhatsapp).values({ clinicaId: c.id });
+    await tx.insert(clinicaTelegram).values({ clinicaId: c.id });
+    await tx.insert(clinicaIa).values({ clinicaId: c.id });
+    await tx.insert(clinicaRegras).values({ clinicaId: c.id });
+    return c.id;
+  });
+  await registrarAuditoria(db, {
+    adminId, acao: "clinica.criar", alvo: id, depois: { ...d, slug }, sucesso: true,
+  });
+  return id;
+}
+
+export async function listarClinicas(db: Db) {
+  const linhas = await db
+    .select({
+      id: clinicas.id,
+      nome: clinicas.nome,
+      nicho: clinicas.nicho,
+      status: clinicas.status,
+      whatsapp: clinicaWhatsapp.status,
+      chatId: clinicaTelegram.chatId,
+      ia: clinicaIa.ligada,
+    })
+    .from(clinicas)
+    .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
+    .leftJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
+    .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+    .orderBy(asc(clinicas.nome));
+  return linhas.map(({ chatId, ...l }) => ({
+    ...l,
+    whatsapp: l.whatsapp ?? "sem_instancia",
+    telegram: !!chatId,
+    ia: !!l.ia,
+  }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function obterClinica(db: Db, id: string) {
+  if (!UUID.test(id)) return null;
+  const [l] = await db
+    .select({
+      clinica: clinicas,
+      whatsapp: clinicaWhatsapp,
+      telegram: clinicaTelegram,
+      ia: clinicaIa,
+      regras: clinicaRegras,
+    })
+    .from(clinicas)
+    .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
+    .innerJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
+    .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+    .innerJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
+    .where(eq(clinicas.id, id));
+  if (!l) return null;
+  return { ...l.clinica, whatsapp: l.whatsapp, telegram: l.telegram, ia: l.ia, regras: l.regras };
+}
+export type Clinica = NonNullable<Awaited<ReturnType<typeof obterClinica>>>;
+
+export async function atualizarClinica(
+  db: Db,
+  adminId: string | null,
+  id: string,
+  dados: z.input<typeof esquemaAtualizar>,
+) {
+  const d = esquemaAtualizar.parse(dados);
+  const [antes] = await db.select().from(clinicas).where(eq(clinicas.id, id));
+  if (!antes) throw new Error("Clínica não encontrada");
+  await db.update(clinicas).set(d).where(eq(clinicas.id, id));
+  await registrarAuditoria(db, {
+    adminId,
+    acao: "clinica.atualizar",
+    alvo: id,
+    antes: {
+      nome: antes.nome, nicho: antes.nicho, responsavel: antes.responsavel,
+      telefone: antes.telefone, status: antes.status,
+    },
+    depois: d,
+    sucesso: true,
+  });
+}
