@@ -41,7 +41,11 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => {
-  console.error("Erro:", e instanceof Error ? e.message : e);
+main().catch(async (e) => {
+  // nunca imprimir o erro inteiro: a mensagem do Drizzle traz os valores (resumo da senha, segredos)
+  const { explicarErroBanco } = await import("../src/lib/erro-banco");
+  console.error(`
+Erro:
+${explicarErroBanco(e)}`);
   process.exit(1);
 });

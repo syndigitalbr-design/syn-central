@@ -211,9 +211,9 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 | Documentação completa | Telas, rotas, segurança, integrações, banco, deploy e operação: ver o **Mapa da documentação** (seção 0) |
 | Imagem | `ghcr.io/syndigitalbr-design/syn-painel-admin:latest` |
 | App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |
-| Banco | `syn-central-db` (migrations rodam sozinhas na primeira conexão) |
+| Banco | `syn-central-db` (migrations rodam sozinhas na primeira conexão ao banco: no primeiro login, ou ao rodar qualquer script do Console. O `/api/saude` **não** toca no banco). Conferir: Console → `node conferir-banco.mjs` |
 | Health check | `GET /api/saude` → `{"ok":true}` |
-| Primeiro login | Easypanel → syn-central → **Console** → `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` (o Matheus digita a senha). Esse é o **dono**, que cria os outros acessos em Configurações → Acessos. |
+| Primeiro login | Easypanel → syn-central → **Console** → (1) `node conferir-banco.mjs` (roda as migrations que faltarem e lista as tabelas e os acessos já criados) → (2) `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` (o Matheus digita a senha). Esse é o **dono**, que cria os outros acessos em Configurações → Acessos. Se der erro, o script mostra o motivo real do Postgres e o que fazer (nunca mostra senha nem segredo). |
 
 **Variáveis de ambiente (Easypanel → syn-central → Environment)**
 
@@ -224,7 +224,8 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 | `SESSION_IDLE_MINUTES` | ✅ 30 |
 | `EVOLUTION_URL` | ✅ https://evolution.syngroup.online |
 | `N8N_WEBHOOK_WHATSAPP` | ⏸️ não preenchida (opcional) |
-| `PORT`, `HOSTNAME`, `NODE_ENV` | não preencher: a imagem já define |
+| `PORT` | ✅ **3000**: precisou ser colocada à mão no Easypanel (18/11/2026). Sem ela o painel não respondeu, mesmo com a imagem já definindo 3000. **Não apagar.** |
+| `HOSTNAME`, `NODE_ENV` | não preencher: a imagem já define |
 
 **Histórico do GitHub Actions**
 
@@ -234,9 +235,9 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 
 **Próximos passos do painel**
 
-1. Conferir se a execução #4 (ou a mais recente) ficou **verde** nos dois jobs.
-2. Claude do navegador clica em **Deploy** no Easypanel e confere https://admin.syngroup.online.
-3. Matheus cria o login de dono pelo Console.
+1. ✅ Actions verde e deploy feito (tela de login e `/api/saude` respondendo).
+2. ⚠️ `criar-admin.mjs` falhou na 1ª tentativa com "Failed query" sem motivo e mostrou os valores na tela → corrigido: agora mostra o erro real do Postgres e esconde os valores. Fazer novo deploy (Actions verde → Deploy).
+3. Matheus roda `node conferir-banco.mjs` e depois `node criar-admin.mjs "Matheus" syndigital.br@gmail.com` pelo Console. Se disser que o e-mail já existe: `node redefinir-senha.mjs syndigital.br@gmail.com`.
 4. (Opcional) Deploy automático: copiar o **Deploy Webhook** do app no Easypanel → GitHub → Settings → Secrets → Actions → `EASYPANEL_DEPLOY_URL` (o Matheus cola, porque é um segredo).
 5. **Segurança antes de usar de verdade:** ligar a **nuvem laranja** no registro `admin` → configurar **Cloudflare Access** liberando só syndigital.br@gmail.com, o e-mail do Matheus e o do Breno → bloqueio após várias senhas erradas → 2FA.
 6. ✅ Nomes das tabelas e campos para o n8n: documentados em [specs/contrato-n8n.md](specs/contrato-n8n.md) e [painel-admin/banco.md](painel-admin/banco.md). Antes de ligar os workflows: criar o usuário `n8n_app` ([deploy.md → Acesso do n8n ao banco](painel-admin/deploy.md#acesso-do-n8n-ao-banco)).
@@ -281,7 +282,8 @@ Lista completa do painel (login, chaves, banco, rollback): [painel-admin/operaca
 | Notificação não chega no Telegram | n8n → workflow → aba **Executions** (erro em vermelho). Conferir o Chat ID `-1004356948011` e se o workflow está **Published**. |
 | Mensagem do WhatsApp não chega no n8n | Evolution Manager → syn-teste está **Connected**? Events → Webhook ligado com MESSAGES_UPSERT? WF 02 publicado? |
 | WhatsApp desconectou | Evolution Manager → syn-teste → Get QR Code → celular → Dispositivos conectados → Conectar |
-| admin.syngroup.online dá "not found" | O app syn-central foi publicado (Deploy)? O Actions está verde? |
+| admin.syngroup.online dá "not found" | O app syn-central foi publicado (Deploy)? O Actions está verde? A variável `PORT=3000` está no Environment? |
+| `criar-admin.mjs` deu erro | Console → `node conferir-banco.mjs` (mostra migrations, tabelas e acessos). Leia a linha "O que fazer" da mensagem de erro. |
 | admin.syngroup.online dá loop de redirecionamento | Cloudflare → SSL/TLS precisa estar em **Full (strict)** |
 | Actions vermelho | GitHub → syn-central → Actions → abrir a execução → copiar o erro em "Annotations" → mandar para o Claude do VS Code |
 | Evolution Manager não mostra coisas novas | Ele não atualiza sozinho: F5. Nomes de grupo novos demoram a aparecer. |

@@ -6,6 +6,11 @@
 
 ## 18/11/2026
 
+- **painel/deploy** — `criar-admin.mjs` e `redefinir-senha.mjs` agora mostram o **erro real do
+  Postgres** (código, detalhe e o que fazer) em vez de só "Failed query", e **não imprimem mais
+  os valores** enviados ao banco (antes apareciam o resumo da senha e o segredo cifrado). Novo
+  `conferir-banco.mjs` no Console: roda as migrations que faltarem e lista migrations, tabelas e
+  acessos. Registrado que o Easypanel precisou de `PORT=3000` no Environment.
 - **docs** — `docs/SYN-CONTEXTO.md` vira a fonte única da verdade. Documentação completa do
   painel em `docs/painel-admin/` (estrutura, telas, rotas, segurança, integrações, banco,
   deploy, operação) e este registro de mudanças. O CLAUDE.md manda ler o SYN-CONTEXTO no começo

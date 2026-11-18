@@ -56,11 +56,11 @@ Monta em 3 etapas; só a última vai para o servidor (fica pequena e sem código
 
 1. **deps** (Node 24 Alpine): copia `package.json` e `package-lock.json` e roda `npm ci`.
 2. **build**: copia o código, roda `npm run build` (gera o site em `.next/standalone`) e
-   `npm run build:script` (gera `dist/criar-admin.mjs` e `dist/redefinir-senha.mjs`).
+   `npm run build:script` (gera `dist/criar-admin.mjs`, `dist/redefinir-senha.mjs` e `dist/conferir-banco.mjs`).
 3. **run** (a imagem final):
    - `NODE_ENV=production`, `PORT=3000`, `HOSTNAME=0.0.0.0` já definidos;
    - cria o usuário `app` (o painel **não roda como administrador** do sistema);
-   - copia só: o site pronto, os arquivos estáticos, a pasta `public`, as `migracoes` e os 2 scripts;
+   - copia só: o site pronto, os arquivos estáticos, a pasta `public`, as `migracoes` e os 3 scripts;
    - porta **3000**;
    - **HEALTHCHECK** a cada 30 s: `GET http://127.0.0.1:3000/api/saude` (espera 20 s no início);
    - comando: `node server.js`.
@@ -77,7 +77,8 @@ O `.dockerignore` impede que `.env`, `node_modules`, `.next` e o banco do PC ent
 | `EVOLUTION_URL` | não | não | Endereço da Evolution | `https://evolution.syngroup.online` |
 | `N8N_WEBHOOK_WHATSAPP` | não | não | Webhook do n8n para instâncias novas | `https://webhook.syngroup.online/webhook/...` |
 | `EVOLUTION_API_KEY`, `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `N8N_URL`, `N8N_API_KEY`, `EASYPANEL_URL`, `EASYPANEL_API_TOKEN` | não | as `_KEY`/`_TOKEN` sim | Melhor cadastrar em Configurações → APIs (cifradas, com verificação). Se puser aqui, a da tela vale mais | — |
-| `PORT`, `HOSTNAME`, `NODE_ENV` | — | — | **Não preencher**: a imagem já define | — |
+| `PORT` | **sim, na prática** | não | Porta do painel. A imagem já define 3000, mas no Easypanel o painel só respondeu depois de colocar `PORT=3000` à mão (18/11/2026). **Não apagar** | `3000` |
+| `HOSTNAME`, `NODE_ENV` | — | — | **Não preencher**: a imagem já define | — |
 
 Gerar uma `APP_SECRET_KEY`:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
@@ -130,13 +131,28 @@ fale com o Claude antes, e tenha um backup (ver [operacao.md](operacao.md)).
 
 ## Criar o primeiro acesso (dono) e trocar a senha do dono
 
-Easypanel → `syn-central` → **Console** (terminal dentro do app):
+Easypanel → `syn-central` → **Console** (terminal dentro do app, já abre em `/app`):
 
+- Conferir o banco (pode rodar quantas vezes quiser): `node conferir-banco.mjs`
+  → aplica as migrations que faltarem e mostra `Migrations: 6 de 6 aplicadas`, a lista de
+  tabelas e os e-mails dos acessos já criados. Não mostra senhas nem segredos.
+  (As migrations também rodam sozinhas em qualquer conexão ao banco; o `/api/saude` não conecta.)
 - Criar o dono (uma vez só): `node criar-admin.mjs "Matheus" syndigital.br@gmail.com`
   → o Matheus digita a senha duas vezes (não aparece na tela, mínimo 10 caracteres).
 - Trocar a senha de alguém (inclusive do dono): `node redefinir-senha.mjs email@exemplo.com`.
 
 Os demais acessos são criados pelo dono dentro do painel (Configurações → Acessos).
+
+**Se um desses scripts der erro**, ele mostra o motivo real do Postgres (`Banco recusou: ...`,
+`Código do Postgres`, `Detalhe`) e uma linha **O que fazer**. Ele **nunca** imprime os valores
+enviados ao banco (resumo da senha, segredos). Os mais comuns:
+
+| Código | Quer dizer | O que fazer |
+|---|---|---|
+| `23505` | Já existe um acesso com esse e-mail | `node redefinir-senha.mjs email@exemplo.com` |
+| `42P01` / `42703` | Falta tabela ou coluna (migrations não rodaram) | `node conferir-banco.mjs` |
+| `28P01` | Usuário ou senha do banco errados | Conferir a `DATABASE_URL` |
+| `ECONNREFUSED` / `ENOTFOUND` | Não achou o banco | O `syn-central-db` está ligado? Host da `DATABASE_URL` certo? |
 
 ## Acesso do n8n ao banco
 
