@@ -49,23 +49,40 @@ export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): P
 
 export type EstadoQr = { status: string; qr?: string; erro?: string };
 
-/** Usado pela tela a cada 20 s enquanto espera o QR Code ser escaneado. */
-export async function verWhatsapp(id: string): Promise<EstadoQr> {
+/**
+ * Pede à Evolution o QR Code de pareamento do WhatsApp (o mesmo que aparece no
+ * gerenciador da Evolution: GET /instance/connect/<conexão>). Se já conectou, avisa.
+ */
+export async function gerarQr(id: string): Promise<EstadoQr> {
   await exigirAdmin();
   const banco = await db();
   try {
-    const status = await sincronizarWhatsapp(banco, await evolution(), id);
+    const evo = await evolution();
+    const status = await sincronizarWhatsapp(banco, evo, id);
+    if (status === "conectado" || status === "sem_instancia") return { status };
+    const { obterClinica } = await import("@/lib/clinicas");
+    const c = await obterClinica(banco, id);
+    const qr = await evo.qrCode(c!.whatsapp.instancia!);
+    if (!qr) return { status: "conectado" };
+    return { status, qr: qr.base64 };
+  } catch (e) {
+    return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
+  }
+}
+
+/** Só confere se o celular já escaneou (não gera QR novo). */
+export async function conferirWhatsapp(id: string): Promise<EstadoQr> {
+  await exigirAdmin();
+  const banco = await db();
+  try {
+    const evo = await evolution();
+    const status = await sincronizarWhatsapp(banco, evo, id);
     if (status === "conectado") {
       // acabou de conectar: já puxa a foto e o número do WhatsApp
       const { atualizarPerfilWhatsapp } = await import("@/lib/whatsapp");
-      await atualizarPerfilWhatsapp(banco, await evolution(), id).catch(() => undefined);
-      return { status };
+      await atualizarPerfilWhatsapp(banco, evo, id).catch(() => undefined);
     }
-    if (status === "sem_instancia") return { status };
-    const { obterClinica } = await import("@/lib/clinicas");
-    const c = await obterClinica(banco, id);
-    const qr = await (await evolution()).qrCode(c!.whatsapp.instancia!);
-    return { status, qr: qr?.base64 };
+    return { status };
   } catch (e) {
     return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }
