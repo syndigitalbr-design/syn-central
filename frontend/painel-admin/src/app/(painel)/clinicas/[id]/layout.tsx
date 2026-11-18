@@ -35,6 +35,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   const iniciais = c.nome
     .replace(/^(clínica|clinica|estética|estetica)\s+/i, "")
     .split(/\s+/)
+    .filter((p) => /^\p{L}/u.test(p))
     .slice(0, 2)
     .map((p) => p.charAt(0).toUpperCase())
     .join("");
