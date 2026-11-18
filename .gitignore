@@ -2,3 +2,6 @@
 .env.*
 node_modules/
 .claude/settings.local.json
+
+# Ferramentas locais (Node, n8n e dados do n8n com credenciais) - nunca vao para o git
+ferramentas/

@@ -5,6 +5,23 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-17** · Matheus · Construir agora só o **painel admin SYN** (Matheus e
+  Breno). Acesso para clientes ligarem/desligarem a IA fica para fase futura. ·
+  Prioridade é controlar a operação sem abrir n8n/Evolution.
+- **2026-11-17** · Matheus · Painel montado no GitHub (build), servidor só roda a
+  imagem pronta. · KVM 1 tem pouca memória.
+- **2026-11-17** · Matheus · Postgres da VPS em vez de Supabase; banco do painel
+  separado do banco do n8n; backup diário obrigatório. · Já existe na VPS.
+- **2026-11-17** · Matheus · Cloudflare Access na frente do painel, do editor n8n e do
+  gerenciador Evolution; só o webhook fica aberto, com chave secreta. · Segurança.
+- **2026-11-17** · Matheus · Uma chave de IA da SYN no servidor; por clínica só
+  modelo, prompt e limite de gasto. · Simplicidade e segurança.
+- **2026-11-17** · Matheus · Produção: cada clínica tem o agente no próprio número;
+  grupos do WhatsApp são só para teste. · Definição do produto.
+- **2026-11-13** · sócios · Nicho inicial: clínicas (odonto, estética, fisio).
+  Agenda: Google Agenda. WhatsApp: não oficial no início. Implantação feita por nós.
+  Telegram: grupo interno + grupo da clínica. · Brainstorming de planejamento.
+
 - **2026-11-11** · sócios · Projeto organizado em áreas, cada uma com sua conversa e
   seu comando (ver CLAUDE.md). · Evitar conflito entre conversas e entre os sócios.
 - **2026-11-11** · sócios · Relatório de cada atendimento enviado para um grupo do

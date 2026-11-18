@@ -3,31 +3,46 @@
 Este arquivo é lido automaticamente pelo Claude em TODA conversa aberta nesta pasta.
 
 ## O que estamos construindo
-Um SaaS que coloca um atendente com IA no WhatsApp de qualquer empresa.
-A IA responde os clientes da empresa, cada conversa fica registrada, um relatório
-de cada atendimento cai num grupo do Telegram, e o cliente tem um painel com
-métricas (BI).
+SYN (Syngroup): atendente com IA no WhatsApp de cada clínica (odonto, estética,
+fisio), no próprio número da clínica. A IA tira dúvidas, agenda, manda lembretes e
+passa para humano. Cada atendimento gera relatório no Telegram. Nós controlamos tudo
+por um painel admin. Plano completo: docs/planejamento.md.
 
 ## Quem trabalha aqui
-- Dois sócios, cada um com o seu Claude Pro, trabalhando no mesmo projeto.
+- Dois sócios, Matheus e Breno, cada um com o seu Claude Pro, no mesmo projeto.
 - Nenhum dos dois é programador experiente. Por isso:
   - Explique tudo em português simples, sem jargão (ou explique o jargão).
   - Quando houver uma escolha técnica, dê UMA recomendação e o motivo, não uma lista.
   - Faça o trabalho técnico você mesmo; peça aos sócios só o que só eles podem fazer
     (criar contas, pagar serviços, colar chaves, testar no celular).
 
-## Stack proposta (confirmar em /planejamento antes de construir)
-| Peça | Proposta | Status |
+## Infraestrutura (sem senhas aqui, nunca)
+VPS Hostinger KVM 1 com Easypanel. Domínio na Cloudflare.
+| Serviço | Endereço |
+|---|---|
+| Easypanel | painel.syngroup.online |
+| n8n | n8n.syngroup.online |
+| Evolution API (WhatsApp) | evolution.syngroup.online — instância de teste `syn-teste` |
+| Webhooks | webhook.syngroup.online |
+| Painel admin (a construir) | admin.syngroup.online |
+
+## Stack
+| Peça | Escolha | Status |
 |---|---|---|
-| Canal | WhatsApp (API oficial da Meta ou provedor não oficial) | a decidir em /whatsapp |
-| Orquestração | n8n (self-hosted em servidor próprio) | definido pelos sócios |
-| IA | API da Anthropic (Claude) | definido pelos sócios |
-| Banco de dados | Supabase (Postgres) | proposta |
-| Relatórios | Bot do Telegram enviando para grupo | definido pelos sócios |
-| Painel / BI | Frontend web (ex.: Next.js) | proposta |
+| Canal | Evolution API (não oficial); migrar p/ oficial ao crescer | definido |
+| Orquestração | n8n self-hosted na VPS | definido |
+| IA | Peça trocável; Claude × GPT por teste cego | a decidir |
+| Banco | Postgres da VPS (banco próprio do painel, separado do n8n) | definido |
+| Relatórios | Bot do Telegram → grupo interno + grupo da clínica | definido |
+| Painel admin | Next.js + Tailwind + shadcn/ui, build no GitHub, roda no Easypanel | definido |
+| Agenda | Google Agenda (conta SYN, compartilhada com a clínica) | definido |
+
+Regras de arquitetura: o banco manda e o n8n obedece (config de cada clínica no
+Postgres); IA trocável; agendas/CRMs entram por conectores; uma chave de IA da SYN
+só no servidor. Detalhes em docs/planejamento.md.
 
 Atenção: a assinatura Claude Pro serve para NÓS construirmos o sistema. O produto
-em funcionamento usa a API da Anthropic, que é cobrada à parte, por uso.
+em funcionamento usa a API da IA, que é cobrada à parte, por uso.
 
 ## Mapa das áreas (cada uma tem sua própria conversa)
 | Comando | Área | Pasta onde mexe | Documento da área |
