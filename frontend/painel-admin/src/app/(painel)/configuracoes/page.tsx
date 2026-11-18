@@ -15,6 +15,8 @@ import { resumoChaves } from "@/lib/integracoes/chaves";
 import { ultimasVerificacoes } from "@/lib/integracoes/verificar";
 import { acaoSairOutros, acaoSalvarApi, acaoSalvarPerfil, acaoTrocarSenha, acaoVerificarGrupo } from "./acoes";
 import { CampoFoto } from "./foto";
+import { EditorCores } from "./cores";
+import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -64,16 +66,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
       {aba === "apis" && <AbaApis />}
       {aba === "acessos" && <AbaAcessos />}
 
-      {aba === "aparencia" && (
-        <Painel titulo="Tema" faixa="roxo" className="max-w-xl">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-tinta-suave">Escuro é o padrão. A escolha fica salva neste navegador.</p>
-            <div className="rounded-full border-2 border-contorno bg-superficie-2">
-              <BotaoTema />
-            </div>
-          </div>
-        </Painel>
-      )}
+      {aba === "aparencia" && <AbaAparencia />}
     </>
   );
 }
@@ -212,5 +205,28 @@ function SeloVerificacao({ v }: { v?: { ok: boolean | null; detalhe: string; ver
         {v.detalhe} (conferida em {dataHora(v.verificadaEm)})
       </span>
     </p>
+  );
+}
+
+async function AbaAparencia() {
+  const cores = await lerCores(await db());
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+      <Painel
+        titulo="Cores do painel"
+        descricao="Vale para os dois sócios e, no futuro, para o painel das clínicas. O texto se ajusta sozinho para continuar legível."
+        faixa="amarelo"
+      >
+        <EditorCores salvas={cores ?? PADRAO} personalizado={!!cores} paletas={PALETAS} />
+      </Painel>
+      <Painel titulo="Claro ou escuro" faixa="roxo" className="self-start">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-tinta-suave">Escuro é o padrão. Esta escolha é só deste navegador.</p>
+          <div className="rounded-full border-2 border-contorno bg-superficie-2">
+            <BotaoTema />
+          </div>
+        </div>
+      </Painel>
+    </div>
   );
 }

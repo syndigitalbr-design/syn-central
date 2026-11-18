@@ -36,6 +36,13 @@
       "when": 1795020468657,
       "tag": "0004_verificacoes_api",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795021393888,
+      "tag": "0005_preferencias",
+      "breakpoints": true
     }
   ]
 }

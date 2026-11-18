@@ -15,9 +15,23 @@ export const metadata: Metadata = {
 /** Aplica o tema salvo antes de desenhar a página (evita piscar claro→escuro). */
 const scriptTema = `try{if(localStorage.getItem("syn-tema")==="claro")document.documentElement.dataset.theme="light"}catch(e){}`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/** Cores escolhidas em Configurações → Aparência (ou nada, se for o padrão SYN). */
+async function cssPersonalizado(): Promise<string | null> {
+  try {
+    const { db } = await import("@/db");
+    const { cssDasCores, lerCores } = await import("@/lib/tema");
+    const cores = await lerCores(await db());
+    return cores ? cssDasCores(cores) : null;
+  } catch {
+    return null; // sem banco (ex.: durante o build): usa as cores padrão
+  }
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const css = await cssPersonalizado();
   return (
     <html lang="pt-BR" className={`${baloo.variable} ${nunito.variable} antialiased`} suppressHydrationWarning>
+      <head>{css && <style id="cores-painel">{css}</style>}</head>
       <body className="min-h-dvh">
         {/* texto fixo nosso, sem nada vindo do usuário */}
         <Script id="tema" strategy="beforeInteractive">

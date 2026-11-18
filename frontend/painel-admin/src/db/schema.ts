@@ -308,3 +308,11 @@ export const verificacoesApi = pgTable("verificacoes_api", {
   detalhe: text("detalhe").notNull(),
   verificadaEm: quando("verificada_em"),
 });
+
+/** Preferências gerais do sistema (valem para todos, ex.: cores do painel). */
+export const preferencias = pgTable("preferencias", {
+  chave: text("chave").primaryKey(),
+  valor: jsonb("valor").notNull(),
+  atualizadoEm: quando("atualizado_em"),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
+});

@@ -71,3 +71,25 @@ export async function acaoVerificarGrupo(grupo: string, _: Resultado, _f: FormDa
   const ruins = r.filter((v) => v.ok === false).length;
   return ruins ? { erro: `${ruins} ${ruins === 1 ? "chave com problema" : "chaves com problema"}. Veja ao lado de cada uma.` } : { ok: "Tudo certo." };
 }
+
+export async function acaoSalvarCores(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const { salvarCores } = await import("@/lib/tema");
+  const padrao = form.get("padrao") === "1";
+  const r = await tentar(padrao ? "Cores do padrão SYN de volta." : "Cores salvas.", async () =>
+    salvarCores(
+      await db(),
+      admin.id,
+      padrao
+        ? null
+        : {
+            fundo: String(form.get("fundo") ?? ""),
+            principal: String(form.get("principal") ?? ""),
+            destaque: String(form.get("destaque") ?? ""),
+            secundaria: String(form.get("secundaria") ?? ""),
+          },
+    ),
+  );
+  revalidatePath("/", "layout");
+  return r;
+}

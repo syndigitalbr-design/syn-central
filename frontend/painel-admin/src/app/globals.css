@@ -107,7 +107,6 @@ html {
 
 body {
   background: var(--papel);
-  overflow-x: clip;
 }
 
 h1,
