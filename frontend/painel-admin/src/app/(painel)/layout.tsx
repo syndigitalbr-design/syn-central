@@ -60,14 +60,15 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       {/* computador: a tela tem altura fixa; o menu e o conteúdo rolam cada um por si,
           com barra de rolagem própria (não depende da rolagem da página) */}
       <div className="min-h-dvh md:grid md:h-dvh md:grid-cols-[228px_1fr] md:overflow-hidden">
-        <aside className="hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
+        <aside className="relative hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
           {ola}
           <QuemOnline />
           <Navegacao vertical />
           {rodape}
         </aside>
 
-        <main className="min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
+        {/* relative: nada posicionado lá dentro escapa e cria uma segunda rolagem na página */}
+        <main className="relative min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
           <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>
