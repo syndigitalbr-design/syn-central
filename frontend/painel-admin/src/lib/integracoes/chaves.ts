@@ -14,6 +14,8 @@ export const CHAVES = [
   { nome: "OPENAI_API_KEY", grupo: "IA", rotulo: "Chave da OpenAI (GPT)", secreta: true, exemplo: "sk-..." },
   { nome: "N8N_URL", grupo: "n8n", rotulo: "Endereço do n8n", secreta: false, exemplo: "https://n8n.syngroup.online" },
   { nome: "N8N_API_KEY", grupo: "n8n", rotulo: "Chave da API do n8n", secreta: true, exemplo: "" },
+  { nome: "EASYPANEL_URL", grupo: "Easypanel (servidor)", rotulo: "Endereço do Easypanel", secreta: false, exemplo: "https://painel.syngroup.online" },
+  { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Settings → API → Generate token" },
 ] as const;
 
 export type NomeChave = (typeof CHAVES)[number]["nome"];

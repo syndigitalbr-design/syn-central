@@ -18,11 +18,21 @@ export function GavetaCelular({ topo, children }: { topo: ReactNode; children: R
     setAberta(false);
   }, [caminho]);
 
-  // trava a rolagem do fundo com a gaveta aberta
+  // fecha se a janela ficar larga (vira o menu lateral do computador)
   useEffect(() => {
-    document.body.style.overflow = aberta ? "hidden" : "";
+    const largo = window.matchMedia("(min-width: 768px)");
+    const aoMudar = () => largo.matches && setAberta(false);
+    largo.addEventListener("change", aoMudar);
+    return () => largo.removeEventListener("change", aoMudar);
+  }, []);
+
+  // trava a rolagem do fundo só enquanto a gaveta está aberta e visível
+  useEffect(() => {
+    if (!aberta) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = antes === "hidden" ? "" : antes;
     };
   }, [aberta]);
 

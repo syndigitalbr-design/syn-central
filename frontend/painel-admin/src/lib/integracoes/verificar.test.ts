@@ -69,6 +69,20 @@ describe("verificar chaves de API", () => {
     expect(await estado()).toMatchObject({ N8N_URL: true, N8N_API_KEY: false });
   });
 
+  it("Easypanel: chave aceita e chave recusada", async () => {
+    await salvarChave(db, null, "EASYPANEL_URL", "https://painel.teste/");
+    await salvarChave(db, null, "EASYPANEL_API_TOKEN", "boa");
+    const f = vi.fn<Fetch>(async (_u, init) =>
+      new Headers(init?.headers).get("authorization") === "Bearer boa" ? resposta(200, {}) : resposta(401),
+    );
+    await verificarGrupo(db, "Easypanel (servidor)", { fetch: f as typeof fetch });
+    expect(await estado()).toMatchObject({ EASYPANEL_URL: true, EASYPANEL_API_TOKEN: true });
+    expect(String(f.mock.calls[0][0])).toBe("https://painel.teste/api/getLegacyMonitorSystemStats");
+    await salvarChave(db, null, "EASYPANEL_API_TOKEN", "ruim");
+    await verificarGrupo(db, "Easypanel (servidor)", { fetch: f as typeof fetch });
+    expect(await estado()).toMatchObject({ EASYPANEL_API_TOKEN: false });
+  });
+
   it("chave removida perde o resultado antigo", async () => {
     await salvarChave(db, null, "OPENAI_API_KEY", "sk-boa");
     await verificarGrupo(db, "IA", { fetch: (async () => resposta(200)) as typeof fetch });

@@ -139,6 +139,26 @@ export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias =
     }
   }
 
+  if (grupo === "Easypanel (servidor)") {
+    const [url, chave] = await Promise.all([ler("EASYPANEL_URL"), ler("EASYPANEL_API_TOKEN")]);
+    const base = url?.replace(/\/+$/, "");
+    if (!base) falta("EASYPANEL_URL");
+    if (!chave) falta("EASYPANEL_API_TOKEN");
+    if (base && chave) {
+      const s = await pedir(buscar, `${base}/api/getLegacyMonitorSystemStats`, { authorization: `Bearer ${chave}` });
+      if (s === 200) {
+        r.push({ nome: "EASYPANEL_URL", ok: true, detalhe: "Easypanel respondeu." });
+        r.push({ nome: "EASYPANEL_API_TOKEN", ok: true, detalhe: "Chave aceita pelo Easypanel." });
+      } else if (s === 401 || s === 403) {
+        r.push({ nome: "EASYPANEL_URL", ok: true, detalhe: "Easypanel respondeu." });
+        r.push({ nome: "EASYPANEL_API_TOKEN", ok: false, detalhe: "Chave recusada pelo Easypanel." });
+      } else {
+        r.push({ nome: "EASYPANEL_URL", ok: false, detalhe: s ? `Easypanel respondeu erro ${s}.` : "Easypanel não respondeu nesse endereço." });
+        r.push({ nome: "EASYPANEL_API_TOKEN", ok: null, detalhe: "Não deu para conferir a chave agora." });
+      }
+    }
+  }
+
   // guarda o resultado; chave do grupo que ficou vazia perde o resultado antigo
   const doGrupo = CHAVES.filter((c) => c.grupo === grupo).map((c) => c.nome);
   const conferidas = new Set(r.map((x) => x.nome));
