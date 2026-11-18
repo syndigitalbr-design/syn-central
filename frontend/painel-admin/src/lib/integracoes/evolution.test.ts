@@ -80,3 +80,30 @@ describe("Evolution", () => {
     });
   });
 });
+
+describe("perfil do WhatsApp conectado", () => {
+  it("lê o formato novo (lista plana)", async () => {
+    const f = vi.fn<Fetch>(async () =>
+      resposta(200, [{ name: "syn-a", ownerJid: "5511999990000@s.whatsapp.net", profileName: "Clínica A", profilePicUrl: "https://pps.whatsapp.net/a.jpg" }]),
+    );
+    expect(await evo(f).perfil("syn-a")).toEqual({ nome: "Clínica A", numero: "5511999990000", fotoUrl: "https://pps.whatsapp.net/a.jpg" });
+  });
+
+  it("lê o formato antigo e, sem foto na lista, pergunta pelo número", async () => {
+    const f = vi.fn<Fetch>(async (url) =>
+      String(url).includes("fetchProfilePictureUrl")
+        ? resposta(200, { wuid: "x", profilePictureUrl: "https://pps.whatsapp.net/b.jpg" })
+        : resposta(200, [{ instance: { instanceName: "syn-b", owner: "5511888880000@s.whatsapp.net", profileName: "B", profilePictureUrl: null } }]),
+    );
+    expect(await evo(f).perfil("syn-b")).toMatchObject({ numero: "5511888880000", fotoUrl: "https://pps.whatsapp.net/b.jpg" });
+  });
+
+  it("sem foto nenhuma devolve fotoUrl null; instância inexistente devolve null", async () => {
+    const semFoto = vi.fn<Fetch>(async (url) =>
+      String(url).includes("fetchProfilePictureUrl") ? resposta(200, { profilePictureUrl: null }) : resposta(200, [{ name: "syn-c", ownerJid: "551177@s.whatsapp.net" }]),
+    );
+    expect((await evo(semFoto).perfil("syn-c"))?.fotoUrl).toBeNull();
+    const vazio = vi.fn<Fetch>(async () => resposta(200, []));
+    expect(await evo(vazio).perfil("syn-x")).toBeNull();
+  });
+});

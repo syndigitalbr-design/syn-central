@@ -86,11 +86,40 @@ export function criarEvolution(cfg: Config) {
       return Array.isArray(dados) ? dados.length : 0;
     },
 
+    /**
+     * Perfil do WhatsApp conectado: nome, número e endereço da foto (ou null).
+     * Aceita os dois formatos que a Evolution já usou na resposta.
+     */
+    async perfil(instancia: string): Promise<PerfilWhatsapp | null> {
+      const { status, dados } = await chamar("GET", `/instance/fetchInstances?instanceName=${nome(instancia)}`);
+      if (status === 404) return null;
+      const lista = (Array.isArray(dados) ? dados : [dados]) as Record<string, unknown>[];
+      const bruto = lista
+        .map((x) => ((x.instance as Record<string, unknown> | undefined) ?? x))
+        .find((x) => (x.instanceName ?? x.name) === instancia);
+      if (!bruto) return null;
+      const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+      const dono = texto(bruto.ownerJid) ?? texto(bruto.owner);
+      let fotoUrl = texto(bruto.profilePicUrl) ?? texto(bruto.profilePictureUrl);
+      // alguns servidores não mandam a foto aqui: pergunta direto pelo número
+      if (!fotoUrl && dono) {
+        const r = await chamar("POST", `/chat/fetchProfilePictureUrl/${nome(instancia)}`, { number: dono.split("@")[0] });
+        if (r.status < 400) fotoUrl = texto(r.dados.profilePictureUrl);
+      }
+      return {
+        nome: texto(bruto.profileName),
+        numero: dono ? dono.split("@")[0].split(":")[0] : null,
+        fotoUrl: fotoUrl && fotoUrl.startsWith("https://") ? fotoUrl : null,
+      };
+    },
+
     async desconectar(instancia: string): Promise<void> {
       await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
     },
   };
 }
+
+export type PerfilWhatsapp = { nome: string | null; numero: string | null; fotoUrl: string | null };
 
 export type Evolution = ReturnType<typeof criarEvolution>;
 

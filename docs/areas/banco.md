@@ -19,6 +19,8 @@ O banco do painel admin foi criado pela conversa /frontend, a pedido do Matheus.
 - Tabelas: admins, sessoes, clinicas (+ mensalidade), clinica_whatsapp, clinica_telegram,
   clinica_ia, clinica_regras, contatos, conversas, mensagens, eventos, auditoria,
   custos_ia (custo de cada resposta da IA) e lancamentos (receitas e despesas da SYN).
+- clinica_whatsapp guarda também foto, número e nome do perfil do WhatsApp conectado
+  (atualizados sozinhos pela Evolution a cada 6 h; migração 0003).
 - O que o n8n lê e grava está em [docs/specs/contrato-n8n.md](../specs/contrato-n8n.md).
 
 ## Próximos passos

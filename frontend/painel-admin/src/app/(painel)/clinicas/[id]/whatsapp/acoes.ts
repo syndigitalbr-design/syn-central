@@ -27,9 +27,13 @@ export async function acaoConectar(id: string, _: Resultado, _f: FormData): Prom
 export async function acaoVincular(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
   const nome = String(form.get("instancia") ?? "");
-  const r = await tentar("Instância vinculada.", async () =>
-    vincularInstancia(await db(), await evolution(), admin.id, id, nome),
-  );
+  const r = await tentar("Conexão ligada a esta clínica.", async () => {
+    const evo = await evolution();
+    await vincularInstancia(await db(), evo, admin.id, id, nome);
+    // já puxa a foto e o número, se estiver conectado
+    const { atualizarPerfilWhatsapp } = await import("@/lib/whatsapp");
+    await atualizarPerfilWhatsapp(await db(), evo, id).catch(() => undefined);
+  });
   atualizar(id);
   return r;
 }
@@ -51,7 +55,13 @@ export async function verWhatsapp(id: string): Promise<EstadoQr> {
   const banco = await db();
   try {
     const status = await sincronizarWhatsapp(banco, await evolution(), id);
-    if (status === "conectado" || status === "sem_instancia") return { status };
+    if (status === "conectado") {
+      // acabou de conectar: já puxa a foto e o número do WhatsApp
+      const { atualizarPerfilWhatsapp } = await import("@/lib/whatsapp");
+      await atualizarPerfilWhatsapp(banco, await evolution(), id).catch(() => undefined);
+      return { status };
+    }
+    if (status === "sem_instancia") return { status };
     const { obterClinica } = await import("@/lib/clinicas");
     const c = await obterClinica(banco, id);
     const qr = await (await evolution()).qrCode(c!.whatsapp.instancia!);

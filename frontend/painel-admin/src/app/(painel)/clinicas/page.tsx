@@ -1,66 +1,99 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { FotoClinica } from "@/components/foto-clinica";
 import { Cabecalho, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { listarClinicas } from "@/lib/clinicas";
+import { filtrarClinicas, listarClinicas, NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
+import { reais, telefone } from "@/lib/formato";
 import { nomeNicho, nomeStatus, sinalWhatsapp } from "@/lib/rotulos";
+import { FiltrosClinicas } from "./filtros";
 
-export default async function Clinicas() {
+const COR_STATUS: Record<string, string> = { ativa: "bg-secundaria", implantacao: "bg-acao", pausada: "bg-apagado" };
+
+export default async function Clinicas({ searchParams }: PageProps<"/clinicas">) {
   await exigirAdmin();
-  const lista = await listarClinicas(await db());
+  const sp = await searchParams;
+  const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const todas = await listarClinicas(await db());
+  const lista = filtrarClinicas(todas, {
+    busca: texto(sp.busca),
+    status: texto(sp.status),
+    nicho: texto(sp.nicho),
+    whatsapp: texto(sp.whatsapp),
+    ia: texto(sp.ia),
+    ordem: texto(sp.ordem),
+  });
 
   return (
     <>
       <Cabecalho
         titulo="Clínicas"
-        descricao="Cada clínica com o WhatsApp, o grupo do Telegram e a IA. Verde é funcionando."
+        descricao={`${todas.length} ${todas.length === 1 ? "clínica" : "clínicas"}. Verde é funcionando.`}
         acoes={
-          <Link
-            href="/clinicas/nova"
-            className="botao botao-primario"
-          >
-            <Plus aria-hidden className="size-4" /> Nova clínica
+          <Link href="/clinicas/nova" className="botao botao-primario">
+            <Plus aria-hidden className="size-4" strokeWidth={3} /> Nova clínica
           </Link>
         }
       />
 
-      {lista.length === 0 ? (
+      {todas.length > 0 && (
+        <Suspense>
+          <FiltrosClinicas nichos={NICHOS.map(([v, t]) => [v, t])} status={STATUS_CLINICA.map(([v, t]) => [v, t])} />
+        </Suspense>
+      )}
+
+      {todas.length === 0 ? (
         <div className="rounded-painel border-2 border-dashed border-linha-forte bg-superficie/60 px-6 py-14 text-center">
           <p className="font-titulo text-lg font-semibold">Nenhuma clínica ainda</p>
           <p className="mx-auto mt-1 max-w-sm text-tinta-suave">
             Cadastre a primeira clínica para conectar o WhatsApp dela e ligar a IA.
           </p>
         </div>
+      ) : lista.length === 0 ? (
+        <div className="rounded-painel border-2 border-dashed border-linha-forte bg-superficie/60 px-6 py-10 text-center text-tinta-suave">
+          Nenhuma clínica com esses filtros.
+        </div>
       ) : (
-        <ul className="cartao divide-y-2 divide-dashed divide-linha overflow-hidden">
-          {lista.map((c) => {
-            const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp];
-            return (
-              <li key={c.id}>
-                <Link
-                  href={`/clinicas/${c.id}`}
-                  className="item-lista grid gap-3 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-titulo text-xl font-bold">{c.nome}</p>
-                    <p className="text-sm text-tinta-suave">
-                      {nomeNicho(c.nicho)}, {nomeStatus(c.status).toLowerCase()}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-1">
-                    <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
-                    <Sinal
-                      estado={c.telegram ? "ok" : "apagado"}
-                      rotulo={c.telegram ? "Telegram ligado" : "Sem Telegram"}
-                    />
-                    <Sinal estado={c.ia ? "ok" : "apagado"} rotulo={c.ia ? "IA ligada" : "IA desligada"} />
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {lista.length !== todas.length && (
+            <p className="mb-2 text-sm text-tinta-suave">
+              Mostrando {lista.length} de {todas.length}.
+            </p>
+          )}
+          <ul className="cartao divide-y-2 divide-dashed divide-linha overflow-hidden">
+            {lista.map((c) => {
+              const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp];
+              return (
+                <li key={c.id}>
+                  <Link href={`/clinicas/${c.id}`} className="item-lista flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                    <FotoClinica nome={c.nome} foto={c.foto} tamanho="size-11" texto="text-lg" />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-titulo text-lg font-bold">{c.nome}</span>
+                        <span className={`rounded-full border-2 border-contorno px-2 text-xs font-bold text-[#211d3a] ${COR_STATUS[c.status]}`}>
+                          {nomeStatus(c.status)}
+                        </span>
+                      </p>
+                      <p className="truncate text-sm text-tinta-suave">
+                        {[nomeNicho(c.nicho), c.responsavel, c.numeroWhatsapp ? telefone(c.numeroWhatsapp) : null]
+                          .filter(Boolean)
+                          .join(", ")}
+                        {c.mensalidade > 0 && <span className="font-bold text-tinta"> {reais(c.mensalidade)}/mês</span>}
+                      </p>
+                    </div>
+                    <div className="flex w-full flex-wrap gap-x-5 gap-y-1 sm:w-auto">
+                      <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
+                      <Sinal estado={c.telegram ? "ok" : "apagado"} rotulo={c.telegram ? "Telegram" : "Sem Telegram"} />
+                      <Sinal estado={c.ia ? "ok" : "apagado"} rotulo={c.ia ? "IA ligada" : "IA desligada"} />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </>
   );

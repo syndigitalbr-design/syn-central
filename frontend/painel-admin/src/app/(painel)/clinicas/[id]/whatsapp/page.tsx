@@ -1,5 +1,7 @@
 import { Formulario } from "@/components/formulario";
+import { FotoClinica } from "@/components/foto-clinica";
 import { Aviso, Campo, Painel, Sinal } from "@/components/ui";
+import { telefone } from "@/lib/formato";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { evolution } from "@/lib/integracoes/evolution";
@@ -48,10 +50,17 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} />}
 
         {status === "conectado" && !erro && (
-          <p>
-            Conectado pela conexão <code className="codigo">{c.whatsapp.instancia}</code> da Evolution. As
-            mensagens dos pacientes já chegam ao atendimento.
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <FotoClinica nome={c.nome} foto={c.whatsapp.foto} />
+            <p className="min-w-0 flex-1">
+              {c.whatsapp.nomePerfil && <strong className="block">{c.whatsapp.nomePerfil}</strong>}
+              {c.whatsapp.numero && <span className="block tabular-nums">{telefone(c.whatsapp.numero)}</span>}
+              <span className="text-sm text-tinta-suave">
+                Conectado pela conexão <code className="codigo">{c.whatsapp.instancia}</code> da Evolution. A foto e o nome
+                vêm do próprio WhatsApp e se atualizam sozinhos.
+              </span>
+            </p>
+          </div>
         )}
       </Painel>
 

@@ -100,6 +100,12 @@ export async function listarClinicas(db: Db) {
       whatsapp: clinicaWhatsapp.status,
       chatId: clinicaTelegram.chatId,
       ia: clinicaIa.ligada,
+      foto: clinicaWhatsapp.foto,
+      numeroWhatsapp: clinicaWhatsapp.numero,
+      responsavel: clinicas.responsavel,
+      telefone: clinicas.telefone,
+      mensalidade: clinicas.mensalidadeCentavos,
+      criadaEm: clinicas.criadaEm,
     })
     .from(clinicas)
     .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
@@ -179,4 +185,42 @@ export async function apagarClinica(db: Db, adminId: string | null, id: string, 
     antes: { nome: c.nome, slug: c.slug, status: c.status, instancia: w?.instancia ?? null }, sucesso: true,
   });
   return { instancia: w?.instancia ?? null };
+}
+
+export type ClinicaDaLista = Awaited<ReturnType<typeof listarClinicas>>[number];
+
+export type FiltroClinicas = {
+  busca?: string;
+  status?: string;
+  nicho?: string;
+  whatsapp?: string; // conectado | desconectado | sem
+  ia?: string; // ligada | desligada
+  ordem?: string; // nome | novas | mensalidade
+};
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Busca (nome, responsável, telefones), filtros e ordem da lista de clínicas. */
+export function filtrarClinicas(lista: ClinicaDaLista[], f: FiltroClinicas): ClinicaDaLista[] {
+  const termo = semAcento(f.busca?.trim() ?? "");
+  const digitos = termo.replace(/\D/g, "");
+  const r = lista.filter((c) => {
+    if (termo) {
+      const texto = semAcento([c.nome, c.responsavel ?? ""].join(" "));
+      const fones = `${c.telefone ?? ""} ${c.numeroWhatsapp ?? ""}`.replace(/\D/g, "");
+      if (!texto.includes(termo) && !(digitos.length >= 3 && fones.includes(digitos))) return false;
+    }
+    if (f.status && c.status !== f.status) return false;
+    if (f.nicho && c.nicho !== f.nicho) return false;
+    if (f.whatsapp === "conectado" && c.whatsapp !== "conectado") return false;
+    if (f.whatsapp === "desconectado" && !["desconectado", "conectando"].includes(c.whatsapp)) return false;
+    if (f.whatsapp === "sem" && c.whatsapp !== "sem_instancia") return false;
+    if (f.ia === "ligada" && !c.ia) return false;
+    if (f.ia === "desligada" && c.ia) return false;
+    return true;
+  });
+  if (f.ordem === "novas") r.sort((a, b) => b.criadaEm.getTime() - a.criadaEm.getTime());
+  else if (f.ordem === "mensalidade") r.sort((a, b) => b.mensalidade - a.mensalidade);
+  else r.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return r;
 }

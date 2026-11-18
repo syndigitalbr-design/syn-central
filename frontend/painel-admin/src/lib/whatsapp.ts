@@ -93,3 +93,48 @@ export async function desconectarWhatsapp(db: Db, evo: Evolution, adminId: strin
     await gravar(db, clinicaId, w.instancia, "desconectado");
   });
 }
+
+const FOTO_MAX_BYTES = 400_000;
+/** Depois de quanto tempo a foto é buscada de novo. */
+export const FOTO_VALIDADE_MS = 6 * 3600_000;
+
+/** Baixa a imagem e devolve como data URL (ou null se não for imagem ou for grande demais). */
+export async function baixarImagem(url: string, buscar: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const r = await buscar(url, { signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    const tipo = r.headers.get("content-type") ?? "";
+    if (!r.ok || !/^image\/(jpeg|png|webp)/.test(tipo)) return null;
+    const dados = Buffer.from(await r.arrayBuffer());
+    if (dados.length === 0 || dados.length > FOTO_MAX_BYTES) return null;
+    return `data:${tipo.split(";")[0]};base64,${dados.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Atualiza foto, nome e número do WhatsApp da clínica a partir da Evolution.
+ * Sem foto no WhatsApp → fica sem foto (a tela mostra a sigla). Com `seVencida`, só busca
+ * se a última atualização passou de 6 h.
+ */
+export async function atualizarPerfilWhatsapp(
+  db: Db,
+  evo: Evolution,
+  clinicaId: string,
+  opcoes: { seVencida?: boolean; agora?: Date; baixar?: (url: string) => Promise<string | null> } = {},
+): Promise<"atualizado" | "em_dia" | "sem_conexao"> {
+  const agora = opcoes.agora ?? new Date();
+  const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+  if (!w?.instancia || w.status !== "conectado") return "sem_conexao";
+  if (opcoes.seVencida && w.fotoAtualizadaEm && agora.getTime() - w.fotoAtualizadaEm.getTime() < FOTO_VALIDADE_MS) {
+    return "em_dia";
+  }
+  const perfil = await evo.perfil(w.instancia);
+  if (!perfil) return "sem_conexao";
+  const foto = perfil.fotoUrl ? await (opcoes.baixar ?? baixarImagem)(perfil.fotoUrl) : null;
+  await db
+    .update(clinicaWhatsapp)
+    .set({ foto, fotoAtualizadaEm: agora, numero: perfil.numero, nomePerfil: perfil.nome })
+    .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+  return "atualizado";
+}

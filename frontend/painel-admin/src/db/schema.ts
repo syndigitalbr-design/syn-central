@@ -74,6 +74,12 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
     .notNull()
     .default("sem_instancia"),
   atualizadoEm: quando("atualizado_em"),
+  /** Foto de perfil do WhatsApp conectado (imagem pequena guardada aqui; a do WhatsApp vence). */
+  foto: text("foto"),
+  fotoAtualizadaEm: timestamp("foto_atualizada_em", { withTimezone: true }),
+  /** Número e nome do perfil do WhatsApp conectado. */
+  numero: text("numero"),
+  nomePerfil: text("nome_perfil"),
 });
 
 export const clinicaTelegram = pgTable("clinica_telegram", {

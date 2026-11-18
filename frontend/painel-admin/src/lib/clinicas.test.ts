@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { auditoria } from "@/db/schema";
 import {
   apagarClinica,
+  filtrarClinicas,
   atualizarClinica,
   criarClinica,
   gerarSlug,
@@ -106,5 +107,40 @@ describe("apagar clínica", () => {
     expect(c.clinicaId).toBeNull();
     const a = await db.select().from(auditoria);
     expect(a.some((x) => x.acao === "clinica.apagar")).toBe(true);
+  });
+});
+
+describe("filtrarClinicas", () => {
+  const base = {
+    nicho: "odonto", status: "ativa" as const, whatsapp: "conectado", telegram: false, ia: true,
+    foto: null, numeroWhatsapp: null, responsavel: null, telefone: null, mensalidade: 0, criadaEm: new Date("2026-01-01"),
+  };
+  const lista = [
+    { ...base, id: "1", nome: "Clínica São José", responsavel: "Dra. Ana", mensalidade: 50000, criadaEm: new Date("2026-03-01") },
+    { ...base, id: "2", nome: "Estética Bella", nicho: "estetica", status: "pausada" as const, ia: false, whatsapp: "sem_instancia", numeroWhatsapp: "5511987650000" },
+    { ...base, id: "3", nome: "Fisio Move", nicho: "fisio", whatsapp: "desconectado", telefone: "(19) 3333-4444", mensalidade: 90000, criadaEm: new Date("2026-06-01") },
+  ];
+  const nomes = (f: Parameters<typeof filtrarClinicas>[1]) =>
+    filtrarClinicas(lista as Parameters<typeof filtrarClinicas>[0], f).map((c) => c.id);
+
+  it("busca sem acento e sem maiúscula, por nome, responsável e telefone", () => {
+    expect(nomes({ busca: "sao jose" })).toEqual(["1"]);
+    expect(nomes({ busca: "ana" })).toEqual(["1"]);
+    expect(nomes({ busca: "98765" })).toEqual(["2"]);
+    expect(nomes({ busca: "3333-4444" })).toEqual(["3"]);
+  });
+
+  it("filtra por situação, área, WhatsApp e IA", () => {
+    expect(nomes({ status: "pausada" })).toEqual(["2"]);
+    expect(nomes({ nicho: "fisio" })).toEqual(["3"]);
+    expect(nomes({ whatsapp: "conectado" })).toEqual(["1"]);
+    expect(nomes({ whatsapp: "sem" })).toEqual(["2"]);
+    expect(nomes({ ia: "desligada" })).toEqual(["2"]);
+  });
+
+  it("ordena por nome, mais novas ou mensalidade", () => {
+    expect(nomes({})).toEqual(["1", "2", "3"]);
+    expect(nomes({ ordem: "novas" })).toEqual(["3", "1", "2"]);
+    expect(nomes({ ordem: "mensalidade" })).toEqual(["3", "1", "2"]);
   });
 });

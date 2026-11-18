@@ -6,6 +6,8 @@ import { criarClinica, obterClinica } from "./clinicas";
 import { IntegracaoIndisponivel, type Evolution } from "./integracoes/evolution";
 import {
   conectarWhatsapp,
+  atualizarPerfilWhatsapp,
+  baixarImagem,
   desconectarWhatsapp,
   sincronizarWhatsapp,
   vincularInstancia,
@@ -18,6 +20,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA" })),
     desconectar: vi.fn(async () => {}),
     testar: vi.fn(async () => 1),
+    perfil: vi.fn(async () => ({ nome: "Clínica Sorriso", numero: "5511999990000", fotoUrl: "https://pps.whatsapp.net/f.jpg" })),
     ...sobrescrever,
   };
 }
@@ -74,5 +77,40 @@ describe("WhatsApp da clínica", () => {
     await desconectarWhatsapp(db, evo, null, id);
     expect(evo.desconectar).toHaveBeenCalledWith("syn-teste");
     expect((await obterClinica(db, id))?.whatsapp.status).toBe("desconectado");
+  });
+});
+
+describe("foto do WhatsApp", () => {
+  const conectado = { status: vi.fn(async () => "conectado" as const) };
+
+  it("baixa a foto, guarda como imagem e salva número e nome", async () => {
+    await vincularInstancia(db, evoFalsa(conectado), null, id, "syn-teste");
+    const r = await atualizarPerfilWhatsapp(db, evoFalsa(), id, { baixar: async () => "data:image/jpeg;base64,AAA" });
+    expect(r).toBe("atualizado");
+    expect((await obterClinica(db, id))?.whatsapp).toMatchObject({
+      foto: "data:image/jpeg;base64,AAA", numero: "5511999990000", nomePerfil: "Clínica Sorriso",
+    });
+  });
+
+  it("sem foto no WhatsApp fica sem foto; só busca de novo depois de 6 h", async () => {
+    await vincularInstancia(db, evoFalsa(conectado), null, id, "syn-teste");
+    const agora = new Date("2026-11-18T12:00:00Z");
+    const semFoto = evoFalsa({ perfil: vi.fn(async () => ({ nome: null, numero: "55119", fotoUrl: null })) });
+    await atualizarPerfilWhatsapp(db, semFoto, id, { agora });
+    expect((await obterClinica(db, id))?.whatsapp.foto).toBeNull();
+    const evo = evoFalsa();
+    expect(await atualizarPerfilWhatsapp(db, evo, id, { seVencida: true, agora: new Date(agora.getTime() + 3600_000) })).toBe("em_dia");
+    expect(evo.perfil).not.toHaveBeenCalled();
+  });
+
+  it("clínica sem WhatsApp conectado não busca nada", async () => {
+    expect(await atualizarPerfilWhatsapp(db, evoFalsa(), id)).toBe("sem_conexao");
+  });
+
+  it("baixarImagem recusa o que não é imagem ou é grande demais", async () => {
+    const img = (tipo: string, bytes: number) => (async () => new Response(new Uint8Array(bytes), { headers: { "content-type": tipo } })) as unknown as typeof fetch;
+    expect(await baixarImagem("https://x/a", img("image/jpeg", 10))).toMatch(/^data:image\/jpeg;base64,/);
+    expect(await baixarImagem("https://x/a", img("text/html", 10))).toBeNull();
+    expect(await baixarImagem("https://x/a", img("image/png", 500_000))).toBeNull();
   });
 });
