@@ -1,0 +1,251 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { GripVertical } from "lucide-react";
+import { reais } from "@/lib/formato";
+import { acaoMoverEtapa } from "./acoes";
+
+export type Etapa = "novo" | "conversando" | "proposta" | "fechado" | "perdido";
+
+export type CartaoContato = {
+  id: string;
+  empresa: string;
+  responsavel: string | null;
+  cidade: string | null;
+  etapa: Etapa;
+  valorMensalCentavos: number;
+  proximoContato: string | null;
+  clinicaId: string | null;
+  /** "ativa", "em implantação"… ou "apagada"; null = não virou clínica. */
+  situacaoClinica: string | null;
+};
+
+const COR_ETAPA: Record<Etapa, string> = {
+  novo: "bg-[#9d8cf0]",
+  conversando: "bg-acao",
+  proposta: "bg-[#ff9f43]",
+  fechado: "bg-secundaria",
+  perdido: "bg-apagado",
+};
+
+/**
+ * Quadro da Operação: arraste o cartão para a coluna da etapa.
+ * Mouse: clique e arraste. Celular: segure o cartão um instante e arraste.
+ * Teclado: Tab até o cartão, Espaço para pegar, setas para escolher a coluna, Espaço para soltar.
+ */
+export function QuadroOperacao({
+  contatos,
+  etapas,
+  nomes,
+  hoje,
+}: {
+  contatos: CartaoContato[];
+  etapas: readonly Etapa[];
+  nomes: Record<Etapa, string>;
+  hoje: string;
+}) {
+  // mudança feita aqui e ainda não confirmada pelo servidor (o cartão já aparece na coluna nova)
+  const [movidos, setMovidos] = useState<Record<string, Etapa>>({});
+  const [arrastando, setArrastando] = useState<CartaoContato | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [, comecar] = useTransition();
+
+  const sensores = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), // clique simples continua abrindo a ficha
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), // deslizar continua rolando
+    useSensor(KeyboardSensor),
+  );
+
+  const etapaDe = (c: CartaoContato) => {
+    const m = movidos[c.id];
+    return m && m !== c.etapa ? m : c.etapa;
+  };
+
+  const aoComecar = (e: DragStartEvent) => {
+    setErro(null);
+    setArrastando(contatos.find((c) => c.id === e.active.id) ?? null);
+  };
+
+  const aoSoltar = (e: DragEndEvent) => {
+    setArrastando(null);
+    const c = contatos.find((x) => x.id === e.active.id);
+    const destino = e.over?.id as Etapa | undefined;
+    if (!c || !destino || destino === etapaDe(c)) return;
+    const antes = etapaDe(c);
+    setMovidos((m) => ({ ...m, [c.id]: destino }));
+    comecar(async () => {
+      try {
+        await acaoMoverEtapa(c.id, destino);
+      } catch {
+        setMovidos((m) => ({ ...m, [c.id]: antes }));
+        setErro(`Não deu para mover “${c.empresa}”. Tente de novo.`);
+      }
+    });
+  };
+
+  return (
+    <DndContext
+      sensors={sensores}
+      onDragStart={aoComecar}
+      onDragEnd={aoSoltar}
+      onDragCancel={() => setArrastando(null)}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: "Para mover, aperte espaço, use as setas para escolher a etapa e aperte espaço de novo. Esc cancela.",
+        },
+        announcements: {
+          onDragStart: ({ active }) => `Pegou ${nomeDo(contatos, active.id)}.`,
+          onDragOver: ({ over }) => (over ? `Sobre ${nomes[over.id as Etapa]}.` : "Fora das etapas."),
+          onDragEnd: ({ active, over }) =>
+            over ? `${nomeDo(contatos, active.id)} foi para ${nomes[over.id as Etapa]}.` : "Não mudou de etapa.",
+          onDragCancel: () => "Cancelado. Não mudou de etapa.",
+        },
+      }}
+    >
+      {erro && (
+        <p role="alert" className="mb-3 rounded-xl border-2 border-contorno bg-falha/20 px-3 py-2 text-sm font-bold">
+          {erro}
+        </p>
+      )}
+      <p className="mb-2 text-sm text-tinta-suave">
+        Arraste os cartões entre as etapas. No celular, segure o cartão um instante antes de arrastar.
+      </p>
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 xl:grid xl:grid-cols-5 xl:overflow-visible">
+        {etapas.map((etapa) => (
+          <Coluna
+            key={etapa}
+            etapa={etapa}
+            nome={nomes[etapa]}
+            cartoes={contatos.filter((c) => etapaDe(c) === etapa)}
+            hoje={hoje}
+            idArrastando={arrastando?.id ?? null}
+          />
+        ))}
+      </div>
+      <DragOverlay dropAnimation={{ duration: 180 }}>
+        {arrastando && (
+          <div className="rotate-2 cursor-grabbing">
+            <Cartao c={{ ...arrastando, etapa: etapaDe(arrastando) }} hoje={hoje} levantado />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+const nomeDo = (contatos: CartaoContato[], id: string | number) => contatos.find((c) => c.id === id)?.empresa ?? "o cartão";
+
+function Coluna({
+  etapa,
+  nome,
+  cartoes,
+  hoje,
+  idArrastando,
+}: {
+  etapa: Etapa;
+  nome: string;
+  cartoes: CartaoContato[];
+  hoje: string;
+  idArrastando: string | null;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: etapa });
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={nome}
+      className={`w-[80vw] shrink-0 snap-start rounded-painel border-2 bg-superficie/60 transition-colors sm:w-64 xl:w-auto ${
+        isOver ? "border-acao bg-acao/10" : "border-contorno"
+      }`}
+    >
+      <header className="flex items-center justify-between gap-2 border-b-2 border-contorno px-3 py-2">
+        <span className="flex items-center gap-2 font-titulo font-extrabold">
+          <span className={`size-3 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`} aria-hidden />
+          {nome}
+        </span>
+        <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">{cartoes.length}</span>
+      </header>
+      <ul className="max-h-[60dvh] min-h-24 space-y-2 overflow-y-auto p-2">
+        {cartoes.length === 0 && (
+          <li className="rounded-xl border-2 border-dashed border-linha px-1 py-4 text-center text-sm text-tinta-suave">
+            {isOver ? "Solte aqui" : "Vazio"}
+          </li>
+        )}
+        {cartoes.map((c) => (
+          <CartaoArrastavel key={c.id} c={c} hoje={hoje} escondido={c.id === idArrastando} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CartaoArrastavel({ c, hoje, escondido }: { c: CartaoContato; hoje: string; escondido: boolean }) {
+  const { attributes, listeners, setNodeRef } = useDraggable({ id: c.id });
+  return (
+    <li
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-roledescription="cartão arrastável"
+      className={`cursor-grab rounded-xl outline-offset-2 active:cursor-grabbing ${escondido ? "opacity-30" : ""}`}
+    >
+      <Cartao c={c} hoje={hoje} />
+    </li>
+  );
+}
+
+function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string; levantado?: boolean }) {
+  const atrasado = c.proximoContato && c.proximoContato < hoje && c.etapa !== "fechado" && c.etapa !== "perdido";
+  return (
+    <div
+      className={`rounded-xl border-2 border-contorno bg-superficie transition-transform ${
+        levantado ? "shadow-[6px_6px_0_var(--sombra)]" : "shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
+      }`}
+    >
+      <div className="flex items-start gap-1 px-2 pt-2 pb-2">
+        <GripVertical aria-hidden className="mt-0.5 size-4 shrink-0 text-tinta-suave" />
+        <div className="min-w-0 flex-1">
+          <Link href={`/operacao/${c.id}`} className="block truncate font-bold hover:underline" draggable={false}>
+            {c.empresa}
+          </Link>
+          <p className="truncate text-xs text-tinta-suave">
+            {[c.responsavel, c.cidade].filter(Boolean).join(", ") || "Sem responsável"}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            {c.valorMensalCentavos > 0 && (
+              <span className="rounded-full bg-secundaria/25 px-1.5 font-bold">{reais(c.valorMensalCentavos)}</span>
+            )}
+            {c.proximoContato && (
+              <span className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/25 text-falha" : "bg-acao/25"}`}>
+                {atrasado ? "Atrasado: " : ""}
+                {c.proximoContato.split("-").reverse().slice(0, 2).join("/")}
+              </span>
+            )}
+            {c.clinicaId && (
+              <Link
+                href={`/clinicas/${c.clinicaId}`}
+                draggable={false}
+                className="inline-flex items-center gap-1 rounded-full bg-secundaria/25 px-1.5 font-bold hover:bg-secundaria/50"
+              >
+                Clínica: {c.situacaoClinica ?? "apagada"}
+              </Link>
+            )}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

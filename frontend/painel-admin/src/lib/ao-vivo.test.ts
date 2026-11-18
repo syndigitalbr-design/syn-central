@@ -45,7 +45,7 @@ describe("catálogo de ações", () => {
     expect(fraseDaAcao("clinica.criar", null)).toBe("cadastrou a clínica");
     expect(fraseDaAcao("acesso.criar", null)).toBe("criou um acesso");
     expect(fraseDaAcao("clinica.apagar", "Clínica Sorriso")).toBe("apagou a Clínica Sorriso");
-    expect(fraseDaAcao("crm.criar", null)).toBe("adicionou no CRM");
+    expect(fraseDaAcao("crm.criar", null)).toBe("adicionou na Operação");
     expect(fraseDaAcao("acao.desconhecida", "x")).toBe("fez uma alteração no painel");
   });
 });

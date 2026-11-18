@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
 import { contatoDaClinica, NOMES_ETAPA } from "@/lib/crm";
+import { centavosParaCampo } from "@/lib/dinheiro";
 import { dataHora } from "@/lib/formato";
 import { apagarClinicaAcao, criarFichaCrm, salvarDadosClinica } from "../acoes";
 
@@ -22,11 +24,10 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
             <Selecao rotulo="Situação" name="status" defaultValue={c.status} opcoes={STATUS_CLINICA.map(([v, t]) => [v, t])} />
             <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
             <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" defaultValue={c.telefone ?? ""} />
-            <Campo
+            <CampoDinheiro
               rotulo="Mensalidade (R$)"
               name="mensalidadeReais"
-              inputMode="decimal"
-              defaultValue={(c.mensalidadeCentavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              defaultValue={centavosParaCampo(c.mensalidadeCentavos)}
               ajuda="Enquanto ativa, entra sozinha como receita no Dashboard."
             />
           </div>
@@ -37,7 +38,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
       </Painel>
 
       <div className="space-y-4">
-        <Painel titulo="No CRM" faixa="verde">
+        <Painel titulo="Na Operação" faixa="verde">
           {ficha ? (
             <div className="space-y-2 text-sm">
               <p>
@@ -49,14 +50,14 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
                   {n.texto} <span className="text-xs text-tinta-suave">({n.autor ?? "Sistema"}, {dataHora(n.criadoEm)})</span>
                 </p>
               ))}
-              <Link href={`/crm/${ficha.id}`} className="botao botao-secundario px-3 py-1 text-sm">
-                Abrir a ficha no CRM
+              <Link href={`/operacao/${ficha.id}`} className="botao botao-secundario px-3 py-1 text-sm">
+                Abrir a ficha na Operação
               </Link>
             </div>
           ) : (
             <Formulario acao={criarFichaCrm.bind(null, id)} textoBotao="Criar ficha no CRM" textoEnviando="Criando…" variante="secundario">
               <p className="text-sm text-tinta-suave">
-                Esta clínica foi cadastrada direto, sem passar pelo CRM. Crie a ficha para guardar contatos e anotações dela.
+                Esta clínica foi cadastrada direto, sem passar pela Operação. Crie a ficha para guardar contatos e anotações dela.
               </p>
             </Formulario>
           )}
@@ -72,7 +73,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
             className="space-y-2"
           >
             <p className="text-sm text-tinta-suave">
-              Apaga configurações, conversas e números. Os lançamentos financeiros e a ficha do CRM ficam guardados. A
+              Apaga configurações, conversas e números. Os lançamentos financeiros e a ficha da Operação ficam guardados. A
               conexão de WhatsApp na Evolution não é apagada.
             </p>
             <Campo rotulo={`Digite "${c.nome}" para confirmar`} name="confirmacao" required autoComplete="off" />

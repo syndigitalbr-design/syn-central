@@ -12,8 +12,8 @@ export default async function NovoContato() {
       <Cabecalho
         titulo="Novo contato"
         acoes={
-          <Link href="/crm" className="pilula text-sm">
-            Voltar para o CRM
+          <Link href="/operacao" className="pilula text-sm">
+            Voltar para a Operação
           </Link>
         }
       />

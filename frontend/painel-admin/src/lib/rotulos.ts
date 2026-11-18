@@ -6,7 +6,8 @@ export const nomeStatus = (v: string) => STATUS_CLINICA.find(([k]) => k === v)?.
 
 export const sinalWhatsapp: Record<string, [EstadoSinal, string]> = {
   conectado: ["ok", "Conectado"],
-  conectando: ["atencao", "Aguardando QR Code"],
+  // a Evolution fica em "conectando" depois que alguém pede um QR Code, mesmo sem ninguém escanear
+  conectando: ["falha", "Não conectado"],
   desconectado: ["falha", "Desconectado"],
   sem_instancia: ["apagado", "Não configurado"],
 };

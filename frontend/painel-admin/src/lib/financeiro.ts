@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, lt, sql, sum } from "drizzle-orm";
 import { z } from "zod";
+import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
 import {
   CATEGORIAS_DESPESA,
@@ -87,7 +88,7 @@ const esquemaLancamento = z
     valorReais: z
       .string()
       .trim()
-      .transform((v) => Number(v.replace(/[R$\s]/g, "").replace(/\./g, "").replace(",", ".")))
+      .transform((v) => lerReais(v) ?? NaN)
       .pipe(z.number({ message: "Valor inválido." }).positive("O valor precisa ser maior que zero.").max(10_000_000)),
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário)."),
     clinicaId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),

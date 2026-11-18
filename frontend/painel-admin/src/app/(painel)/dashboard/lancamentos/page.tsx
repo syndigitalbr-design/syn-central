@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
@@ -122,7 +123,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
             </div>
             <Campo rotulo="Descrição" name="descricao" required placeholder="Ex.: Hostinger KVM 1" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Campo rotulo="Valor (R$)" name="valor" inputMode="decimal" required placeholder="49,90" />
+              <CampoDinheiro rotulo="Valor (R$)" name="valor" required placeholder="49,90" />
               <Campo rotulo="Data" name="data" type="date" required defaultValue={dataPadrao} />
             </div>
           </Formulario>

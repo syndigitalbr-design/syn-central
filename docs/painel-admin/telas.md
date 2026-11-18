@@ -14,7 +14,7 @@ Toda tela, menos `/entrar`, exige login. Toda ação que muda algo fica registra
 | Cartão amarelo "Olá, Nome! 👋" | Mostra sua foto e e-mail. Clicar abre Configurações → Perfil |
 | "N online agora" | Quantas pessoas estão com o painel aberto. Muda **na hora** quando alguém abre o painel; quem fecha some em ~5 s |
 | **Avisos no canto** (embaixo à direita; no celular, embaixo) | Quando **qualquer pessoa** muda algo, todos os logados veem, inclusive quem fez ("Você…"). **Verde** = adicionou, **vermelho** = excluiu, **amarelo** = alterou. A barrinha embaixo marca 6 s; o mouse em cima pausa; o **X** fecha. No máximo 4 ao mesmo tempo |
-| Menu | Clínicas, Servidor, Dashboard, CRM, Auditoria, Configurações |
+| Menu | Clínicas, Servidor, Dashboard, Operação, Auditoria, Configurações |
 | Tema claro / Tema escuro | Troca o tema (fica salvo só no seu navegador). O escuro é o padrão |
 | Sair | Encerra o login neste aparelho |
 
@@ -48,8 +48,8 @@ Topo: foto, nome, nicho, situação e os 3 sinais. Abas:
 
 | Aba | O que tem | Botões |
 |---|---|---|
-| **Visão geral** | Dados da clínica | **Salvar dados**; **Criar ficha no CRM** (se ainda não tiver); **Apagar para sempre** (precisa digitar o nome da clínica; apaga tudo dela) |
-| **WhatsApp** | Situação da conexão, número e nome do perfil | **Conectar WhatsApp** (cria a instância `syn-<slug>` na Evolution e mostra o QR Code); **Gerar QR Code** / **Gerar outro QR Code** (vale 1 minuto, a imagem renova a cada 20 s e a tela confere a cada 3 s se conectou); **Desconectar WhatsApp**; **Ligar a esta clínica** (usa uma instância que já existe, ex.: `syn-teste`) |
+| **Visão geral** | Dados da clínica | **Salvar dados**; **Criar ficha na Operação** (se ainda não tiver). **Mensalidade:** campo vazio quando não tem valor; aceita só números; ao sair do campo formata sozinho (500 → 500,00; 1500 → 1.500,00); vazio = sem mensalidade; **Apagar para sempre** (precisa digitar o nome da clínica; apaga tudo dela) |
+| **WhatsApp** | Situação da conexão, número e nome do perfil | **Conectar WhatsApp** (cria a instância `syn-<slug>` na Evolution e mostra o QR Code); **Gerar QR Code** / **Gerar outro QR Code** (vale 1 minuto, a imagem renova a cada 20 s e a tela confere a cada 3 s se conectou); **Desconectar WhatsApp**; **Ligar a esta clínica** (usa uma instância que já existe, ex.: `syn-teste`). Situação mostrada: Conectado, **Não conectado** (inclui quando a Evolution ainda diz "conectando" depois de um QR Code que ninguém escaneou), Não configurado |
 | **Telegram** | Chat ID e link do grupo da clínica | **Salvar Telegram**; **Enviar teste** (manda uma mensagem de teste no grupo) |
 | **IA** | Liga/desliga, gasto do mês, prompt, modelo, limite mensal | **Ligar IA / Desligar IA**; **Salvar configuração** |
 | **Regras** | Horário de atendimento por dia, pausa para humano (minutos), números ignorados | **Salvar regras** |
@@ -86,12 +86,19 @@ Abas **Visão geral** e **Lançamentos**.
 - As mensalidades das clínicas ativas viram receita do mês sozinhas (marcadas como automáticas;
   dá para apagar se a clínica não pagou).
 
-## /crm — CRM (clientes e possíveis clientes da SYN)
+## /operacao — Operação (funil de vendas da SYN; antes se chamava CRM)
+
+Endereços antigos `/crm/...` continuam funcionando (levam para `/operacao/...`).
 
 - Colunas por etapa: Novo, Conversando, Proposta, Fechado, Perdido. Busca por nome.
-- **+ Novo contato** (`/crm/novo`): empresa, responsável, telefone, e-mail, nicho, cidade,
+- **Arrastar:** pegue o cartão e solte na coluna da etapa. Mouse: clicar e arrastar. Celular:
+  **segurar o cartão um instante** e arrastar (deslizar rápido continua rolando a tela). Teclado:
+  Tab até o cartão, Espaço para pegar, setas para escolher a coluna, Espaço para soltar, Esc
+  cancela. Clicar no nome abre a ficha. O cartão muda na hora; se o servidor recusar, ele volta
+  e aparece um aviso. Os outros logados veem a mudança ao vivo.
+- **+ Novo contato** (`/operacao/novo`): empresa, responsável, telefone, e-mail, nicho, cidade,
   valor mensal, origem, próximo contato, observações → **Salvar contato**.
-- **/crm/[id]**: **Salvar** os dados; mudar a etapa; **Anotar** (anotação com data e autor);
+- **/operacao/[id]**: **Salvar** os dados; mudar a etapa; **Anotar** (anotação com data e autor);
   **Virou cliente: criar clínica** (cria a clínica com os dados do contato e liga os dois).
 
 ## /auditoria — Auditoria

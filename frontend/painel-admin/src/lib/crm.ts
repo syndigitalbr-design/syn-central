@@ -1,5 +1,6 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
 import { admins, clinicas, crmContatos, crmNotas, ETAPAS_CRM } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
@@ -25,7 +26,7 @@ const reaisParaCentavos = z
   .string()
   .trim()
   .optional()
-  .transform((v) => (v ? Number(v.replace(/[R$\s]/g, "").replace(/\./g, "").replace(",", ".")) : 0))
+  .transform((v) => lerReais(v) ?? 0)
   .pipe(z.number({ message: "Valor inválido (ex.: 497,00)." }).min(0).max(1_000_000))
   .transform((v) => Math.round(v * 100));
 

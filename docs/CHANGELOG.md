@@ -6,6 +6,18 @@
 
 ## 18/11/2026
 
+- **painel** — **CRM virou Operação** e agora é de **arrastar**: pegue o cartão e solte na etapa
+  (mouse, celular segurando o cartão, ou teclado). Links antigos `/crm` continuam funcionando.
+- **painel** — **Campos de dinheiro** (mensalidade da clínica, da Operação e lançamentos): começam
+  vazios, aceitam só números e formatam sozinhos ao sair do campo (500 → 500,00). Corrigido:
+  digitar `500.00` com ponto virava 50.000.
+- **painel** — Corrigido: em certos momentos o painel mandava o navegador para
+  `http://localhost:3000/entrar` (abria "localhost" em outra janela). Agora usa o endereço
+  certo (`admin.syngroup.online`).
+- **painel** — WhatsApp: "Aguardando QR Code" virou **"Não conectado"** (a Evolution continuava
+  dizendo "conectando" mesmo sem ninguém escaneando).
+- **painel** — Lista de clínicas: os sinais (WhatsApp, Telegram, IA) descem para baixo do nome
+  quando a tela fica estreita, sem cortar o nome.
 - **painel** — **Tudo ao vivo, sem F5.** Quando alguém muda algo, todos os logados (inclusive quem
   fez) veem um aviso no canto da tela: verde = adicionou, vermelho = excluiu, amarelo = alterou,
   com barrinha de 6 s. As telas se atualizam sozinhas; "quem está online" muda na hora; status do

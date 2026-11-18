@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)
   devIndicators: false,
+  // o CRM virou "Operação" (18/11/2026): links antigos continuam funcionando
+  async redirects() {
+    return [
+      { source: "/crm", destination: "/operacao", permanent: false },
+      { source: "/crm/:caminho*", destination: "/operacao/:caminho*", permanent: false },
+    ];
+  },
   serverExternalPackages: ["@electric-sql/pglite"],
   // a pasta do painel é a raiz (o build roda sempre de dentro dela)
   outputFileTracingRoot: process.cwd(),

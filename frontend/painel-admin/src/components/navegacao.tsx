@@ -9,7 +9,7 @@ const itens = [
   { href: "/clinicas", texto: "Clínicas", Icone: Building2, cor: "bg-secundaria" },
   { href: "/servidor", texto: "Servidor", Icone: Server, cor: "bg-acao" },
   { href: "/dashboard", texto: "Dashboard", Icone: LayoutDashboard, cor: "bg-secundaria" },
-  { href: "/crm", texto: "CRM", Icone: ContactRound, cor: "bg-acao" },
+  { href: "/operacao", texto: "Operação", Icone: ContactRound, cor: "bg-acao" },
   { href: "/auditoria", texto: "Auditoria", Icone: ScrollText, cor: "bg-[#9d8cf0]" },
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;

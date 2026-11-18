@@ -36,13 +36,13 @@ Todas começam conferindo o login (`exigirAdmin`). As de acessos conferem també
 | /entrar | `entrar` | Confere e-mail e senha, cria a sessão e grava o cookie `syn_sessao` |
 | menu | `sairDoPainel` | Apaga a sessão e o cookie |
 | /clinicas/nova | `novaClinica` | Cria a clínica e as linhas de WhatsApp, Telegram, IA e Regras |
-| Clínica → Visão geral | `salvarDadosClinica`, `apagarClinicaAcao`, `criarFichaCrm` | Salva dados; apaga (com o nome digitado); cria ficha no CRM |
+| Clínica → Visão geral | `salvarDadosClinica`, `apagarClinicaAcao`, `criarFichaCrm` | Salva dados; apaga (com o nome digitado); cria ficha na Operação |
 | Clínica → WhatsApp | `acaoConectar`, `gerarQr`, `conferirWhatsapp`, `acaoVincular`, `acaoDesconectar` | Cria instância na Evolution; pega o QR; confere se conectou (e atualiza foto, número e nome); liga instância existente; desconecta |
 | Clínica → Telegram | `acaoSalvarTelegram`, `acaoTesteTelegram` | Salva chat ID e link; manda mensagem de teste |
 | Clínica → IA | `acaoSalvarIa`, `acaoAlternarIa` | Salva prompt, modelo e limite; liga/desliga |
 | Clínica → Regras | `acaoSalvarRegras` | Salva horários, pausa humana e números ignorados |
 | Dashboard → Lançamentos | `acaoNovoLancamento`, `acaoApagarLancamento` | Cria / apaga lançamento |
-| CRM | `acaoNovoContato`, `acaoSalvarContato`, `acaoMoverEtapa`, `acaoNota`, `acaoVirarClinica` | Cria, salva, muda etapa, anota, vira clínica |
+| Operação (antigo CRM) | `acaoNovoContato`, `acaoSalvarContato`, `acaoMoverEtapa`, `acaoNota`, `acaoVirarClinica` | Cria, salva, muda etapa (chamada ao soltar o cartão arrastado), anota, vira clínica |
 | Configurações → Perfil | `acaoSalvarPerfil`, `acaoTrocarSenha` | Nome/foto; troca a própria senha (bloqueado para o dono) |
 | Configurações → APIs | `acaoSalvarApi`, `acaoVerificarGrupo` | Salva/remove uma chave (cifrada) e confere; confere o grupo de novo |
 | Configurações → Acessos | `acaoCriarAcesso`, `acaoSenhaDeOutro`, `acaoRemoverAcesso`, `acaoSairOutros` | Só o dono: cria, troca senha, remove. Todos: sair dos outros aparelhos |

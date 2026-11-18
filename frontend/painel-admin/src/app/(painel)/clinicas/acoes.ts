@@ -52,5 +52,5 @@ export async function criarFichaCrm(id: string, _: Resultado, _f: FormData): Pro
   const { criarFichaDaClinica } = await import("@/lib/crm");
   const fichaId = await criarFichaDaClinica(await db(), admin.id, id);
   revalidatePath("/", "layout");
-  redirect(`/crm/${fichaId}`);
+  redirect(`/operacao/${fichaId}`);
 }

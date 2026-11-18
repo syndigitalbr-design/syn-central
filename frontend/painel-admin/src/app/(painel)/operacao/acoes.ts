@@ -40,21 +40,21 @@ export async function acaoNovoContato(_: Resultado, form: FormData): Promise<Res
     if (e instanceof z.ZodError) return { erro: e.issues[0]?.message ?? "Dados inválidos." };
     throw e;
   }
-  revalidatePath("/crm");
-  redirect(`/crm/${id}`);
+  revalidatePath("/operacao");
+  redirect(`/operacao/${id}`);
 }
 
 export async function acaoSalvarContato(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
   const r = await tentar("Contato salvo.", async () => atualizarContato(await db(), admin.id, id, campos(form)));
-  revalidatePath("/crm", "layout");
+  revalidatePath("/operacao", "layout");
   return r;
 }
 
 export async function acaoMoverEtapa(id: string, etapa: Etapa): Promise<void> {
   const admin = await exigirAdmin();
   await moverEtapa(await db(), admin.id, id, etapa);
-  revalidatePath("/crm", "layout");
+  revalidatePath("/operacao", "layout");
 }
 
 export async function acaoNota(id: string, _: Resultado, form: FormData): Promise<Resultado> {
@@ -62,7 +62,7 @@ export async function acaoNota(id: string, _: Resultado, form: FormData): Promis
   const r = await tentar("Anotação salva.", async () =>
     adicionarNota(await db(), admin.id, id, String(form.get("texto") ?? "")),
   );
-  revalidatePath(`/crm/${id}`);
+  revalidatePath(`/operacao/${id}`);
   return r;
 }
 

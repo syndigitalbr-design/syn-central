@@ -17,7 +17,7 @@ function paraWhatsapp(tel: string) {
   return d.length === 10 || d.length === 11 ? `55${d}` : d;
 }
 
-export default async function FichaContato({ params }: PageProps<"/crm/[id]">) {
+export default async function FichaContato({ params }: PageProps<"/operacao/[id]">) {
   await exigirAdmin();
   const { id } = await params;
   const c = await obterContato(await db(), id);
@@ -31,8 +31,8 @@ export default async function FichaContato({ params }: PageProps<"/crm/[id]">) {
         titulo={c.empresa}
         descricao={[c.responsavel, c.cidade, NOMES_ETAPA[c.etapa]].filter(Boolean).join(", ")}
         acoes={
-          <Link href="/crm" className="pilula text-sm">
-            Voltar para o CRM
+          <Link href="/operacao" className="pilula text-sm">
+            Voltar para a Operação
           </Link>
         }
       />

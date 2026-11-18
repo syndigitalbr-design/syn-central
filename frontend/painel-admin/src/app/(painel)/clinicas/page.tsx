@@ -62,17 +62,18 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
               Mostrando {lista.length} de {todas.length}.
             </p>
           )}
-          <ul className="cartao divide-y-2 divide-dashed divide-linha overflow-hidden">
+          {/* @container: a linha se ajusta à largura da LISTA (o menu lateral também ocupa espaço) */}
+          <ul className="cartao @container divide-y-2 divide-dashed divide-linha overflow-hidden">
             {lista.map((c) => {
               const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp];
               return (
                 <li key={c.id}>
-                  <Link href={`/clinicas/${c.id}`} className="item-lista flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                  <Link href={`/clinicas/${c.id}`} className="item-lista flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 @4xl:flex-nowrap">
                     <FotoClinica nome={c.nome} foto={c.foto} tamanho="size-11" texto="text-lg" />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-titulo text-lg font-bold">{c.nome}</span>
-                        <span className={`rounded-full border-2 border-contorno px-2 text-xs font-bold text-[#211d3a] ${COR_STATUS[c.status]}`}>
+                        <span className={`whitespace-nowrap rounded-full border-2 border-contorno px-2 text-xs font-bold text-[#211d3a] ${COR_STATUS[c.status]}`}>
                           {nomeStatus(c.status)}
                         </span>
                       </p>
@@ -83,7 +84,8 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
                         {c.mensalidade > 0 && <span className="font-bold text-tinta"> {reais(c.mensalidade)}/mês</span>}
                       </p>
                     </div>
-                    <div className="flex w-full flex-wrap gap-x-5 gap-y-1 sm:w-auto">
+                    {/* lista estreita: os sinais descem para baixo do nome; larga: ficam à direita */}
+                    <div className="flex w-full flex-wrap gap-x-5 gap-y-1 @md:pl-[60px] @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
                       <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
                       <Sinal estado={c.telegram ? "ok" : "apagado"} rotulo={c.telegram ? "Telegram" : "Sem Telegram"} />
                       <Sinal estado={c.ia ? "ok" : "apagado"} rotulo={c.ia ? "IA ligada" : "IA desligada"} />

@@ -270,7 +270,8 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 7. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
 8. ⏳ Backup, monitoramento, 2FA
 9. ⏳ Piloto com uma clínica real (chip separado)
-10. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
+10. 🧭 **Operação (vendas da SYN)**: o antigo CRM virou "Operação" (quadro de arrastar). A fazer, a desenhar com os sócios: prospecção, follow-up automático, marcar e agendar reuniões pelo n8n. Ver [melhorias.md](areas/melhorias.md)
+11. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
 
 ---
 
@@ -283,6 +284,7 @@ Lista completa do painel (login, chaves, banco, rollback): [painel-admin/operaca
 | Notificação não chega no Telegram | n8n → workflow → aba **Executions** (erro em vermelho). Conferir o Chat ID `-1004356948011` e se o workflow está **Published**. |
 | Mensagem do WhatsApp não chega no n8n | Evolution Manager → syn-teste está **Connected**? Events → Webhook ligado com MESSAGES_UPSERT? WF 02 publicado? |
 | WhatsApp desconectou | Evolution Manager → syn-teste → Get QR Code → celular → Dispositivos conectados → Conectar |
+| Clicar em algo no painel abre uma janela com "localhost" | Era o porteiro do login montando o endereço com o nome interno do servidor (corrigido em 18/11/2026: agora usa o endereço que o navegador usou). Se voltar a acontecer, avise o Claude do VS Code |
 | admin.syngroup.online dá "not found" | O app syn-central foi publicado (Deploy)? O Actions está verde? A variável `PORT=3000` está no Environment? |
 | `criar-admin.mjs` deu erro | Console → `node conferir-banco.mjs` (mostra migrations, tabelas e acessos). Leia a linha "O que fazer" da mensagem de erro. |
 | admin.syngroup.online dá loop de redirecionamento | Cloudflare → SSL/TLS precisa estar em **Full (strict)** |

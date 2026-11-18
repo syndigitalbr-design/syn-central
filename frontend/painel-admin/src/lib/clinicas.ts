@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
 import {
   clinicaIa,
@@ -34,13 +35,13 @@ export type DadosClinica = z.input<typeof esquemaClinica>;
 export const esquemaAtualizar = esquemaClinica
   .extend({
     status: z.enum(["implantacao", "ativa", "pausada"]),
-    /** Mensalidade em reais ("500,00"); vazio = não muda. */
+    /** Mensalidade em reais ("500", "500,00"); campo vazio = sem mensalidade (0); sem o campo = não muda. */
     mensalidadeReais: z.string().trim().optional(),
   })
   .transform(({ mensalidadeReais, ...resto }) => {
-    if (!mensalidadeReais) return resto;
-    const valor = Number(mensalidadeReais.replace(/[R$\s]/g, "").replace(/\./g, "").replace(",", "."));
-    if (!Number.isFinite(valor) || valor < 0 || valor > 1_000_000) {
+    if (mensalidadeReais === undefined) return resto;
+    const valor = lerReais(mensalidadeReais) ?? 0;
+    if (Number.isNaN(valor) || valor < 0 || valor > 1_000_000) {
       throw new z.ZodError([
         { code: "custom", path: ["mensalidadeReais"], message: "Mensalidade inválida (ex.: 500,00).", input: mensalidadeReais },
       ]);

@@ -17,11 +17,14 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 | 1 | 18/11/2026 | Telefone do responsável sincronizado com os contatos do celular, com botões de ligar e WhatsApp [2] | Matheus | Alto | Médio | **Aprovada, próxima da fila** |
 | 2 | 18/11/2026 | Lembrete de "próximo contato" do CRM no Telegram de manhã [3] | Claude | Alto | Baixo | Sugerida |
 | 3 | 18/11/2026 | Cadastro de novos acessos pela tela (hoje só pelo terminal do servidor) [4] | Claude | Médio | Baixo | Sugerida |
-| 4 | 18/11/2026 | Arrastar os cartões do CRM entre as colunas (hoje são setas) | Claude | Médio | Médio | Sugerida |
+| 4 | 18/11/2026 | Arrastar os cartões do CRM entre as colunas (hoje são setas) | Claude | Médio | Médio | **Feito** (CRM virou Operação) |
 | 5 | 18/11/2026 | Importar lista de possíveis clientes por planilha (CSV) no CRM | Claude | Médio | Baixo | Sugerida |
 | 6 | 18/11/2026 | Uso de memória e disco do servidor na tela Servidor (hoje só no Easypanel) [5] | Claude | Médio | Médio | Sugerida |
 | 7 | 18/11/2026 | Painel da clínica: acesso para a própria clínica ligar/desligar a IA | Matheus | Alto | Alto | Fase futura (já decidido) |
 | 8 | 18/11/2026 | CRM e Clínicas ainda mais juntos [6] | Matheus | Alto | Médio | Parte feita, resto sugerido |
+| 9 | 18/11/2026 | **Operação de vendas completa**: prospecção, follow-up, marcar/agendar reunião, agendamento automático pelo n8n [7] | Matheus | Alto | Alto | **Aprovada: desenhar antes de construir** |
+| 10 | 18/11/2026 | Nicho **Pizzaria** e tirar "Outro" [8] | Matheus | Médio | Médio | Aguardando o pedido do Matheus |
+| — | 18/11/2026 | ~~Cadastrar/remover nichos pela tela~~ | Matheus | — | — | Desistiu (18/11): nicho novo exige estrutura própria |
 | — | 18/11/2026 | ~~Trocar o código de 2 etapas~~ [1] | Matheus | — | — | Feito: login só e-mail e senha |
 
 ### Notas
@@ -71,3 +74,14 @@ Lista criada em 18/11/2026, com 8 ideias. A nº 1 (telefone sincronizado) está 
 
 ## Pendências para outras áreas
 - **/n8n:** fluxo de sincronização com Google Contatos (ideia 1) e lembrete diário do CRM (ideia 2).
+
+7. **Operação de vendas completa** (Matheus, 18/11). O CRM virou "Operação" (quadro de arrastar,
+   feito). A ideia é montar do zero a estrutura de vendas da SYN: prospecção, follow-up,
+   marcar e agendar reunião, agendamento automático com o n8n. É grande: antes de construir,
+   desenhar com os sócios (o que é automático, por qual canal, com qual agenda, quais regras do
+   WhatsApp para não arriscar bloqueio do número).
+
+8. **Pizzaria** (Matheus, 18/11). Matheus desistiu de cadastrar nichos pela tela: cada ramo novo
+   precisa de estrutura própria (pizzaria = cardápio, pedidos). Quando ele pedir: acrescentar
+   "Pizzaria", tirar "Outro" e planejar o que muda (cardápio etc.). Hoje os nichos ficam em
+   `NICHOS` (`frontend/painel-admin/src/lib/clinicas.ts`).

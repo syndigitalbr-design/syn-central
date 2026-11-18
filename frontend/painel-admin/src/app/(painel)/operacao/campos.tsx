@@ -1,4 +1,6 @@
+import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { AreaTexto, Campo, Selecao } from "@/components/ui";
+import { centavosParaCampo } from "@/lib/dinheiro";
 import { ETAPAS_CRM } from "@/db/schema";
 import { NOMES_ETAPA } from "@/lib/crm";
 
@@ -31,11 +33,10 @@ export function CamposContato({ v = {} }: { v?: Valores }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Selecao rotulo="Etapa" name="etapa" defaultValue={v.etapa ?? "novo"} opcoes={ETAPAS_CRM.map((e) => [e, NOMES_ETAPA[e]])} />
-        <Campo
+        <CampoDinheiro
           rotulo="Mensalidade (R$)"
           name="valorMensal"
-          inputMode="decimal"
-          defaultValue={v.valorMensalCentavos ? (v.valorMensalCentavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}
+          defaultValue={centavosParaCampo(v.valorMensalCentavos)}
           placeholder="497,00"
         />
         <Campo rotulo="Próximo contato" name="proximoContato" type="date" defaultValue={v.proximoContato ?? ""} />
