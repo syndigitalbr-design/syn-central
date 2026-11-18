@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ScrollText, Server } from "lucide-react";
+import { Building2, LayoutDashboard, ScrollText, Server } from "lucide-react";
 
 const itens = [
+  { href: "/dashboard", texto: "Dashboard", Icone: LayoutDashboard },
   { href: "/clinicas", texto: "Clínicas", Icone: Building2 },
   { href: "/servidor", texto: "Servidor", Icone: Server },
   { href: "/auditoria", texto: "Auditoria", Icone: ScrollText },
@@ -23,7 +24,7 @@ export function Navegacao() {
             aria-current={ativo ? "page" : undefined}
             className={`flex shrink-0 items-center gap-3 rounded-full border-2 px-4 py-2 text-[15px] font-bold transition-all ${
               ativo
-                ? "border-contorno bg-superficie text-tinta shadow-[3px_3px_0_var(--sombra)]"
+                ? "border-contorno bg-acao text-acao-texto shadow-[3px_3px_0_var(--sombra)]"
                 : "border-transparent text-white/85 hover:translate-x-0.5 hover:bg-white/15 hover:text-white"
             }`}
           >

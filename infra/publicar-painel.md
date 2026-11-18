@@ -51,6 +51,9 @@ O painel cria as tabelas sozinho na primeira vez que liga.
    TELEGRAM_BOT_TOKEN=<token do bot da SYN>
    N8N_WEBHOOK_WHATSAPP=<endereço do webhook que a syn-teste usa hoje>
    SESSION_IDLE_MINUTES=30
+   APP_URL=https://admin.syngroup.online
+   GOOGLE_CLIENT_ID=<da Parte 4>
+   GOOGLE_CLIENT_SECRET=<da Parte 4>
    ```
    Para gerar a `APP_SECRET_KEY`, rodem no terminal do VS Code:
    `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
@@ -64,19 +67,35 @@ O painel cria as tabelas sozinho na primeira vez que liga.
    Actions → New repository secret**. Nome: `EASYPANEL_DEPLOY_URL`. Valor: o webhook.
    A partir daí, cada mudança aprovada no GitHub atualiza o painel sozinha.
 
-## Parte 4 — Criar os acessos de vocês dois
+## Parte 4 — Entrar com Google (e criar os acessos de vocês dois)
 
-Cada um faz o seu, com o celular na mão:
+O jeito principal de entrar é o botão **Entrar com Google**. Só os e-mails cadastrados
+como admin passam. A foto da conta aparece no canto da tela. E-mail + senha + código do
+app continua existindo como reserva.
 
+**4.1 Chave do Google (uma vez só, ~10 min) — vocês:**
+1. Entrem em https://console.cloud.google.com com a conta Google da SYN e criem um
+   projeto chamado `SYN Central`.
+2. Menu → **APIs e serviços → Tela de consentimento OAuth**: tipo **Externo**, nome
+   `SYN Central`, e-mail de suporte de vocês. Em **Usuários de teste**, adicionem os dois
+   e-mails Google de vocês. Pode deixar o app em modo "Teste": não precisa publicar.
+3. **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth**:
+   - Tipo: **Aplicativo da Web**.
+   - **URIs de redirecionamento autorizados**: `https://admin.syngroup.online/api/auth/google/retorno`
+     (e, para testar no PC, `http://localhost:3000/api/auth/google/retorno`).
+4. Copiem o **ID do cliente** e a **Chave secreta do cliente** para o Easypanel
+   (`GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, Parte 3) e cliquem em **Deploy**.
+
+**4.2 Cadastrar vocês dois como admin:**
 1. No Easypanel, abram o serviço `painel-admin` → aba **Console** (terminal).
-2. Rodem, com o seu nome e e-mail:
+2. Rodem, com o **e-mail da conta Google** de cada um:
    ```
-   node criar-admin.mjs "Matheus" matheus@seuemail.com
+   node criar-admin.mjs "Matheus" matheus@gmail.com
    ```
-3. Digitem a senha duas vezes. Ela precisa ter pelo menos 12 caracteres e não aparece na tela.
-4. Vai aparecer um QR Code. No celular, abram o **Google Authenticator** (ou Authy,
-   1Password), toquem em **+** e escaneiem.
-5. Entrem em `https://admin.syngroup.online` com e-mail, senha e o código do app.
+3. Digitem uma senha (mínimo 12 caracteres). Ela é a reserva, para o caso de o Google falhar.
+4. O QR Code que aparece também é da reserva. Se quiserem, escaneiem num app autenticador;
+   se não, guardem a chave escrita no gerenciador de senhas.
+5. Entrem em `https://admin.syngroup.online` → **Entrar com Google**.
 
 ## Parte 5 — Cloudflare Access (uma porta antes do painel)
 
@@ -116,6 +135,7 @@ O n8n precisa ler a configuração das clínicas e gravar as conversas
    GRANT USAGE ON SCHEMA public TO n8n_app;
    GRANT SELECT ON clinicas, clinica_whatsapp, clinica_telegram, clinica_ia, clinica_regras TO n8n_app;
    GRANT UPDATE (ligada, gasto_mes_centavos) ON clinica_ia TO n8n_app;
+   GRANT INSERT ON custos_ia TO n8n_app;
    GRANT SELECT, INSERT, UPDATE ON contatos, conversas, mensagens, eventos TO n8n_app;
    ```
 2. No n8n, criem uma credencial **Postgres** com host `painel-db` (o nome interno),

@@ -71,7 +71,52 @@ async function main() {
   }
   await db.insert(eventos).values({ clinicaId: id, tipo: "agendamento", criadoEm: new Date(agora - 60 * min) });
 
-  console.log("Pronto: clínica de exemplo criada com 2 conversas.");
+  // ── Dinheiro: 6 meses de exemplo ──
+  const { clinicas: tClinicas, custosIa, lancamentos } = await import("../src/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const { mesDe, somarMeses, intervaloMes } = await import("../src/lib/financeiro");
+  await db.update(tClinicas).set({ status: "ativa", mensalidadeCentavos: 49700 }).where(eq(tClinicas.id, id));
+  const id2 = await criarClinica(db, null, { nome: "Estética Bella (exemplo)", nicho: "estetica" });
+  await db.update(tClinicas).set({ status: "ativa", mensalidadeCentavos: 69700 }).where(eq(tClinicas.id, id2));
+  await criarClinica(db, null, { nome: "Fisio Move (exemplo)", nicho: "fisio" });
+
+  const mesAtual = mesDe(new Date());
+  for (let i = 5; i >= 0; i--) {
+    const mes = somarMeses(mesAtual, -i);
+    const [inicio] = intervaloMes(mes);
+    const dia = (d: number) => `${mes}-${String(d).padStart(2, "0")}`;
+    if (i > 0) {
+      // meses passados: mensalidades (a 2ª clínica entrou há 3 meses)
+      await db.insert(lancamentos).values({
+        tipo: "receita", categoria: "mensalidade", descricao: "Mensalidade Clínica Sorriso (exemplo)",
+        valorCentavos: 49700, data: dia(1), clinicaId: id, automatico: true, chaveAutomatica: `mensalidade:${id}:${mes}`,
+      });
+      if (i <= 3) {
+        await db.insert(lancamentos).values({
+          tipo: "receita", categoria: "mensalidade", descricao: "Mensalidade Estética Bella (exemplo)",
+          valorCentavos: 69700, data: dia(1), clinicaId: id2, automatico: true, chaveAutomatica: `mensalidade:${id2}:${mes}`,
+        });
+      }
+    }
+    await db.insert(lancamentos).values([
+      { tipo: "despesa", categoria: "servidor", descricao: "Hostinger KVM 1", valorCentavos: 4990, data: dia(5) },
+      { tipo: "despesa", categoria: "ferramentas", descricao: "Claude Pro (2 contas)", valorCentavos: 22000, data: dia(8) },
+      ...(i === 4
+        ? [{ tipo: "despesa" as const, categoria: "marketing" as const, descricao: "Anúncios Instagram", valorCentavos: 80000, data: dia(12) }]
+        : []),
+      ...(i === 3
+        ? [{ tipo: "receita" as const, categoria: "implantacao" as const, descricao: "Implantação Estética Bella", valorCentavos: 150000, data: dia(10), clinicaId: id2 }]
+        : []),
+    ]);
+    // custo de IA ao longo do mês
+    for (let k = 0; k < 10; k++) {
+      await db.insert(custosIa).values({
+        clinicaId: k % 2 ? id : id2, centavos: 300 + k * 40, criadoEm: new Date(inicio.getTime() + (k + 1) * 86_400_000),
+      });
+    }
+  }
+
+  console.log("Pronto: 3 clínicas de exemplo, 2 conversas e 6 meses de dinheiro.");
   process.exit(0);
 }
 

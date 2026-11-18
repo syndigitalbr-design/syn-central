@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -24,6 +25,8 @@ export const admins = pgTable("admins", {
   ultimoTotpContador: integer("ultimo_totp_contador").notNull().default(0),
   falhasLogin: integer("falhas_login").notNull().default(0),
   bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
+  /** Foto da conta Google (preenchida ao entrar com Google). */
+  fotoUrl: text("foto_url"),
   criadoEm: quando("criado_em"),
 });
 
@@ -50,6 +53,8 @@ export const clinicas = pgTable("clinicas", {
   status: text("status", { enum: ["implantacao", "ativa", "pausada"] })
     .notNull()
     .default("implantacao"),
+  /** Quanto a clínica paga por mês (vira receita automática no Dashboard). */
+  mensalidadeCentavos: integer("mensalidade_centavos").notNull().default(0),
   criadaEm: quando("criada_em"),
 });
 
@@ -186,4 +191,54 @@ export const auditoria = pgTable(
     criadoEm: quando("criado_em"),
   },
   (t) => [index("auditoria_data_idx").on(t.criadoEm)],
+);
+
+// ── Financeiro (Dashboard) ─────────────────────────────────────────────
+/** Custo de cada resposta da IA (o n8n grava). Soma por mês = gasto com IA. */
+export const custosIa = pgTable(
+  "custos_ia",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    centavos: integer("centavos").notNull(),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("custos_ia_data_idx").on(t.criadoEm)],
+);
+
+export const CATEGORIAS_RECEITA = ["mensalidade", "implantacao", "outra_receita"] as const;
+export const CATEGORIAS_DESPESA = [
+  "servidor",
+  "ia",
+  "ferramentas",
+  "impostos",
+  "marketing",
+  "pessoal",
+  "outra_despesa",
+] as const;
+
+/**
+ * Entradas e saídas de dinheiro da SYN. `automatico` = gerado pelo painel
+ * (mensalidade do mês); pode ser apagado se a clínica não pagou.
+ */
+export const lancamentos = pgTable(
+  "lancamentos",
+  {
+    id: id(),
+    tipo: text("tipo", { enum: ["receita", "despesa"] }).notNull(),
+    categoria: text("categoria", {
+      enum: [...CATEGORIAS_RECEITA, ...CATEGORIAS_DESPESA],
+    }).notNull(),
+    descricao: text("descricao").notNull(),
+    valorCentavos: integer("valor_centavos").notNull(),
+    /** Dia de competência (yyyy-mm-dd). */
+    data: date("data").notNull(),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+    automatico: boolean("automatico").notNull().default(false),
+    /** Para não gerar a mesma mensalidade duas vezes (ex.: "mensalidade:<clinica>:2026-11"). */
+    chaveAutomatica: text("chave_automatica").unique(),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("lancamentos_data_idx").on(t.data)],
 );

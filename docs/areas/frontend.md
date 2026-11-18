@@ -26,6 +26,9 @@ com 79 testes passando e o build de produção testado.
 - Testado no navegador com chaves falsas. WhatsApp e Telegram reais só depois de publicar.
 - Visual novo (18/11): **SYN Central**, estilo "cartoon", tema claro/escuro, hover em tudo,
   Servidor atualizando ao vivo a cada 1 s (pausa com a aba escondida; não renova o login).
+- 18/11 (2): cores da marca, Dashboard (dinheiro do mês, lucro 12 meses, despesas por tipo,
+  clínicas, atendimento) + Lançamentos, mensalidade na clínica, Entrar com Google com foto e "Olá".
+  Falta criar a chave do Google (infra/publicar-painel.md, Parte 4.1).
 - Banco de teste do PC: é embutido e corrompe se o painel for derrubado à força. Se der erro
   500 com "CREATE SCHEMA", renomeie `.dados-locais`, rode `admin:criar` e `exemplo` de novo.
 

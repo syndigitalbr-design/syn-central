@@ -47,7 +47,7 @@ async function enviarCodigo(form: FormData): Promise<EstadoEntrar> {
   }
   jar.delete(COOKIE_2FA);
   jar.set(COOKIE_SESSAO, r.token, opcoesCookie());
-  redirect("/clinicas");
+  redirect("/dashboard");
 }
 
 export async function sairDoPainel(): Promise<void> {

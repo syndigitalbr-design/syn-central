@@ -19,6 +19,14 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
           <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
           <Campo rotulo="Telefone do responsável" name="telefone" defaultValue={c.telefone ?? ""} />
         </div>
+        <Campo
+          rotulo="Mensalidade (R$)"
+          name="mensalidadeReais"
+          inputMode="decimal"
+          defaultValue={(c.mensalidadeCentavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+          ajuda="Quanto a clínica paga por mês. Enquanto ela estiver ativa, entra sozinho como receita no Dashboard."
+          className="max-w-xs"
+        />
         <p className="text-sm text-tinta-suave">
           Identificador interno: <code className="codigo">{c.slug}</code> (não muda, é usado no nome do WhatsApp).
         </p>

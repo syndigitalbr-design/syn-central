@@ -70,8 +70,9 @@ VALUES ($clinica, $conversa, 'mensagem_recebida', '{}');
 -- transferência para humano
 UPDATE conversas SET transferida = true WHERE id = $conversa;
 
--- custo da IA (em centavos) depois de cada resposta
+-- custo da IA (em centavos) depois de cada resposta: as DUAS linhas
 UPDATE clinica_ia SET gasto_mes_centavos = gasto_mes_centavos + $centavos WHERE clinica_id = $clinica;
+INSERT INTO custos_ia (clinica_id, centavos) VALUES ($clinica, $centavos);  -- histórico do Dashboard
 ```
 
 - Conversa sem mensagem há 24 h → `UPDATE conversas SET status='encerrada', encerrada_em=now()`.
@@ -79,5 +80,6 @@ UPDATE clinica_ia SET gasto_mes_centavos = gasto_mes_centavos + $centavos WHERE 
 - Mensagem enviada pelo celular da clínica (`fromMe = true` sem ter sido a IA) → `origem = 'humano'`.
 
 ## O que o n8n nunca faz
-- Não altera `clinicas`, `clinica_regras`, `clinica_telegram`, `admins`, `sessoes`, `auditoria`.
+- Não altera `clinicas`, `clinica_regras`, `clinica_telegram`, `admins`, `sessoes`, `auditoria`,
+  `lancamentos` (esse é só do painel). Em `custos_ia` só insere, nunca apaga.
 - A única exceção é desligar a IA quando o limite de gasto estoura (item 6).

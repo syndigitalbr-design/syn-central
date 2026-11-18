@@ -77,4 +77,12 @@ describe("clínicas no banco", () => {
     expect(at?.antes).toMatchObject({ nome: "Clínica Sorriso", status: "implantacao" });
     expect(at?.depois).toMatchObject({ nome: "Sorriso Centro", status: "ativa" });
   });
+
+  it("mensalidade em reais vira centavos; valor inválido é recusado", async () => {
+    const id = await criarClinica(db, null, { nome: "Clínica Sorriso", nicho: "odonto" });
+    const base = { nome: "Clínica Sorriso", nicho: "odonto", status: "ativa" as const };
+    await atualizarClinica(db, null, id, { ...base, mensalidadeReais: "1.250,50" });
+    expect((await obterClinica(db, id))?.mensalidadeCentavos).toBe(125050);
+    await expect(atualizarClinica(db, null, id, { ...base, mensalidadeReais: "abc" })).rejects.toThrow();
+  });
 });

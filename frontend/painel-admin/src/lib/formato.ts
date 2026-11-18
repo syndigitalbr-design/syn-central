@@ -12,3 +12,22 @@ export function telefone(n: string) {
   const meio = d.length === 11 ? 7 : 6;
   return `(${d.slice(0, 2)}) ${d.slice(2, meio)}-${d.slice(meio)}`;
 }
+
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+/** 123456 centavos → "R$ 1.234,56" */
+export const reais = (centavos: number) => BRL.format(centavos / 100);
+
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MESES_LONGOS = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+/** "2026-11" → "nov" */
+export const mesCurto = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1];
+/** "2026-11" → "novembro de 2026" */
+export const mesLongo = (mes: string) => `${MESES_LONGOS[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+/** "2026-11" → "Novembro de 2026" (para títulos) */
+export const mesTitulo = (mes: string) => {
+  const t = mesLongo(mes);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};

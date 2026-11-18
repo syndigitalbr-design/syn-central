@@ -19,11 +19,26 @@ const CAMPO: Record<string, keyof Metricas> = {
 };
 
 /** Totais de eventos da clínica no período [de, ate). */
-export async function metricasClinica(db: Db, clinicaId: string, de: Date, ate: Date): Promise<Metricas> {
+export function metricasClinica(db: Db, clinicaId: string, de: Date, ate: Date): Promise<Metricas> {
+  return contar(db, de, ate, clinicaId);
+}
+
+/** Totais de eventos de todas as clínicas juntas no período [de, ate). */
+export function metricasGerais(db: Db, de: Date, ate: Date): Promise<Metricas> {
+  return contar(db, de, ate);
+}
+
+async function contar(db: Db, de: Date, ate: Date, clinicaId?: string): Promise<Metricas> {
   const linhas = await db
     .select({ tipo: eventos.tipo, total: count() })
     .from(eventos)
-    .where(and(eq(eventos.clinicaId, clinicaId), gte(eventos.criadoEm, de), lt(eventos.criadoEm, ate)))
+    .where(
+      and(
+        clinicaId ? eq(eventos.clinicaId, clinicaId) : undefined,
+        gte(eventos.criadoEm, de),
+        lt(eventos.criadoEm, ate),
+      ),
+    )
     .groupBy(eventos.tipo);
   const r: Metricas = { recebidas: 0, respondidas: 0, leads: 0, agendamentos: 0, transferencias: 0 };
   for (const l of linhas) r[CAMPO[l.tipo]] = Number(l.total);

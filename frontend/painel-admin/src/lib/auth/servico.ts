@@ -13,7 +13,7 @@ const MAX_FALHAS = 5;
 const BLOQUEIO_MS = 15 * 60_000;
 const PRAZO_2FA_MS = 5 * 60_000;
 
-export type AdminLogado = { id: string; nome: string; email: string };
+export type AdminLogado = { id: string; nome: string; email: string; fotoUrl: string | null };
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 const novoToken = () => randomBytes(32).toString("base64url");
@@ -145,8 +145,40 @@ export async function sessaoAtual(
     return null;
   }
   if (renovar) await db.update(sessoes).set({ ultimoUso: agora }).where(eq(sessoes.id, linha.sessao.id));
-  const { id, nome, email } = linha.admin;
-  return { id, nome, email };
+  const { id, nome, email, fotoUrl } = linha.admin;
+  return { id, nome, email, fotoUrl };
+}
+
+/**
+ * Entrada pelo Google: o Google já confirmou a pessoa (com a verificação dele),
+ * então, se o e-mail é de um admin, a sessão já nasce ativa. Guarda a foto.
+ */
+export async function entrarComGoogle(
+  db: Db,
+  perfil: { email: string; nome: string; foto: string | null },
+  agora: Date,
+): Promise<{ ok: true; token: string } | { ok: false; motivo: "nao_autorizado" | "bloqueado" }> {
+  const alvo = normalizarEmail(perfil.email);
+  const [a] = await db.select().from(admins).where(eq(admins.email, alvo));
+  if (!a) {
+    await registrarAuditoria(db, { adminId: null, acao: "login.google", alvo, sucesso: false });
+    return { ok: false, motivo: "nao_autorizado" };
+  }
+  if (a.bloqueadoAte && a.bloqueadoAte > agora) {
+    await registrarAuditoria(db, {
+      adminId: a.id, acao: "login.google", alvo, depois: { bloqueado: true }, sucesso: false,
+    });
+    return { ok: false, motivo: "bloqueado" };
+  }
+  const token = novoToken();
+  await db.transaction(async (tx) => {
+    await tx.update(admins).set({ fotoUrl: perfil.foto, falhasLogin: 0 }).where(eq(admins.id, a.id));
+    await tx.insert(sessoes).values({
+      adminId: a.id, tokenHash: hashToken(token), etapa: "ativa", criadaEm: agora, ultimoUso: agora,
+    });
+  });
+  await registrarAuditoria(db, { adminId: a.id, acao: "login.google", alvo, sucesso: true });
+  return { ok: true, token };
 }
 
 export async function sair(db: Db, token: string): Promise<void> {

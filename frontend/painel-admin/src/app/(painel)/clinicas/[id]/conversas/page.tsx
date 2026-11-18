@@ -48,7 +48,7 @@ export default async function AbaConversas({ params, searchParams }: PageProps<"
                 {c.nome && <>{telefone(c.telefone)}, </>}
                 {c.mensagens} {c.mensagens === 1 ? "mensagem" : "mensagens"}
                 {c.transferida && (
-                  <span className="ml-1.5 inline-block rounded-full border-2 border-contorno bg-atencao px-2 text-xs font-bold text-[#1e1b3a]">
+                  <span className="ml-1.5 inline-block rounded-full border-2 border-contorno bg-atencao px-2 text-xs font-bold text-[#211d3a]">
                     passou para humano
                   </span>
                 )}

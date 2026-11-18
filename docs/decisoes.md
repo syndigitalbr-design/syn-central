@@ -5,6 +5,14 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus · Login principal da SYN Central passa a ser **Entrar com Google**
+  (só e-mails de admin; foto e nome vêm do Google). Senha + código do app fica como reserva. ·
+  Mais prático e o Google já protege a conta com 2 etapas.
+- **2026-11-18** · Matheus · **Dashboard financeiro misto**: mensalidade de cada clínica entra
+  sozinha como receita; custo da IA vem do n8n (tabela custos_ia); demais custos lançados à mão. ·
+  Controle de gastos e lucro da empresa num lugar só.
+- **2026-11-18** · Matheus · Cores da marca: roxo profundo #211D3A (principal), amarelo #F5C542
+  (destaque), turquesa #35D6B0 (secundária). Tema claro sem fundo branco. · Identidade da SYN.
 - **2026-11-18** · Matheus · O painel passa a se chamar **SYN Central** (vai reunir
   clínicas, BI, CRM). Visual "cartoon" (contorno grosso, sombra sólida, roxo-uva) com
   tema claro/escuro. · O visual anterior parecia site empresarial e sem graça.

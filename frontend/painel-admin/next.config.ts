@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // Cache Components (pensado para páginas públicas com cache).
   // "standalone" gera uma pasta enxuta para rodar no servidor (Docker).
   output: "standalone",
+  // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)
+  devIndicators: false,
   serverExternalPackages: ["@electric-sql/pglite"],
   // a pasta do painel é a raiz (o build roda sempre de dentro dela)
   outputFileTracingRoot: process.cwd(),

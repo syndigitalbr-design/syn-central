@@ -9,6 +9,7 @@ const ACOES: Record<string, string> = {
   "admin.criar": "Criou acesso ao painel",
   "login.senha": "Digitou a senha",
   "login.2fa": "Digitou o código de 2 etapas",
+  "login.google": "Entrou com Google",
   logout: "Saiu do painel",
   "clinica.criar": "Cadastrou clínica",
   "clinica.atualizar": "Alterou dados da clínica",
@@ -21,6 +22,8 @@ const ACOES: Record<string, string> = {
   "ia.ligar": "Ligou a IA",
   "ia.desligar": "Desligou a IA",
   "regras.salvar": "Alterou regras",
+  "lancamento.criar": "Fez um lançamento",
+  "lancamento.apagar": "Apagou um lançamento",
 };
 
 export default async function Auditoria() {

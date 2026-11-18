@@ -31,9 +31,22 @@ export const esquemaClinica = z.object({
 });
 export type DadosClinica = z.input<typeof esquemaClinica>;
 
-export const esquemaAtualizar = esquemaClinica.extend({
-  status: z.enum(["implantacao", "ativa", "pausada"]),
-});
+export const esquemaAtualizar = esquemaClinica
+  .extend({
+    status: z.enum(["implantacao", "ativa", "pausada"]),
+    /** Mensalidade em reais ("500,00"); vazio = não muda. */
+    mensalidadeReais: z.string().trim().optional(),
+  })
+  .transform(({ mensalidadeReais, ...resto }) => {
+    if (!mensalidadeReais) return resto;
+    const valor = Number(mensalidadeReais.replace(/[R$\s]/g, "").replace(/\./g, "").replace(",", "."));
+    if (!Number.isFinite(valor) || valor < 0 || valor > 1_000_000) {
+      throw new z.ZodError([
+        { code: "custom", path: ["mensalidadeReais"], message: "Mensalidade inválida (ex.: 500,00).", input: mensalidadeReais },
+      ]);
+    }
+    return { ...resto, mensalidadeCentavos: Math.round(valor * 100) };
+  });
 
 const TAM_MAX = 40;
 
@@ -140,7 +153,7 @@ export async function atualizarClinica(
     alvo: id,
     antes: {
       nome: antes.nome, nicho: antes.nicho, responsavel: antes.responsavel,
-      telefone: antes.telefone, status: antes.status,
+      telefone: antes.telefone, status: antes.status, mensalidadeCentavos: antes.mensalidadeCentavos,
     },
     depois: d,
     sucesso: true,

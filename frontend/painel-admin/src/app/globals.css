@@ -2,7 +2,7 @@
 
 /*
  * SYN Central — visual "cartoon": contorno grosso, cantos redondos, sombra sólida
- * deslocada. Cores principais: uva (ação), menta (ok), sol (atenção), coral (falha).
+ * deslocada.
  * Todas as cores vêm de variáveis, trocadas pelo tema claro/escuro.
  */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -19,6 +19,10 @@
   --color-acao: var(--acao);
   --color-acao-escura: var(--acao-escura);
   --color-acao-texto: var(--acao-texto);
+  --color-secundaria: var(--secundaria);
+  --color-grafico-pos: var(--grafico-pos);
+  --color-grafico-neg: var(--grafico-neg);
+  --color-grafico-barra: var(--grafico-barra);
   --color-lateral: var(--lateral);
   --color-ok: var(--ok);
   --color-atencao: var(--atencao);
@@ -32,68 +36,83 @@
   --radius-painel: 20px;
 }
 
+/* Cores da marca: roxo profundo #211D3A (principal), amarelo #F5C542 (destaque),
+   turquesa #35D6B0 (secundária). Tema claro sem fundo branco. */
 :root {
   color-scheme: light;
-  --papel: #f1eefb;
-  --superficie: #ffffff;
-  --superficie-2: #f4f1ff;
-  --tinta: #1e1b3a;
-  --tinta-suave: #5c5880;
-  --linha: #e3def7;
-  --linha-forte: #c9c2ea;
-  --contorno: #1e1b3a;
-  --sombra: #1e1b3a;
-  --acao: #6c4cf5;
-  --acao-escura: #5434e0;
-  --acao-texto: #ffffff;
-  --lateral: #6c4cf5;
-  --ok: #17b26a;
-  --atencao: #f5a524;
-  --falha: #ef4e5a;
-  --apagado: #cdc8e6;
+  --papel: #cbc4e0;
+  --superficie: #ebe7f6;
+  --superficie-2: #ddd7ee;
+  --tinta: #211d3a;
+  --tinta-suave: #4f4970;
+  --linha: #c3bcdb;
+  --linha-forte: #a39bc4;
+  --contorno: #211d3a;
+  --sombra: #211d3a;
+  --acao: #f5c542;
+  --acao-escura: #ffd45c;
+  --acao-texto: #211d3a;
+  --lateral: #211d3a;
+  --secundaria: #35d6b0;
+  --ok: #1fae8c;
+  --atencao: #f08a24;
+  --falha: #e5484d;
+  --apagado: #a39bc4;
+  /* gráficos (validados para daltonismo e contraste) */
+  --grafico-pos: #178f73;
+  --grafico-neg: #d63c42;
+  --grafico-barra: #5a4bc4;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --papel: #14122a;
-  --superficie: #1f1c3b;
-  --superficie-2: #2a2650;
-  --tinta: #f1eeff;
-  --tinta-suave: #aaa5d0;
-  --linha: #332e5c;
-  --linha-forte: #4a4478;
-  --contorno: #070616;
-  --sombra: #070616;
-  --acao: #8b71ff;
-  --acao-escura: #a28cff;
-  --acao-texto: #120f2b;
-  --lateral: #2b2170;
-  --ok: #34d399;
-  --atencao: #fbbf24;
-  --falha: #fb7185;
-  --apagado: #4a4478;
+  --papel: #15122a;
+  --superficie: #211d3a;
+  --superficie-2: #2c2750;
+  --tinta: #f3f0ff;
+  --tinta-suave: #aaa4cf;
+  --linha: #352f5e;
+  --linha-forte: #4b4479;
+  --contorno: #09071a;
+  --sombra: #09071a;
+  --acao: #f5c542;
+  --acao-escura: #ffd45c;
+  --acao-texto: #211d3a;
+  --lateral: #1b1731;
+  --secundaria: #35d6b0;
+  --ok: #35d6b0;
+  --atencao: #ff9f43;
+  --falha: #ff6b6b;
+  --apagado: #4b4479;
+  --grafico-pos: #1f9f82;
+  --grafico-neg: #e85555;
+  --grafico-barra: #9d8cf0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --papel: #14122a;
-    --superficie: #1f1c3b;
-    --superficie-2: #2a2650;
-    --tinta: #f1eeff;
-    --tinta-suave: #aaa5d0;
-    --linha: #332e5c;
-    --linha-forte: #4a4478;
-    --contorno: #070616;
-    --sombra: #070616;
-    --acao: #8b71ff;
-    --acao-escura: #a28cff;
-    --acao-texto: #120f2b;
-    --lateral: #2b2170;
-    --ok: #34d399;
-    --atencao: #fbbf24;
-    --falha: #fb7185;
-    --apagado: #4a4478;
+    --papel: #15122a;
+    --superficie: #211d3a;
+    --superficie-2: #2c2750;
+    --tinta: #f3f0ff;
+    --tinta-suave: #aaa4cf;
+    --linha: #352f5e;
+    --linha-forte: #4b4479;
+    --contorno: #09071a;
+    --sombra: #09071a;
+    --acao: #f5c542;
+    --acao-escura: #ffd45c;
+    --acao-texto: #211d3a;
+    --lateral: #1b1731;
+    --secundaria: #35d6b0;
+    --ok: #35d6b0;
+    --atencao: #ff9f43;
+    --falha: #ff6b6b;
+    --apagado: #4b4479;
+  --grafico-pos: #1f9f82;
+  --grafico-neg: #e85555;
+  --grafico-barra: #9d8cf0;
   }
 }
 
@@ -234,6 +253,17 @@ h3 {
 }
 .lampada-viva {
   animation: pulso 1.2s ease-out infinite;
+}
+
+/* "Olá 👋": a mãozinha acena uma vez quando a página abre */
+@keyframes aceno {
+  0%, 100% { transform: rotate(0deg); }
+  20%, 60% { transform: rotate(18deg); }
+  40%, 80% { transform: rotate(-10deg); }
+}
+.aceno {
+  transform-origin: 70% 80%;
+  animation: aceno 1.4s ease-in-out 0.3s 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
