@@ -16,8 +16,8 @@ O servidor **não monta** nada: só baixa a imagem pronta. Assim a VPS (1 núcle
 
 ## GitHub Actions (`.github/workflows/painel-admin.yml`)
 
-**Quando roda:** a cada envio para a `main` que mude `frontend/painel-admin/**` ou o próprio
-arquivo do fluxo. Também dá para rodar na mão: GitHub → Actions → painel-admin → **Run workflow**.
+**Quando roda:** a cada envio para a `main` que mude `frontend/painel-admin/**`, o próprio
+arquivo do fluxo ou `.github/scripts/**`. Também dá para rodar na mão: GitHub → Actions → painel-admin → **Run workflow**.
 Se um envio novo chega enquanto outro roda, o antigo é cancelado.
 
 **Job 1 — testar** (máquina Ubuntu do GitHub, pasta `frontend/painel-admin`):
@@ -26,7 +26,7 @@ Se um envio novo chega enquanto outro roda, o antigo é cancelado.
 3. `npm ci` — instala as bibliotecas exatamente nas versões do `package-lock.json`.
 4. `npx next typegen` — gera os tipos das rotas (`PageProps`, `LayoutProps`).
 5. `npx tsc --noEmit` — confere erros de tipo.
-6. `npm test` — roda os 140 testes.
+6. Roda os testes (`vitest`) e guarda o placar ("155 de 155") para o aviso no WhatsApp.
 
 **Job 2 — publicar** (só roda se o testar passou):
 1. Baixa o código.
@@ -36,6 +36,22 @@ Se um envio novo chega enquanto outro roda, o antigo é cancelado.
 5. Monta e envia a imagem (`docker/build-push-action@v7`), com cache para ficar mais rápido.
 6. **Avisar o Easypanel:** se existir o segredo `EASYPANEL_DEPLOY_URL` no GitHub, chama esse
    endereço e o Easypanel atualiza sozinho. Se não existir, o passo é pulado.
+
+**Job 3 — avisar** (só roda se testar **e** publicar deram certo, e só na `main`):
+1. Baixa o código com o histórico (para comparar o antes e o depois do envio).
+2. `.github/scripts/aviso-atualizacao.mjs` monta o resumo: pega **as linhas que este envio
+   acrescentou** no `docs/CHANGELOG.md`, tira a marcação e deixa a primeira frase de cada uma.
+   Se o envio não mexeu no CHANGELOG, usa a primeira linha de cada commit.
+3. Faz um POST JSON para o endereço do segredo `N8N_UPDATE_WEBHOOK` (WF 08 no n8n, que manda
+   o resumo no WhatsApp dos sócios). Formato:
+   `{ versao, data, autor, resumo: [...], testes: "155 de 155", status: "sucesso", link }`.
+4. **Nunca derruba o Actions:** segredo vazio = pula; n8n fora do ar = só um aviso amarelo.
+
+Para conferir o resumo no PC antes de enviar (não manda nada):
+`ANTES=<commit anterior> DEPOIS=HEAD node .github/scripts/aviso-atualizacao.mjs`
+
+**Escreva o CHANGELOG pensando no grupo:** a primeira frase de cada item vira uma linha no
+WhatsApp. Frase curta, português simples, o que o sócio vai notar.
 
 **Bolinha verde** = testes passaram e imagem publicada. **Vermelha** = abra a execução, copie o
 erro (em "Annotations" ou no passo vermelho) e mande para o Claude do VS Code.

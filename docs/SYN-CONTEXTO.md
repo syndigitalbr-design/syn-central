@@ -112,6 +112,7 @@
 | Senha do banco do painel | Easypanel → syn-central-db → Credentials |
 | `DATABASE_URL` do painel | Easypanel → syn-central → Environment (já preenchida) |
 | `APP_SECRET_KEY` do painel | Easypanel → syn-central → Environment (já preenchida) **+ cópia no bloco de notas do Matheus. Se perder, as chaves salvas no painel ficam ilegíveis.** |
+| Endereço do webhook do WF 08 (aviso de atualização) | GitHub → syn-central → Settings → Secrets → Actions → `N8N_UPDATE_WEBHOOK` |
 | Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
 | Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
 | Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
@@ -177,6 +178,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 |---|---|---|---|
 | **WF 01 — Telegram \| Testes e notificações** | `Q2mUGxPsKk4FZp7M` | manual | ▶️ Testar manualmente → 📨 Telegram \| Mensagem de teste (envia "✅ TESTE DE CONEXÃO — SYN" ao grupo) |
 | **WF 01b — Telegram \| Comandos** | `nRcss1kxy5zlzxdX` | **publicado** | 📥 Telegram \| Mensagem recebida → 🔎 Mensagem válida do grupo? (chat = -1004356948011, texto não vazio, não é bot) → 📨 Telegram \| Confirmar recebimento ("📩 MENSAGEM RECEBIDA — SYN"). **Era só teste: pode ser despublicado** para não poluir o grupo. |
+| **WF 08 — Painel \| Aviso de atualização** | `YUhT3pHZYBo9Clrw` | criado (conferir se está **publicado**) | Recebe do GitHub Actions (job **avisar**) o resumo de cada atualização do painel e manda no WhatsApp dos sócios. Endereço do webhook: só no segredo `N8N_UPDATE_WEBHOOK` do GitHub. Formato e regras: [deploy.md](painel-admin/deploy.md#github-actions-githubworkflowspainel-adminyml) |
 | **WF 02 — WhatsApp \| Recebimento** | `gDV39ZxVv7vEtUUi` | **publicado** | 📥 Evolution \| Webhook → 🧹 Normalizar mensagem → 🔒 Só grupo SYN \| Teste IA → 📨 Telegram \| Avisar nova mensagem ("💬 NOVA MENSAGEM — GRUPO DE TESTE", "🤖 IA: desligada (modo teste)") |
 
 **Campos do node "🧹 Normalizar mensagem"** (WF 02): `evento`, `instancia`, `chatId` (remoteJid), `ehGrupo`, `enviadoPorMim` (fromMe), `remetente` (participant), `nome` (pushName), `mensagemId`, `texto` (conversation ou extendedTextMessage.text).
@@ -207,7 +209,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 |---|---|
 | Código | Claude do VS Code (Claude Code), pasta `frontend/painel-admin`, branch `main` |
 | Repositório | https://github.com/syndigitalbr-design/syn-central (**privado**, conta syndigitalbr-design = syndigital.br@gmail.com) |
-| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + 140 testes) → job **publicar** (imagem Docker). Passo a passo em [deploy.md](painel-admin/deploy.md) |
+| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + testes) → job **publicar** (imagem Docker) → job **avisar** (resumo no WhatsApp pelo n8n, WF 08; nunca derruba o Actions). Passo a passo em [deploy.md](painel-admin/deploy.md) |
 | Documentação completa | Telas, rotas, segurança, integrações, banco, deploy e operação: ver o **Mapa da documentação** (seção 0) |
 | Imagem | `ghcr.io/syndigitalbr-design/syn-painel-admin:latest` |
 | App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |

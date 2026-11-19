@@ -1,0 +1,98 @@
+// Monta o aviso de "painel atualizado" que o GitHub Actions manda para o n8n (WF 08),
+// que repassa um resumo no WhatsApp dos sócios.
+//
+// O resumo vem das linhas que ESTE push acrescentou no docs/CHANGELOG.md (frases curtas, sem
+// marcação). Se o push não mexeu no CHANGELOG, usa a primeira linha de cada commit.
+//
+// Variáveis (o Actions preenche): ANTES (commit antes do push), DEPOIS (commit novo),
+// TESTES ("155 de 155"), AUTOR, LINK, COMMITS (lista de commits do push, em JSON).
+// Uso local para conferir sem enviar nada:  ANTES=HEAD~1 DEPOIS=HEAD node .github/scripts/aviso-atualizacao.mjs
+import { execFileSync } from "node:child_process";
+
+const MAX_ITENS = 8;
+const MAX_LETRAS = 160;
+const ZERO = /^0+$/;
+
+const git = (...args) => {
+  try {
+    return execFileSync("git", args, { encoding: "utf8" });
+  } catch {
+    return "";
+  }
+};
+
+/** Tira a marcação do Markdown e encurta para uma frase. */
+export function frasear(texto) {
+  let t = texto
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  // "painel — Texto" → "Texto" (a área fica de fora: o grupo já sabe que é o painel)
+  t = t.replace(/^[\p{L}/ -]{2,30} — /u, "");
+  // primeira frase
+  const fim = t.search(/\.\s/);
+  if (fim > 20) t = t.slice(0, fim + 1);
+  if (t.length > MAX_LETRAS) t = `${t.slice(0, MAX_LETRAS - 1).replace(/\s+\S*$/, "")}…`;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Itens novos do CHANGELOG entre dois commits (cada "- " acrescentado, com as linhas seguintes). */
+export function itensNovosDoChangelog(diff) {
+  const itens = [];
+  for (const linha of diff.split("\n")) {
+    if (!linha.startsWith("+") || linha.startsWith("+++")) continue;
+    const texto = linha.slice(1);
+    if (/^- /.test(texto)) itens.push(texto.slice(2));
+    else if (/^\s{2,}\S/.test(texto) && itens.length) itens[itens.length - 1] += ` ${texto.trim()}`;
+  }
+  return itens.map(frasear).filter(Boolean);
+}
+
+export function resumoDosCommits(commitsJson) {
+  let commits = [];
+  try {
+    commits = JSON.parse(commitsJson || "[]");
+  } catch {
+    // sem lista
+  }
+  return commits
+    .map((c) => String(c?.message ?? "").split("\n")[0])
+    .filter((m) => m && !/^Merge /.test(m))
+    .map((m) => frasear(m.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, ""))); // tira "feat(painel): "
+}
+
+function montar() {
+  const antes = process.env.ANTES ?? "";
+  const depois = process.env.DEPOIS || "HEAD";
+  let resumo = [];
+  if (antes && !ZERO.test(antes)) {
+    resumo = itensNovosDoChangelog(git("diff", "-U0", antes, depois, "--", "docs/CHANGELOG.md"));
+  }
+  if (resumo.length === 0) resumo = resumoDosCommits(process.env.COMMITS);
+  if (resumo.length === 0) {
+    const ultima = git("log", "-1", "--format=%s", depois).trim();
+    if (ultima) resumo = resumoDosCommits(JSON.stringify([{ message: ultima }]));
+  }
+  if (resumo.length > MAX_ITENS) resumo = [...resumo.slice(0, MAX_ITENS), `E mais ${resumo.length - MAX_ITENS} mudanças.`];
+
+  const agora = new Date();
+  const fuso = -3 * 60; // horário de Brasília
+  const local = new Date(agora.getTime() + fuso * 60_000).toISOString().replace(/\.\d{3}Z$/, "-03:00");
+
+  return {
+    versao: process.env.VERSAO || git("rev-parse", depois).trim(),
+    data: local,
+    autor: process.env.AUTOR || git("log", "-1", "--format=%an", depois).trim(),
+    resumo: resumo.length ? resumo : ["Atualização do painel."],
+    testes: process.env.TESTES || "não informado",
+    status: "sucesso",
+    link: process.env.LINK || "",
+  };
+}
+
+// rodando direto (não importado por um teste): imprime o JSON
+if (process.argv[1]?.endsWith("aviso-atualizacao.mjs")) {
+  process.stdout.write(JSON.stringify(montar()));
+}

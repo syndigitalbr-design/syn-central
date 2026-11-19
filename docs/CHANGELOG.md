@@ -6,6 +6,9 @@
 
 ## 18/11/2026
 
+- **deploy** — **Novidade: a cada atualização do painel, chega um resumo aqui no grupo.** O GitHub
+  avisa o n8n (WF 08) só quando os testes passam e a versão nova é publicada. Se o aviso falhar,
+  a atualização continua normal.
 - **painel** — **CRM virou Operação** e agora é de **arrastar**: pegue o cartão e solte na etapa
   (mouse, celular segurando o cartão, ou teclado). Links antigos `/crm` continuam funcionando.
 - **painel** — **Campos de dinheiro** (mensalidade da clínica, da Operação e lançamentos): começam
