@@ -64,6 +64,13 @@
       "when": 1795062708407,
       "tag": "0008_modo_resposta",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795130530954,
+      "tag": "0009_financeiro_por_clinica",
+      "breakpoints": true
     }
   ]
 }

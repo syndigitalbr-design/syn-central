@@ -60,6 +60,7 @@ arredondamento. Datas `criado_em`/`criada_em` são preenchidas sozinhas com a ho
 | telefone | text | opcional | |
 | status | text | `implantacao`, `ativa`, `pausada` (padrão `implantacao`) | `pausada` = n8n não responde |
 | mensalidade_centavos | integer | padrão 0 | vira receita automática no Dashboard |
+| vencimento_dia | integer | padrão 10 | dia do mês em que a mensalidade vence (1 a 28). Migration 0009 |
 | criada_em | timestamptz | automático | |
 | n8n_pasta_id | text | opcional | pasta "Clínica — \<nome\>" no n8n (0006) |
 | n8n_fluxo_id | text | opcional | fluxo "Lógica — \<nome\>"; **o motor do n8n chama a lógica por este ID** (0006) |
@@ -266,6 +267,7 @@ Regras novas: `contatos` único por (`recurso_id`, `telefone`) além de (`clinic
 | clinica_id | uuid | → clinicas, opcional |
 | automatico | boolean | `true` = mensalidade gerada pelo painel |
 | chave_automatica | text | **único**; evita gerar a mesma mensalidade 2 vezes (`mensalidade:<clínica>:2026-11`) |
+| pago_em | date | vazio = não pago | mensalidade: dia em que a clínica pagou (Dashboard → Por clínica). Migration 0009 |
 | criado_por | uuid | → admins |
 | criado_em | timestamptz | automático |
 

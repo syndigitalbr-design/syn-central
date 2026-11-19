@@ -121,7 +121,7 @@ Atualiza sozinha enquanto a aba está aberta.
 
 ## /dashboard — Dashboard (dinheiro da SYN)
 
-Abas **Visão geral** e **Lançamentos**.
+Abas **Visão geral**, **Lançamentos** e **Por clínica**.
 
 **Visão geral**
 - Períodos prontos: Hoje, 7 dias, 30 dias, Este mês, Mês passado, 90 dias, Este ano;
@@ -136,6 +136,18 @@ Abas **Visão geral** e **Lançamentos**.
   descrição, valor, data e clínica (opcional). **Apagar** remove um lançamento.
 - As mensalidades das clínicas ativas viram receita do mês sozinhas (marcadas como automáticas;
   dá para apagar se a clínica não pagou).
+
+**Por clínica** (`/dashboard/clinicas`, item H da lista A–L)
+- Uma linha por clínica (fora da lixeira): **Por mês** (mensalidade), **Paga desde** (primeira
+  mensalidade lançada), **Próx. vencimento** (dia do vencimento, padrão 10), **Situação** (**Em
+  dia** · **Atrasada (N meses)** = alguma mensalidade vencida e não paga · **Sem cobrança**),
+  **Total pago** (só as marcadas como pagas), **Custo de IA** (tudo o que a IA gastou com ela),
+  **Sobrou** (total pago − custo de IA, vermelho se negativo) e o total embaixo.
+- Clicar no nome abre o **mês a mês** (`/dashboard/clinicas/<id>`): os 6 números da clínica, o
+  **dia do vencimento** (1 a 28, **Salvar**) e cada mês com valor, vencimento e situação (pago em
+  dd/mm, atrasada ou a receber), com **Marcar como pago** / **Desfazer**. Tudo fica na Auditoria.
+- ⚠️ As mensalidades lançadas antes de 19/11/2026 começam **não pagas**: marque como pagas as que
+  as clínicas já pagaram, senão aparecem como atrasadas.
 
 ## /operacao — Operação (funil de vendas da SYN; antes se chamava CRM)
 

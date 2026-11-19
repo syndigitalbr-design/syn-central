@@ -6,6 +6,8 @@
 
 ## 19/11/2026
 
+- **painel** — Nova aba Por clínica no Dashboard: quanto cada clínica paga, desde quando, o próximo vencimento, se está em dia ou atrasada, o total já pago, o custo de IA e quanto sobrou. Dá para marcar cada mês como pago. As mensalidades antigas começam como não pagas, então marque as que já foram pagas.
+- **banco** — Migration 0009: dia do vencimento de cada clínica e a data em que cada mensalidade foi paga.
 - **painel** — A Auditoria mostra só os 100 registros mais recentes. O resto fica na aba Arquivo, que dá para filtrar por semana, mês, dia, período e por quem fez. Nada é apagado.
 - **painel** — A tela Início ficou mais simples: três números grandes do dia (mensagens de clientes, pedidos de humano ainda sem resposta e clínicas ativas) e a lista do que precisa de você. Os números agora contam direto das conversas, e as mensagens do grupo de teste aparecem à parte.
 - **painel** — A tela de cada clínica ficou mais limpa. A Visão geral mostra só nome, área, responsável, mensalidade e situação, e o topo virou uma linha só, sem foto. Excluir a clínica agora fica numa aba própria, a última.

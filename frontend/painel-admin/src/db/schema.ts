@@ -60,6 +60,8 @@ export const clinicas = pgTable("clinicas", {
     .default("implantacao"),
   /** Quanto a clínica paga por mês (vira receita automática no Dashboard). */
   mensalidadeCentavos: integer("mensalidade_centavos").notNull().default(0),
+  /** Dia do mês em que a mensalidade vence (1 a 28). */
+  vencimentoDia: integer("vencimento_dia").notNull().default(10),
   criadaEm: quando("criada_em"),
   /** Pasta "Clínica — <nome>" e fluxo "Lógica — <nome>" no n8n (o motor chama o fluxo por este ID). */
   n8nPastaId: text("n8n_pasta_id"),
@@ -306,6 +308,8 @@ export const lancamentos = pgTable(
     automatico: boolean("automatico").notNull().default(false),
     /** Para não gerar a mesma mensalidade duas vezes (ex.: "mensalidade:<clinica>:2026-11"). */
     chaveAutomatica: text("chave_automatica").unique(),
+    /** Mensalidade: dia em que a clínica pagou (vazio = ainda não pagou). */
+    pagoEm: date("pago_em"),
     criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },

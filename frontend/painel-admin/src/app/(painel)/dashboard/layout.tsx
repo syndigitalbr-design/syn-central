@@ -13,6 +13,7 @@ export default async function LayoutDashboard({ children }: LayoutProps<"/dashbo
         itens={[
           ["", "Visão geral"],
           ["lancamentos", "Lançamentos"],
+          ["clinicas", "Por clínica"],
         ]}
       />
       {children}
