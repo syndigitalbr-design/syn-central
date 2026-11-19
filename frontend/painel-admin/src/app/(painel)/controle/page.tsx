@@ -21,23 +21,27 @@ export default async function ConversasControle({ searchParams }: PageProps<"/co
     );
   }
 
+  const escolha =
+    ordenados.length > 1 ? (
+      <nav aria-label="Recursos do Controle" className="flex flex-wrap gap-1.5">
+        {ordenados.map((x) => (
+          <Link
+            key={x.id}
+            href={`/controle?r=${x.id}`}
+            aria-current={x.id === atual.id ? "page" : undefined}
+            className="pilula text-sm"
+          >
+            {x.nome} <span className="opacity-60">· {TIPO[x.tipo]}</span>
+          </Link>
+        ))}
+      </nav>
+    ) : null;
+
   return (
-    <div className="space-y-3">
-      {ordenados.length > 1 && (
-        <nav aria-label="Recursos do Controle" className="flex flex-wrap gap-1.5">
-          {ordenados.map((x) => (
-            <Link
-              key={x.id}
-              href={`/controle?r=${x.id}`}
-              aria-current={x.id === atual.id ? "page" : undefined}
-              className="pilula text-sm"
-            >
-              {x.nome} <span className="opacity-60">· {TIPO[x.tipo]}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+    <div className="lg:h-full">
       <PainelConversas
+        alturaFixa
+        topo={escolha}
         dono={{ tipo: "recurso", id: atual.id }}
         nomeDono={atual.nome}
         selecionado={typeof c === "string" ? c : undefined}

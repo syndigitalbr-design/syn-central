@@ -94,7 +94,7 @@ Topo: foto, nome, nicho, situação e os 3 sinais. Abas:
 
 ## /controle — Controle (interno da SYN, só sócios)
 
-Área fixa, **não é clínica e não pode ser excluída**. Abre limpa, como as outras telas (título "Controle"); o destaque roxo fica só no cartão da lista de Clínicas. Abas:
+Área fixa, **não é clínica e não pode ser excluída**. **Abre direto no chat, sem título** (só as abas). No computador a área tem a **altura da tela, como no WhatsApp Web**: a página não rola; a lista de contatos e o chat rolam cada um por conta própria (no celular continua lista → conversa). A escolha do recurso (ex.: **SYN \| Teste IA**) fica na mesma linha do botão **IA de \<recurso\>**. Cores leves: balões claros com contorno fino. Na lista de Clínicas, o cartão do Controle é turquesa suave (diferente das clínicas, sem o roxo escuro). Abas:
 
 | Aba | O que tem |
 |---|---|

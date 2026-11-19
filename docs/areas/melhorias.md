@@ -68,31 +68,23 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 
 ## Lista de feedback A–L do painel (Matheus, 19/11/2026)
 
-> ⚠️ **Texto original ainda não colado.** Esta versão foi remontada a partir das mensagens do
-> Matheus de 19/11. Quando ele colar a lista original, ela substitui esta, mantendo a coluna
-> Situação. A ordem de execução combinada está na última coluna.
+Texto original do Matheus (colado em 19/11/2026). A coluna **Situação** é atualizada a cada
+entrega; a coluna **Ordem** é a sequência combinada (B → D → E → C → I → G → H → K → J).
 
-| Item | O que é | Situação | Ordem |
+| Item | Pedido (texto do Matheus) | Situação | Ordem |
 |---|---|---|---|
-| A | (texto original pendente) | ✅ Feito (conferido pelo Matheus) | — |
-| B | Modo de resposta por clínica (Desligado / Teste / IA) | ✅ Feito | — |
-| B | Botão da IA com cara de botão de verdade, na clínica e no Controle | ✅ Feito (19/11) | 1º |
-| C | Início enxuto (poucos cartões grandes) + conferir se "Mensagens hoje" e "Pedidos de humano" contam de verdade | A fazer | 4º |
-| D | Controle sem título, cores leves, altura fixa com rolagem só no chat (tipo WhatsApp Web) | A fazer | 2º |
-| E | Clínica enxuta: Visão geral só com nome, área, responsável, mensalidade e situação; cabeçalho discreto; Excluir numa aba própria no fim; sem "Criar ficha" na Visão geral | A fazer | 3º |
-| F | (texto original pendente) | ? | — |
-| G | Auditoria: 100 mais recentes; o resto arquivado, com filtros por semana, mês, dia e período | A fazer | 6º |
-| H | Dashboard financeiro por clínica: mensalidade, desde quando paga, próximo vencimento, em dia/atrasado, total pago, custo de IA, quanto sobrou | A fazer | 7º |
-| I | Formatação do WhatsApp nas Conversas + marquinha "sem resposta" | ✅ Feito | — |
-| I | "IA · IA" repetido | **Conferir quando conectarmos o WhatsApp de teste** (a correção de 19/11 já está no ar; não se sabe em que tela apareceu) | 5º |
-| J | **Simulador de prompt** na aba IA: prompt editável à esquerda, chat de simulação à direita, rascunho × publicado, histórico de versões, "Recomeçar conversa"; usa o motor do n8n por um webhook de simulação que não envia no WhatsApp nem grava conversas (contrato a definir) | A fazer | 9º (último) |
-| K | Lixeira de 30 dias | ✅ Feito (fase 2) | — |
-| K | Aviso de edição simultânea + histórico dentro de cada clínica | A fazer | 8º |
-| K | Permissões: acesso **só leitura** (vê tudo, não muda nada). Permissão por clínica fica para o painel do cliente | A fazer | 8º |
-| K | QR Code reaproveitável (gerar/mostrar QR separado do login de sócio, para o futuro app.syngroup.online) | A fazer | 8º |
-| L | (texto original pendente) | ? | — |
-
-**Não mexer:** Operação (vai ser refeita de outro jeito).
+| A | Criação automática ao criar clínica: ao criar, já criar a instância na Evolution e a pasta + fluxo no n8n (não só ao clicar em "Gerar QR Code"). Ao excluir: apagar a instância na Evolution e a pasta/fluxos no n8n, com confirmação e lixeira. | ✅ Feito (fase 2, `fa60545` + correção `36ad537`) | — |
+| B | Modo de resposta Desligado/Teste/IA com "Responder só estes números" e o contrato (`modo_resposta`, `mensagem_teste`, `numeros_teste`, LEFT JOINs). Botão de ligar/desligar a IA com cara de botão de verdade, na clínica e no Controle. | ✅ Feito (modo: `9de8915`; botão: `7e2b4d9`) | 1º |
+| C | Tela Início: simplificar (poucos cartões grandes, o que importa no dia). Conferir se "Mensagens hoje" e "Pedidos de humano" contam de verdade a partir de mensagens/conversas; sem dado = "0", sem quebrar. | A fazer | 4º |
+| D | Tela Controle: sem o título e o texto explicativo, abrir direto no chat. Cores mais leves (cartão na lista de Clínicas diferenciado, mas suave). Altura fixa, como no WhatsApp Web: só a lista de contatos e o chat rolam, cada um por conta própria. | ✅ Feito (19/11) | 2º |
+| E | Tela da clínica: enxugar. Visão geral só com nome, área, responsável, mensalidade e situação. Tirar o cabeçalho com nome + foto (ou deixar bem discreto). "Excluir clínica" numa aba própria no fim, ao lado de "Números", com confirmação. "Criar ficha" sai da Visão geral. | A fazer | 3º |
+| F | Operação: não mexer. Vamos refazer de outro jeito depois. | Combinado (não mexer) | — |
+| G | Auditoria: mostrar no máximo os 100 mais recentes, o resto arquivado (não some do banco). Visão de arquivo com filtros por semana, mês, data específica, período e por quem fez. | A fazer | 6º |
+| H | Financeiro por clínica: quanto paga por mês, desde quando paga, próximo vencimento, situação (em dia/atrasado), total já pago e custo de IA → quanto sobrou. | A fazer | 7º |
+| I | Conversas: formatação do WhatsApp (\*negrito\*, \_itálico\_, \~riscado\~, mono) ✅; não repetir "IA · IA" (conferir no teste com o QR); marcar mensagens sem resposta por IA desligada ✅. | Formatação e marca ✅. "IA · IA": **conferir quando conectarmos o WhatsApp de teste** | 5º |
+| J | Simulador de prompt por clínica (aba IA): prompt editável à esquerda, chat de simulação à direita; rascunho vs. publicado, histórico de versões, "Recomeçar conversa"; mesmo motor do n8n por um webhook de simulação que não envia no WhatsApp nem grava em conversas. Defina o contrato. | A fazer | 9º (último) |
+| K | Aviso de edição simultânea, histórico de alterações, lixeira ✅, permissões (só leitura por enquanto; por clínica só no painel do cliente), QR reaproveitável para o futuro painel do cliente. | Lixeira ✅ (fase 2). Resto a fazer | 8º |
+| L | Futuro (só anotar): modelos por nicho (Estética, Odonto, Fisio…), base de conhecimento por clínica, formulário de onboarding, painel do cliente. | Anotado (ideias 7, 11, 12 e 13 da lista acima) | — |
 
 ## O que NÃO é desta área
 - Implementar ideias. Nada é construído a partir desta conversa.

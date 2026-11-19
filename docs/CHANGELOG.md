@@ -6,6 +6,7 @@
 
 ## 19/11/2026
 
+- **painel** — O Controle abre direto nas conversas, sem título, e ocupa a tela inteira como o WhatsApp Web: a página não rola, só a lista de contatos e o chat, cada um por conta própria. As cores ficaram mais leves, inclusive o cartão do Controle na lista de Clínicas.
 - **painel** — O botão de ligar e desligar a IA nas Conversas agora tem cara de botão, com uma chavinha verde quando está ligada e o texto "clique para ligar" ou "clique para desligar". Vale para a clínica e para o Controle.
 - **painel** — Corrigido o erro "O n8n não listou as pastas" ao montar uma clínica. Quem travou nesse passo pode clicar em "Tentar de novo" na clínica.
 - **painel** — Ao cadastrar uma clínica, o painel já cria sozinho o WhatsApp dela e o fluxo dela no n8n. Depois é só escanear o QR Code. Cada passo aparece na tela com ✅ ou ❌ e tem o botão "Tentar de novo".

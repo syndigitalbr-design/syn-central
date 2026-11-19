@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
 import { acaoIaContato, acaoIaGeral } from "@/app/(painel)/_conversas/acoes";
@@ -21,10 +22,11 @@ const ehGrupo = (t: string) => t.endsWith("@g.us");
 const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
   c.nome ?? (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : telefone(c.telefone));
 
+// cores leves (item D): balões claros, sem contorno grosso nem sombra
 const QUEM = {
-  paciente: { nome: "Cliente", lado: "esquerda", cor: "bg-superficie-2" },
-  ia: { nome: "IA", lado: "direita", cor: "bg-acao/20" },
-  humano: { nome: "Humano", lado: "direita", cor: "bg-secundaria/25" },
+  paciente: { nome: "Cliente", lado: "esquerda", cor: "bg-superficie" },
+  ia: { nome: "IA", lado: "direita", cor: "bg-acao/15" },
+  humano: { nome: "Humano", lado: "direita", cor: "bg-secundaria/15" },
 } as const;
 
 /** No Controle quem escreve não é cliente: é participante do grupo (ex.: os sócios). */
@@ -52,6 +54,8 @@ export async function PainelConversas({
   hrefContato,
   hrefLista,
   avisoLigarGeral,
+  alturaFixa = false,
+  topo,
 }: {
   dono: Dono;
   nomeDono: string;
@@ -61,6 +65,10 @@ export async function PainelConversas({
   /** Link da lista sem contato aberto (botão "voltar" no celular). */
   hrefLista: string;
   avisoLigarGeral: string;
+  /** Computador: ocupa a altura do pai e só a lista e o chat rolam (tipo WhatsApp Web). */
+  alturaFixa?: boolean;
+  /** Algo para a mesma linha do botão da IA (ex.: a escolha do recurso no Controle). */
+  topo?: ReactNode;
 }) {
   const banco = await db();
   const [lista, geral, modo] = await Promise.all([
@@ -79,12 +87,16 @@ export async function PainelConversas({
   const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
   const agora = new Date();
 
+  // altura fixa: a coluna ocupa o pai (lg:h-full) e cada lado rola sozinho; no celular continua como antes
+  const coluna = alturaFixa ? "max-h-[72dvh] lg:h-full lg:max-h-none" : "max-h-[72dvh]";
+
   return (
-    <div className="space-y-3">
+    <div className={alturaFixa ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0" : "space-y-3"}>
       <AtualizarSozinho segundos={ATUALIZA_A_CADA_S} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-tinta-suave">
+        {topo ?? null}
+        <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s · {lista.length}{" "}
           {lista.length === 1 ? "contato" : "contatos"}
         </p>
@@ -118,11 +130,11 @@ export async function PainelConversas({
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+        <div className={`grid gap-4 lg:grid-cols-[320px_1fr] ${alturaFixa ? "lg:min-h-0 lg:flex-1" : ""}`}>
           {/* lista de contatos (no celular, some quando uma conversa está aberta) */}
           <ul
             aria-label="Contatos"
-            className={`cartao max-h-[72dvh] divide-y-2 divide-dashed divide-linha overflow-y-auto ${atual ? "hidden lg:block" : ""}`}
+            className={`cartao ${coluna} divide-y-2 divide-dashed divide-linha overflow-y-auto ${atual ? "hidden lg:block" : ""}`}
           >
             {lista.map((c) => {
               const aberto = c.id === atual?.id;
@@ -168,7 +180,7 @@ export async function PainelConversas({
           </ul>
 
           {/* histórico */}
-          <section className={`cartao flex max-h-[72dvh] min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`} aria-label="Histórico">
+          <section className={`cartao flex ${coluna} min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`} aria-label="Histórico">
             {atual ? (
               <>
                 <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha px-3 py-2">
@@ -195,7 +207,7 @@ export async function PainelConversas({
                   </p>
                 )}
                 {/* coluna invertida: abre já no fim e continua no fim quando chega mensagem nova */}
-                <div className="flex flex-1 flex-col-reverse overflow-y-auto px-3 py-3">
+                <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto rounded-b-[inherit] bg-superficie-2/40 px-3 py-3">
                   <ol className="space-y-2">
                     {historico.map((m, i) => (
                       <Mensagem
@@ -254,7 +266,7 @@ function Mensagem({
         </li>
       )}
       <li className={`flex ${direita ? "justify-end" : "justify-start"}`}>
-        <div className={`max-w-[85%] rounded-2xl border-2 border-contorno px-3 py-1.5 text-[15px] shadow-[2px_2px_0_var(--sombra)] ${quem.cor}`}>
+        <div className={`max-w-[85%] rounded-2xl border border-linha px-3 py-1.5 text-[15px] ${quem.cor}`}>
           <p className="text-xs font-extrabold">
             {rotulo}
             {autor && <span className="font-semibold text-tinta-suave"> · {autor}</span>}
