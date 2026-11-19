@@ -58,6 +58,12 @@ export const clinicas = pgTable("clinicas", {
   /** Quanto a clínica paga por mês (vira receita automática no Dashboard). */
   mensalidadeCentavos: integer("mensalidade_centavos").notNull().default(0),
   criadaEm: quando("criada_em"),
+  /** Pasta "Clínica — <nome>" e fluxo "Lógica — <nome>" no n8n (o motor chama o fluxo por este ID). */
+  n8nPastaId: text("n8n_pasta_id"),
+  n8nFluxoId: text("n8n_fluxo_id"),
+  /** Lixeira: excluída some das listas e o motor para de atender; apagada de vez em `apagar_em`. */
+  excluidaEm: timestamp("excluida_em", { withTimezone: true }),
+  apagarEm: timestamp("apagar_em", { withTimezone: true }),
 });
 
 const refClinica = () =>
@@ -80,6 +86,11 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
   /** Número e nome do perfil do WhatsApp conectado. */
   numero: text("numero"),
   nomePerfil: text("nome_perfil"),
+  /** Chave própria da instância que a Evolution devolve ao criar (cifrada com APP_SECRET_KEY). */
+  instanciaChaveCifrada: text("instancia_chave_cifrada"),
+  /** Webhook da instância apontando para o motor do n8n (conferido em cada sincronização). */
+  webhookOk: boolean("webhook_ok").notNull().default(false),
+  webhookUrl: text("webhook_url"),
 });
 
 export const clinicaTelegram = pgTable("clinica_telegram", {
@@ -97,6 +108,13 @@ export const clinicaIa = pgTable("clinica_ia", {
   gastoMesCentavos: integer("gasto_mes_centavos").notNull().default(0),
 });
 
+/** Mensagens prontas da clínica (o motor do n8n usa). Vazio = o motor usa o padrão dele. */
+export type MensagensClinica = {
+  boasVindas?: string;
+  foraDoHorario?: string;
+  passandoParaHumano?: string;
+};
+
 /** horarios: { seg: [["08:00","18:00"]], ..., dom: [] } */
 export type Horarios = Record<
   "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom",
@@ -108,6 +126,7 @@ export const clinicaRegras = pgTable("clinica_regras", {
   horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
   numerosIgnorados: text("numeros_ignorados").array().notNull().default([]),
   pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
+  mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
 });
 
 // ── Atendimento (o n8n grava aqui) ─────────────────────────────────────
@@ -315,4 +334,84 @@ export const preferencias = pgTable("preferencias", {
   valor: jsonb("valor").notNull(),
   atualizadoEm: quando("atualizado_em"),
   atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
+});
+
+// ── Controle e orquestração (plano docs/specs/2026-11-18-controle-e-orquestracao.md) ──
+
+export const TIPOS_RECURSO = ["grupo_whatsapp", "grupo_telegram", "instancia", "automacao"] as const;
+
+/**
+ * Recursos internos da SYN que moram no Controle (o Controle em si não é linha de tabela:
+ * é uma área fixa do painel, por isso não pode ser excluído).
+ */
+export const recursosControle = pgTable("recursos_controle", {
+  id: id(),
+  tipo: text("tipo", { enum: TIPOS_RECURSO }).notNull(),
+  nome: text("nome").notNull().unique(),
+  slug: text("slug").notNull().unique(),
+  /** tipo "instancia": nome na Evolution e a chave própria dela (cifrada). */
+  instancia: text("instancia").unique(),
+  instanciaChaveCifrada: text("instancia_chave_cifrada"),
+  /** tipo "grupo_whatsapp": id do grupo (…@g.us) e por qual instância do Controle ele fala. */
+  whatsappGrupoId: text("whatsapp_grupo_id"),
+  recursoInstanciaId: uuid("recurso_instancia_id"),
+  /** Grupo do Telegram ligado (tipo "grupo_telegram" ou qualquer recurso que avise no Telegram). */
+  telegramChatId: text("telegram_chat_id"),
+  config: jsonb("config").$type<Record<string, unknown>>().notNull().default({}),
+  n8nPastaId: text("n8n_pasta_id"),
+  n8nFluxoId: text("n8n_fluxo_id"),
+  criadoEm: quando("criado_em"),
+  excluidoEm: timestamp("excluido_em", { withTimezone: true }),
+  apagarEm: timestamp("apagar_em", { withTimezone: true }),
+});
+
+export const OPERACOES_PROVISAO = ["criar", "sincronizar", "excluir"] as const;
+export const STATUS_ETAPA = ["pendente", "fazendo", "ok", "erro", "pulada"] as const;
+
+/**
+ * Situação de cada etapa de montagem (criar/sincronizar/excluir) de uma clínica ou recurso.
+ * Uma linha por etapa: rodar de novo atualiza a mesma linha (por isso o "único" abaixo).
+ */
+export const etapasProvisao = pgTable(
+  "etapas_provisao",
+  {
+    id: id(),
+    alvoTipo: text("alvo_tipo", { enum: ["clinica", "recurso"] }).notNull(),
+    /** Sem chave estrangeira de propósito: a etapa "apagar" precisa sobreviver ao alvo. */
+    alvoId: uuid("alvo_id").notNull(),
+    operacao: text("operacao", { enum: OPERACOES_PROVISAO }).notNull(),
+    etapa: text("etapa").notNull(),
+    ordem: integer("ordem").notNull(),
+    status: text("status", { enum: STATUS_ETAPA }).notNull().default("pendente"),
+    detalhe: text("detalhe"),
+    tentativas: integer("tentativas").notNull().default(0),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [
+    unique("etapas_provisao_unica").on(t.alvoTipo, t.alvoId, t.operacao, t.etapa),
+    index("etapas_provisao_alvo_idx").on(t.alvoTipo, t.alvoId),
+  ],
+);
+
+/** Configuração inicial de toda clínica nova (uma linha só, id = 1). */
+export const modeloPadrao = pgTable("modelo_padrao", {
+  id: integer("id").primaryKey().default(1),
+  prompt: text("prompt").notNull().default(""),
+  modeloIa: text("modelo_ia").notNull().default(""),
+  limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
+  horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
+  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
+  mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
+  atualizadoEm: quando("atualizado_em"),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
+});
+
+/** Grupos do Telegram onde o bot foi adicionado (o n8n grava; o painel vincula). */
+export const telegramGrupos = pgTable("telegram_grupos", {
+  chatId: text("chat_id").primaryKey(),
+  titulo: text("titulo").notNull().default(""),
+  situacao: text("situacao", { enum: ["membro", "admin", "saiu"] }).notNull().default("membro"),
+  vinculadoTipo: text("vinculado_tipo", { enum: ["clinica", "recurso"] }),
+  vinculadoId: uuid("vinculado_id"),
+  vistoEm: quando("visto_em"),
 });

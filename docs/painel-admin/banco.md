@@ -61,6 +61,10 @@ arredondamento. Datas `criado_em`/`criada_em` são preenchidas sozinhas com a ho
 | status | text | `implantacao`, `ativa`, `pausada` (padrão `implantacao`) | `pausada` = n8n não responde |
 | mensalidade_centavos | integer | padrão 0 | vira receita automática no Dashboard |
 | criada_em | timestamptz | automático | |
+| n8n_pasta_id | text | opcional | pasta "Clínica — \<nome\>" no n8n (0006) |
+| n8n_fluxo_id | text | opcional | fluxo "Lógica — \<nome\>"; **o motor do n8n chama a lógica por este ID** (0006) |
+| excluida_em | timestamptz | opcional | **lixeira**: preenchido = some das listas e o motor **não atende** (0006) |
+| apagar_em | timestamptz | opcional | quando sai da lixeira e é apagada de vez (excluída + 30 dias) (0006) |
 
 As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e aponta para
 `clinicas.id`; apagar a clínica apaga a linha). Elas são criadas junto com a clínica.
@@ -76,6 +80,9 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | foto_atualizada_em | timestamptz | opcional | a foto é atualizada a cada 6 h |
 | numero | text | opcional | número conectado |
 | nome_perfil | text | opcional | nome do perfil no WhatsApp |
+| instancia_chave_cifrada | text | opcional | chave própria da instância na Evolution, **cifrada** (0006) |
+| webhook_ok | boolean | padrão `false` | a instância está mandando as mensagens para o motor? (0006) |
+| webhook_url | text | opcional | endereço do motor configurado na instância (0006) |
 
 ### `clinica_telegram`
 | Campo | Tipo | O que é |
@@ -101,6 +108,56 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | horarios | jsonb | `{}` | `{"seg":[["08:00","18:00"]], "sab":[], …}`; dia vazio = fechado |
 | numeros_ignorados | text[] | `{}` | números (só dígitos, com 55) que a IA nunca responde |
 | pausa_humana_minutos | integer | 120 | depois que um humano responde, a IA espera esse tempo |
+| mensagens | jsonb | `{}` | `{"boasVindas": "…", "foraDoHorario": "…", "passandoParaHumano": "…"}`; vazio = padrão do motor (0006) |
+
+## Controle e orquestração (0006)
+
+Plano completo: [specs/2026-11-18-controle-e-orquestracao.md](../specs/2026-11-18-controle-e-orquestracao.md).
+
+### `recursos_controle`: o que mora no Controle (área interna da SYN)
+| Campo | Tipo | O que é |
+|---|---|---|
+| id | uuid | chave |
+| tipo | text | `grupo_whatsapp`, `grupo_telegram`, `instancia`, `automacao` |
+| nome, slug | text, **únicos** | ex.: "SYN \| Atualizações" / `syn-atualizacoes` |
+| instancia, instancia_chave_cifrada | text | tipo `instancia`: nome na Evolution (**único**) e a chave dela, cifrada |
+| whatsapp_grupo_id | text | tipo `grupo_whatsapp`: `…@g.us` |
+| recurso_instancia_id | uuid | tipo `grupo_whatsapp`: por qual instância do Controle o grupo fala |
+| telegram_chat_id | text | grupo do Telegram ligado |
+| config | jsonb | o que for próprio do recurso |
+| n8n_pasta_id, n8n_fluxo_id | text | pasta "Controle — \<nome\>" e fluxo "Lógica — \<nome\>" |
+| criado_em, excluido_em, apagar_em | timestamptz | criação e lixeira (30 dias) |
+
+O **Controle em si não é uma linha**: é uma área fixa do painel, por isso não pode ser excluído.
+
+### `etapas_provisao`: situação de cada etapa de montagem (✅/⏳/❌ na tela)
+| Campo | Tipo | O que é |
+|---|---|---|
+| id | uuid | chave |
+| alvo_tipo, alvo_id | text, uuid | `clinica` ou `recurso` + o id (sem chave estrangeira: a etapa "apagar" sobrevive ao alvo) |
+| operacao | text | `criar`, `sincronizar`, `excluir` |
+| etapa | text | ex.: `evolution.instancia`, `evolution.webhook`, `n8n.pasta`, `n8n.fluxo` |
+| ordem | integer | ordem na tela |
+| status | text | `pendente`, `fazendo`, `ok`, `erro`, `pulada` |
+| detalhe | text | mensagem curta para a tela |
+| tentativas | integer | quantas vezes rodou |
+| atualizado_em | timestamptz | — |
+
+**Único** por (alvo_tipo, alvo_id, operacao, etapa): rodar de novo atualiza a mesma linha.
+Código: `src/lib/provisao.ts` (executor) e `src/components/montagem.tsx` (quadro na tela).
+
+### `modelo_padrao`: configuração inicial de clínica nova (uma linha só, `id = 1`)
+`prompt`, `modelo_ia`, `limite_mensal_centavos`, `horarios`, `pausa_humana_minutos`, `mensagens`,
+`atualizado_em`, `atualizado_por`. Uma trava (`CHECK id = 1`) impede uma segunda linha.
+
+### `telegram_grupos`: grupos onde o bot do Telegram foi adicionado (o **n8n grava**)
+| Campo | Tipo | O que é |
+|---|---|---|
+| chat_id | text | chave (`-100…`) |
+| titulo | text | nome do grupo |
+| situacao | text | `membro`, `admin`, `saiu` |
+| vinculado_tipo, vinculado_id | text, uuid | clínica ou recurso ligado (o **painel** grava) |
+| visto_em | timestamptz | última notícia do Telegram |
 
 ## Atendimento (o n8n grava, o painel mostra)
 
@@ -257,6 +314,7 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0006_controle_orquestracao.sql` | `recursos_controle`, `etapas_provisao`, `modelo_padrao`, `telegram_grupos`; IDs do n8n e lixeira em `clinicas`; chave e webhook da instância em `clinica_whatsapp`; `mensagens` em `clinica_regras`. **Só acrescenta** |
 
 - **Rodam sozinhas:** quando o painel liga e abre o banco pela primeira vez, ele aplica as que
   faltam, na ordem. Não precisa rodar comando. O Postgres guarda quais já rodaram numa tabela

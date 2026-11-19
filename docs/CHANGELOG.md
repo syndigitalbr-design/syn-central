@@ -4,6 +4,13 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 19/11/2026
+
+- **painel** — Preparado o terreno para o painel montar sozinho o WhatsApp e o n8n de cada clínica:
+  o banco ganhou as tabelas do Controle e um quadro que mostra cada etapa com ✅, ⏳ ou ❌. Por
+  enquanto nada novo é criado lá fora; isso começa na próxima fase.
+- **painel** — Botão "Criar ficha no CRM" virou "Criar ficha na Operação".
+
 ## 18/11/2026
 
 - **painel** — O botão Conferir do n8n (Configurações → APIs) agora também diz se dá para criar pastas

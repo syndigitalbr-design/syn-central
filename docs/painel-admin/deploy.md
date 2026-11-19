@@ -190,6 +190,16 @@ Para o n8n ler a configuração e gravar as conversas
 
 Rode esse passo **depois** que o painel ligou pela primeira vez (as tabelas precisam existir).
 
+**Permissões da migration 0006 (Controle e orquestração).** Rode também (se o `n8n_app` já
+existia, rode só isto):
+```sql
+GRANT SELECT ON recursos_controle TO n8n_app;
+GRANT SELECT, INSERT ON telegram_grupos TO n8n_app;
+GRANT UPDATE (titulo, situacao, visto_em) ON telegram_grupos TO n8n_app;
+```
+O `GRANT SELECT ON clinicas, clinica_whatsapp, clinica_regras` de cima já cobre as colunas novas
+dessas tabelas (`n8n_fluxo_id`, `excluida_em`, `mensagens`…).
+
 ## VPS, Easypanel, domínios e Cloudflare
 
 Os dados da infraestrutura (VPS, IP, serviços, subdomínios, SSL) ficam na seção 2 do

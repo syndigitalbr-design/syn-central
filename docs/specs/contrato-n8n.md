@@ -22,11 +22,13 @@ tipos: [banco.md](../painel-admin/banco.md).
 
 | Tabela | n8n | Campos que importam |
 |---|---|---|
-| `clinicas` | só lê | `id`, `nome`, `status` |
+| `clinicas` | só lê | `id`, `nome`, `status`, **`n8n_fluxo_id`** (fluxo de lógica a chamar), **`excluida_em`** (preenchido = **não atender**) |
 | `clinica_whatsapp` | só lê | `clinica_id`, `instancia` (liga o webhook à clínica) |
 | `clinica_telegram` | só lê | `chat_id` |
 | `clinica_ia` | lê; muda só `ligada` e `gasto_mes_centavos` | `ligada`, `prompt`, `modelo`, `limite_mensal_centavos`, `gasto_mes_centavos` |
-| `clinica_regras` | só lê | `horarios`, `numeros_ignorados`, `pausa_humana_minutos` |
+| `clinica_regras` | só lê | `horarios`, `numeros_ignorados`, `pausa_humana_minutos`, `mensagens` |
+| `recursos_controle` | só lê | `instancia`, `whatsapp_grupo_id`, `telegram_chat_id`, `n8n_fluxo_id`, `excluido_em` (mensagens da área Controle) |
+| `telegram_grupos` | lê, cria, atualiza **só** `titulo`, `situacao`, `visto_em` | grava quando o bot entra/sai de um grupo (`my_chat_member`); o vínculo é do painel |
 | `contatos` | lê, cria, atualiza o nome | `clinica_id`, `telefone`, `nome` |
 | `conversas` | lê, cria, atualiza | `status`, `transferida`, `encerrada_em` |
 | `mensagens` | lê, cria | `direcao`, `origem`, `texto` |

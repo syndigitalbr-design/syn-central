@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
+import { QuadroMontagem } from "@/components/montagem";
 import { Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
@@ -8,12 +9,14 @@ import { NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
 import { contatoDaClinica, NOMES_ETAPA } from "@/lib/crm";
 import { centavosParaCampo } from "@/lib/dinheiro";
 import { dataHora } from "@/lib/formato";
+import { ultimaMontagem } from "@/lib/provisao";
 import { apagarClinicaAcao, criarFichaCrm, salvarDadosClinica } from "../acoes";
 
 export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const ficha = await contatoDaClinica(await db(), id);
+  const banco = await db();
+  const [ficha, montagem] = await Promise.all([contatoDaClinica(banco, id), ultimaMontagem(banco, { tipo: "clinica", id })]);
   return (
     <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
       <Painel titulo="Dados da clínica" faixa="amarelo">
@@ -38,6 +41,8 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
       </Painel>
 
       <div className="space-y-4">
+        {/* etapas de montagem (Evolution, n8n…): aparece quando a clínica já passou por uma */}
+        {montagem && <QuadroMontagem operacao={montagem.operacao} etapas={montagem.etapas} />}
         <Painel titulo="Na Operação" faixa="verde">
           {ficha ? (
             <div className="space-y-2 text-sm">
@@ -55,7 +60,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
               </Link>
             </div>
           ) : (
-            <Formulario acao={criarFichaCrm.bind(null, id)} textoBotao="Criar ficha no CRM" textoEnviando="Criando…" variante="secundario">
+            <Formulario acao={criarFichaCrm.bind(null, id)} textoBotao="Criar ficha na Operação" textoEnviando="Criando…" variante="secundario">
               <p className="text-sm text-tinta-suave">
                 Esta clínica foi cadastrada direto, sem passar pela Operação. Crie a ficha para guardar contatos e anotações dela.
               </p>

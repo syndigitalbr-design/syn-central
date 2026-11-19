@@ -1,7 +1,7 @@
 # Plano: SYN Central como fonte da verdade (Controle + orquestração da Evolution e do n8n)
 
 > Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
-> **Situação: APROVADO em 18/11/2026. Fase 0 em andamento** (ver seção 9). Pedido em 18/11/2026.
+> **Situação: APROVADO em 18/11/2026. Fase 0 ✅ · Fase 1 ✅ (banco + quadro de etapas) · próxima: fase 2.** Pedido em 18/11/2026.
 > Nenhuma senha, token ou chave aqui: só onde ficam.
 
 ## A ideia em uma frase
@@ -306,5 +306,19 @@ Respondidas pelo Matheus em 18/11/2026:
 |---|---|
 | n8n instalado | **2.47.7**, pastas ligadas (`folders.enabled = true`), API pública ligada (Claude do navegador) |
 | Chave da API do n8n | salva e válida em Configurações → APIs |
-| Rota `/api/v1` de pastas com a chave | **o painel sonda sozinho:** Configurações → APIs → grupo **n8n** → **Conferir**. Só leituras: acha o projeto (lista de projetos ou dono de um fluxo) e tenta `/projects/:projeto/folders` e `/folders?projectId=:projeto`. O resultado aparece ao lado da chave ("Pastas pela API: sim (…)" ou "não encontrei a rota (…). Plano B"). Código: `src/lib/integracoes/n8n.ts` |
+| Rota `/api/v1` de pastas com a chave | ✅ **Confirmada em 18/11/2026, 23:54: `/projects/:projeto/folders`**; o projeto vem **do dono de um fluxo** (a lista de projetos é bloqueada na versão gratuita). Como o painel sonda: Configurações → APIs → grupo **n8n** → **Conferir**. Só leituras: acha o projeto (lista de projetos ou dono de um fluxo) e tenta `/projects/:projeto/folders` e `/folders?projectId=:projeto`. O resultado aparece ao lado da chave ("Pastas pela API: sim (…)" ou "não encontrei a rota (…). Plano B"). Código: `src/lib/integracoes/n8n.ts` |
 | `my_chat_member` no Telegram | gatilho sem a opção; usar `*` e testar na fase 6 (seção 5) |
+
+## 10. Fase 1: feita (19/11/2026)
+
+- Migration **`0006_controle_orquestracao.sql`** (só acrescenta): as 4 tabelas e as colunas novas
+  da seção 1. Testada num banco com dados antigos: aplicou sem erro. Detalhes em
+  [painel-admin/banco.md](../painel-admin/banco.md#controle-e-orquestração-0006).
+- **Executor de etapas** (`src/lib/provisao.ts`): roda as etapas na ordem; cada uma vira linha em
+  `etapas_provisao` e entra na Auditoria (`provisao.<etapa>`, sem aviso no canto para não poluir);
+  falhou → para ali, as seguintes ficam pendentes; rodar de novo continua da que falhou (ou refaz
+  tudo, na sincronização); uma execução por vez por clínica/recurso. 7 testes.
+- **Quadro "Montagem"** (`src/components/montagem.tsx`): ✅ feito · ⏭ não precisou · ⏳ fazendo
+  (girando) · ❌ erro (motivo em vermelho, nº de tentativas) · ◌ esperando; botão "Tentar de novo"
+  quando houver erro. Aparece na Visão geral da clínica quando ela já passou por uma montagem.
+- Permissões novas do `n8n_app`: [deploy.md](../painel-admin/deploy.md#acesso-do-n8n-ao-banco).

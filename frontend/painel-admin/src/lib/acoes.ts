@@ -4,6 +4,7 @@
  *
  * Nova ação no painel? Acrescente aqui (frase + tipo), senão o aviso sai genérico.
  */
+import { rotuloEtapa } from "./etapas";
 
 /** verde = algo entrou · vermelho = algo saiu · amarelo = algo mudou */
 export type TipoMudanca = "criou" | "apagou" | "alterou";
@@ -53,10 +54,14 @@ export const ACOES: Record<string, Acao> = {
   "telegram.teste": { rotulo: "Enviou teste no Telegram", frase: "", tipo: "alterou" },
 };
 
-export const rotuloDaAcao = (acao: string) => ACOES[acao]?.rotulo ?? acao;
+export const rotuloDaAcao = (acao: string) =>
+  ACOES[acao]?.rotulo ?? (acao.startsWith("provisao.") ? rotuloEtapa(acao) : acao);
 
-/** Ações que viram aviso ao vivo (as que mudam alguma coisa). */
-export const geraAviso = (acao: string) => ACOES[acao]?.frase !== "";
+/**
+ * Ações que viram aviso ao vivo (as que mudam alguma coisa). Etapas de montagem ("provisao.*")
+ * não: o quadro de etapas já mostra cada uma ao vivo, e seriam avisos demais.
+ */
+export const geraAviso = (acao: string) => !acao.startsWith("provisao.") && ACOES[acao]?.frase !== "";
 
 /** Tipo pelo catálogo; ação nova sem cadastro é deduzida pelo nome. */
 export function tipoDaAcao(acao: string): TipoMudanca {
