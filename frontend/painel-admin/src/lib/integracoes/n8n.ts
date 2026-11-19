@@ -2,8 +2,9 @@ import { chamarServico } from "./http";
 
 /**
  * Conversa com a API pública do n8n (/api/v1, cabeçalho X-N8N-API-KEY).
- * Fase 0 (18/11/2026): só leituras, para descobrir o projeto e se a API tem pastas.
- * As fases seguintes acrescentam criar/renomear/apagar pastas e fluxos "Lógica — <nome>".
+ * Fase 0 (18/11/2026): leituras, para descobrir o projeto e se a API tem pastas.
+ * Fase 2 (19/11/2026): criar/renomear/apagar a pasta "Clínica — <nome>" e o fluxo "Lógica — <nome>".
+ * O painel nunca mexe no motor (WF 02): só nos fluxos e pastas que ele mesmo criou.
  */
 
 type Cfg = { url: string; chave: string; fetch?: typeof fetch; timeoutMs?: number };
@@ -24,6 +25,52 @@ export type SondagemPastas = {
 
 const lista = (dados: Record<string, unknown>): Record<string, unknown>[] =>
   Array.isArray(dados.data) ? (dados.data as Record<string, unknown>[]) : Array.isArray(dados) ? (dados as unknown as Record<string, unknown>[]) : [];
+
+/** Configurações de fluxo que a API pública aceita no PUT (outras dão erro 400). */
+const CONFIG_ACEITAS = [
+  "saveExecutionProgress", "saveManualExecutions", "saveDataErrorExecution", "saveDataSuccessExecution",
+  "executionTimeout", "errorWorkflow", "timezone", "executionOrder", "callerPolicy", "callerIds",
+];
+
+/**
+ * Modelo do fluxo "Lógica — <nome>": começa com "Quando chamado por outro fluxo" (o motor chama
+ * pelo ID, mandando a mensagem e a config) e devolve `resposta`. Vazio = o motor usa o padrão.
+ */
+export function modeloFluxoLogica(nome: string) {
+  return {
+    name: nome,
+    nodes: [
+      {
+        id: "a1b2c3d4-0000-4000-8000-000000000001",
+        name: "Quando o motor chamar",
+        type: "n8n-nodes-base.executeWorkflowTrigger",
+        typeVersion: 1.1,
+        position: [0, 0],
+        parameters: { inputSource: "passthrough" },
+      },
+      {
+        id: "a1b2c3d4-0000-4000-8000-000000000002",
+        name: "Resposta",
+        type: "n8n-nodes-base.set",
+        typeVersion: 3.4,
+        position: [260, 0],
+        parameters: {
+          includeOtherFields: true,
+          assignments: {
+            assignments: [
+              { id: "a1b2c3d4-0000-4000-8000-000000000003", name: "resposta", value: "", type: "string" },
+            ],
+          },
+        },
+      },
+    ],
+    connections: { "Quando o motor chamar": { main: [[{ node: "Resposta", type: "main", index: 0 }]] } },
+    settings: { executionOrder: "v1", saveDataSuccessExecution: "none" },
+  };
+}
+
+export type Pasta = { id: string; nome: string };
+export type Fluxo = { id: string; nome: string; arquivado: boolean };
 
 export function criarN8n(cfg: Cfg) {
   const base = `${cfg.url.replace(/\/+$/, "")}/api/v1`;
@@ -76,7 +123,102 @@ export function criarN8n(cfg: Cfg) {
       }
       return { projeto, projetoVeioDe, rota: null, quantasPastas: null, tentativas };
     },
+
+    /** ID do projeto onde ficam as pastas (o pessoal do dono da chave). */
+    async projetoId(): Promise<string> {
+      const p = await this.projetos();
+      const projeto = p.projetos.find((x) => x.tipo === "personal") ?? p.projetos[0] ?? (await this.projetoPorFluxo());
+      if (!projeto) throw new Error("Não achei o projeto do n8n (a chave da API vê algum fluxo?).");
+      return projeto.id;
+    },
+
+    async pastas(projeto: string): Promise<Pasta[]> {
+      const { status, dados } = await chamar(`/projects/${projeto}/folders?limit=250`);
+      if (status !== 200) throw new Error(`O n8n não listou as pastas (erro ${status}).`);
+      return lista(dados).map((p) => ({ id: String(p.id), nome: String(p.name ?? "") }));
+    },
+
+    async criarPasta(projeto: string, nome: string): Promise<string> {
+      const { status, dados } = await chamar(`/projects/${projeto}/folders`, "POST", { name: nome });
+      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar a pasta (erro ${status}).`);
+      return String(dados.id);
+    },
+
+    async renomearPasta(projeto: string, id: string, nome: string): Promise<void> {
+      const { status } = await chamar(`/projects/${projeto}/folders/${id}`, "PATCH", { name: nome });
+      if (status >= 400) throw new Error(`O n8n recusou renomear a pasta (erro ${status}).`);
+    },
+
+    /** Apaga a pasta. false = já não existia. */
+    async apagarPasta(projeto: string, id: string): Promise<boolean> {
+      const { status } = await chamar(`/projects/${projeto}/folders/${id}`, "DELETE");
+      if (status === 404) return false;
+      if (status >= 400) throw new Error(`O n8n recusou apagar a pasta (erro ${status}).`);
+      return true;
+    },
+
+    /** Fluxo pelo ID (null = não existe). */
+    async fluxo(id: string): Promise<(Fluxo & { bruto: Record<string, unknown> }) | null> {
+      const { status, dados } = await chamar(`/workflows/${encodeURIComponent(id)}`);
+      if (status === 404 || status === 400) return null;
+      if (status >= 400) throw new Error(`O n8n não mostrou o fluxo (erro ${status}).`);
+      return { id: String(dados.id), nome: String(dados.name ?? ""), arquivado: dados.isArchived === true, bruto: dados };
+    },
+
+    /** Fluxos com exatamente este nome (para não criar repetido). */
+    async fluxosComNome(nome: string): Promise<Fluxo[]> {
+      const { status, dados } = await chamar(`/workflows?name=${encodeURIComponent(nome)}&limit=50`);
+      if (status !== 200) throw new Error(`O n8n não listou os fluxos (erro ${status}).`);
+      return lista(dados)
+        .map((w) => ({ id: String(w.id), nome: String(w.name ?? ""), arquivado: w.isArchived === true }))
+        .filter((w) => w.nome === nome && !w.arquivado);
+    },
+
+    /** Cria "Lógica — <nome>" do modelo, dentro da pasta. */
+    async criarFluxo(nome: string, pastaId: string | null): Promise<string> {
+      const corpo = { ...modeloFluxoLogica(nome), ...(pastaId ? { parentFolderId: pastaId } : {}) };
+      const { status, dados } = await chamar("/workflows", "POST", corpo);
+      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar o fluxo (erro ${status}).`);
+      return String(dados.id);
+    },
+
+    /** Troca o nome mantendo nós e ligações (o PUT da API exige o fluxo inteiro). */
+    async renomearFluxo(id: string, nome: string): Promise<void> {
+      const atual = await this.fluxo(id);
+      if (!atual) throw new Error("O fluxo não existe mais no n8n.");
+      const cfgAtual = (atual.bruto.settings ?? {}) as Record<string, unknown>;
+      const settings = Object.fromEntries(Object.entries(cfgAtual).filter(([k]) => CONFIG_ACEITAS.includes(k)));
+      const { status } = await chamar(`/workflows/${encodeURIComponent(id)}`, "PUT", {
+        name: nome,
+        nodes: atual.bruto.nodes ?? [],
+        connections: atual.bruto.connections ?? {},
+        settings,
+      });
+      if (status >= 400) throw new Error(`O n8n recusou renomear o fluxo (erro ${status}).`);
+    },
+
+    /** Apaga o fluxo. false = já não existia. */
+    async apagarFluxo(id: string): Promise<boolean> {
+      const { status } = await chamar(`/workflows/${encodeURIComponent(id)}`, "DELETE");
+      if (status === 404 || status === 400) return false;
+      if (status >= 400) throw new Error(`O n8n recusou apagar o fluxo (erro ${status}).`);
+      return true;
+    },
   };
+}
+
+export type N8n = ReturnType<typeof criarN8n>;
+
+/** n8n com as chaves de Configurações → APIs (ou do servidor). */
+export async function n8n(): Promise<N8n> {
+  const { db } = await import("@/db");
+  const { lerChave } = await import("./chaves");
+  const banco = await db();
+  const [url, chave] = await Promise.all([lerChave(banco, "N8N_URL"), lerChave(banco, "N8N_API_KEY")]);
+  if (!url || !chave) {
+    throw new Error("O n8n ainda não foi configurado. Cadastre o endereço e a chave em Configurações → APIs.");
+  }
+  return criarN8n({ url, chave, timeoutMs: 15_000 });
 }
 
 /** Frase curta para a tela de APIs. */

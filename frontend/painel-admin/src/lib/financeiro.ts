@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, sql, sum } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
@@ -58,7 +58,7 @@ export async function gerarMensalidades(db: Db, mes: string): Promise<number> {
   const ativas = await db
     .select({ id: clinicas.id, nome: clinicas.nome, valor: clinicas.mensalidadeCentavos })
     .from(clinicas)
-    .where(and(eq(clinicas.status, "ativa"), sql`${clinicas.mensalidadeCentavos} > 0`));
+    .where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm), sql`${clinicas.mensalidadeCentavos} > 0`));
   if (ativas.length === 0) return 0;
   const criados = await db
     .insert(lancamentos)
@@ -218,6 +218,7 @@ export async function resumoClinicas(db: Db, mes: string) {
       mensalidade: clinicas.mensalidadeCentavos,
     })
     .from(clinicas)
+    .where(isNull(clinicas.excluidaEm))
     .orderBy(clinicas.nome);
   const ia = await db
     .select({ clinicaId: custosIa.clinicaId, total: sum(custosIa.centavos) })

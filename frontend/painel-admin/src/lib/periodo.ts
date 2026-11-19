@@ -1,4 +1,4 @@
-import { and, count, eq, gte, lt, lte, sql, sum } from "drizzle-orm";
+import { and, count, eq, gte, isNull, lt, lte, sql, sum } from "drizzle-orm";
 import type { Db } from "@/db";
 import { custosIa, eventos, lancamentos } from "@/db/schema";
 
@@ -190,6 +190,7 @@ export async function clinicasDoPeriodo(db: Db, p: Periodo) {
     db
       .select({ id: clinicas.id, nome: clinicas.nome, status: clinicas.status, mensalidade: clinicas.mensalidadeCentavos, criadaEm: clinicas.criadaEm })
       .from(clinicas)
+      .where(isNull(clinicas.excluidaEm))
       .orderBy(clinicas.nome),
     db
       .select({ clinicaId: lancamentos.clinicaId, total: sum(lancamentos.valorCentavos) })

@@ -7,44 +7,99 @@ import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { atualizarClinica, criarClinica } from "@/lib/clinicas";
+import { apagarDeVez, emSegundoPlano, mandarParaLixeira, montarClinica, tirarDaLixeira } from "@/lib/orquestracao";
+import { ultimaMontagem } from "@/lib/provisao";
 
 const primeiroErro = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos";
 
 export async function novaClinica(_: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
+  const banco = await db();
   let id: string;
   try {
-    id = await criarClinica(await db(), admin.id, Object.fromEntries(form) as never);
+    id = await criarClinica(banco, admin.id, Object.fromEntries(form) as never);
   } catch (e) {
     if (e instanceof z.ZodError) return { erro: primeiroErro(e) };
     throw e;
   }
+  // já monta lá fora (Evolution + n8n); a tela da clínica mostra cada etapa ao vivo
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar"));
   revalidatePath("/clinicas");
   redirect(`/clinicas/${id}`);
 }
 
 export async function salvarDadosClinica(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
+  const banco = await db();
   try {
-    await atualizarClinica(await db(), admin.id, id, Object.fromEntries(form) as never);
+    await atualizarClinica(banco, admin.id, id, Object.fromEntries(form) as never);
   } catch (e) {
     if (e instanceof z.ZodError) return { erro: primeiroErro(e) };
     throw e;
+  }
+  // clínica já montada pelo painel: confere lá fora e renomeia pasta e fluxo se o nome mudou
+  if (await ultimaMontagem(banco, { tipo: "clinica", id })) {
+    emSegundoPlano(() => montarClinica(banco, admin.id, id, "sincronizar", { recomecar: true }));
   }
   revalidatePath(`/clinicas/${id}`, "layout");
   return { ok: "Dados salvos." };
 }
 
-export async function apagarClinicaAcao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+/** Excluir: vai para a lixeira na hora e desmonta lá fora (Evolution e n8n) em segundo plano. */
+export async function excluirClinicaAcao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirAdmin();
-  const { apagarClinica } = await import("@/lib/clinicas");
+  const banco = await db();
   try {
-    await apagarClinica(await db(), admin.id, id, String(form.get("confirmacao") ?? ""));
+    await mandarParaLixeira(banco, admin.id, id, String(form.get("confirmacao") ?? ""));
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para excluir." };
+  }
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, "excluir", { recomecar: true }));
+  revalidatePath("/", "layout");
+  redirect("/controle/lixeira");
+}
+
+/** "Tentar de novo": continua a última operação (criar / sincronizar / excluir) da etapa que falhou. */
+export async function tentarDeNovoAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const banco = await db();
+  const ultima = await ultimaMontagem(banco, { tipo: "clinica", id });
+  if (!ultima) return { erro: "Nada para tentar de novo." };
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, ultima.operacao));
+  return { ok: "Tentando de novo. Acompanhe as etapas aqui." };
+}
+
+/** Clínica que ainda não foi montada pelo painel (antiga ou vinda da Operação): monta agora. */
+export async function montarAgoraAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const banco = await db();
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar"));
+  revalidatePath(`/clinicas/${id}`);
+  return { ok: "Montando. Acompanhe as etapas aqui." };
+}
+
+export async function restaurarClinicaAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const banco = await db();
+  try {
+    await tirarDaLixeira(banco, admin.id, id);
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para restaurar." };
+  }
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar", { recomecar: true, restaurada: true }));
+  revalidatePath("/", "layout");
+  redirect(`/clinicas/${id}`);
+}
+
+export async function apagarDeVezAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  try {
+    await apagarDeVez(await db(), admin.id, id);
   } catch (e) {
     return { erro: e instanceof Error ? e.message : "Não deu para apagar." };
   }
   revalidatePath("/", "layout");
-  redirect("/clinicas");
+  return { ok: "Apagada de vez." };
 }
 
 export async function criarFichaCrm(id: string, _: Resultado, _f: FormData): Promise<Resultado> {

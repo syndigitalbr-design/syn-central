@@ -13,7 +13,7 @@ export default async function NovaClinica() {
         Voltar para clínicas
       </Link>
       <div className="mt-2">
-        <Cabecalho titulo="Nova clínica" descricao="Depois de salvar, você conecta o WhatsApp e o Telegram dela." />
+        <Cabecalho titulo="Nova clínica" descricao="Ao salvar, o painel já cria o WhatsApp dela na Evolution e a pasta e o fluxo no n8n. Depois é só escanear o QR Code." />
       </div>
       <Painel className="max-w-xl">
         <Formulario acao={novaClinica} textoBotao="Cadastrar clínica" textoEnviando="Cadastrando…">

@@ -42,6 +42,24 @@ Cabeçalho: `apikey: <EVOLUTION_API_KEY>`. Código: `src/lib/integracoes/evoluti
 
 A foto de perfil é baixada e guardada pequena no banco (`clinica_whatsapp.foto`).
 
+### Montagem das clínicas (fase 2, 19/11/2026)
+
+Código: `src/lib/orquestracao.ts` (etapas) + `src/lib/integracoes/evolution.ts` e `n8n.ts` (chamadas).
+Cada etapa **confere antes de fazer**, então rodar de novo nunca duplica nada.
+
+| Etapa | Evolution / n8n |
+|---|---|
+| Instância | `GET /instance/connectionState/syn-<slug>`; se não existe, `POST /instance/create` e guarda o `hash` (chave própria) cifrado em `clinica_whatsapp.instancia_chave_cifrada` |
+| Webhook | `GET /webhook/find/<inst>`; se não aponta para o motor, `POST /webhook/set/<inst>` com `{ webhook: { enabled, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] } }`. O endereço do motor é a chave **`N8N_WEBHOOK_WHATSAPP`** (Configurações → APIs): tem que ser a **Production URL do WF 02**. Sem ela, a etapa para com erro dizendo onde cadastrar |
+| Pasta | projeto pessoal do dono da chave → `GET /projects/:p/folders`; reaproveita pelo ID salvo ou pelo nome; senão `POST /projects/:p/folders`; nome mudou → `PATCH` |
+| Fluxo | `GET /workflows/<id>`; senão procura pelo nome exato (`GET /workflows?name=`); senão `POST /workflows` com o modelo (nó "Quando o motor chamar" + nó "Resposta", que devolve `resposta`) e `parentFolderId`; nome mudou → `PUT` com o fluxo inteiro |
+| Excluir | `DELETE /instance/logout` → `DELETE /instance/delete` (404 = já não existia) → `DELETE /workflows/<id>` → `DELETE /projects/:p/folders/<id>` |
+
+**Proteções:** o painel **nunca** desconecta, apaga ou muda o webhook de uma instância do Controle
+(`syn-teste` e as de `recursos_controle`) nem de uma instância **vinculada à mão** (nome diferente
+de `syn-<slug>`): nesses casos só desliga a instância da clínica. Clínica nova nunca ganha o slug
+de uma instância do Controle (ex.: "Teste" vira `teste-2`). O painel não mexe no motor (WF 02).
+
 ## Telegram
 
 Código: `src/lib/integracoes/telegram.ts`. Endereço: `https://api.telegram.org/bot<token>/…`

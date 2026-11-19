@@ -38,7 +38,8 @@ export function criarEvolution(cfg: Config) {
   }
 
   return {
-    async criarInstancia(instancia: string): Promise<void> {
+    /** Cria a instância. Devolve a chave própria dela (o "hash" da resposta), se vier. */
+    async criarInstancia(instancia: string): Promise<string | null> {
       const { status, dados } = await chamar("POST", "/instance/create", {
         instanceName: instancia,
         integration: "WHATSAPP-BAILEYS",
@@ -63,6 +64,10 @@ export function criarEvolution(cfg: Config) {
             : `A Evolution recusou a criação (erro ${status}).`,
         );
       }
+      const hash = dados.hash as unknown;
+      if (typeof hash === "string" && hash) return hash;
+      const apikey = (hash as { apikey?: unknown } | undefined)?.apikey;
+      return typeof apikey === "string" && apikey ? apikey : null;
     },
 
     async status(instancia: string): Promise<StatusEvolution> {
@@ -116,8 +121,42 @@ export function criarEvolution(cfg: Config) {
     async desconectar(instancia: string): Promise<void> {
       await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
     },
+
+    /** Para onde a instância manda as mensagens (null = sem webhook ou instância inexistente). */
+    async webhook(instancia: string): Promise<WebhookEvolution | null> {
+      const { status, dados } = await chamar("GET", `/webhook/find/${nome(instancia)}`);
+      if (status >= 400 || !dados || typeof dados.url !== "string") return null;
+      return {
+        ativo: dados.enabled === true,
+        url: dados.url,
+        eventos: Array.isArray(dados.events) ? dados.events.map(String) : [],
+      };
+    },
+
+    /** Aponta o webhook da instância para o motor do n8n, só com MESSAGES_UPSERT. */
+    async definirWebhook(instancia: string, url: string): Promise<void> {
+      const { status } = await chamar("POST", `/webhook/set/${nome(instancia)}`, {
+        webhook: { enabled: true, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] },
+      });
+      if (status === 404) throw new Error("A instância não existe na Evolution.");
+      if (status >= 400) throw new Error(`A Evolution recusou o webhook (erro ${status}).`);
+    },
+
+    /** Apaga a instância. false = ela já não existia (conta como feito). */
+    async apagar(instancia: string): Promise<boolean> {
+      const { status } = await chamar("DELETE", `/instance/delete/${nome(instancia)}`);
+      if (status === 404) return false;
+      if (status >= 400) throw new Error(`A Evolution recusou apagar a instância (erro ${status}).`);
+      return true;
+    },
   };
 }
+
+export type WebhookEvolution = { ativo: boolean; url: string; eventos: string[] };
+
+/** O webhook já manda as mensagens para o motor? */
+export const webhookNoMotor = (w: WebhookEvolution | null, motor: string) =>
+  !!w && w.ativo && w.url === motor && w.eventos.includes("MESSAGES_UPSERT");
 
 export type PerfilWhatsapp = { nome: string | null; numero: string | null; fotoUrl: string | null };
 

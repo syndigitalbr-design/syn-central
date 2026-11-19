@@ -3,7 +3,9 @@ import { abrirDb, type Db } from "@/db";
 import { fraseDaAcao, tipoDaAcao } from "./acoes";
 import { assinar, type EventoAoVivo, type Mudanca } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
-import { criarClinica, apagarClinica } from "./clinicas";
+import { criarClinica } from "./clinicas";
+import { apagarDeVez, mandarParaLixeira } from "./orquestracao";
+import { depsFalsas } from "./orquestracao.falsas";
 import { apagarLancamento, criarLancamento } from "./financeiro";
 import { criarAdmin } from "./auth/admins";
 
@@ -54,9 +56,11 @@ describe("avisos ao vivo", () => {
   it("cadastrar e apagar clínica avisa todas as telas com quem fez e o nome", async () => {
     const { mudancas } = ouvir();
     const id = await criarClinica(db, adminId, { nome: "Bella Estética", nicho: "estetica" });
-    await apagarClinica(db, adminId, id, "Bella Estética");
+    await mandarParaLixeira(db, adminId, id, "Bella Estética");
+    await apagarDeVez(db, adminId, id, depsFalsas().deps);
     expect(mudancas()).toMatchObject([
       { tipo: "criou", quem: "Breno", quemId: adminId, frase: "cadastrou a clínica Bella Estética" },
+      { tipo: "apagou", quem: "Breno", frase: "mandou a clínica Bella Estética para a lixeira" },
       { tipo: "apagou", quem: "Breno", frase: "apagou a clínica Bella Estética" },
     ]);
   });

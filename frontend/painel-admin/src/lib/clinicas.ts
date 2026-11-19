@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
@@ -8,6 +8,8 @@ import {
   clinicas,
   clinicaTelegram,
   clinicaWhatsapp,
+  modeloPadrao,
+  recursosControle,
 } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 
@@ -72,8 +74,14 @@ export function gerarSlug(nome: string, existentes: string[]): string {
 
 export async function criarClinica(db: Db, adminId: string | null, dados: DadosClinica) {
   const d = esquemaClinica.parse(dados);
-  const existentes = (await db.select({ s: clinicas.slug }).from(clinicas)).map((r) => r.s);
-  const slug = gerarSlug(d.nome, existentes);
+  // slugs já usados + nomes de instância do Controle (syn-teste → "teste"), para nunca colidir
+  const [usados, doControle] = await Promise.all([
+    db.select({ s: clinicas.slug }).from(clinicas),
+    db.select({ i: recursosControle.instancia }).from(recursosControle),
+  ]);
+  const reservados = ["teste", ...doControle.flatMap((r) => (r.i?.startsWith("syn-") ? [r.i.slice(4)] : []))];
+  const slug = gerarSlug(d.nome, [...usados.map((r) => r.s), ...reservados]);
+  const [modelo] = await db.select().from(modeloPadrao).where(eq(modeloPadrao.id, 1));
   const id = await db.transaction(async (tx) => {
     const [c] = await tx
       .insert(clinicas)
@@ -81,8 +89,15 @@ export async function criarClinica(db: Db, adminId: string | null, dados: DadosC
       .returning({ id: clinicas.id });
     await tx.insert(clinicaWhatsapp).values({ clinicaId: c.id });
     await tx.insert(clinicaTelegram).values({ clinicaId: c.id });
-    await tx.insert(clinicaIa).values({ clinicaId: c.id });
-    await tx.insert(clinicaRegras).values({ clinicaId: c.id });
+    // Modelo padrão (Controle): prompt, modelo, limite, horários, pausa e mensagens iniciais
+    await tx.insert(clinicaIa).values({
+      clinicaId: c.id,
+      ...(modelo ? { prompt: modelo.prompt, modelo: modelo.modeloIa, limiteMensalCentavos: modelo.limiteMensalCentavos } : {}),
+    });
+    await tx.insert(clinicaRegras).values({
+      clinicaId: c.id,
+      ...(modelo ? { horarios: modelo.horarios, pausaHumanaMinutos: modelo.pausaHumanaMinutos, mensagens: modelo.mensagens } : {}),
+    });
     return c.id;
   });
   await registrarAuditoria(db, {
@@ -113,6 +128,7 @@ export async function listarClinicas(db: Db) {
     .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
     .leftJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
     .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+    .where(isNull(clinicas.excluidaEm))
     .orderBy(asc(clinicas.nome));
   return linhas.map(({ chatId, ...l }) => ({
     ...l,
@@ -140,7 +156,7 @@ export async function obterClinica(db: Db, id: string) {
     .innerJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
     .innerJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
-    .where(eq(clinicas.id, id));
+    .where(and(eq(clinicas.id, id), isNull(clinicas.excluidaEm)));
   if (!l) return null;
   return { ...l.clinica, whatsapp: l.whatsapp, telegram: l.telegram, ia: l.ia, regras: l.regras };
 }
@@ -169,26 +185,7 @@ export async function atualizarClinica(
   });
 }
 
-/**
- * Apaga a clínica e tudo dela (configurações, conversas, mensagens, números).
- * Lançamentos financeiros e o contato do CRM continuam, só perdem a ligação.
- * A conexão de WhatsApp na Evolution NÃO é apagada (pode ser religada depois).
- * Exige digitar o nome da clínica, para não apagar por engano.
- */
-export async function apagarClinica(db: Db, adminId: string | null, id: string, confirmacao: string) {
-  const [c] = await db.select().from(clinicas).where(eq(clinicas.id, id));
-  if (!c) throw new Error("Clínica não encontrada");
-  if (confirmacao.trim().toLowerCase() !== c.nome.trim().toLowerCase()) {
-    throw new Error(`Para apagar, digite exatamente o nome da clínica: ${c.nome}`);
-  }
-  const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
-  await db.delete(clinicas).where(eq(clinicas.id, id));
-  await registrarAuditoria(db, {
-    adminId, acao: "clinica.apagar", alvo: c.nome,
-    antes: { nome: c.nome, slug: c.slug, status: c.status, instancia: w?.instancia ?? null }, sucesso: true,
-  });
-  return { instancia: w?.instancia ?? null };
-}
+/* Excluir clínica: lixeira + desmontagem lá fora, em ./orquestracao.ts (mandarParaLixeira, apagarDeVez). */
 
 export type ClinicaDaLista = Awaited<ReturnType<typeof listarClinicas>>[number];
 

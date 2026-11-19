@@ -6,6 +6,10 @@
 
 ## 19/11/2026
 
+- **painel** — Ao cadastrar uma clínica, o painel já cria sozinho o WhatsApp dela e o fluxo dela no n8n. Depois é só escanear o QR Code. Cada passo aparece na tela com ✅ ou ❌ e tem o botão "Tentar de novo".
+- **painel** — Excluir uma clínica agora manda para uma lixeira, que fica no Controle. O atendimento para na hora e o WhatsApp e o fluxo dela são apagados. Dá para restaurar por 30 dias, com QR Code novo, e depois disso ela some de vez.
+- **painel** — Trocar o nome de uma clínica também troca o nome da pasta e do fluxo dela no n8n. O WhatsApp do Controle (o número do Matheus) nunca é apagado nem mexido por uma clínica.
+
 - **painel** — Agora dá para escolher como cada clínica responde no WhatsApp: desligado (ninguém responde), teste (responde sempre a mesma mensagem, sem gastar nada) ou IA. Fica na aba IA da clínica.
 - **painel** — No modo teste, dá para dizer quais números podem receber resposta: o resto é ignorado e nem fica guardado. Serve para testar no WhatsApp de alguém da família sem expor as conversas dessa pessoa.
 - **painel** — O cartão de cada clínica e a aba Conversas mostram em que modo ela está.

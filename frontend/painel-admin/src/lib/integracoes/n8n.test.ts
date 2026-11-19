@@ -57,3 +57,40 @@ describe("n8n: sondagem de pastas (fase 0)", () => {
     expect(resumoSondagem(s)).toBe("Não achei o projeto do n8n (/projects → 403).");
   });
 });
+
+describe("n8n: pastas e fluxos (fase 2)", () => {
+  it("cria o fluxo do modelo dentro da pasta", async () => {
+    const corpos: unknown[] = [];
+    const f = vi.fn<Fetch>(async (_u, init) => (corpos.push(JSON.parse(String(init?.body))), json(200, { id: "w1" })));
+    expect(await criarN8n(cfg(f as unknown as typeof fetch)).criarFluxo("Lógica — Bella", "pasta1")).toBe("w1");
+    expect(corpos[0]).toMatchObject({ name: "Lógica — Bella", parentFolderId: "pasta1", settings: { executionOrder: "v1" } });
+    expect((corpos[0] as { nodes: { type: string }[] }).nodes[0].type).toBe("n8n-nodes-base.executeWorkflowTrigger");
+  });
+
+  it("renomear manda o fluxo inteiro, só com as configurações que a API aceita", async () => {
+    let corpoPut: Record<string, unknown> = {};
+    const f = vi.fn<Fetch>(async (_u, init) => {
+      if (init?.method === "PUT") return (corpoPut = JSON.parse(String(init.body))), json(200, {});
+      return json(200, { id: "w1", name: "Lógica — A", nodes: [{ name: "x" }], connections: {}, settings: { executionOrder: "v1", binaryMode: "y" } });
+    });
+    await criarN8n(cfg(f as unknown as typeof fetch)).renomearFluxo("w1", "Lógica — B");
+    expect(corpoPut).toEqual({ name: "Lógica — B", nodes: [{ name: "x" }], connections: {}, settings: { executionOrder: "v1" } });
+  });
+
+  it("apagar o que já não existe conta como feito (false)", async () => {
+    const { f } = n8nFalso({});
+    const n = criarN8n(cfg(f));
+    expect(await n.apagarFluxo("w9")).toBe(false);
+    expect(await n.apagarPasta("p1", "f9")).toBe(false);
+    expect(await n.fluxo("w9")).toBeNull();
+  });
+
+  it("acha só fluxos com o nome exato e não arquivados", async () => {
+    const { f } = n8nFalso({
+      [`/workflows?name=${encodeURIComponent("Lógica — A")}&limit=50`]: [200, { data: [
+        { id: "1", name: "Lógica — A" }, { id: "2", name: "Lógica — AB" }, { id: "3", name: "Lógica — A", isArchived: true },
+      ] }],
+    });
+    expect((await criarN8n(cfg(f)).fluxosComNome("Lógica — A")).map((w) => w.id)).toEqual(["1"]);
+  });
+});

@@ -1,7 +1,7 @@
 # Plano: SYN Central como fonte da verdade (Controle + orquestração da Evolution e do n8n)
 
 > Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
-> **Situação: APROVADO em 18/11/2026. Fase 0 ✅ · Fase 1 ✅ (banco + quadro de etapas) · **Conversas** (prioridade nova, 19/11) feita antes da fase 2 · próxima: fase 2.** Pedido em 18/11/2026.
+> **Situação: APROVADO em 18/11/2026. Fase 0 ✅ · Fase 1 ✅ (banco + quadro de etapas) · Conversas ✅ · **Fases 2 e 3 ✅ juntas (19/11/2026, seção 13)** · próxima: rodada de telas (seção 13), depois fase 4 (Controle).** Pedido em 18/11/2026.
 > Nenhuma senha, token ou chave aqui: só onde ficam.
 
 ## A ideia em uma frase
@@ -350,3 +350,29 @@ Pedidos anteriores, situação:
 | QR reaproveitável para app.syngroup.online | Anotado no roadmap (item 13) |
 
 Próximo: **fase 2**, só com clínicas novas (as 10 atuais são de teste e serão excluídas pelo Matheus).
+
+## 13. Fases 2 e 3 feitas juntas (19/11/2026)
+
+A pedido do Matheus, a clínica é montada **inteira ao ser criada** (não espera o "Gerar QR Code"):
+Evolution (instância + chave + webhook) **e** n8n (pasta + fluxo). Detalhes das chamadas:
+[integracoes.md → Montagem das clínicas](../painel-admin/integracoes.md#montagem-das-clínicas-fase-2-19112026).
+
+- Criar → montagem em segundo plano; a Visão geral mostra as etapas ao vivo.
+- Salvar dados de clínica já montada → **sincronizar** (renomeia, recria o que sumiu).
+- Excluir → lixeira na hora + desmontagem (logout, apagar instância, apagar fluxo e pasta).
+- **Lixeira** em Controle → Lixeira: Restaurar (monta de novo, QR novo), Apagar agora, limpeza
+  sozinha depois de 30 dias.
+- Clínicas antigas (não montadas): botão **Montar agora**. Excluir uma antiga apaga a instância só
+  se ela se chama `syn-<slug>`; instâncias do Controle e vinculadas à mão nunca são apagadas.
+- Clínica criada pela **Operação** ("virar clínica") não monta sozinha (a Operação vai ser
+  refeita): use **Montar agora**.
+- Testes: `src/lib/orquestracao.test.ts` (Evolution e n8n de mentira, `orquestracao.falsas.ts`).
+
+**Precisa conferir no ar (Claude do navegador):** a chave `N8N_WEBHOOK_WHATSAPP` em Configurações
+→ APIs tem que ser a Production URL do **WF 02**, e o WF 02 precisa aceitar mensagens de qualquer
+instância (ele já identifica a clínica pela `instance`).
+
+Próximo, nesta ordem (pedido do Matheus, 19/11): aviso de edição simultânea + histórico na
+clínica · Início mais simples · Controle mais leve (só a conversa rola; botão da IA claro) ·
+clínica mais enxuta (aba própria para Excluir) · Auditoria com os 100 mais recentes e filtros ·
+financeiro por clínica · simulador de prompt na aba IA (webhook de simulação no n8n).

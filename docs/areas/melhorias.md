@@ -24,6 +24,9 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 | 8 | 18/11/2026 | CRM e Clínicas ainda mais juntos [6] | Matheus | Alto | Médio | Parte feita, resto sugerido |
 | 9 | 18/11/2026 | **Operação de vendas completa**: prospecção, follow-up, marcar/agendar reunião, agendamento automático pelo n8n [7] | Matheus | Alto | Alto | **Aprovada: desenhar antes de construir** |
 | 10 | 18/11/2026 | Nicho **Pizzaria** e tirar "Outro" [8] | Matheus | Médio | Médio | Aguardando o pedido do Matheus |
+| 11 | 19/11/2026 | **Modelos por nicho** (Estética, Odonto, Fisio…): prompt, regras e mensagens prontos por área, além do Modelo padrão | Matheus | Alto | Médio | Anotada para o futuro |
+| 12 | 19/11/2026 | **Base de conhecimento por clínica** (preços, procedimentos, perguntas frequentes) que a IA consulta | Matheus | Alto | Alto | Anotada para o futuro |
+| 13 | 19/11/2026 | **Formulário de onboarding** para a clínica preencher os dados dela antes da implantação | Matheus | Alto | Médio | Anotada para o futuro |
 | — | 18/11/2026 | ~~Cadastrar/remover nichos pela tela~~ | Matheus | — | — | Desistiu (18/11): nicho novo exige estrutura própria |
 | — | 18/11/2026 | ~~Trocar o código de 2 etapas~~ [1] | Matheus | — | — | Feito: login só e-mail e senha |
 

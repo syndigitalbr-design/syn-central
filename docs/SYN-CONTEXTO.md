@@ -1,6 +1,6 @@
 # SYN — Contexto completo do projeto
 
-> **Última atualização:** 18/11/2026
+> **Última atualização:** 19/11/2026
 > **Para quem é este arquivo:** Matheus e Breno (sócios), o Claude do VS Code (Claude Code) e o Claude do navegador (Chrome).
 > **Como usar:** quando abrir uma conversa nova com qualquer Claude, ou quando algo der erro, mande este arquivo primeiro. Ele resume tudo o que foi feito desde o início.
 >
@@ -230,7 +230,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 | `APP_SECRET_KEY` | ✅ preenchida (secreta, 44 caracteres base64) |
 | `SESSION_IDLE_MINUTES` | ✅ 30 |
 | `EVOLUTION_URL` | ✅ https://evolution.syngroup.online |
-| `N8N_WEBHOOK_WHATSAPP` | ⏸️ não preenchida (opcional) |
+| `N8N_WEBHOOK_WHATSAPP` | ⏸️ não preenchida no servidor. **Precisa existir** (aqui ou em Configurações → APIs, que vale mais): é o endereço do motor (Production URL do **WF 02**) que a montagem coloca no webhook de cada clínica nova. Sem ela, a montagem para na etapa "Webhook" |
 | `PORT` | ✅ **3000**: precisou ser colocada à mão no Easypanel (18/11/2026). Sem ela o painel não respondeu, mesmo com a imagem já definindo 3000. **Não apagar.** |
 | `HOSTNAME`, `NODE_ENV` | não preencher: a imagem já define |
 
@@ -271,7 +271,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 2. ✅ Telegram + n8n (bot, grupo, credencial, WF 01, WF 01b)
 3. ✅ WhatsApp recebendo (instância syn-teste, webhook, WF 02 travado no grupo de teste)
 4. 🔄 Painel admin no ar (build corrigido; falta Actions verde, deploy, criar o dono e a Cloudflare Access)
-5. 🧭 **Nova direção (18/11/2026): a SYN Central é a fonte da verdade e orquestra a Evolution e o n8n.** Área **Controle** (interna, fixa, não pode ser excluída); criar/editar/excluir clínica cria/ajusta/apaga a instância na Evolution (com webhook para o motor) e a pasta + fluxo "Lógica — \<nome\>" no n8n; **motor único** no n8n; Telegram vinculado com um clique quando o bot entra no grupo; lixeira de 30 dias. **Plano aprovado; fases 0 e 1 feitas (banco + quadro de etapas), próxima: fase 2 (Evolution + lixeira):** [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)
+5. 🧭 **Nova direção (18/11/2026): a SYN Central é a fonte da verdade e orquestra a Evolution e o n8n.** Área **Controle** (interna, fixa, não pode ser excluída); criar/editar/excluir clínica cria/ajusta/apaga a instância na Evolution (com webhook para o motor) e a pasta + fluxo "Lógica — \<nome\>" no n8n; **motor único** no n8n; Telegram vinculado com um clique quando o bot entra no grupo; lixeira de 30 dias. **Plano aprovado; fases 0 a 3 feitas (19/11/2026): criar clínica já monta instância + webhook + pasta + fluxo; excluir vai para a Lixeira (Controle → Lixeira, 30 dias) e desmonta tudo lá fora. Próximo: rodada de telas (seção 13 do plano), depois fase 4:** [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)
 6. ✅ **Conversas no banco (19/11/2026):** aba Conversas (clínica e Controle), só leitura, atualizando sozinha; `n8n_app` criado e **WF 02 gravando no banco** (grupo **SYN \| Teste IA** no Controle). **Modo de resposta por clínica** (Desligado / **Teste** / IA, com "Responder só estes números"). Contrato testado em [specs/contrato-n8n.sql](specs/contrato-n8n.sql)
 7. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
 8. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano

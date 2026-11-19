@@ -70,8 +70,12 @@ e das mensagens de hoje do Controle. Clicar abre `/controle`. Não tem filtro ne
 - **+ Nova clínica**: abre `/clinicas/nova`.
 
 ### /clinicas/nova
-Nome, nicho, responsável, telefone, situação, mensalidade → **Cadastrar clínica**.
-Cria a clínica e as linhas vazias de WhatsApp, Telegram, IA e Regras.
+Nome, nicho, responsável, telefone → **Cadastrar clínica**.
+Cria a clínica (copiando o **Modelo padrão**: prompt, modelo, limite, horários, pausa e mensagens)
+e abre a página dela. **Na mesma hora o painel monta tudo lá fora**, sem esperar o "Gerar QR Code":
+instância `syn-<slug>` na Evolution (com a chave dela guardada cifrada), webhook para o motor do
+n8n, pasta **"Clínica — \<nome\>"** e fluxo **"Lógica — \<nome\>"** no n8n. O quadro **Montagem**
+da Visão geral mostra cada etapa ao vivo. Depois é só escanear o QR Code na aba WhatsApp.
 
 ### /clinicas/[id] — Página da clínica
 
@@ -79,7 +83,7 @@ Topo: foto, nome, nicho, situação e os 3 sinais. Abas:
 
 | Aba | O que tem | Botões |
 |---|---|---|
-| **Visão geral** | Dados da clínica | **Salvar dados**; **Criar ficha na Operação** (se ainda não tiver). **Mensalidade:** campo vazio quando não tem valor; aceita só números; ao sair do campo formata sozinho (500 → 500,00; 1500 → 1.500,00); vazio = sem mensalidade; **Apagar para sempre** (precisa digitar o nome da clínica; apaga tudo dela) |
+| **Visão geral** | Dados da clínica | **Salvar dados**; **Criar ficha na Operação** (se ainda não tiver). **Mensalidade:** campo vazio quando não tem valor; aceita só números; ao sair do campo formata sozinho (500 → 500,00; 1500 → 1.500,00); vazio = sem mensalidade; Quadro **Montagem / Sincronização / Exclusão** (✅ ⏳ ❌, ao vivo) com **Tentar de novo** quando uma etapa falha; **Montar agora** (clínica que ainda não foi montada pelo painel); **Configurar lógica no n8n** (abre o fluxo "Lógica — \<nome\>"). **Salvar dados** numa clínica já montada também **sincroniza**: renomeia pasta e fluxo se o nome mudou e recria o que sumiu lá fora (o nome da instância nunca muda). **Mandar para a lixeira** (precisa digitar o nome): o atendimento para na hora, a instância é desconectada e apagada na Evolution e a pasta e o fluxo são apagados no n8n; leva para Controle → Lixeira |
 | **WhatsApp** | Situação da conexão, número e nome do perfil. **Confere sozinha a cada 10 s** (depois de escanear, muda sem F5) | **Conectar WhatsApp** (cria a instância `syn-<slug>` na Evolution e mostra o QR Code); **Gerar QR Code** / **Gerar outro QR Code** (vale 1 minuto, a imagem renova a cada 20 s e a tela confere a cada 3 s se conectou); **Reconectar (QR Code novo)** (conectado: desconecta e já abre gerando o QR novo); **Desconectar WhatsApp**; **Ligar a esta clínica** (usa uma instância que já existe, ex.: `syn-teste`). Situação mostrada: Conectado, **Não conectado** (inclui quando a Evolution ainda diz "conectando" depois de um QR Code que ninguém escaneou), Não configurado |
 | **Telegram** | Chat ID e link do grupo da clínica | **Salvar Telegram**; **Enviar teste** (manda uma mensagem de teste no grupo) |
 | **IA** | Liga/desliga, gasto do mês, prompt, modelo, limite mensal | **Ligar IA / Desligar IA**; **Salvar configuração** |
@@ -96,6 +100,7 @@ Topo: foto, nome, nicho, situação e os 3 sinais. Abas:
 |---|---|
 | **Conversas** (`/controle`) | Escolhe o recurso (ex.: **SYN \| Teste IA**, grupo do WhatsApp) e lê as conversas, igual à aba Conversas da clínica. Em grupo, quem escreve aparece como **Participante** + o nome. Botões **IA de \<recurso\>** (geral, começa desligada) e **IA neste contato** |
 | **Recursos** (`/controle/recursos`) | Lista dos recursos (instância provisória `syn-teste`, grupo "SYN \| Teste IA"…), só leitura por enquanto. Criar e editar: fase 4 do [plano](../specs/2026-11-18-controle-e-orquestracao.md) |
+| **Lixeira** (`/controle/lixeira`) | Clínicas excluídas, com quantos dias faltam para sumir de vez (30 dias) e o quadro **Exclusão** de cada uma. **Restaurar** (volta para as listas e monta tudo de novo; o WhatsApp precisa de **QR Code novo**) · **Apagar agora** (com confirmação; só apaga do banco se a desmontagem lá fora deu certo) · **Tentar de novo** (se uma etapa da exclusão falhou). O que passou de 30 dias é apagado sozinho (conferido no máximo uma vez por hora, ao abrir Clínicas ou a Lixeira) |
 
 ## /servidor — Servidor
 

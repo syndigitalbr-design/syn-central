@@ -4,6 +4,7 @@ import { clinicas, clinicaWhatsapp } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import type { Evolution, StatusEvolution } from "./integracoes/evolution";
+import { cifrar } from "./seguranca/cripto";
 
 type StatusBanco = "sem_instancia" | "desconectado" | "conectando" | "conectado";
 
@@ -59,7 +60,10 @@ export async function conectarWhatsapp(db: Db, evo: Evolution, adminId: string |
   const w = await lerWhatsapp(db, clinicaId);
   const instancia = w.instancia ?? `syn-${w.slug}`;
   await auditado(db, adminId, "whatsapp.conectar", clinicaId, { instancia }, async () => {
-    if (!w.instancia) await evo.criarInstancia(instancia);
+    if (!w.instancia) {
+      const chave = await evo.criarInstancia(instancia);
+      if (chave) await db.update(clinicaWhatsapp).set({ instanciaChaveCifrada: cifrar(chave) }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+    }
     await gravar(db, clinicaId, instancia, "conectando");
   });
   return instancia;

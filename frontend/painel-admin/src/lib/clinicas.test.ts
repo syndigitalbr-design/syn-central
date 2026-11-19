@@ -3,7 +3,6 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { auditoria } from "@/db/schema";
 import {
-  apagarClinica,
   filtrarClinicas,
   atualizarClinica,
   criarClinica,
@@ -89,24 +88,20 @@ describe("clínicas no banco", () => {
   });
 });
 
-describe("apagar clínica", () => {
-  it("exige o nome certo, apaga tudo dela e mantém lançamentos e CRM sem a ligação", async () => {
+describe("modelo padrão e nomes reservados", () => {
+  it("clínica nova copia o modelo padrão e nunca ganha o slug de uma instância do Controle", async () => {
     const db = await criarDbTeste();
-    const { lancamentos, crmContatos } = await import("@/db/schema");
-    const { criarLancamento } = await import("./financeiro");
-    const { criarContato, virarClinica } = await import("./crm");
-    const contato = await criarContato(db, null, { empresa: "Clínica Bye" });
-    const id = await virarClinica(db, null, contato);
-    await criarLancamento(db, null, { tipo: "receita", categoria: "mensalidade", descricao: "Mensalidade", valorReais: "100", data: "2026-11-01", clinicaId: id });
-    await expect(apagarClinica(db, null, id, "outro nome")).rejects.toThrow(/digite exatamente/);
-    await apagarClinica(db, null, id, "  clínica bye ");
-    expect(await obterClinica(db, id)).toBeNull();
-    const [l] = await db.select().from(lancamentos);
-    expect(l.clinicaId).toBeNull();
-    const [c] = await db.select().from(crmContatos);
-    expect(c.clinicaId).toBeNull();
-    const a = await db.select().from(auditoria);
-    expect(a.some((x) => x.acao === "clinica.apagar")).toBe(true);
+    const { modeloPadrao } = await import("@/db/schema");
+    await db
+      .insert(modeloPadrao)
+      .values({ id: 1, prompt: "Você é a recepcionista.", modeloIa: "claude", pausaHumanaMinutos: 30 })
+      .onConflictDoUpdate({ target: modeloPadrao.id, set: { prompt: "Você é a recepcionista.", modeloIa: "claude", pausaHumanaMinutos: 30 } });
+    const id = await criarClinica(db, null, { nome: "Teste", nicho: "odonto" });
+    const c = await obterClinica(db, id);
+    expect(c?.slug).toBe("teste-2"); // syn-teste é do Controle
+    expect(c?.ia.prompt).toBe("Você é a recepcionista.");
+    expect(c?.ia.modelo).toBe("claude");
+    expect(c?.regras.pausaHumanaMinutos).toBe(30);
   });
 });
 

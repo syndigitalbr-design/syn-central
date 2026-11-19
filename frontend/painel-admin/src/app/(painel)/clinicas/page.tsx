@@ -6,6 +6,7 @@ import { Cabecalho, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { filtrarClinicas, listarClinicas, NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
+import { limparLixeiraDeVezEmQuando } from "@/lib/orquestracao";
 import { reais, telefone } from "@/lib/formato";
 import { nomeNicho, nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { CartaoControle } from "./cartao-controle";
@@ -17,7 +18,9 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
   await exigirAdmin();
   const sp = await searchParams;
   const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
-  const todas = await listarClinicas(await db());
+  const banco = await db();
+  limparLixeiraDeVezEmQuando(banco);
+  const todas = await listarClinicas(banco);
   const lista = filtrarClinicas(todas, {
     busca: texto(sp.busca),
     status: texto(sp.status),

@@ -15,12 +15,15 @@ import {
 
 function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
   return {
-    criarInstancia: vi.fn(async () => {}),
+    criarInstancia: vi.fn(async () => null),
     status: vi.fn(async () => "conectando" as const),
     qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA" })),
     desconectar: vi.fn(async () => {}),
     testar: vi.fn(async () => 1),
     perfil: vi.fn(async () => ({ nome: "Clínica Sorriso", numero: "5511999990000", fotoUrl: "https://pps.whatsapp.net/f.jpg" })),
+    webhook: vi.fn(async () => null),
+    definirWebhook: vi.fn(async () => {}),
+    apagar: vi.fn(async () => true),
     ...sobrescrever,
   };
 }

@@ -20,7 +20,9 @@ type Acao = {
 export const ACOES: Record<string, Acao> = {
   "clinica.criar": { rotulo: "Cadastrou clínica", frase: "cadastrou a clínica {alvo}", tipo: "criou" },
   "clinica.atualizar": { rotulo: "Alterou dados da clínica", frase: "alterou os dados da clínica {alvo}", tipo: "alterou" },
-  "clinica.apagar": { rotulo: "Apagou clínica", frase: "apagou a clínica {alvo}", tipo: "apagou" },
+  "clinica.excluir": { rotulo: "Mandou clínica para a lixeira", frase: "mandou a clínica {alvo} para a lixeira", tipo: "apagou" },
+  "clinica.restaurar": { rotulo: "Restaurou clínica da lixeira", frase: "restaurou a clínica {alvo} da lixeira", tipo: "criou" },
+  "clinica.apagar": { rotulo: "Apagou clínica de vez", frase: "apagou a clínica {alvo}", tipo: "apagou" },
   "whatsapp.conectar": { rotulo: "Conectou WhatsApp", frase: "conectou o WhatsApp da clínica {alvo}", tipo: "criou" },
   "whatsapp.vincular": { rotulo: "Vinculou canal de WhatsApp", frase: "vinculou o WhatsApp da clínica {alvo}", tipo: "criou" },
   "whatsapp.desconectar": { rotulo: "Desconectou WhatsApp", frase: "desconectou o WhatsApp da clínica {alvo}", tipo: "apagou" },

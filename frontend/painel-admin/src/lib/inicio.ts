@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, ne, not, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   admins,
@@ -44,7 +44,7 @@ export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
     db.select({ n: count() }).from(mensagens).where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de), isNotNull(mensagens.clinicaId))),
     db.select({ n: count() }).from(eventos).where(and(eq(eventos.tipo, "lead"), gte(eventos.criadoEm, de))),
     db.select({ n: count() }).from(conversas).where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true), isNotNull(conversas.clinicaId))),
-    db.select({ n: count() }).from(clinicas).where(eq(clinicas.status, "ativa")),
+    db.select({ n: count() }).from(clinicas).where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
   ]);
   return { mensagensHoje: m.n, leadsHoje: l.n, humanosPendentes: h.n, clinicasAtivas: c.n };
 }
@@ -84,7 +84,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       .from(conversas)
       .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
       .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
-      .where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true))),
+      .where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true), isNull(clinicas.excluidaEm))),
     db
       .select({
         id: clinicas.id,
@@ -98,7 +98,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
       .leftJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
       .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
-      .where(eq(clinicas.status, "ativa")),
+      .where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
     db
       .select({ acao: auditoria.acao, n: count() })
       .from(auditoria)
@@ -281,7 +281,7 @@ export async function progressoImplantacao(db: Db): Promise<Implantacao[]> {
     .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
     .leftJoin(clinicaTelegram, eq(clinicaTelegram.clinicaId, clinicas.id))
     .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
-    .where(ne(clinicas.status, "pausada"))
+    .where(and(ne(clinicas.status, "pausada"), isNull(clinicas.excluidaEm)))
     .orderBy(clinicas.nome);
   return linhas.map((c) => ({
     id: c.id,

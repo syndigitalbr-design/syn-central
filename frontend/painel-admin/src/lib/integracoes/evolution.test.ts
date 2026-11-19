@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { criarEvolution, IntegracaoIndisponivel } from "./evolution";
+import { criarEvolution, IntegracaoIndisponivel, webhookNoMotor } from "./evolution";
 
 const resposta = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
@@ -105,5 +105,36 @@ describe("perfil do WhatsApp conectado", () => {
     expect((await evo(semFoto).perfil("syn-c"))?.fotoUrl).toBeNull();
     const vazio = vi.fn<Fetch>(async () => resposta(200, []));
     expect(await evo(vazio).perfil("syn-x")).toBeNull();
+  });
+});
+
+describe("Evolution: montagem (fase 2)", () => {
+  it("criar devolve a chave própria da instância (hash texto ou objeto)", async () => {
+    expect(await evo(vi.fn<Fetch>(async () => resposta(201, { hash: "abc" }))).criarInstancia("syn-a")).toBe("abc");
+    expect(await evo(vi.fn<Fetch>(async () => resposta(201, { hash: { apikey: "xyz" } }))).criarInstancia("syn-a")).toBe("xyz");
+    expect(await evo(vi.fn<Fetch>(async () => resposta(201, {}))).criarInstancia("syn-a")).toBeNull();
+  });
+
+  it("webhook vai embrulhado em { webhook } só com MESSAGES_UPSERT", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, {}));
+    await evo(f).definirWebhook("syn-a", "https://motor");
+    const [url, init] = f.mock.calls[0];
+    expect(String(url)).toBe("https://evo.teste/webhook/set/syn-a");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      webhook: { enabled: true, url: "https://motor", byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] },
+    });
+  });
+
+  it("confere se o webhook já aponta para o motor", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(200, { enabled: true, url: "https://motor", events: ["MESSAGES_UPSERT"] }));
+    const w = await evo(f).webhook("syn-a");
+    expect(webhookNoMotor(w, "https://motor")).toBe(true);
+    expect(webhookNoMotor(w, "https://outro")).toBe(false);
+    expect(webhookNoMotor(null, "https://motor")).toBe(false);
+  });
+
+  it("apagar instância que não existe → false (conta como feito)", async () => {
+    expect(await evo(vi.fn<Fetch>(async () => resposta(404, {}))).apagar("syn-a")).toBe(false);
+    expect(await evo(vi.fn<Fetch>(async () => resposta(200, {}))).apagar("syn-a")).toBe(true);
   });
 });
