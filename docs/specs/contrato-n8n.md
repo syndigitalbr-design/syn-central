@@ -27,7 +27,7 @@ mensagens, eventos). Mudar algo no painel vale na hora, sem abrir o n8n.
 | `clinicas` | só lê | `id`, `nome`, `status`, `n8n_fluxo_id`, `excluida_em` (preenchido = **não atender**) |
 | `clinica_whatsapp` | só lê | `instancia` (liga o webhook à clínica) |
 | `clinica_telegram` | só lê | `chat_id` |
-| `clinica_ia` | lê; muda só `ligada` e `gasto_mes_centavos` | `ligada` (**IA geral da clínica**), `prompt`, `modelo`, limites |
+| `clinica_ia` | lê; muda só `ligada`, `modo_resposta` e `gasto_mes_centavos` | **`modo_resposta`** (`desligado` / `teste` / `ia`), `mensagem_teste`, `numeros_teste`, `prompt`, `modelo`, limites |
 | `clinica_regras` | só lê | `horarios`, `numeros_ignorados`, `pausa_humana_minutos`, `mensagens` |
 | `recursos_controle` | só lê | `whatsapp_grupo_id`, `ia_ligada` (**IA geral do recurso**), `telegram_chat_id`, `n8n_fluxo_id`, `excluido_em` |
 | `contatos` | lê, cria, muda só `nome` | `telefone`, `nome`, **`ia_ligada` (IA só deste contato; quem muda é o painel)** |
@@ -45,7 +45,17 @@ Campos do webhook que importam: `instance`, `data.key.remoteJid`, `data.key.from
 (`data.message.conversation` ou `data.message.extendedTextMessage.text`) e
 `data.messageTimestamp`.
 
-**Passo 1, de quem é? (bloco `@identificar`)**: `$1 = instance`, `$2 = remoteJid`.
+**Passo 1, de quem é? (bloco `@identificar`)**: `$1 = instance`, `$2 = remoteJid`,
+`$3 = fromMe` (`'true'`/`'false'`). **Mudou em 19/11/2026** (era só `$1` e `$2`).
+- **`ignorar = true` → PARE AQUI**: não responde, não grava, não manda para o Telegram. Acontece
+  no modo **teste** com a lista "Responder só estes números" preenchida, quando a mensagem é de
+  outro número, de um grupo, ou foi enviada pelo próprio celular conectado. O número bate com ou
+  sem o 9º dígito.
+- **`modo_resposta`**: `desligado` (só grava e mostra; espelho "🔕 IA desligada") ·
+  **`teste`** (responde **`mensagem_teste`**, sem IA e sem custo) · `ia` (prompt + modelo).
+  Recurso do Controle: `ia` se a IA dele estiver ligada, senão `desligado`.
+- `ia_geral` = `modo_resposta <> 'desligado'` (e clínica não pausada).
+- Clínica sem linha de Telegram ou de regras **continua sendo encontrada** (LEFT JOIN).
 - Grupo cadastrado no Controle (ex.: "SYN | Teste IA", `120363413697043116@g.us`) → `dono_tipo = 'recurso'`.
 - Senão, instância de uma clínica que não está na lixeira → `dono_tipo = 'clinica'`.
 - **Nenhuma linha → não grava nada** (e, se quiser, avisa no Telegram interno).
@@ -69,8 +79,9 @@ se faltar e **nunca duplica** (o `whatsapp_id` é único: o mesmo webhook duas v
 Devolve `mensagem_id` (vazio se já existia → **pare aqui**, é repetição), `contato_id`,
 `conversa_id` e **`ia_contato`**.
 
-**Passo 3, a IA pode responder?** Responde só se **todas** forem verdade:
+**Passo 3, responde?** Responde só se **todas** forem verdade:
 1. `ia_geral = true` (passo 1) **e** `ia_contato = true` (passo 2);
+   o que mandar: `modo_resposta = 'teste'` → o texto de `mensagem_teste`; `'ia'` → a resposta da IA;
 2. mensagem de entrada (`fromMe = false`) e texto que **não** começa com 🤖 (anti-loop);
 3. clínica: número fora de `numeros_ignorados`, dentro de `horarios`, sem resposta `humano`
    nos últimos `pausa_humana_minutos`, e gasto abaixo do limite.
@@ -79,8 +90,23 @@ Hoje a IA **começa desligada** em tudo (clínica nova e recursos do Controle). 
 painel, com confirmação. Nenhum bot responde no WhatsApp sem o Matheus autorizar.
 
 **Passo 4, respondeu?** Grave a resposta com `@gravar_mensagem` (`saida`, `ia`, o `key.id`
-devolvido pela Evolution) e rode `@marcar_resposta_da_ia` com esse `key.id` (a Evolution às vezes
-avisa da própria mensagem antes, e ela entraria como `humano`).
+devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** manda
+`MESSAGES_UPSERT` das mensagens enviadas pela API, então essa gravação direta é a única.
+`@marcar_resposta_da_ia` continua no contrato como garantia, caso isso mude.
+
+## WF 02 ligado ao banco (19/11/2026, Claude do navegador)
+
+- Usuário `n8n_app` criado com as permissões do `@permissoes`; conferido (lê
+  `recursos_controle`, recebe "permission denied" em `admins`).
+- Credencial Postgres **"SYN | Banco do painel"** no n8n.
+- **WF 02** (`gDV39ZxVv7vEtUUi`): `@identificar` → `@gravar_mensagem` → decide se responde
+  (`ia_geral` + `ia_contato` + entrada + não começa com 🤖; **exceção:** nos recursos do Controle,
+  mensagens `fromMe` também são respondidas, porque o grupo de teste usa o número do Matheus) →
+  envia pela Evolution → grava a resposta (`saida`, `ia`, `key.id` da Evolution) → espelha no
+  Telegram. Atendimento desligado: grava + espelho "🔕 IA desligada".
+- **Pendente (Claude do navegador):** atualizar o WF 02 para o `@identificar` novo (3º parâmetro
+  `fromMe`; parar em `ignorar`; modo `teste` responde `mensagem_teste`) e rodar no Console:
+  `GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
 
 ## 2. Outras gravações
 ```sql
@@ -101,8 +127,8 @@ INSERT INTO custos_ia (clinica_id, centavos) VALUES ($clinica, $centavos);
 -- todo dia 1º, 00:05
 UPDATE clinica_ia SET gasto_mes_centavos = 0;
 ```
-Gasto passou do limite → `UPDATE clinica_ia SET ligada = false WHERE clinica_id = $clinica` e
-avisa no grupo interno (única vez em que o n8n mexe na IA).
+Gasto passou do limite → `UPDATE clinica_ia SET modo_resposta = 'desligado', ligada = false WHERE clinica_id = $clinica`
+e avisa no grupo interno (única vez em que o n8n mexe no atendimento).
 
 ## Onde o painel mostra
 - Clínica → aba **Conversas**; Controle → **Conversas** (grupo "SYN | Teste IA"). Só leitura,

@@ -19,7 +19,7 @@ type Fase = "parado" | "gerando" | "mostrando" | "expirou";
  * QR Code de pareamento vindo da Evolution (o mesmo do gerenciador dela).
  * Clique para gerar; vale 1 minuto; se ninguém escanear, volta à tela normal.
  */
-export function QrWhatsapp({ id }: { id: string }) {
+export function QrWhatsapp({ id, iniciar = false }: { id: string; /** Já começa gerando (ex.: depois de "Reconectar"). */ iniciar?: boolean }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const [qr, setQr] = useState<string | null>(null);
@@ -48,6 +48,14 @@ export function QrWhatsapp({ id }: { id: string }) {
     setRestante(VALIDADE_MS);
     setFase("mostrando");
   }, [id, parar, router]);
+
+  // "Reconectar": já abre gerando o QR Code (uma vez só)
+  const jaIniciou = useRef(false);
+  useEffect(() => {
+    if (!iniciar || jaIniciou.current) return;
+    jaIniciou.current = true;
+    void gerar();
+  }, [iniciar, gerar]);
 
   // enquanto mostra: relógio, confere se escaneou e renova a imagem
   useEffect(() => {

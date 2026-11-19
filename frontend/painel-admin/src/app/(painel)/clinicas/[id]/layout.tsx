@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Abas } from "@/components/abas";
 import { Sinal } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { nomeNicho, nomeStatus, sinalWhatsapp } from "@/lib/rotulos";
+import { nomeNicho, nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 
 const ABAS: [string, string][] = [
   ["", "Visão geral"],
@@ -67,7 +67,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
           <div className="flex w-full flex-wrap gap-x-4 gap-y-1 lg:w-auto">
             <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
             <Sinal estado={c.telegram.chatId ? "ok" : "apagado"} rotulo={c.telegram.chatId ? "Telegram ligado" : "Sem Telegram"} />
-            <Sinal estado={c.ia.ligada ? "ok" : "apagado"} rotulo={c.ia.ligada ? "IA ligada" : "IA desligada"} />
+            <Sinal estado={sinalModo[c.ia.modoResposta][0]} rotulo={sinalModo[c.ia.modoResposta][1]} />
           </div>
         </div>
       </section>

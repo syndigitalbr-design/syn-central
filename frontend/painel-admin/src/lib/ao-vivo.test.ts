@@ -91,3 +91,13 @@ describe("avisos ao vivo", () => {
     expect(outra.mudancas()).toHaveLength(1);
   });
 });
+
+describe("avisos do modo de resposta", () => {
+  it("diz para qual modo a clínica foi", async () => {
+    const { definirModo } = await import("./ia");
+    const { mudancas } = ouvir();
+    const id = await criarClinica(db, adminId, { nome: "Clínica da Mãe", nicho: "estetica" });
+    await definirModo(db, adminId, id, "teste");
+    expect(mudancas().at(-1)).toMatchObject({ tipo: "alterou", frase: "colocou a Clínica da Mãe no modo Teste" });
+  });
+});

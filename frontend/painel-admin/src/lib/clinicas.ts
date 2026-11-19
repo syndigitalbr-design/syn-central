@@ -101,6 +101,7 @@ export async function listarClinicas(db: Db) {
       whatsapp: clinicaWhatsapp.status,
       chatId: clinicaTelegram.chatId,
       ia: clinicaIa.ligada,
+      modo: clinicaIa.modoResposta,
       foto: clinicaWhatsapp.foto,
       numeroWhatsapp: clinicaWhatsapp.numero,
       responsavel: clinicas.responsavel,
@@ -118,6 +119,7 @@ export async function listarClinicas(db: Db) {
     whatsapp: l.whatsapp ?? "sem_instancia",
     telegram: !!chatId,
     ia: !!l.ia,
+    modo: l.modo ?? "desligado",
   }));
 }
 

@@ -100,6 +100,9 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | modelo | text | `''` | ex.: `claude-haiku-5-5` |
 | limite_mensal_centavos | integer | 0 | 0 = sem limite |
 | gasto_mes_centavos | integer | 0 | o n8n soma a cada resposta e zera todo dia 1º |
+| modo_resposta | text | `desligado` | `desligado` (só grava), `teste` (responde `mensagem_teste`, sem IA), `ia`. `ligada` = (modo `ia`) (0008) |
+| mensagem_teste | text | "🤖 Olá! Esta é uma resposta de teste…" | sempre começa com 🤖 (anti-loop) (0008) |
+| numeros_teste | text[] | `{}` | modo teste: se preenchida, **só** estes números são processados (0008) |
 
 ### `clinica_regras`
 | Campo | Tipo | Padrão | O que é |
@@ -330,6 +333,7 @@ Regras novas: `contatos` único por (`recurso_id`, `telefone`) além de (`clinic
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0008_modo_resposta.sql` | `modo_resposta`, `mensagem_teste`, `numeros_teste` em `clinica_ia`; quem estava com a IA ligada fica no modo `ia`. Só acrescenta |
 | `0007_conversas_controle.sql` | Conversas também no Controle: `recurso_id` em `contatos`, `conversas`, `mensagens` (e `clinica_id` deixa de ser obrigatório; exatamente um dos dois); `contatos.ia_ligada` (IA por contato); `mensagens.whatsapp_id` (único), `autor_nome`, `autor_numero`; no máximo **uma conversa aberta por contato** (`conversas_uma_aberta`); `recursos_controle.ia_ligada`. Cria os recursos **"syn-teste (provisória)"** e **"SYN \| Teste IA"** (IDs fixos `…c001` e `…c002`). Só afrouxa/acrescenta, não apaga |
 | `0006_controle_orquestracao.sql` | `recursos_controle`, `etapas_provisao`, `modelo_padrao`, `telegram_grupos`; IDs do n8n e lixeira em `clinicas`; chave e webhook da instância em `clinica_whatsapp`; `mensagens` em `clinica_regras`. **Só acrescenta** |
 

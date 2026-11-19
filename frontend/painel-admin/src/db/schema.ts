@@ -109,6 +109,16 @@ export const clinicaIa = pgTable("clinica_ia", {
   modelo: text("modelo").notNull().default(""),
   limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
   gastoMesCentavos: integer("gasto_mes_centavos").notNull().default(0),
+  /**
+   * Como a clínica responde no WhatsApp: "desligado" (só grava e mostra), "teste" (manda
+   * `mensagem_teste`, sem IA e sem custo) ou "ia" (prompt + modelo). `ligada` = (modo "ia").
+   */
+  modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
+  mensagemTeste: text("mensagem_teste")
+    .notNull()
+    .default("🤖 Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
+  /** Modo teste: se tiver números, SÓ eles são processados (o resto nem é gravado). Só dígitos, com 55. */
+  numerosTeste: text("numeros_teste").array().notNull().default([]),
 });
 
 /** Mensagens prontas da clínica (o motor do n8n usa). Vazio = o motor usa o padrão dele. */

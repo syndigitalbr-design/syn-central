@@ -1,14 +1,21 @@
 import Link from "next/link";
-import { ArrowLeft, Headset, UserRound, Users } from "lucide-react";
+import { eq } from "drizzle-orm";
+import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
 import { acaoIaContato, acaoIaGeral } from "@/app/(painel)/_conversas/acoes";
 import { db } from "@/db";
+import { clinicaIa } from "@/db/schema";
 import { historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
 import { haQuanto, hora, telefone } from "@/lib/formato";
+import { sinalModo } from "@/lib/rotulos";
 import { AtualizarSozinho } from "../atualizar-sozinho";
+import { Sinal } from "../ui";
 import { BotaoIa } from "./botao-ia";
+import { TextoWhatsapp } from "./texto-whatsapp";
 
 /** Quanto tempo entre uma olhada e outra no banco (o n8n grava direto lá). */
 const ATUALIZA_A_CADA_S = 5;
+/** Mensagem do cliente sem resposta depois desse tempo ganha a marca "sem resposta". */
+const SEM_RESPOSTA_APOS_MS = 2 * 60_000;
 
 const ehGrupo = (t: string) => t.endsWith("@g.us");
 const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
@@ -35,7 +42,8 @@ function rotuloDia(d: Date, agora: Date) {
 
 /**
  * Conversas de uma clínica ou de um recurso do Controle: lista de contatos + histórico, só
- * leitura. Atualiza sozinha. IA ligada/desligada geral e por contato (fica na Auditoria).
+ * leitura. Atualiza sozinha. Clínica: mostra o modo de resposta (troca na aba IA). Controle:
+ * botão IA geral. Os dois: IA por contato. Tudo fica na Auditoria.
  */
 export async function PainelConversas({
   dono,
@@ -55,7 +63,18 @@ export async function PainelConversas({
   avisoLigarGeral: string;
 }) {
   const banco = await db();
-  const [lista, geral] = await Promise.all([listarContatos(banco, dono), iaGeral(banco, dono)]);
+  const [lista, geral, modo] = await Promise.all([
+    listarContatos(banco, dono),
+    iaGeral(banco, dono),
+    dono.tipo === "clinica"
+      ? banco
+          .select({ modo: clinicaIa.modoResposta })
+          .from(clinicaIa)
+          .where(eq(clinicaIa.clinicaId, dono.id))
+          .then((r) => r[0]?.modo ?? "desligado")
+      : Promise.resolve(null),
+  ]);
+  const respondendo = modo ? modo !== "desligado" : geral;
   const atual = selecionado ? lista.find((c) => c.id === selecionado) : undefined;
   const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
   const agora = new Date();
@@ -69,13 +88,24 @@ export async function PainelConversas({
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s · {lista.length}{" "}
           {lista.length === 1 ? "contato" : "contatos"}
         </p>
-        <BotaoIa
-          ligada={geral}
-          rotulo={`IA de ${nomeDono}`}
-          acao={acaoIaGeral.bind(null, dono, !geral)}
-          confirmarAoLigar={avisoLigarGeral}
-          confirmarAoDesligar={`Desligar a IA de ${nomeDono}? Ninguém recebe resposta automática até ligar de novo.`}
-        />
+        {modo ? (
+          <Link
+            href={`/clinicas/${dono.id}/ia`}
+            className="inline-flex items-center gap-2 rounded-full border-2 border-contorno bg-superficie px-3 py-1 text-sm font-bold shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
+            title="Trocar o modo na aba IA"
+          >
+            <Sinal estado={sinalModo[modo][0]} rotulo={sinalModo[modo][1]} />
+            <span className="text-xs text-tinta-suave">trocar</span>
+          </Link>
+        ) : (
+          <BotaoIa
+            ligada={geral}
+            rotulo={`IA de ${nomeDono}`}
+            acao={acaoIaGeral.bind(null, dono, !geral)}
+            confirmarAoLigar={avisoLigarGeral}
+            confirmarAoDesligar={`Desligar a IA de ${nomeDono}? Ninguém recebe resposta automática até ligar de novo.`}
+          />
+        )}
       </div>
 
       {lista.length === 0 ? (
@@ -125,7 +155,7 @@ export async function PainelConversas({
                           </span>
                         )}
                         {!c.iaLigada && (
-                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">IA desligada aqui</span>
+                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">Resposta desligada aqui</span>
                         )}
                       </span>
                     </span>
@@ -153,20 +183,27 @@ export async function PainelConversas({
                   <BotaoIa
                     tamanho="pequeno"
                     ligada={atual.iaLigada}
-                    rotulo="IA neste contato"
+                    rotulo="Resposta neste contato"
                     acao={acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)}
                   />
                 </header>
-                {!geral && atual.iaLigada && (
+                {!respondendo && atual.iaLigada && (
                   <p className="border-b-2 border-dashed border-linha bg-superficie-2 px-3 py-1.5 text-xs">
-                    A IA geral de {nomeDono} está desligada, então ela não responde ninguém (nem este contato).
+                    As respostas de {nomeDono} estão desligadas, então ninguém recebe resposta automática (nem este contato).
                   </p>
                 )}
                 {/* coluna invertida: abre já no fim e continua no fim quando chega mensagem nova */}
                 <div className="flex flex-1 flex-col-reverse overflow-y-auto px-3 py-3">
                   <ol className="space-y-2">
                     {historico.map((m, i) => (
-                      <Mensagem key={m.id} m={m} anterior={historico[i - 1]} agora={agora} dono={dono} />
+                      <Mensagem
+                        key={m.id}
+                        m={m}
+                        anterior={historico[i - 1]}
+                        proxima={historico[i + 1]}
+                        agora={agora}
+                        dono={dono}
+                      />
                     ))}
                   </ol>
                 </div>
@@ -181,10 +218,30 @@ export async function PainelConversas({
   );
 }
 
-function Mensagem({ m, anterior, agora, dono }: { m: MensagemDoHistorico; anterior?: MensagemDoHistorico; agora: Date; dono: Dono }) {
+function Mensagem({
+  m,
+  anterior,
+  proxima,
+  agora,
+  dono,
+}: {
+  m: MensagemDoHistorico;
+  anterior?: MensagemDoHistorico;
+  proxima?: MensagemDoHistorico;
+  agora: Date;
+  dono: Dono;
+}) {
   const quem = QUEM[m.origem];
+  const rotulo = nomeDeQuem(m.origem, dono);
   const novoDia = !anterior || diaDe(anterior.criadaEm) !== diaDe(m.criadaEm);
   const direita = quem.lado === "direita";
+  // o n8n às vezes grava o autor igual à origem ("IA"): não repetir "IA · IA"
+  const autor = m.autorNome && m.autorNome.trim().toLowerCase() !== rotulo.toLowerCase() ? m.autorNome : null;
+  // mensagem do cliente que ninguém respondeu (a seguinte também é do cliente, ou não veio nada)
+  const semResposta =
+    m.origem === "paciente" &&
+    (!proxima || proxima.origem === "paciente") &&
+    agora.getTime() - m.criadaEm.getTime() > SEM_RESPOSTA_APOS_MS;
   return (
     <>
       {novoDia && (
@@ -197,11 +254,18 @@ function Mensagem({ m, anterior, agora, dono }: { m: MensagemDoHistorico; anteri
       <li className={`flex ${direita ? "justify-end" : "justify-start"}`}>
         <div className={`max-w-[85%] rounded-2xl border-2 border-contorno px-3 py-1.5 text-[15px] shadow-[2px_2px_0_var(--sombra)] ${quem.cor}`}>
           <p className="text-xs font-extrabold">
-            {nomeDeQuem(m.origem, dono)}
-            {m.autorNome && <span className="font-semibold text-tinta-suave"> · {m.autorNome}</span>}
+            {rotulo}
+            {autor && <span className="font-semibold text-tinta-suave"> · {autor}</span>}
           </p>
-          <p className="whitespace-pre-wrap break-words">{m.texto}</p>
-          <p className="mt-0.5 text-right text-[11px] text-tinta-suave tabular-nums">{hora(m.criadaEm)}</p>
+          <TextoWhatsapp texto={m.texto} />
+          <p className="mt-0.5 flex items-center justify-end gap-2 text-[11px] text-tinta-suave tabular-nums">
+            {semResposta && (
+              <span className="inline-flex items-center gap-0.5 font-bold" title="Ninguém respondeu esta mensagem (resposta automática desligada ou fora das regras).">
+                <BellOff aria-hidden className="size-3" /> sem resposta
+              </span>
+            )}
+            {hora(m.criadaEm)}
+          </p>
         </div>
       </li>
     </>

@@ -57,6 +57,13 @@
       "when": 1795058216109,
       "tag": "0007_conversas_controle",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795062708407,
+      "tag": "0008_modo_resposta",
+      "breakpoints": true
     }
   ]
 }

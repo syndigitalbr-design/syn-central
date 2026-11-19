@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens } from "@/db/schema";
+import { clinicaIa, clinicas, clinicaTelegram, clinicaWhatsapp, contatos, conversas, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 
 /**
@@ -73,19 +73,59 @@ beforeEach(async () => {
 
 describe("contrato n8n: identificar", () => {
   it("grupo SYN | Teste IA → recurso do Controle (mesmo vindo da syn-teste)", async () => {
-    const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; ia_geral: boolean }>(blocos.identificar, ["syn-teste", GRUPO_TESTE]);
+    const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; ia_geral: boolean }>(blocos.identificar, ["syn-teste", GRUPO_TESTE, "false"]);
     expect(d).toMatchObject({ dono_tipo: "recurso", dono_id: RECURSO_GRUPO, ia_geral: false });
   });
 
   it("instância de clínica → clínica, com as regras", async () => {
-    const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; pausa_humana_minutos: number }>(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net"]);
+    const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; pausa_humana_minutos: number }>(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net", "false"]);
     expect(d).toMatchObject({ dono_tipo: "clinica", dono_id: clinica, pausa_humana_minutos: 120 });
   });
 
   it("clínica na lixeira ou instância desconhecida → ninguém (não grava)", async () => {
     await db.update(clinicas).set({ excluidaEm: new Date() }).where(eq(clinicas.id, clinica));
-    expect(await comoN8n(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net"])).toEqual([]);
-    expect(await comoN8n(blocos.identificar, ["nao-existe", "x@s.whatsapp.net"])).toEqual([]);
+    expect(await comoN8n(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net", "false"])).toEqual([]);
+    expect(await comoN8n(blocos.identificar, ["nao-existe", "x@s.whatsapp.net", "false"])).toEqual([]);
+  });
+});
+
+type Identificado = { dono_tipo: string; modo_resposta: string; ia_geral: boolean; ignorar: boolean; mensagem_teste: string | null; numeros_teste: string[] };
+const identificar = (jid: string, doCelular = false) =>
+  comoN8n<Identificado>(blocos.identificar, ["syn-bella", jid, String(doCelular)]).then((r) => r[0]);
+
+describe("contrato n8n: modo de resposta", () => {
+  it("começa desligado: grava tudo, não responde", async () => {
+    expect(await identificar("5511999990000@s.whatsapp.net")).toMatchObject({ modo_resposta: "desligado", ia_geral: false, ignorar: false });
+  });
+
+  it("modo teste devolve a mensagem fixa; sem lista de números, processa todo mundo", async () => {
+    await db.update(clinicaIa).set({ modoResposta: "teste" }).where(eq(clinicaIa.clinicaId, clinica));
+    const d = await identificar("5521988887777@s.whatsapp.net");
+    expect(d).toMatchObject({ modo_resposta: "teste", ia_geral: true, ignorar: false });
+    expect(d.mensagem_teste).toMatch(/^🤖/);
+  });
+
+  it("teste com “Responder só estes números”: o resto é ignorado por completo", async () => {
+    await db.update(clinicaIa).set({ modoResposta: "teste", numerosTeste: ["5511999990000"] }).where(eq(clinicaIa.clinicaId, clinica));
+    expect((await identificar("5511999990000@s.whatsapp.net")).ignorar).toBe(false); // o número liberado
+    expect((await identificar("551199990000@s.whatsapp.net")).ignorar).toBe(false); // o mesmo, sem o 9
+    expect((await identificar("5521988887777@s.whatsapp.net")).ignorar).toBe(true); // outro número
+    expect((await identificar("5511999990000@s.whatsapp.net", true)).ignorar).toBe(true); // enviada pelo celular conectado
+    expect((await identificar("120363000000000000@g.us")).ignorar).toBe(true); // grupo
+  });
+
+  it("lista vale só no modo teste (desligado e IA não ignoram)", async () => {
+    await db.update(clinicaIa).set({ modoResposta: "desligado", numerosTeste: ["5511999990000"] }).where(eq(clinicaIa.clinicaId, clinica));
+    expect((await identificar("5521988887777@s.whatsapp.net")).ignorar).toBe(false);
+  });
+
+  it("clínica sem Telegram continua sendo encontrada (LEFT JOIN)", async () => {
+    await db.delete(clinicaTelegram).where(eq(clinicaTelegram.clinicaId, clinica));
+    expect(await identificar("5511999990000@s.whatsapp.net")).toMatchObject({ dono_tipo: "clinica" });
+  });
+
+  it("n8n pode desligar o atendimento quando o gasto estoura o limite", async () => {
+    await comoN8n("UPDATE clinica_ia SET modo_resposta = 'desligado', ligada = false WHERE clinica_id = $1", [clinica]);
   });
 });
 

@@ -203,7 +203,7 @@ mensagens. Não lê senhas, acessos, chaves nem Auditoria, e não apaga nada (is
    ```sql
    GRANT USAGE ON SCHEMA public TO n8n_app;
    GRANT SELECT ON clinicas, clinica_whatsapp, clinica_telegram, clinica_ia, clinica_regras, recursos_controle TO n8n_app;
-   GRANT UPDATE (ligada, gasto_mes_centavos) ON clinica_ia TO n8n_app;
+   GRANT UPDATE (ligada, modo_resposta, gasto_mes_centavos) ON clinica_ia TO n8n_app;
    GRANT INSERT ON custos_ia TO n8n_app;
    GRANT SELECT, INSERT ON contatos, conversas, mensagens TO n8n_app;
    GRANT UPDATE (nome) ON contatos TO n8n_app;
@@ -227,6 +227,8 @@ mensagens. Não lê senhas, acessos, chaves nem Auditoria, e não apaga nada (is
    do passo 4 (o Matheus cola), SSL **desligado**. Nome sugerido: **"SYN | Banco do painel"**.
 
 Já existia um `n8n_app` de antes? Pule os passos 3 e 4 e rode o 5 (repetir `GRANT` não faz mal).
+**Criado antes de 19/11/2026** (sem o modo de resposta)? Rode só:
+`GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
 Errou a senha? Repita o passo 4.
 
 ## VPS, Easypanel, domínios e Cloudflare

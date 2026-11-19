@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
@@ -45,6 +46,17 @@ export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): P
   );
   atualizar(id);
   return r;
+}
+
+/** Reconectar: desconecta o número e já abre o QR Code novo para escanear. */
+export async function acaoReconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const r = await tentar("Desconectado. Gerando o QR Code novo…", async () =>
+    desconectarWhatsapp(await db(), await evolution(), admin.id, id),
+  );
+  atualizar(id);
+  if (r?.erro) return r;
+  redirect(`/clinicas/${id}/whatsapp?qr=1`);
 }
 
 export type EstadoQr = { status: string; qr?: string; erro?: string };

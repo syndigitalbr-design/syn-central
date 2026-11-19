@@ -10,6 +10,8 @@
 import { execFileSync } from "node:child_process";
 
 const MAX_ITENS = 8;
+/** Endereço do painel: vai como última linha do resumo e no campo "painel". */
+const PAINEL = "https://admin.syngroup.online";
 const MAX_LETRAS = 160;
 const ZERO = /^0+$/;
 
@@ -30,7 +32,7 @@ export function frasear(texto) {
     .replace(/\s+/g, " ")
     .trim();
   // "painel — Texto" → "Texto" (a área fica de fora: o grupo já sabe que é o painel)
-  t = t.replace(/^[\p{L}/ -]{2,30} — /u, "");
+  t = t.replace(/^[\p{L}\d/ -]{2,30} — /u, "");
   // primeira frase
   const fim = t.search(/\.\s/);
   if (fim > 20) t = t.slice(0, fim + 1);
@@ -85,10 +87,12 @@ function montar() {
     versao: process.env.VERSAO || git("rev-parse", depois).trim(),
     data: local,
     autor: process.env.AUTOR || git("log", "-1", "--format=%an", depois).trim(),
-    resumo: resumo.length ? resumo : ["Atualização do painel."],
+    // a última linha leva o sócio direto para conferir (funciona sem mudar nada no n8n)
+    resumo: [...(resumo.length ? resumo : ["O painel foi atualizado."]), `Confira aqui: ${PAINEL}`],
     testes: process.env.TESTES || "não informado",
     status: "sucesso",
     link: process.env.LINK || "",
+    painel: PAINEL,
   };
 }
 

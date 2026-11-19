@@ -53,6 +53,8 @@ function transmitir(e: EventoAoVivo) {
 export const avisarTelaMudou = () => transmitir({ evento: "tela", dados: {} });
 export const avisarPresencaMudou = () => transmitir({ evento: "presenca", dados: {} });
 
+const MODO_NOME = { desligado: "Desligado", teste: "Teste", ia: "IA" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Nome legível da "coisa" afetada (clínica, contato, lançamento, e-mail, chave). */
@@ -72,6 +74,11 @@ async function nomeDoAlvo(db: Db, e: EntradaAuditoria): Promise<string | null> {
   if (e.acao.startsWith("ia.contato.") && typeof dados?.contato === "string") return dados.contato;
   if (!e.alvo) return null;
   if (!UUID.test(e.alvo)) return e.alvo; // já é nome ou e-mail
+  if (e.acao === "ia.modo") {
+    const [cl] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, e.alvo));
+    const modo = (MODO_NOME as Record<string, string>)[String(dados?.modo)] ?? String(dados?.modo ?? "");
+    return cl ? `${cl.nome} no modo ${modo}` : null;
+  }
   if (e.acao.startsWith("ia.recurso.")) {
     const [r] = await db.select({ nome: recursosControle.nome }).from(recursosControle).where(eq(recursosControle.id, e.alvo));
     return r?.nome ?? null;

@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { filtrarClinicas, listarClinicas, NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
 import { reais, telefone } from "@/lib/formato";
-import { nomeNicho, nomeStatus, sinalWhatsapp } from "@/lib/rotulos";
+import { nomeNicho, nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { CartaoControle } from "./cartao-controle";
 import { FiltrosClinicas } from "./filtros";
 
@@ -92,7 +92,7 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
                     <div className="flex w-full flex-wrap gap-x-5 gap-y-1 @md:pl-[60px] @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
                       <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
                       <Sinal estado={c.telegram ? "ok" : "apagado"} rotulo={c.telegram ? "Telegram" : "Sem Telegram"} />
-                      <Sinal estado={c.ia ? "ok" : "apagado"} rotulo={c.ia ? "IA ligada" : "IA desligada"} />
+                      <Sinal estado={sinalModo[c.modo][0]} rotulo={sinalModo[c.modo][1]} />
                     </div>
                   </Link>
                 </li>

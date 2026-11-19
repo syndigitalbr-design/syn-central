@@ -1,3 +1,4 @@
+import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { Formulario } from "@/components/formulario";
 import { FotoClinica } from "@/components/foto-clinica";
 import { Aviso, Campo, Painel, Sinal } from "@/components/ui";
@@ -7,11 +8,12 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { evolution } from "@/lib/integracoes/evolution";
 import { sinalWhatsapp } from "@/lib/rotulos";
 import { sincronizarWhatsapp } from "@/lib/whatsapp";
-import { acaoConectar, acaoDesconectar, acaoVincular } from "./acoes";
+import { acaoConectar, acaoDesconectar, acaoReconectar, acaoVincular } from "./acoes";
 import { QrWhatsapp } from "./qr";
 
-export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/whatsapp">) {
+export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/clinicas/[id]/whatsapp">) {
   const { id } = await params;
+  const { qr } = await searchParams;
   const c = await clinicaDaRota(id);
 
   let status = c.whatsapp.status;
@@ -25,6 +27,8 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
 
   return (
     <div className="space-y-6">
+      {/* confere a situação na Evolution sozinho: depois de escanear, muda sem F5 */}
+      <AtualizarSozinho segundos={10} />
       <Painel
         titulo="Conexão"
         descricao="O número de WhatsApp da clínica, onde a IA atende os pacientes."
@@ -47,7 +51,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
           </div>
         )}
 
-        {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} />}
+        {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} iniciar={qr === "1"} />}
 
         {status === "conectado" && !erro && (
           <div className="flex flex-wrap items-center gap-3">
@@ -64,10 +68,25 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         )}
       </Painel>
 
+      {c.whatsapp.instancia && status === "conectado" && (
+        <Painel
+          titulo="Reconectar"
+          descricao="Use se o WhatsApp parou de receber ou se for trocar o celular: desconecta e já mostra um QR Code novo para escanear."
+        >
+          <Formulario
+            acao={acaoReconectar.bind(null, id)}
+            textoBotao="Reconectar (QR Code novo)"
+            textoEnviando="Desconectando…"
+            variante="secundario"
+            confirmar={`Reconectar o WhatsApp de ${c.nome}? Ele desconecta agora e só volta depois de escanear o QR Code novo.`}
+          />
+        </Painel>
+      )}
+
       {c.whatsapp.instancia && (
         <Painel
           titulo="Desconectar"
-          descricao="Tira o número da clínica do sistema. A IA para de responder até conectar de novo."
+          descricao="Tira o número da clínica do sistema. Ninguém recebe resposta até conectar de novo."
         >
           <Formulario
             acao={acaoDesconectar.bind(null, id)}

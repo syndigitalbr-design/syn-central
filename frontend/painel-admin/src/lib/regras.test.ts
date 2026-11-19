@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { auditoria } from "@/db/schema";
 import { criarClinica, obterClinica } from "./clinicas";
 import { alternarIa, salvarIa } from "./ia";
+import { salvarChave } from "./integracoes/chaves";
 import { horariosDoFormulario, normalizarNumero, salvarRegras } from "./regras";
 
 describe("normalizarNumero", () => {
@@ -59,11 +60,13 @@ describe("salvar IA e regras", () => {
     expect(a?.depois).toMatchObject({ limiteMensalCentavos: 15050 });
   });
 
-  it("ligar IA sem prompt ou modelo é recusado", async () => {
+  it("ligar IA sem prompt, modelo ou chave da IA é recusado", async () => {
     await expect(alternarIa(db, null, id, true)).rejects.toThrow(/prompt/);
     await salvarIa(db, null, id, { prompt: "Oi", modelo: "claude-haiku-5-5", limiteReais: "100" });
+    await expect(alternarIa(db, null, id, true)).rejects.toThrow(/chave da Anthropic/);
+    await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
     await alternarIa(db, null, id, true);
-    expect((await obterClinica(db, id))?.ia.ligada).toBe(true);
+    expect((await obterClinica(db, id))?.ia).toMatchObject({ ligada: true, modoResposta: "ia" });
   });
 
   it("salvar regras normaliza e tira repetidos dos números ignorados", async () => {

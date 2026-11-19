@@ -7,7 +7,7 @@
 -- Rodado UMA vez pelo Matheus no Console (o usuário n8n_app já criado). Só o necessário.
 GRANT USAGE ON SCHEMA public TO n8n_app;
 GRANT SELECT ON clinicas, clinica_whatsapp, clinica_telegram, clinica_ia, clinica_regras, recursos_controle TO n8n_app;
-GRANT UPDATE (ligada, gasto_mes_centavos) ON clinica_ia TO n8n_app;
+GRANT UPDATE (ligada, modo_resposta, gasto_mes_centavos) ON clinica_ia TO n8n_app;
 GRANT INSERT ON custos_ia TO n8n_app;
 GRANT SELECT, INSERT ON contatos, conversas, mensagens TO n8n_app;
 GRANT UPDATE (nome) ON contatos TO n8n_app;
@@ -18,24 +18,55 @@ GRANT SELECT, INSERT ON telegram_grupos TO n8n_app;
 GRANT UPDATE (titulo, situacao, visto_em) ON telegram_grupos TO n8n_app;
 
 -- @identificar
--- 1º passo de toda mensagem: de quem é? $1 = instance (nome da instância no webhook),
--- $2 = data.key.remoteJid. Recurso do Controle (grupo cadastrado) vem antes de clínica.
+-- 1º passo de toda mensagem: de quem é e o que fazer com ela.
+-- $1 = instance (nome da instância no webhook)   $2 = data.key.remoteJid
+-- $3 = data.key.fromMe ('true' | 'false')
+-- Recurso do Controle (grupo cadastrado) vem antes de clínica.
 -- Nenhuma linha = ninguém cadastrado: não grava nada.
+-- ignorar = true → PARE AQUI: não responde, não grava, não manda para o Telegram.
+--   Acontece no modo "teste" com a lista "Responder só estes números" preenchida, quando a
+--   mensagem é de outro número ou foi enviada pelo próprio celular conectado.
+--   (O número bate com ou sem o 9º dígito: o WhatsApp às vezes tira o 9.)
+-- modo_resposta: 'desligado' (só grava e mostra) | 'teste' (responde mensagem_teste, sem IA)
+--   | 'ia' (prompt + modelo). Recurso do Controle: 'ia' se a IA dele estiver ligada.
+-- ia_geral = modo_resposta <> 'desligado' (e clínica não pausada).
+WITH msg AS (
+  SELECT regexp_replace(split_part($2, '@', 1), '\D', '', 'g') AS d,
+         $2 LIKE '%@g.us' AS grupo,
+         COALESCE(NULLIF($3, '')::boolean, false) AS do_celular
+), formas AS (
+  -- o número de quem mandou, com e sem o 9º dígito
+  SELECT ARRAY[
+    d,
+    CASE WHEN length(d) = 13 THEN substr(d, 1, 4) || substr(d, 6) END,
+    CASE WHEN length(d) = 12 THEN substr(d, 1, 4) || '9' || substr(d, 5) END
+  ] AS numeros
+  FROM msg
+)
 SELECT * FROM (
   SELECT 1 AS prioridade, 'recurso' AS dono_tipo, r.id AS dono_id, r.nome,
-         r.ia_ligada AS ia_geral, r.n8n_fluxo_id, r.telegram_chat_id,
+         CASE WHEN r.ia_ligada THEN 'ia' ELSE 'desligado' END AS modo_resposta,
+         r.ia_ligada AS ia_geral, NULL::text AS mensagem_teste, ARRAY[]::text[] AS numeros_teste,
+         false AS ignorar,
+         r.n8n_fluxo_id, r.telegram_chat_id,
          NULL::jsonb AS horarios, NULL::text[] AS numeros_ignorados, NULL::int AS pausa_humana_minutos
   FROM recursos_controle r
   WHERE r.excluido_em IS NULL AND r.tipo = 'grupo_whatsapp' AND r.whatsapp_grupo_id = $2
   UNION ALL
   SELECT 2, 'clinica', c.id, c.nome,
-         ia.ligada AND c.status <> 'pausada', c.n8n_fluxo_id, t.chat_id,
+         ia.modo_resposta,
+         ia.modo_resposta <> 'desligado' AND c.status <> 'pausada',
+         ia.mensagem_teste, ia.numeros_teste,
+         ia.modo_resposta = 'teste' AND cardinality(ia.numeros_teste) > 0
+           AND ((SELECT do_celular FROM msg) OR (SELECT grupo FROM msg)
+                OR NOT (ia.numeros_teste && (SELECT numeros FROM formas))),
+         c.n8n_fluxo_id, t.chat_id,
          rg.horarios, rg.numeros_ignorados, rg.pausa_humana_minutos
   FROM clinica_whatsapp w
-  JOIN clinicas c          ON c.id = w.clinica_id
-  JOIN clinica_ia ia       ON ia.clinica_id = c.id
-  JOIN clinica_telegram t  ON t.clinica_id = c.id
-  JOIN clinica_regras rg   ON rg.clinica_id = c.id
+  JOIN clinicas c              ON c.id = w.clinica_id
+  JOIN clinica_ia ia           ON ia.clinica_id = c.id
+  LEFT JOIN clinica_telegram t ON t.clinica_id = c.id
+  LEFT JOIN clinica_regras rg  ON rg.clinica_id = c.id
   WHERE w.instancia = $1 AND c.excluida_em IS NULL
 ) dono
 ORDER BY prioridade

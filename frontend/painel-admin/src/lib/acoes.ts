@@ -28,8 +28,11 @@ export const ACOES: Record<string, Acao> = {
   "ia.salvar": { rotulo: "Alterou configuração da IA", frase: "alterou a IA da clínica {alvo}", tipo: "alterou" },
   "ia.ligar": { rotulo: "Ligou a IA", frase: "ligou a IA da clínica {alvo}", tipo: "alterou" },
   "ia.desligar": { rotulo: "Desligou a IA", frase: "desligou a IA da clínica {alvo}", tipo: "alterou" },
-  "ia.contato.ligar": { rotulo: "Ligou a IA para um contato", frase: "ligou a IA para {alvo}", tipo: "alterou" },
-  "ia.contato.desligar": { rotulo: "Desligou a IA para um contato", frase: "desligou a IA para {alvo}", tipo: "alterou" },
+  // {alvo} já vem como "Bella no modo Teste" (ao-vivo.ts e inicio.ts montam)
+  "ia.modo": { rotulo: "Trocou o modo de resposta", frase: "colocou a clínica {alvo}", tipo: "alterou" },
+  "ia.teste.salvar": { rotulo: "Alterou o modo teste", frase: "alterou a mensagem e os números de teste da clínica {alvo}", tipo: "alterou" },
+  "ia.contato.ligar": { rotulo: "Ligou a resposta para um contato", frase: "ligou a resposta automática para {alvo}", tipo: "alterou" },
+  "ia.contato.desligar": { rotulo: "Desligou a resposta para um contato", frase: "desligou a resposta automática para {alvo}", tipo: "alterou" },
   "ia.recurso.ligar": { rotulo: "Ligou a IA no Controle", frase: "ligou a IA em {alvo}", tipo: "alterou" },
   "ia.recurso.desligar": { rotulo: "Desligou a IA no Controle", frase: "desligou a IA em {alvo}", tipo: "alterou" },
   "regras.salvar": { rotulo: "Alterou regras", frase: "alterou as regras da clínica {alvo}", tipo: "alterou" },

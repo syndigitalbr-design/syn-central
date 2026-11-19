@@ -6,6 +6,14 @@
 
 ## 19/11/2026
 
+- **painel** — Agora dá para escolher como cada clínica responde no WhatsApp: desligado (ninguém responde), teste (responde sempre a mesma mensagem, sem gastar nada) ou IA. Fica na aba IA da clínica.
+- **painel** — No modo teste, dá para dizer quais números podem receber resposta: o resto é ignorado e nem fica guardado. Serve para testar no WhatsApp de alguém da família sem expor as conversas dessa pessoa.
+- **painel** — O cartão de cada clínica e a aba Conversas mostram em que modo ela está.
+- **painel** — Na aba WhatsApp apareceu o botão Reconectar, que já mostra um QR Code novo, e a situação da conexão se atualiza sozinha depois de escanear.
+- **painel** — As mensagens nas Conversas aparecem com negrito, itálico e riscado igual no WhatsApp, e as que ficaram sem resposta ganham uma marquinha.
+- **painel** — A tela do Controle abre mais limpa, igual às outras.
+- **deploy** — As mensagens de atualização aqui no grupo agora terminam com o link para abrir o painel.
+
 - **painel** — Nova área **Controle** (interna, só sócios), fixa no topo da lista de Clínicas, com as
   conversas do grupo "SYN | Teste IA".
 - **painel** — Aba **Conversas** renovada: contatos e histórico, mostrando o que foi do cliente, da IA

@@ -243,6 +243,7 @@ export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[
       if (l.acao.startsWith("lancamento.") && dados?.descricao) alvo = `“${String(dados.descricao)}”`;
       else if (l.acao.startsWith("ia.contato.") && typeof dados?.contato === "string") alvo = dados.contato;
       else if (l.acao.startsWith("ia.recurso.")) alvo = l.recurso;
+      else if (l.acao === "ia.modo" && alvo) alvo = `${alvo} no modo ${({ desligado: "Desligado", teste: "Teste", ia: "IA" } as Record<string, string>)[String(dados?.modo)] ?? ""}`;
       else if (!alvo && l.alvo && !UUID.test(l.alvo)) alvo = l.alvo;
       // "moveu Odonto Prime" → "moveu Odonto Prime para “Proposta enviada”"
       const etapa = NOMES_ETAPA[dados?.etapa as keyof typeof NOMES_ETAPA];

@@ -332,3 +332,21 @@ Respondidas pelo Matheus em 18/11/2026:
   Clínicas (visual da seção 6).
 - **Contrato com o n8n** em SQL testado: [contrato-n8n.sql](contrato-n8n.sql).
 - O **WF 02** (grupo SYN | Teste IA) vira a primeira conversa real gravando no banco, no Controle.
+
+## 12. Rodada de 19/11/2026 (pedido do Matheus, itens 2 a 4) e o que ficou para depois
+
+Feito: **modo de resposta** por clínica (Desligado / Teste / IA) com "Responder só estes números"
+decidido pelo próprio SQL (`ignorar`), `@identificar` com LEFT JOIN; **Reconectar** e status do
+WhatsApp atualizando sozinho; Conversas com formatação do WhatsApp, sem "IA · IA" e com "sem
+resposta"; `/controle` sem o cabeçalho de destaque.
+
+Pedidos anteriores, situação:
+| Pedido | Situação |
+|---|---|
+| Aviso de edição simultânea (não sobrescrever) | **A fazer** (antes de ter mais gente usando): cada formulário guarda a hora em que foi aberto; se alguém salvou depois, mostra "Fulano mudou isso às 14:02" em vez de sobrescrever |
+| Histórico de alterações (quem, o quê, quando) | Tela **Auditoria** + "Últimas atividades" no Início + avisos ao vivo. **A fazer:** histórico dentro de cada clínica |
+| Confirmação antes de excluir, com lixeira | Confirmação digitando o nome: **feito**. Lixeira de 30 dias: **fase 2** |
+| Permissões de cada usuário | Documentado no SYN-CONTEXTO (seção 7, "Quem pode o quê") |
+| QR reaproveitável para app.syngroup.online | Anotado no roadmap (item 13) |
+
+Próximo: **fase 2**, só com clínicas novas (as 10 atuais são de teste e serão excluídas pelo Matheus).
