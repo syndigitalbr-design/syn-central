@@ -6,6 +6,9 @@
 
 ## 19/11/2026
 
+- **painel** — Na aba IA de cada clínica tem agora um simulador. O prompt fica à esquerda e uma conversa de teste à direita, para ver o que a IA responderia antes de publicar. Nada vai para o WhatsApp. Ainda falta ligar o fluxo de simulação no n8n.
+- **painel** — O prompt agora tem rascunho e versão publicada. Só a publicada vale no WhatsApp, e cada publicação fica guardada para voltar atrás se precisar.
+- **banco** — Migration 0011: rascunho do prompt e histórico de versões.
 - **painel** — Se duas pessoas mexerem na mesma configuração de uma clínica ao mesmo tempo, o painel não apaga o que a outra salvou. Ele avisa quem mudou e a que horas, e pede para recarregar a página.
 - **painel** — Cada clínica ganhou a aba Histórico, com o que foi mudado nela, por quem e quando.
 - **painel** — Agora dá para criar um acesso só de leitura, que vê tudo mas não muda nada. O dono escolhe isso em Configurações, Acessos.

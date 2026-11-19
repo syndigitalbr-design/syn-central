@@ -19,6 +19,7 @@
 | Painel: login, sessão, dono, acessos, criptografia | [painel-admin/seguranca.md](painel-admin/seguranca.md) |
 | Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
 | Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |
+| **Simulador de prompt: o que o painel manda e o n8n devolve** (WF 09, a criar) | [specs/contrato-simulacao.md](specs/contrato-simulacao.md) |
 | **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) + o SQL exato, testado: [specs/contrato-n8n.sql](specs/contrato-n8n.sql) |
 | **Plano: Controle + painel orquestrando Evolution e n8n** (aprovado, em andamento) | [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md) |
 | Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
@@ -114,7 +115,8 @@
 | Senha do banco do painel | Easypanel → syn-central-db → Credentials |
 | `DATABASE_URL` do painel | Easypanel → syn-central → Environment (já preenchida) |
 | `APP_SECRET_KEY` do painel | Easypanel → syn-central → Environment (já preenchida) **+ cópia no bloco de notas do Matheus. Se perder, as chaves salvas no painel ficam ilegíveis.** |
-| Endereço do webhook do WF 08 (aviso de atualização) | GitHub → syn-central → Settings → Secrets → Actions → `N8N_UPDATE_WEBHOOK` |
+| Segredo do simulador de prompt (`N8N_SIMULACAO_SEGREDO`) | Painel → Configurações → APIs (cifrado) + no fluxo WF 09 do n8n. Um texto aleatório longo inventado pelo Matheus |
+| Webhook do WF 08 (aviso de atualização) | GitHub → syn-central → Settings → Secrets → Actions → `N8N_UPDATE_WEBHOOK` |
 | Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
 | Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
 | Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
@@ -196,6 +198,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 - WF 05 — Atendimento humano (pausar IA, avisar no Telegram, retomar)
 - WF 06 — CRM | Leads e clientes
 - WF 07 — Monitoramento (erros, alertas, resumo diário com dados reais)
+- **WF 09 — IA | Simulação** (Claude do navegador): webhook do simulador de prompt da aba IA. Não envia no WhatsApp, não grava nada, não manda para o Telegram. Contrato: [specs/contrato-simulacao.md](specs/contrato-simulacao.md). Depois de criar: cadastrar em Configurações → APIs → n8n o **Webhook do simulador de prompt** (Production URL) e o **Segredo do simulador** (o mesmo texto no cabeçalho `X-SYN-Simulacao` do fluxo)
 
 **Modelos de notificação desejados no Telegram:** 🔥 Novo lead qualificado · 🆘 Atendimento humano solicitado · 🟢 Novo contato · 🔴 Alerta do sistema · 📊 Resumo diário. Botões inline só com ação real (ex.: abrir o WhatsApp do cliente via link `wa.me`, assumir atendimento → pausar a IA no banco).
 

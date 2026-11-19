@@ -15,7 +15,8 @@ export type ModoResposta = (typeof MODOS)[number];
 export const NOME_MODO: Record<ModoResposta, string> = { desligado: "Desligado", teste: "Teste", ia: "IA" };
 
 const esquema = z.object({
-  prompt: z.string().max(20_000, "Prompt muito longo (máx. 20 mil caracteres)."),
+  /** Sem o campo = não muda (o prompt agora é publicado pelo simulador). */
+  prompt: z.string().max(20_000, "Prompt muito longo (máx. 20 mil caracteres).").optional(),
   modelo: z.string().trim().max(80),
   limiteReais: z
     .string()
@@ -38,7 +39,7 @@ async function lerIa(db: Db, clinicaId: string) {
 export async function salvarIa(db: Db, adminId: string | null, clinicaId: string, dados: z.input<typeof esquema>) {
   const d = esquema.parse(dados);
   const antes = await lerIa(db, clinicaId);
-  const novo = { prompt: d.prompt, modelo: d.modelo, limiteMensalCentavos: Math.round(d.limiteReais * 100) };
+  const novo = { prompt: d.prompt ?? antes.prompt, modelo: d.modelo, limiteMensalCentavos: Math.round(d.limiteReais * 100) };
   await db.update(clinicaIa).set(novo).where(eq(clinicaIa.clinicaId, clinicaId));
   await registrarAuditoria(db, {
     adminId, acao: "ia.salvar", alvo: clinicaId,

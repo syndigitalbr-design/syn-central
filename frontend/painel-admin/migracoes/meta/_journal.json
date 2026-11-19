@@ -78,6 +78,13 @@
       "when": 1795131096058,
       "tag": "0010_papel_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795131790193,
+      "tag": "0011_simulador_prompt",
+      "breakpoints": true
     }
   ]
 }

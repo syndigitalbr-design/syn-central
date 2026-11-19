@@ -13,7 +13,7 @@ export async function acaoSalvarIa(id: string, _: Resultado, form: FormData): Pr
   const r = await tentar("Configuração da IA salva. Vale a partir da próxima mensagem.", async () => {
     await conferirEdicao(await db(), admin.id, id, ["ia.salvar"], form);
     return salvarIa(await db(), admin.id, id, {
-      prompt: String(form.get("prompt") ?? ""),
+      prompt: form.has("prompt") ? String(form.get("prompt")) : undefined,
       modelo: String(form.get("modelo") ?? ""),
       limiteReais: String(form.get("limiteReais") ?? "0"),
     });
@@ -55,4 +55,36 @@ export async function acaoSalvarTeste(id: string, _: Resultado, form: FormData):
   });
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
+}
+
+// ── Simulador de prompt (item J): rascunho, publicar, descartar e simular ──
+export async function acaoSalvarRascunho(id: string, texto: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarRascunho } = await import("@/lib/prompt-versoes");
+  const r = await tentar("Rascunho salvo. O WhatsApp continua usando o publicado.", async () => salvarRascunho(await db(), admin.id, id, texto));
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}
+
+export async function acaoPublicarPrompt(id: string, texto: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { publicarPrompt } = await import("@/lib/prompt-versoes");
+  const r = await tentar("Publicado. Vale a partir da próxima mensagem do WhatsApp.", async () => publicarPrompt(await db(), admin.id, id, texto));
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
+}
+
+export async function acaoDescartarRascunho(id: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { descartarRascunho } = await import("@/lib/prompt-versoes");
+  const r = await tentar("Rascunho descartado.", async () => descartarRascunho(await db(), admin.id, id));
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}
+
+/** Simula uma resposta (não envia no WhatsApp, não grava conversa). Gasta IA: só quem pode mudar. */
+export async function acaoSimular(id: string, pedido: import("@/lib/simulador").PedidoSimulacao) {
+  await exigirEscrita();
+  const { simular } = await import("@/lib/simulador");
+  return simular(await db(), id, pedido);
 }

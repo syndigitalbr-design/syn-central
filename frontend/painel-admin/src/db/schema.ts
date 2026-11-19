@@ -109,7 +109,10 @@ export const clinicaTelegram = pgTable("clinica_telegram", {
 export const clinicaIa = pgTable("clinica_ia", {
   clinicaId: refClinica(),
   ligada: boolean("ligada").notNull().default(false),
+  /** Prompt PUBLICADO: é o que o motor do n8n usa no WhatsApp. */
   prompt: text("prompt").notNull().default(""),
+  /** Rascunho do simulador (item J): só vale depois de "Publicar". Vazio = sem rascunho. */
+  promptRascunho: text("prompt_rascunho"),
   modelo: text("modelo").notNull().default(""),
   limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
   gastoMesCentavos: integer("gasto_mes_centavos").notNull().default(0),
@@ -124,6 +127,21 @@ export const clinicaIa = pgTable("clinica_ia", {
   /** Modo teste: se tiver números, SÓ eles são processados (o resto nem é gravado). Só dígitos, com 55. */
   numerosTeste: text("numeros_teste").array().notNull().default([]),
 });
+
+/** Cada vez que um prompt é publicado (histórico de versões do simulador, item J). */
+export const promptVersoes = pgTable(
+  "prompt_versoes",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    texto: text("texto").notNull(),
+    publicadoPor: uuid("publicado_por").references(() => admins.id, { onDelete: "set null" }),
+    publicadoEm: quando("publicado_em"),
+  },
+  (t) => [index("prompt_versoes_clinica_idx").on(t.clinicaId, t.publicadoEm)],
+);
 
 /** Mensagens prontas da clínica (o motor do n8n usa). Vazio = o motor usa o padrão dele. */
 export type MensagensClinica = {

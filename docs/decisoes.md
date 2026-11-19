@@ -5,6 +5,7 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-19** · Matheus · **Simulador de prompt** na aba IA usa o **mesmo motor do n8n** por um webhook próprio (WF 09) que **não envia no WhatsApp, não grava nada e não manda para o Telegram**; protegido por um segredo no cabeçalho `X-SYN-Simulacao`. O prompt publicado continua em `clinica_ia.prompt` (o que o motor usa); o rascunho fica em `clinica_ia.prompt_rascunho` e cada publicação vai para `prompt_versoes`. Contrato em `specs/contrato-simulacao.md`. Afeta: painel, n8n, banco. · Testar o prompt antes de publicar, sem risco para os clientes.
 - **2026-11-18** · Matheus · **A SYN Central vira a fonte da verdade e orquestra a Evolution e o
   n8n.** Criar/editar/excluir clínica pelo painel cria/ajusta/apaga a instância na Evolution
   (webhook para o motor) e a pasta + fluxo "Lógica — <nome>" no n8n. Área **Controle** (interna

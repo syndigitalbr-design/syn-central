@@ -28,6 +28,9 @@ export const ACOES: Record<string, Acao> = {
   "whatsapp.desconectar": { rotulo: "Desconectou WhatsApp", frase: "desconectou o WhatsApp da clínica {alvo}", tipo: "apagou" },
   "telegram.salvar": { rotulo: "Alterou Telegram", frase: "alterou o Telegram da clínica {alvo}", tipo: "alterou" },
   "ia.salvar": { rotulo: "Alterou configuração da IA", frase: "alterou a IA da clínica {alvo}", tipo: "alterou" },
+  "ia.rascunho": { rotulo: "Salvou rascunho do prompt", frase: "salvou um rascunho do prompt da clínica {alvo}", tipo: "alterou" },
+  "ia.publicar": { rotulo: "Publicou o prompt", frase: "publicou um prompt novo na clínica {alvo}", tipo: "alterou" },
+  "ia.descartar_rascunho": { rotulo: "Descartou rascunho do prompt", frase: "descartou o rascunho do prompt da clínica {alvo}", tipo: "alterou" },
   "ia.ligar": { rotulo: "Ligou a IA", frase: "ligou a IA da clínica {alvo}", tipo: "alterou" },
   "ia.desligar": { rotulo: "Desligou a IA", frase: "desligou a IA da clínica {alvo}", tipo: "alterou" },
   // {alvo} já vem como "Bella no modo Teste" (ao-vivo.ts e inicio.ts montam)

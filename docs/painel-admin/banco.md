@@ -105,6 +105,18 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | modo_resposta | text | `desligado` | `desligado` (só grava), `teste` (responde `mensagem_teste`, sem IA), `ia`. `ligada` = (modo `ia`) (0008) |
 | mensagem_teste | text | "🤖 Olá! Esta é uma resposta de teste…" | sempre começa com 🤖 (anti-loop) (0008) |
 | numeros_teste | text[] | `{}` | modo teste: se preenchida, **só** estes números são processados (0008) |
+| prompt_rascunho | text | vazio | rascunho do simulador; só vale depois de **Publicar** (o motor usa `prompt`, o publicado) (0011) |
+
+### `prompt_versoes` — histórico de publicações do prompt (0011)
+| Campo | Tipo | Regras | O que é |
+|---|---|---|---|
+| id | uuid | chave | |
+| clinica_id | uuid | → `clinicas.id`, apaga junto | |
+| texto | text | obrigatório | o prompt publicado |
+| publicado_por | uuid | → `admins.id` (vazio se o acesso for removido) | quem publicou |
+| publicado_em | timestamptz | automático | |
+
+O n8n **não** acessa esta tabela.
 
 ### `clinica_regras`
 | Campo | Tipo | Padrão | O que é |

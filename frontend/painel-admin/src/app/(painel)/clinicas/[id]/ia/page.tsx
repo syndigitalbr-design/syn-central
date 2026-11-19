@@ -8,7 +8,17 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { telefone } from "@/lib/formato";
 import { chaveDoModelo, MODELOS_SUGERIDOS, MODOS, type ModoResposta } from "@/lib/ia";
 import { lerChave } from "@/lib/integracoes/chaves";
-import { acaoDefinirModo, acaoSalvarIa, acaoSalvarTeste } from "./acoes";
+import { listarVersoes } from "@/lib/prompt-versoes";
+import {
+  acaoDefinirModo,
+  acaoDescartarRascunho,
+  acaoPublicarPrompt,
+  acaoSalvarIa,
+  acaoSalvarRascunho,
+  acaoSalvarTeste,
+  acaoSimular,
+} from "./acoes";
+import { Simulador } from "./simulador";
 
 const reais = (centavos: number) =>
   (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -39,6 +49,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const usoPct = ia.limiteMensalCentavos ? Math.min(100, (ia.gastoMesCentavos / ia.limiteMensalCentavos) * 100) : 0;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
+  const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
   const requisitos: [string, boolean, string][] = [
     ["Prompt salvo", !!ia.prompt.trim(), "#como-a-ia-atende"],
     ["Modelo escolhido", !!ia.modelo.trim(), "#como-a-ia-atende"],
@@ -148,11 +159,25 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
 
       <div id="como-a-ia-atende" className="scroll-mt-4">
         <Painel
-          titulo="Como a IA atende"
-          descricao="O prompt é a instrução que a IA segue: quem ela é, o que a clínica oferece, preços, tom de voz e quando chamar um humano."
+          titulo="Prompt e simulador"
+          faixa="verde"
+          descricao="O prompt é a instrução que a IA segue: quem ela é, o que a clínica oferece, preços, tom de voz e quando chamar um humano. Edite à esquerda, teste à direita e publique quando estiver bom."
         >
+          <Simulador
+            publicado={ia.prompt}
+            rascunho={ia.promptRascunho}
+            versoes={versoes}
+            salvarRascunho={acaoSalvarRascunho.bind(null, id)}
+            publicar={acaoPublicarPrompt.bind(null, id)}
+            descartar={acaoDescartarRascunho.bind(null, id)}
+            simular={acaoSimular.bind(null, id)}
+          />
+        </Painel>
+      </div>
+
+      <div>
+        <Painel titulo="Modelo e limite" descricao="Qual IA responde e quanto ela pode gastar por mês.">
           <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar configuração" versao={abertoAgora()}>
-            <AreaTexto rotulo="Prompt" name="prompt" defaultValue={ia.prompt} rows={14} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo
                 rotulo="Modelo de IA"
