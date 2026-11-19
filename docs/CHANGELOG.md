@@ -6,6 +6,8 @@
 
 ## 18/11/2026
 
+- **painel** — O botão Conferir do n8n (Configurações → APIs) agora também diz se dá para criar pastas
+  no n8n pelo painel. É a primeira verificação do plano do Controle; não cria nada no n8n.
 - **docs** — Plano da nova direção: o painel vira o centro de tudo e cria sozinho o WhatsApp e os
   fluxos do n8n de cada clínica, com uma área Controle só da SYN. Ainda é só plano, aguardando o
   ok ([specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)).

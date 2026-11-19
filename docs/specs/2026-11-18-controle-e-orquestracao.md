@@ -1,7 +1,7 @@
 # Plano: SYN Central como fonte da verdade (Controle + orquestração da Evolution e do n8n)
 
 > Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
-> **Situação: PLANO, aguardando o ok do Matheus antes de codar.** Pedido em 18/11/2026.
+> **Situação: APROVADO em 18/11/2026. Fase 0 em andamento** (ver seção 9). Pedido em 18/11/2026.
 > Nenhuma senha, token ou chave aqui: só onde ficam.
 
 ## A ideia em uma frase
@@ -79,6 +79,9 @@ devolve ao criar), `webhook_ok` (bool) e `webhook_url` (para conferir se mudou).
 `prompt`, `modelo_ia`, `limite_mensal_centavos`, `horarios` (jsonb), `pausa_humana_minutos`,
 `mensagens` (jsonb), `atualizado_por`, `atualizado_em`. Clínica nova **copia** daqui; mudar o
 modelo **não** muda clínicas que já existem (para não estragar o que já está ajustado).
+Para atualizar uma clínica antiga **de propósito**: botão **"Aplicar modelo nesta clínica"** (na
+clínica, com confirmação "Isso troca prompt, regras, horários e mensagens de <nome> pelos do
+modelo"), registrado na Auditoria (`modelo.aplicar`, com o antes e o depois).
 
 ### 1.5 `telegram_grupos`: grupos onde o bot foi adicionado
 
@@ -133,11 +136,21 @@ arrumado no n8n.
 
 ### Telegram
 
-O bot já tem dono do webhook: o n8n (um bot = um webhook só). Então **quem escuta é o n8n**: o
-fluxo do Telegram passa a receber também `my_chat_member` (bot entrou, virou admin, saiu do grupo)
-e grava em `telegram_grupos`. O painel **não** fala com o Telegram para isso. Precisa conferir se
-o gatilho do Telegram no n8n entrega `my_chat_member`; se não entregar, troca-se por um Webhook
-comum com `allowed_updates` incluindo `my_chat_member`.
+O bot já tem dono do webhook: o n8n (um bot = um webhook só). Então **quem escuta é o n8n**, e o
+painel **não** fala com o Telegram para isso.
+
+**Verificado (18/11):** o Telegram Trigger do n8n não lista `my_chat_member`; as opções são `*`,
+`message`, `callback_query`, `channel_post`, `edited_message`, `edited_channel_post`,
+`inline_query`, `poll`, `pre_checkout_query`, `shipping_query`. Plano: usar **`*`** (o Telegram
+manda `my_chat_member` por padrão quando não se restringe a lista) e testar adicionando o bot num
+grupo. Se não chegar: Webhook comum + `setWebhook` com `allowed_updates` incluindo
+`my_chat_member`.
+
+**Fluxo único de entrada do Telegram (fase 6, Claude do navegador):** substitui o **WF 01b**
+(`nRcss1kxy5zlzxdX`), que hoje tem o único Telegram Trigger ativo do bot. Ele recebe tudo (`*`) e
+separa: `my_chat_member` → grava em `telegram_grupos`; mensagens → o que cada grupo precisar.
+Atenção: **só um** fluxo com Telegram Trigger ativo por bot; ao ativar o novo, desativar o WF 01b
+no mesmo momento.
 
 ---
 
@@ -278,8 +291,20 @@ O painel nunca mexe no **motor** (ele é criado uma vez no n8n); só cria/apaga 
 
 ## 8. Decisões que precisam de vocês
 
-1. **Número do Controle:** a instância `syn-teste` (o número pessoal do Matheus) vira a instância
-   do Controle, ou compramos um chip só para a SYN? (Recomendado: **chip próprio da SYN**, para
-   não misturar com o WhatsApp pessoal.)
-2. **Restaurar da lixeira** exige escanear o QR de novo (a instância foi apagada). Ok?
-3. **Modelo padrão** só vale para clínicas **novas** (as existentes não mudam sozinhas). Ok?
+Respondidas pelo Matheus em 18/11/2026:
+
+1. **Número do Controle:** vamos comprar um **chip próprio da SYN**. Até lá, a `syn-teste` é a
+   instância **provisória** do Controle (vira recurso "Instância" do Controle; trocar depois é só
+   vincular os grupos à instância nova).
+2. **Restaurar da lixeira** com QR de novo: ok.
+3. **Modelo padrão** só para clínicas novas: ok, **mais o botão "Aplicar modelo nesta clínica"**
+   (com confirmação) para atualizar uma antiga de propósito.
+
+## 9. Fase 0: verificações
+
+| Item | Situação |
+|---|---|
+| n8n instalado | **2.47.7**, pastas ligadas (`folders.enabled = true`), API pública ligada (Claude do navegador) |
+| Chave da API do n8n | salva e válida em Configurações → APIs |
+| Rota `/api/v1` de pastas com a chave | **o painel sonda sozinho:** Configurações → APIs → grupo **n8n** → **Conferir**. Só leituras: acha o projeto (lista de projetos ou dono de um fluxo) e tenta `/projects/:projeto/folders` e `/folders?projectId=:projeto`. O resultado aparece ao lado da chave ("Pastas pela API: sim (…)" ou "não encontrei a rota (…). Plano B"). Código: `src/lib/integracoes/n8n.ts` |
+| `my_chat_member` no Telegram | gatilho sem a opção; usar `*` e testar na fase 6 (seção 5) |

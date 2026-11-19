@@ -6,6 +6,7 @@ import { avisarTelaMudou } from "../ao-vivo";
 import { CHAVES, lerChave, type NomeChave } from "./chaves";
 import { criarEvolution } from "./evolution";
 import { IntegracaoIndisponivel } from "./http";
+import { criarN8n, resumoSondagem } from "./n8n";
 import { criarTelegram } from "./telegram";
 
 export type Verificacao = { nome: NomeChave; ok: boolean | null; detalhe: string };
@@ -130,9 +131,18 @@ export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias =
     if (chave && !base) r.push({ nome: "N8N_API_KEY", ok: null, detalhe: "Preencha o endereço do n8n para conferir a chave." });
     if (chave && base) {
       const s = await pedir(buscar, `${base}/api/v1/workflows?limit=1`, { "X-N8N-API-KEY": chave });
+      // chave aceita: aproveita para sondar projeto e pastas (só leituras; usado na orquestração)
+      let pastas = "";
+      if (s === 200) {
+        try {
+          pastas = ` ${resumoSondagem(await criarN8n({ url: base, chave, fetch: buscar, timeoutMs: TEMPO_MS }).sondarPastas())}`;
+        } catch (e) {
+          pastas = ` Não deu para sondar as pastas: ${e instanceof Error ? e.message : "erro desconhecido"}.`;
+        }
+      }
       r.push(
         s === 200
-          ? { nome: "N8N_API_KEY", ok: true, detalhe: "Chave aceita pelo n8n." }
+          ? { nome: "N8N_API_KEY", ok: true, detalhe: `Chave aceita pelo n8n.${pastas}` }
           : s === 401 || s === 403
             ? { nome: "N8N_API_KEY", ok: false, detalhe: "Chave recusada pelo n8n." }
             : { nome: "N8N_API_KEY", ok: null, detalhe: "Não deu para conferir a chave agora." },
