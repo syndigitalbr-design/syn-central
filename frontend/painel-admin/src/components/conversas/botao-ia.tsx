@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
-import { Bot, BotOff } from "lucide-react";
 import type { Resultado } from "../formulario";
 
 /**
- * Interruptor compacto da IA: mostra o estado (ligada/desligada) e troca com um clique.
- * Ligar pede confirmação quando `confirmarAoLigar` vem (a IA passa a responder no WhatsApp).
+ * Botão de ligar/desligar a IA (item B da lista A–L): tem cara de botão (contorno, sombra,
+ * "levanta" no mouse e "afunda" no clique), mostra o estado com um interruptor colorido e diz
+ * o que acontece ao clicar ("clique para desligar" / "clique para ligar"). Ligar pede
+ * confirmação quando `confirmarAoLigar` vem (a IA passa a responder no WhatsApp).
  */
 export function BotaoIa({
   ligada,
@@ -24,7 +25,6 @@ export function BotaoIa({
   tamanho?: "normal" | "pequeno";
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
-  const Icone = ligada ? Bot : BotOff;
   const pequeno = tamanho === "pequeno";
   return (
     <form
@@ -37,15 +37,33 @@ export function BotaoIa({
     >
       <button
         type="submit"
+        role="switch"
+        aria-checked={ligada}
         disabled={enviando}
-        aria-pressed={ligada}
         title={ligada ? `${rotulo}: ligada. Clique para desligar.` : `${rotulo}: desligada. Clique para ligar.`}
-        className={`inline-flex items-center gap-1.5 rounded-full border-2 border-contorno font-extrabold shadow-[2px_2px_0_var(--sombra)] transition-transform hover:-translate-y-0.5 disabled:opacity-60 ${
-          pequeno ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm"
-        } ${ligada ? "bg-ok text-[#211d3a]" : "bg-superficie-2 text-tinta"}`}
+        className={`botao cursor-pointer ${pequeno ? "gap-2 px-2.5 py-1 text-xs" : "gap-2.5 px-3.5 py-1.5 text-sm"} ${
+          ligada ? "bg-ok/25 text-tinta hover:bg-ok/40" : "bg-superficie text-tinta hover:bg-superficie-2"
+        }`}
       >
-        <Icone aria-hidden className={pequeno ? "size-3.5" : "size-4"} strokeWidth={2.75} />
-        {enviando ? "Trocando…" : `${rotulo}: ${ligada ? "ligada" : "desligada"}`}
+        {/* interruptor: trilho + bolinha (verde e à direita = ligada) */}
+        <span
+          aria-hidden
+          className={`relative inline-block shrink-0 rounded-full border-2 border-contorno transition-colors ${
+            pequeno ? "h-4 w-7" : "h-5 w-9"
+          } ${ligada ? "bg-ok" : "bg-superficie-2"}`}
+        >
+          <span
+            className={`absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-contorno bg-white transition-all ${
+              pequeno ? "size-3" : "size-3.5"
+            } ${ligada ? (pequeno ? "left-[calc(100%-0.8rem)]" : "left-[calc(100%-0.95rem)]") : "left-0.5"}`}
+          />
+        </span>
+        <span className="text-left leading-tight">
+          <span className="block font-extrabold">{rotulo}</span>
+          <span className="block text-[0.8em] font-semibold text-tinta-suave">
+            {enviando ? "Trocando…" : ligada ? "Ligada · clique para desligar" : "Desligada · clique para ligar"}
+          </span>
+        </span>
       </button>
       {r?.erro && <span className="max-w-xs text-xs font-semibold text-falha">{r.erro}</span>}
     </form>

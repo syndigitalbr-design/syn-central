@@ -23,6 +23,7 @@
 | **Plano: Controle + painel orquestrando Evolution e n8n** (aprovado, em andamento) | [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md) |
 | Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
 | Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
+| **Lista de feedback A–L do painel** (o que falta, na ordem combinada) | [areas/melhorias.md → Lista de feedback A–L](areas/melhorias.md#lista-de-feedback-al-do-painel-matheus-19112026) |
 | Decisões que valem para todas as áreas | [decisoes.md](decisoes.md) |
 | Planejamento do produto | [planejamento.md](planejamento.md) |
 

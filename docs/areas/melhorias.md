@@ -66,6 +66,34 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
    - Clínica pausada ou apagada volta para o CRM como "perdido", com o motivo.
    - Alerta no CRM quando um cliente fica muitos dias sem mensagens (risco de cancelar).
 
+## Lista de feedback A–L do painel (Matheus, 19/11/2026)
+
+> ⚠️ **Texto original ainda não colado.** Esta versão foi remontada a partir das mensagens do
+> Matheus de 19/11. Quando ele colar a lista original, ela substitui esta, mantendo a coluna
+> Situação. A ordem de execução combinada está na última coluna.
+
+| Item | O que é | Situação | Ordem |
+|---|---|---|---|
+| A | (texto original pendente) | ✅ Feito (conferido pelo Matheus) | — |
+| B | Modo de resposta por clínica (Desligado / Teste / IA) | ✅ Feito | — |
+| B | Botão da IA com cara de botão de verdade, na clínica e no Controle | ✅ Feito (19/11) | 1º |
+| C | Início enxuto (poucos cartões grandes) + conferir se "Mensagens hoje" e "Pedidos de humano" contam de verdade | A fazer | 4º |
+| D | Controle sem título, cores leves, altura fixa com rolagem só no chat (tipo WhatsApp Web) | A fazer | 2º |
+| E | Clínica enxuta: Visão geral só com nome, área, responsável, mensalidade e situação; cabeçalho discreto; Excluir numa aba própria no fim; sem "Criar ficha" na Visão geral | A fazer | 3º |
+| F | (texto original pendente) | ? | — |
+| G | Auditoria: 100 mais recentes; o resto arquivado, com filtros por semana, mês, dia e período | A fazer | 6º |
+| H | Dashboard financeiro por clínica: mensalidade, desde quando paga, próximo vencimento, em dia/atrasado, total pago, custo de IA, quanto sobrou | A fazer | 7º |
+| I | Formatação do WhatsApp nas Conversas + marquinha "sem resposta" | ✅ Feito | — |
+| I | "IA · IA" repetido | **Conferir quando conectarmos o WhatsApp de teste** (a correção de 19/11 já está no ar; não se sabe em que tela apareceu) | 5º |
+| J | **Simulador de prompt** na aba IA: prompt editável à esquerda, chat de simulação à direita, rascunho × publicado, histórico de versões, "Recomeçar conversa"; usa o motor do n8n por um webhook de simulação que não envia no WhatsApp nem grava conversas (contrato a definir) | A fazer | 9º (último) |
+| K | Lixeira de 30 dias | ✅ Feito (fase 2) | — |
+| K | Aviso de edição simultânea + histórico dentro de cada clínica | A fazer | 8º |
+| K | Permissões: acesso **só leitura** (vê tudo, não muda nada). Permissão por clínica fica para o painel do cliente | A fazer | 8º |
+| K | QR Code reaproveitável (gerar/mostrar QR separado do login de sócio, para o futuro app.syngroup.online) | A fazer | 8º |
+| L | (texto original pendente) | ? | — |
+
+**Não mexer:** Operação (vai ser refeita de outro jeito).
+
 ## O que NÃO é desta área
 - Implementar ideias. Nada é construído a partir desta conversa.
 

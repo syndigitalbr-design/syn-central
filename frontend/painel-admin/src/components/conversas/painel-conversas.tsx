@@ -91,11 +91,13 @@ export async function PainelConversas({
         {modo ? (
           <Link
             href={`/clinicas/${dono.id}/ia`}
-            className="inline-flex items-center gap-2 rounded-full border-2 border-contorno bg-superficie px-3 py-1 text-sm font-bold shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
+            className="botao botao-secundario gap-2.5 px-3.5 py-1.5 text-sm"
             title="Trocar o modo na aba IA"
           >
             <Sinal estado={sinalModo[modo][0]} rotulo={sinalModo[modo][1]} />
-            <span className="text-xs text-tinta-suave">trocar</span>
+            <span className="text-left leading-tight">
+              <span className="block text-[0.8em] font-semibold text-tinta-suave">Trocar o modo na aba IA →</span>
+            </span>
           </Link>
         ) : (
           <BotaoIa
