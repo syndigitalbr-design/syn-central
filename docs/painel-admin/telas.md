@@ -33,18 +33,22 @@ Depois de entrar, abre a tela **Início**.
 
 ## /inicio — Início (tela padrão depois do login)
 
-Resumo do dia e o que precisa de alguém agora. **Atualiza sozinha a cada 30 s** (além dos avisos
-ao vivo). No celular, os blocos ficam um embaixo do outro, nesta ordem:
+Enxuta (item C da lista A–L): três números grandes do dia e o que precisa de alguém agora.
+**Atualiza sozinha a cada 30 s** (além dos avisos ao vivo). No celular, um bloco embaixo do outro.
 
 | Bloco | O que mostra | De onde vem |
 |---|---|---|
 | Saudação | "Bom dia/Boa tarde/Boa noite, Nome!" + dia da semana e data (horário de Brasília) | — |
-| 4 números | **Mensagens hoje** (recebidas desde 0 h), **Leads novos** (hoje), **Pedidos de humano** (conversas passadas para a equipe e ainda abertas; fica vermelho se tiver algum), **Clínicas ativas** | tabelas `mensagens`, `eventos` (tipo `lead`), `conversas`, `clinicas` |
+| **Mensagens hoje** (cartão grande) | Mensagens que **clientes** mandaram hoje (desde 0 h de Brasília) para as clínicas fora da lixeira. Embaixo, à parte: "+ N no Controle" (grupos de teste). Clicar abre as Conversas | `mensagens` (direção `entrada`, com `clinica_id`); Controle: `mensagens` com `recurso_id` |
+| **Pedidos de humano** (cartão grande) | Conversas abertas passadas para a equipe em que a **última mensagem é do cliente** (ninguém respondeu ainda). Fica vermelho se tiver algum; clicar abre a conversa mais urgente | `conversas` (`transferida`, `aberta`) + última `mensagens.origem` = `paciente` |
+| **Clínicas ativas** (cartão grande) | Clínicas com situação "Ativa", fora da lixeira. Clicar abre Clínicas | `clinicas` |
 | **Precisa de você** | Alertas do mais urgente para o menos. Cada um tem um botão que leva direto para onde resolve. Sem nada: **"Tudo em dia ✅"** | ver lista abaixo |
-| Saúde do sistema | Bolinha de cada serviço (Painel, n8n, Evolution, Webhook, Easypanel) + memória e disco (se a chave do Easypanel estiver cadastrada). Clicar abre **Servidor**. Carrega por último, sem travar a tela | `lib/saude.ts`, `usoDoServidor` |
-| Atalhos | **Nova clínica**, **Conversas** (abre a clínica com a conversa mais recente), **Lançar receita/despesa**, **Abrir n8n** (nova aba) | — |
-| Últimas atividades | As 10 últimas ações que mudaram algo, em frase ("Breno moveu Odonto Prime para “Proposta enviada”"), com bolinha verde/vermelha/amarela e "há X min". **Ver tudo** abre a Auditoria | tabela `auditoria` |
-| Implantação das clínicas | Cada clínica em implantação ou ativa: barra "N de 4" e os passos **WhatsApp**, **Telegram**, **Prompt**, **IA ligada** (clicar no passo abre a aba que resolve) | `clinica_whatsapp`, `clinica_telegram`, `clinica_ia` |
+| Saúde do sistema (faixa fina, no fim) | Bolinha de cada serviço (Painel, n8n, Evolution, Webhook, Easypanel) + memória e disco. Clicar abre **Servidor**. Carrega por último, sem travar a tela | `lib/saude.ts`, `usoDoServidor` |
+
+**Sem dado = 0:** cada número tem a própria consulta; se uma falhar, aquele número mostra 0 (e o
+erro vai para o log), sem quebrar a tela. Saíram (19/11): Leads novos (o n8n ainda não grava
+leads), atalhos, últimas atividades (estão na Auditoria) e implantação das clínicas (está em cada
+clínica).
 
 **Alertas do "Precisa de você"** (código: `src/lib/inicio.ts`):
 

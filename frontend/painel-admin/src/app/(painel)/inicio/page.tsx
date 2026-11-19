@@ -1,31 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
-import {
-  ArrowUpRight,
-  Building2,
-  Check,
-  CircleDollarSign,
-  Headset,
-  MessageCircle,
-  MessagesSquare,
-  Plus,
-  UserPlus,
-  Workflow,
-} from "lucide-react";
+import { ArrowUpRight, Building2, Check, Headset, MessageCircle } from "lucide-react";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { haQuanto } from "@/lib/formato";
-import {
-  alertas,
-  enderecoConversas,
-  numerosDoDia,
-  progressoImplantacao,
-  ultimasAtividades,
-  type Urgencia,
-} from "@/lib/inicio";
-import { nomeStatus } from "@/lib/rotulos";
+import { alertas, enderecoConversas, numerosDoDia, type Urgencia } from "@/lib/inicio";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { FaixaSaude, FaixaSaudeCarregando } from "./saude";
 
@@ -50,45 +30,57 @@ const ESTILO_URGENCIA: Record<Urgencia, { faixa: string; nome: string }> = {
   3: { faixa: "border-l-[#9d8cf0]", nome: "Quando der" },
 };
 
-const COR_TIPO = { criou: "bg-ok", apagou: "bg-falha", alterou: "bg-atencao" } as const;
 
+/**
+ * Início enxuto (item C da lista A–L): três números grandes do dia e o que precisa de alguém.
+ * Os números vêm direto de mensagens e conversas; sem dado, aparece 0 (nunca quebra a tela).
+ */
 export default async function Inicio() {
   const admin = await exigirAdmin();
   const agora = new Date();
   const [banco, protegido] = await Promise.all([db(), acessoProtegido()]);
-  const [numeros, pendencias, atividades, implantacao, conversasHref] = await Promise.all([
+  const [numeros, pendencias, conversasHref] = await Promise.all([
     numerosDoDia(banco, agora),
     alertas(banco, { agora, acessoProtegido: protegido }),
-    ultimasAtividades(banco, 10),
-    progressoImplantacao(banco),
     enderecoConversas(banco),
   ]);
 
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
   const data = agora.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
+  const esperando = numeros.humanosEsperando > 0;
+  // o pedido de humano mais urgente (se houver) é para onde o cartão leva
+  const primeiroPedido = pendencias.find((p) => p.id.startsWith("humano-"));
 
   const cartoes = [
-    { nome: "Mensagens hoje", valor: numeros.mensagensHoje, Icone: MessageCircle, faixa: "border-t-secundaria" },
-    { nome: "Leads novos", valor: numeros.leadsHoje, Icone: UserPlus, faixa: "border-t-acao" },
+    {
+      nome: "Mensagens hoje",
+      valor: numeros.mensagensHoje,
+      extra: numeros.mensagensControleHoje ? `de clientes · + ${numeros.mensagensControleHoje.toLocaleString("pt-BR")} no Controle` : "de clientes das clínicas",
+      Icone: MessageCircle,
+      href: conversasHref,
+      cor: "bg-secundaria",
+    },
     {
       nome: "Pedidos de humano",
-      valor: numeros.humanosPendentes,
+      valor: numeros.humanosEsperando,
+      extra: esperando ? "esperando resposta agora" : "ninguém esperando",
       Icone: Headset,
-      faixa: numeros.humanosPendentes > 0 ? "border-t-falha" : "border-t-[#9d8cf0]",
-      destaque: numeros.humanosPendentes > 0,
+      href: primeiroPedido?.href ?? conversasHref,
+      cor: esperando ? "bg-falha text-white" : "bg-[#9d8cf0]",
+      alerta: esperando,
     },
-    { nome: "Clínicas ativas", valor: numeros.clinicasAtivas, Icone: Building2, faixa: "border-t-secundaria" },
-  ];
-
-  const atalhos = [
-    { href: "/clinicas/nova", texto: "Nova clínica", Icone: Plus, cor: "bg-acao" },
-    { href: conversasHref, texto: "Conversas", Icone: MessagesSquare, cor: "bg-secundaria" },
-    { href: "/dashboard/lancamentos", texto: "Lançar receita/despesa", Icone: CircleDollarSign, cor: "bg-[#9d8cf0]" },
-    { href: "https://n8n.syngroup.online", texto: "Abrir n8n", Icone: Workflow, cor: "bg-acao", fora: true },
+    {
+      nome: "Clínicas ativas",
+      valor: numeros.clinicasAtivas,
+      extra: "atendendo pela SYN",
+      Icone: Building2,
+      href: "/clinicas",
+      cor: "bg-acao",
+    },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-5xl space-y-5">
       <AtualizarSozinho segundos={30} />
 
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -98,190 +90,79 @@ export default async function Inicio() {
         <p className="text-sm text-tinta-suave first-letter:uppercase">{data}</p>
       </header>
 
-      {/* números do dia */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        {cartoes.map(({ nome, valor, Icone, faixa, destaque }) => (
-          <div key={nome} className={`cartao flex items-center gap-3 border-t-[6px] p-3 ${faixa}`}>
-            <span
-              aria-hidden
-              className={`hidden size-10 shrink-0 place-items-center rounded-full border-2 border-contorno sm:grid ${destaque ? "bg-falha text-white" : "bg-superficie-2"}`}
-            >
-              <Icone className="size-5" strokeWidth={2.5} />
+      {/* três números grandes do dia */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {cartoes.map(({ nome, valor, extra, Icone, href, cor, alerta }) => (
+          <Link key={nome} href={href} className={`cartao group flex flex-col gap-2 p-5 transition-transform hover:-translate-y-0.5 ${alerta ? "border-falha" : ""}`}>
+            <span aria-hidden className={`grid size-11 place-items-center rounded-full border-2 border-contorno text-[#211d3a] ${cor}`}>
+              <Icone className="size-6" strokeWidth={2.5} />
             </span>
-            <div className="min-w-0">
-              <p className={`font-titulo text-2xl leading-tight font-extrabold tabular-nums sm:text-3xl ${destaque ? "text-falha" : ""}`}>
-                {valor.toLocaleString("pt-BR")}
-              </p>
-              <p className="text-sm font-bold text-tinta-suave">{nome}</p>
-            </div>
-          </div>
+            <span className={`font-titulo text-5xl leading-none font-extrabold tabular-nums ${alerta ? "text-falha" : ""}`}>
+              {valor.toLocaleString("pt-BR")}
+            </span>
+            <span>
+              <span className="block text-lg font-extrabold">{nome}</span>
+              <span className="block text-sm text-tinta-suave">{extra}</span>
+            </span>
+          </Link>
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        {/* precisa de você */}
-        <Painel
-          faixa="amarelo"
-          titulo="Precisa de você"
-          descricao="O mais urgente primeiro. Clique para ir direto onde resolve."
-          acoes={
-            pendencias.length > 0 && (
-              <span className="rounded-full border-2 border-contorno bg-falha px-2 text-sm font-extrabold text-white tabular-nums">
-                {pendencias.length}
-              </span>
-            )
-          }
-        >
-          {pendencias.length === 0 ? (
-            <p className="flex items-center gap-2 py-3 text-lg font-extrabold">
-              <span aria-hidden className="grid size-8 place-items-center rounded-full border-2 border-contorno bg-ok text-[#211d3a]">
-                <Check className="size-5" strokeWidth={3} />
-              </span>
-              Tudo em dia ✅
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {pendencias.map((a) => {
-                const estilo = ESTILO_URGENCIA[a.urgencia];
-                const externo = a.href.startsWith("http");
-                return (
-                  <li key={a.id}>
-                    <Link
-                      href={a.href}
-                      {...(externo ? { target: "_blank", rel: "noreferrer" } : {})}
-                      className={`item-lista flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-l-[6px] border-contorno bg-superficie px-3 py-2 ${estilo.faixa}`}
-                    >
-                      <div className="min-w-0 flex-1 basis-56">
-                        <p className="font-bold">
-                          <span className="sr-only">{estilo.nome}: </span>
-                          {a.titulo}
-                        </p>
-                        <p className="text-sm text-tinta-suave">{a.detalhe}</p>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-contorno bg-acao px-3 py-1 text-sm font-extrabold text-acao-texto">
-                        {a.acao}
-                        {externo && <ArrowUpRight aria-hidden className="size-4" />}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Painel>
-
-        <div className="space-y-4">
-          {/* saúde do sistema: carrega por último, sem segurar o resto da tela */}
-          <Suspense fallback={<FaixaSaudeCarregando />}>
-            <FaixaSaude />
-          </Suspense>
-
-          {/* atalhos */}
-          <nav aria-label="Atalhos" className="grid grid-cols-2 gap-2">
-            {atalhos.map(({ href, texto, Icone, cor, fora }) => (
-              <Link
-                key={texto}
-                href={href}
-                {...(fora ? { target: "_blank", rel: "noreferrer" } : {})}
-                className="cartao flex items-center gap-2 px-3 py-2.5 text-sm font-extrabold transition-transform hover:-translate-y-0.5"
-              >
-                <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full border-2 border-contorno text-[#211d3a] ${cor}`}>
-                  <Icone className="size-4" strokeWidth={2.75} />
-                </span>
-                <span className="min-w-0 leading-tight">{texto}</span>
-                {fora && <ArrowUpRight aria-hidden className="ml-auto size-4 shrink-0 text-tinta-suave" />}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        {/* últimas atividades */}
-        <Painel
-          faixa="verde"
-          titulo="Últimas atividades"
-          acoes={
-            <Link href="/auditoria" className="text-sm font-bold text-tinta-suave hover:text-tinta">
-              Ver tudo
-            </Link>
-          }
-        >
-          {atividades.length === 0 ? (
-            <p className="text-tinta-suave">Nada feito no painel ainda.</p>
-          ) : (
-            <ul className="space-y-2">
-              {atividades.map((a) => (
-                <li key={a.id} className="flex items-start gap-2 text-[15px]">
-                  <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full border-2 border-contorno ${COR_TIPO[a.tipo]}`} />
-                  <p className="min-w-0 flex-1">
-                    <strong>{a.quem}</strong> {a.frase}
-                  </p>
-                  <time dateTime={a.quando.toISOString()} className="shrink-0 text-xs text-tinta-suave tabular-nums">
-                    {haQuanto(a.quando, agora)}
-                  </time>
+      {/* precisa de você */}
+      <Painel
+        faixa="amarelo"
+        titulo="Precisa de você"
+        descricao={pendencias.length ? "O mais urgente primeiro. Clique para ir direto onde resolve." : undefined}
+        acoes={
+          pendencias.length > 0 && (
+            <span className="rounded-full border-2 border-contorno bg-falha px-2 text-sm font-extrabold text-white tabular-nums">
+              {pendencias.length}
+            </span>
+          )
+        }
+      >
+        {pendencias.length === 0 ? (
+          <p className="flex items-center gap-2 py-3 text-lg font-extrabold">
+            <span aria-hidden className="grid size-8 place-items-center rounded-full border-2 border-contorno bg-ok text-[#211d3a]">
+              <Check className="size-5" strokeWidth={3} />
+            </span>
+            Tudo em dia ✅
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {pendencias.map((a) => {
+              const estilo = ESTILO_URGENCIA[a.urgencia];
+              const externo = a.href.startsWith("http");
+              return (
+                <li key={a.id}>
+                  <Link
+                    href={a.href}
+                    {...(externo ? { target: "_blank", rel: "noreferrer" } : {})}
+                    className={`item-lista flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-l-[6px] border-contorno bg-superficie px-3 py-2 ${estilo.faixa}`}
+                  >
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="font-bold">
+                        <span className="sr-only">{estilo.nome}: </span>
+                        {a.titulo}
+                      </p>
+                      <p className="text-sm text-tinta-suave">{a.detalhe}</p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-contorno bg-acao px-3 py-1 text-sm font-extrabold text-acao-texto">
+                      {a.acao}
+                      {externo && <ArrowUpRight aria-hidden className="size-4" />}
+                    </span>
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          )}
-        </Painel>
+              );
+            })}
+          </ul>
+        )}
+      </Painel>
 
-        {/* implantação */}
-        <Painel faixa="roxo" titulo="Implantação das clínicas" descricao="O que falta para cada clínica atender sozinha.">
-          {implantacao.length === 0 ? (
-            <p className="text-tinta-suave">
-              Nenhuma clínica em implantação ou ativa.{" "}
-              <Link href="/clinicas/nova" className="font-bold underline-offset-4 hover:underline">
-                Cadastrar a primeira
-              </Link>
-            </p>
-          ) : (
-            <ul className="divide-y-2 divide-dashed divide-linha">
-              {implantacao.map((c) => {
-                const feitos = c.passos.filter((p) => p.feito).length;
-                const pronta = feitos === c.passos.length;
-                return (
-                  <li key={c.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <Link href={`/clinicas/${c.id}`} className="min-w-0 truncate font-bold hover:underline">
-                        {c.nome}
-                      </Link>
-                      <span className="shrink-0 text-xs font-bold text-tinta-suave tabular-nums">
-                        {pronta ? "Pronta" : `${feitos} de ${c.passos.length}`} · {nomeStatus(c.status).toLowerCase()}
-                      </span>
-                    </div>
-                    <div
-                      className="mb-2 h-2 overflow-hidden rounded-full border border-contorno bg-superficie-2"
-                      role="progressbar"
-                      aria-label={`Implantação de ${c.nome}`}
-                      aria-valuemin={0}
-                      aria-valuemax={c.passos.length}
-                      aria-valuenow={feitos}
-                    >
-                      <div className={`h-full ${pronta ? "bg-ok" : "bg-acao"}`} style={{ width: `${(feitos / c.passos.length) * 100}%` }} />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.passos.map((p) => (
-                        <Link
-                          key={p.nome}
-                          href={p.href}
-                          className={`inline-flex items-center gap-1 rounded-full border-2 px-2 text-xs font-bold ${
-                            p.feito ? "border-contorno bg-ok/25" : "border-dashed border-linha-forte text-tinta-suave hover:border-contorno hover:text-tinta"
-                          }`}
-                        >
-                          {p.feito ? <Check aria-hidden className="size-3" strokeWidth={3.5} /> : <span aria-hidden>○</span>}
-                          {p.nome}
-                          <span className="sr-only">{p.feito ? ": feito" : ": falta"}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Painel>
-      </div>
+      {/* saúde do sistema: faixa fina, carrega por último sem segurar o resto */}
+      <Suspense fallback={<FaixaSaudeCarregando />}>
+        <FaixaSaude />
+      </Suspense>
     </div>
   );
 }

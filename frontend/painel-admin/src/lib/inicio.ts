@@ -10,7 +10,6 @@ import {
   conversas,
   contatos,
   crmContatos,
-  eventos,
   mensagens,
   recursosControle,
   verificacoesApi,
@@ -32,21 +31,66 @@ export const LOGINS_ERRADOS_ALERTA = 5;
 const inicioDoDia = (agora: Date) => new Date(`${hojeBrasilia(agora)}T00:00:00-03:00`);
 
 export type NumerosDoDia = {
+  /** Mensagens que clientes mandaram hoje para as clínicas (fora da lixeira). */
   mensagensHoje: number;
-  leadsHoje: number;
-  humanosPendentes: number;
+  /** Mensagens de hoje no Controle (grupos de teste), mostradas à parte. */
+  mensagensControleHoje: number;
+  /** Conversas passadas para humano em que a última mensagem é do cliente (ninguém respondeu). */
+  humanosEsperando: number;
   clinicasAtivas: number;
 };
 
+/** Um número que não pode quebrar a tela: se a consulta falhar, vale 0 (e fica no log). */
+async function contar(nome: string, consulta: Promise<{ n: number }[]>): Promise<number> {
+  try {
+    return Number((await consulta)[0]?.n ?? 0);
+  } catch (e) {
+    console.error(`[inicio] não contou ${nome}`, e);
+    return 0;
+  }
+}
+
+/**
+ * Números do dia (item C da lista A–L), contados direto de mensagens e conversas:
+ * hoje = desde 00:00 de Brasília; clínicas na lixeira não entram.
+ */
 export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
   const de = inicioDoDia(agora);
-  const [[m], [l], [h], [c]] = await Promise.all([
-    db.select({ n: count() }).from(mensagens).where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de), isNotNull(mensagens.clinicaId))),
-    db.select({ n: count() }).from(eventos).where(and(eq(eventos.tipo, "lead"), gte(eventos.criadoEm, de))),
-    db.select({ n: count() }).from(conversas).where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true), isNotNull(conversas.clinicaId))),
-    db.select({ n: count() }).from(clinicas).where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
+  const ultimaOrigem = sql`(select ${mensagens.origem} from ${mensagens} where ${mensagens.conversaId} = ${conversas.id} order by ${mensagens.criadaEm} desc limit 1)`;
+  const [mensagensHoje, mensagensControleHoje, humanosEsperando, clinicasAtivas] = await Promise.all([
+    contar(
+      "mensagens de hoje",
+      db
+        .select({ n: count() })
+        .from(mensagens)
+        .innerJoin(clinicas, eq(clinicas.id, mensagens.clinicaId))
+        .where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de), isNull(clinicas.excluidaEm))),
+    ),
+    contar(
+      "mensagens do Controle",
+      db.select({ n: count() }).from(mensagens).where(and(isNotNull(mensagens.recursoId), gte(mensagens.criadaEm, de))),
+    ),
+    contar(
+      "pedidos de humano",
+      db
+        .select({ n: count() })
+        .from(conversas)
+        .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
+        .where(
+          and(
+            eq(conversas.status, "aberta"),
+            eq(conversas.transferida, true),
+            isNull(clinicas.excluidaEm),
+            sql`${ultimaOrigem} = 'paciente'`,
+          ),
+        ),
+    ),
+    contar(
+      "clínicas ativas",
+      db.select({ n: count() }).from(clinicas).where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
+    ),
   ]);
-  return { mensagensHoje: m.n, leadsHoje: l.n, humanosPendentes: h.n, clinicasAtivas: c.n };
+  return { mensagensHoje, mensagensControleHoje, humanosEsperando, clinicasAtivas };
 }
 
 /** 1 = agora (alguém esperando, cliente sem atendimento) · 2 = hoje · 3 = quando der. */

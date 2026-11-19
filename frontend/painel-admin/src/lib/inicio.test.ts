@@ -43,7 +43,26 @@ describe("números do dia", () => {
       { clinicaId: ativa, tipo: "lead", criadoEm: minAtras(30) },
       { clinicaId: ativa, tipo: "lead", criadoEm: new Date("2026-11-17T12:00:00Z") },
     ]);
-    expect(await numerosDoDia(db, agora)).toEqual({ mensagensHoje: 1, leadsHoje: 1, humanosPendentes: 1, clinicasAtivas: 1 });
+    expect(await numerosDoDia(db, agora)).toEqual({ mensagensHoje: 1, mensagensControleHoje: 0, humanosEsperando: 1, clinicasAtivas: 1 });
+  });
+
+  it("pedido de humano já respondido não conta; clínica na lixeira não conta", async () => {
+    await conversaComHumano(minAtras(5), true);
+    expect((await numerosDoDia(db, agora)).humanosEsperando).toBe(0);
+    await conversaComHumano(minAtras(5));
+    expect((await numerosDoDia(db, agora)).humanosEsperando).toBe(1);
+    await db.update(clinicas).set({ excluidaEm: agora }).where(eq(clinicas.id, ativa));
+    expect(await numerosDoDia(db, agora)).toMatchObject({ mensagensHoje: 0, humanosEsperando: 0, clinicasAtivas: 0 });
+  });
+
+  it("mensagens do Controle contam à parte; banco vazio dá tudo zero", async () => {
+    expect(await numerosDoDia(db, agora)).toEqual({ mensagensHoje: 0, mensagensControleHoje: 0, humanosEsperando: 0, clinicasAtivas: 1 });
+    const { recursosControle } = await import("@/db/schema");
+    const [grupo] = await db.select().from(recursosControle).where(eq(recursosControle.tipo, "grupo_whatsapp"));
+    const [ct] = await db.insert(contatos).values({ recursoId: grupo.id, telefone: "1@g.us" }).returning();
+    const [cv] = await db.insert(conversas).values({ recursoId: grupo.id, contatoId: ct.id }).returning();
+    await db.insert(mensagens).values({ recursoId: grupo.id, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "oi", criadaEm: minAtras(1) });
+    expect(await numerosDoDia(db, agora)).toMatchObject({ mensagensHoje: 0, mensagensControleHoje: 1 });
   });
 });
 
