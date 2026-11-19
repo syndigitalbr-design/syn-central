@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
-import { exigirAdmin } from "@/lib/auth/sessao";
+import { exigirEscrita } from "@/lib/auth/sessao";
 import {
   adicionarNota,
   atualizarContato,
@@ -32,7 +32,7 @@ const campos = (form: FormData): DadosContato => ({
 });
 
 export async function acaoNovoContato(_: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   let id: string;
   try {
     id = await criarContato(await db(), admin.id, campos(form));
@@ -45,20 +45,20 @@ export async function acaoNovoContato(_: Resultado, form: FormData): Promise<Res
 }
 
 export async function acaoSalvarContato(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("Contato salvo.", async () => atualizarContato(await db(), admin.id, id, campos(form)));
   revalidatePath("/operacao", "layout");
   return r;
 }
 
 export async function acaoMoverEtapa(id: string, etapa: Etapa): Promise<void> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   await moverEtapa(await db(), admin.id, id, etapa);
   revalidatePath("/operacao", "layout");
 }
 
 export async function acaoNota(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("Anotação salva.", async () =>
     adicionarNota(await db(), admin.id, id, String(form.get("texto") ?? "")),
   );
@@ -67,7 +67,7 @@ export async function acaoNota(id: string, _: Resultado, form: FormData): Promis
 }
 
 export async function acaoVirarClinica(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   let clinicaId: string;
   try {
     clinicaId = await virarClinica(await db(), admin.id, id);

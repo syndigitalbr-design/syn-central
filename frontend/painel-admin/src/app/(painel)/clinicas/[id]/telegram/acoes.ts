@@ -4,26 +4,28 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
+import { conferirEdicao } from "@/lib/edicao";
 import { registrarAuditoria } from "@/lib/auditoria";
-import { exigirAdmin } from "@/lib/auth/sessao";
+import { exigirEscrita } from "@/lib/auth/sessao";
 import { obterClinica } from "@/lib/clinicas";
 import { telegram } from "@/lib/integracoes/telegram";
 import { salvarTelegram } from "@/lib/telegram";
 
 export async function acaoSalvarTelegram(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
-  const r = await tentar("Telegram salvo.", async () =>
-    salvarTelegram(await db(), admin.id, id, {
+  const admin = await exigirEscrita();
+  const r = await tentar("Telegram salvo.", async () => {
+    await conferirEdicao(await db(), admin.id, id, ["telegram.salvar"], form);
+    return salvarTelegram(await db(), admin.id, id, {
       chatId: String(form.get("chatId") ?? ""),
       link: String(form.get("link") ?? ""),
-    }),
-  );
+    });
+  });
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
 
 export async function acaoTesteTelegram(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   const c = await obterClinica(banco, id);
   if (!c?.telegram.chatId) return { erro: "Salve o Chat ID do grupo antes de enviar o teste." };

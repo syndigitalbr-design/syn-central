@@ -1,3 +1,4 @@
+import { abertoAgora } from "@/lib/edicao";
 import { ExternalLink } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
@@ -13,7 +14,7 @@ export default async function AbaTelegram({ params }: PageProps<"/clinicas/[id]/
         titulo="Grupo da clínica"
         descricao="O grupo do Telegram que recebe o relatório de cada atendimento desta clínica."
       >
-        <Formulario acao={acaoSalvarTelegram.bind(null, id)} textoBotao="Salvar Telegram">
+        <Formulario acao={acaoSalvarTelegram.bind(null, id)} textoBotao="Salvar Telegram" versao={abertoAgora()}>
           <Campo
             rotulo="Chat ID do grupo"
             name="chatId"

@@ -1,3 +1,4 @@
+import { abertoAgora } from "@/lib/edicao";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { Formulario } from "@/components/formulario";
@@ -113,7 +114,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       </Painel>
 
       <Painel titulo="Modo teste" descricao="A mensagem fixa e quem pode recebê-la. Vale quando o modo Teste estiver em uso.">
-        <Formulario acao={acaoSalvarTeste.bind(null, id)} textoBotao="Salvar modo teste">
+        <Formulario acao={acaoSalvarTeste.bind(null, id)} textoBotao="Salvar modo teste" versao={abertoAgora()}>
           <AreaTexto
             rotulo="Mensagem de teste"
             name="mensagem"
@@ -150,7 +151,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           titulo="Como a IA atende"
           descricao="O prompt é a instrução que a IA segue: quem ela é, o que a clínica oferece, preços, tom de voz e quando chamar um humano."
         >
-          <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar configuração">
+          <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar configuração" versao={abertoAgora()}>
             <AreaTexto rotulo="Prompt" name="prompt" defaultValue={ia.prompt} rows={14} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo

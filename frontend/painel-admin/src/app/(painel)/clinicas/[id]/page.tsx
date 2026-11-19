@@ -1,3 +1,4 @@
+import { abertoAgora } from "@/lib/edicao";
 import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { QuadroMontagem } from "@/components/montagem";
@@ -26,7 +27,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
   return (
     <div className="grid max-w-4xl gap-4">
       <Painel titulo="Dados da clínica" faixa="amarelo">
-        <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados" className="space-y-3">
+        <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados" className="space-y-3" versao={abertoAgora()}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required />
             <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={NICHOS.map(([v, t]) => [v, t])} />

@@ -1,5 +1,6 @@
 import { LogOut } from "lucide-react";
 import { ProvedorAoVivo } from "@/components/ao-vivo";
+import { ProvedorSomenteLeitura } from "@/components/formulario";
 import { Avatar } from "@/components/avatar";
 import { GavetaCelular } from "@/components/gaveta";
 import { Navegacao } from "@/components/navegacao";
@@ -71,7 +72,14 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
 
         {/* relative: nada posicionado lá dentro escapa e cria uma segunda rolagem na página */}
         <main className="relative min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
-          <div className="mx-auto max-w-[1280px]">{children}</div>
+          <div className="mx-auto max-w-[1280px]">
+            {admin.papel === "leitura" && (
+              <p className="mb-3 rounded-xl border-2 border-contorno bg-atencao/30 px-3 py-1.5 text-sm font-bold">
+                👀 Seu acesso é só leitura: você vê tudo, mas os botões de salvar ficam desligados.
+              </p>
+            )}
+            <ProvedorSomenteLeitura ligado={admin.papel === "leitura"}>{children}</ProvedorSomenteLeitura>
+          </div>
         </main>
       </div>
       </ProvedorAoVivo>

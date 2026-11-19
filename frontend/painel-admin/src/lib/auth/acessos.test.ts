@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { criarAdmin } from "./admins";
-import { criarAcesso, EMAIL_DONO, listarAcessos, redefinirSenhaDeOutro, removerAcesso } from "./acessos";
-import { entrarComSenha, trocarSenha } from "./servico";
+import { criarAcesso, EMAIL_DONO, listarAcessos, mudarPapel, redefinirSenhaDeOutro, removerAcesso } from "./acessos";
+import { entrarComSenha, sessaoAtual, trocarSenha } from "./servico";
 
 const T0 = new Date("2026-11-18T12:00:00Z");
 let db: Db;
@@ -61,5 +61,21 @@ describe("acessos", () => {
     await expect(removerAcesso(db, dono, breno, "breno")).rejects.toThrow(/por extenso/);
     await removerAcesso(db, dono, breno, "BRENO.SOCIO@gmail.com");
     expect((await entrarComSenha(db, "breno.socio@gmail.com", "Senha-Nova-Do-Breno", T0)).ok).toBe(false);
+  });
+});
+
+describe("só leitura (item K)", () => {
+  it("o dono cria só leitura e troca depois; a sessão já sabe o tipo; o dono nunca fica só leitura", async () => {
+    const id = await criarAcesso(db, dono, { ...novo, papel: "leitura" });
+    const login = await entrarComSenha(db, "breno.socio@gmail.com", "Senha-Do-Breno-1", T0);
+    if (!login.ok) throw new Error("não entrou");
+    expect((await sessaoAtual(db, login.token, T0, 30))?.papel).toBe("leitura");
+
+    await mudarPapel(db, dono, id, "total");
+    expect((await sessaoAtual(db, login.token, T0, 30))?.papel).toBe("total");
+
+    await expect(mudarPapel(db, id, dono, "leitura")).rejects.toThrow(/Só o dono/);
+    await expect(mudarPapel(db, dono, dono, "leitura")).rejects.toThrow(/dono não pode/);
+    expect((await listarAcessos(db)).find((a) => a.id === id)?.papel).toBe("total");
   });
 });

@@ -1,3 +1,4 @@
+import { abertoAgora } from "@/lib/edicao";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
@@ -16,7 +17,7 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
   const { regras } = await clinicaDaRota(id);
 
   return (
-    <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar regras" className="space-y-6">
+    <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar regras" className="space-y-6" versao={abertoAgora()}>
       <Painel
         titulo="Horário de atendimento"
         descricao="Fora deste horário, a IA avisa que a clínica está fechada e anota o pedido. Dia sem horário fica fechado."

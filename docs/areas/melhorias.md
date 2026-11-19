@@ -83,7 +83,7 @@ entrega; a coluna **Ordem** é a sequência combinada (B → D → E → C → I
 | H | Financeiro por clínica: quanto paga por mês, desde quando paga, próximo vencimento, situação (em dia/atrasado), total já pago e custo de IA → quanto sobrou. | ✅ Feito (19/11): Dashboard → Por clínica | 7º |
 | I | Conversas: formatação do WhatsApp (\*negrito\*, \_itálico\_, \~riscado\~, mono) ✅; não repetir "IA · IA" (conferir no teste com o QR); marcar mensagens sem resposta por IA desligada ✅. | Formatação e marca ✅. "IA · IA": **conferir quando conectarmos o WhatsApp de teste** | 5º |
 | J | Simulador de prompt por clínica (aba IA): prompt editável à esquerda, chat de simulação à direita; rascunho vs. publicado, histórico de versões, "Recomeçar conversa"; mesmo motor do n8n por um webhook de simulação que não envia no WhatsApp nem grava em conversas. Defina o contrato. | A fazer | 9º (último) |
-| K | Aviso de edição simultânea, histórico de alterações, lixeira ✅, permissões (só leitura por enquanto; por clínica só no painel do cliente), QR reaproveitável para o futuro painel do cliente. | Lixeira ✅ (fase 2). Resto a fazer | 8º |
+| K | Aviso de edição simultânea, histórico de alterações, lixeira ✅, permissões (só leitura por enquanto; por clínica só no painel do cliente), QR reaproveitável para o futuro painel do cliente. | ✅ Feito (19/11): edição simultânea, aba Histórico, acesso só leitura, QR reaproveitável. Lixeira na fase 2 | 8º |
 | L | Futuro (só anotar): modelos por nicho (Estética, Odonto, Fisio…), base de conhecimento por clínica, formulário de onboarding, painel do cliente. | Anotado (ideias 7, 11, 12 e 13 da lista acima) | — |
 
 ## O que NÃO é desta área

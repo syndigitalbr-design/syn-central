@@ -5,7 +5,7 @@ import { Formulario } from "@/components/formulario";
 import { ListaOnline } from "@/components/presenca";
 import { BotaoTema } from "@/components/tema";
 import { Avatar } from "@/components/avatar";
-import { Cabecalho, Campo, Painel } from "@/components/ui";
+import { Cabecalho, Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
 import { SENHA_MINIMA } from "@/lib/auth/admins";
 import { exigirAdmin } from "@/lib/auth/sessao";
@@ -14,6 +14,7 @@ import { resumoChaves } from "@/lib/integracoes/chaves";
 import { ultimasVerificacoes } from "@/lib/integracoes/verificar";
 import {
   acaoCriarAcesso,
+  acaoMudarPapel,
   acaoRemoverAcesso,
   acaoSairOutros,
   acaoSalvarApi,
@@ -22,7 +23,7 @@ import {
   acaoTrocarSenha,
   acaoVerificarGrupo,
 } from "./acoes";
-import { ehDono, listarAcessos } from "@/lib/auth/acessos";
+import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { CampoFoto } from "./foto";
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
@@ -211,6 +212,15 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
                   ajuda={`Mínimo ${SENHA_MINIMA} caracteres.`}
                 />
                 <Campo rotulo="Repita a senha" name="senhaConfirmacao" type="password" required autoComplete="new-password" />
+                <Selecao
+                  rotulo="Tipo de acesso"
+                  name="papel"
+                  defaultValue="total"
+                  opcoes={[
+                    ["total", "Acesso total (muda tudo, menos os acessos)"],
+                    ["leitura", "Só leitura (vê tudo, não muda nada)"],
+                  ]}
+                />
               </div>
               <p className="text-xs text-tinta-suave">
                 A pessoa também precisa estar liberada na Cloudflare Access, a porta da frente do site.
@@ -239,10 +249,12 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-bold">
                       <span className="truncate">{p.nome}</span>
-                      {p.dono && (
+                      {p.dono ? (
                         <span className="rounded-full border-2 border-contorno bg-acao px-2 text-xs text-[#211d3a]">
                           Dono, acesso total
                         </span>
+                      ) : (
+                        <span className="rounded-full border-2 border-contorno bg-superficie-2 px-2 text-xs">{NOMES_PAPEL[p.papel]}</span>
                       )}
                     </p>
                     <p className="truncate text-xs text-tinta-suave">
@@ -252,7 +264,15 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
                 </div>
                 {souDono && !p.dono && (
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer font-bold text-tinta-suave hover:text-tinta">Trocar senha ou remover</summary>
+                    <summary className="cursor-pointer font-bold text-tinta-suave hover:text-tinta">Trocar tipo de acesso, senha ou remover</summary>
+                    <div className="mt-2">
+                      <Formulario
+                        acao={acaoMudarPapel.bind(null, p.id, p.papel === "leitura" ? "total" : "leitura")}
+                        textoBotao={p.papel === "leitura" ? "Dar acesso total" : "Deixar só leitura"}
+                        textoEnviando="…"
+                        variante="secundario"
+                      />
+                    </div>
                     <div className="mt-2 grid gap-3 sm:grid-cols-2">
                       <Formulario
                         acao={acaoSenhaDeOutro.bind(null, p.id)}

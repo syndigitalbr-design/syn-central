@@ -29,7 +29,7 @@ async function lerAlvo(db: Db, id: string) {
 /** Lista de quem tem acesso (o dono primeiro). */
 export async function listarAcessos(db: Db) {
   const lista = await db
-    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, criadoEm: admins.criadoEm })
+    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, papel: admins.papel, criadoEm: admins.criadoEm })
     .from(admins)
     .orderBy(asc(admins.nome));
   return lista
@@ -44,7 +44,7 @@ export async function listarAcessos(db: Db) {
 export async function criarAcesso(
   db: Db,
   porId: string,
-  dados: { nome: string; email: string; emailConfirmacao: string; senha: string; senhaConfirmacao: string },
+  dados: { nome: string; email: string; emailConfirmacao: string; senha: string; senhaConfirmacao: string; papel?: string },
 ): Promise<string> {
   await exigirDono(db, porId);
   const email = normalizarEmail(dados.email);
@@ -56,9 +56,22 @@ export async function criarAcesso(
   if (dados.nome.trim().length < 2) throw new Error("Digite o nome da pessoa.");
   const [existe] = await db.select({ id: admins.id }).from(admins).where(eq(admins.email, email));
   if (existe) throw new Error("Esse e-mail já tem acesso.");
+  const papel = dados.papel === "leitura" ? "leitura" : "total";
   const { id } = await criarAdmin(db, { nome: dados.nome, email, senha: dados.senha });
-  await registrarAuditoria(db, { adminId: porId, acao: "acesso.criar", alvo: email, sucesso: true });
+  if (papel === "leitura") await db.update(admins).set({ papel }).where(eq(admins.id, id));
+  await registrarAuditoria(db, { adminId: porId, acao: "acesso.criar", alvo: email, depois: { papel }, sucesso: true });
   return id;
+}
+
+export const NOMES_PAPEL = { total: "Acesso total", leitura: "Só leitura" } as const;
+
+/** O dono troca o tipo de acesso de alguém (total ↔ só leitura). Vale na próxima tela que a pessoa abrir. */
+export async function mudarPapel(db: Db, porId: string, alvoId: string, papel: string) {
+  await exigirDono(db, porId);
+  const alvo = await lerAlvo(db, alvoId);
+  if (papel !== "total" && papel !== "leitura") throw new Error("Tipo de acesso inválido.");
+  await db.update(admins).set({ papel }).where(eq(admins.id, alvoId));
+  await registrarAuditoria(db, { adminId: porId, acao: "acesso.papel", alvo: alvo.email, antes: { papel: alvo.papel }, depois: { papel }, sucesso: true });
 }
 
 /** O dono define uma senha nova para outra pessoa (e derruba as sessões dela). */

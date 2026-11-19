@@ -6,6 +6,11 @@
 
 ## 19/11/2026
 
+- **painel** — Se duas pessoas mexerem na mesma configuração de uma clínica ao mesmo tempo, o painel não apaga o que a outra salvou. Ele avisa quem mudou e a que horas, e pede para recarregar a página.
+- **painel** — Cada clínica ganhou a aba Histórico, com o que foi mudado nela, por quem e quando.
+- **painel** — Agora dá para criar um acesso só de leitura, que vê tudo mas não muda nada. O dono escolhe isso em Configurações, Acessos.
+- **painel** — A parte do QR Code do WhatsApp foi separada para ser usada depois no painel das próprias clínicas.
+- **banco** — Migration 0010: tipo de acesso (total ou só leitura).
 - **painel** — Nova aba Por clínica no Dashboard: quanto cada clínica paga, desde quando, o próximo vencimento, se está em dia ou atrasada, o total já pago, o custo de IA e quanto sobrou. Dá para marcar cada mês como pago. As mensalidades antigas começam como não pagas, então marque as que já foram pagas.
 - **banco** — Migration 0009: dia do vencimento de cada clínica e a data em que cada mensalidade foi paga.
 - **painel** — A Auditoria mostra só os 100 registros mais recentes. O resto fica na aba Arquivo, que dá para filtrar por semana, mês, dia, período e por quem fez. Nada é apagado.

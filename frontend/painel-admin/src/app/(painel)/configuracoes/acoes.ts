@@ -5,12 +5,12 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
-import { COOKIE_SESSAO, exigirAdmin } from "@/lib/auth/sessao";
+import { COOKIE_SESSAO, exigirAdmin, exigirEscrita } from "@/lib/auth/sessao";
 import { atualizarPerfil, trocarSenha } from "@/lib/auth/servico";
-import { criarAcesso, redefinirSenhaDeOutro, removerAcesso } from "@/lib/auth/acessos";
+import { criarAcesso, mudarPapel, redefinirSenhaDeOutro, removerAcesso } from "@/lib/auth/acessos";
 
 export async function acaoCriarAcesso(_: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const r = await tentar(`Acesso criado para ${email}. Passe a senha para a pessoa por um canal seguro.`, async () =>
     criarAcesso(await db(), admin.id, {
@@ -19,14 +19,24 @@ export async function acaoCriarAcesso(_: Resultado, form: FormData): Promise<Res
       emailConfirmacao: String(form.get("emailConfirmacao") ?? ""),
       senha: String(form.get("senha") ?? ""),
       senhaConfirmacao: String(form.get("senhaConfirmacao") ?? ""),
+      papel: String(form.get("papel") ?? "total"),
     }),
   );
   revalidatePath("/configuracoes");
   return r;
 }
 
+export async function acaoMudarPapel(alvoId: string, papel: "total" | "leitura", _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar(papel === "leitura" ? "Agora é só leitura." : "Agora tem acesso total.", async () =>
+    mudarPapel(await db(), admin.id, alvoId, papel),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
 export async function acaoSenhaDeOutro(alvoId: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   return tentar("Senha trocada. A pessoa foi desconectada e entra com a senha nova.", async () =>
     redefinirSenhaDeOutro(
       await db(),
@@ -39,7 +49,7 @@ export async function acaoSenhaDeOutro(alvoId: string, _: Resultado, form: FormD
 }
 
 export async function acaoRemoverAcesso(alvoId: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("Acesso removido.", async () =>
     removerAcesso(await db(), admin.id, alvoId, String(form.get("confirmacao") ?? "")),
   );
@@ -80,7 +90,7 @@ export async function acaoSairOutros(_: Resultado, _f: FormData): Promise<Result
 }
 
 export async function acaoSalvarApi(nome: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const { salvarChave } = await import("@/lib/integracoes/chaves");
   const { grupoDaChave, verificarGrupo } = await import("@/lib/integracoes/verificar");
   const remover = form.get("remover") === "1";
@@ -102,7 +112,7 @@ export async function acaoSalvarApi(nome: string, _: Resultado, form: FormData):
 }
 
 export async function acaoVerificarGrupo(grupo: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  await exigirAdmin();
+  await exigirEscrita();
   const { verificarGrupo } = await import("@/lib/integracoes/verificar");
   const r = await verificarGrupo(await db(), grupo);
   revalidatePath("/configuracoes");
@@ -112,7 +122,7 @@ export async function acaoVerificarGrupo(grupo: string, _: Resultado, _f: FormDa
 }
 
 export async function acaoSalvarCores(_: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const { salvarCores } = await import("@/lib/tema");
   const padrao = form.get("padrao") === "1";
   const r = await tentar(padrao ? "Cores do padrão SYN de volta." : "Cores salvas.", async () =>

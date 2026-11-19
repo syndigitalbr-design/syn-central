@@ -1,0 +1,1 @@
+ALTER TABLE "admins" ADD COLUMN "papel" text DEFAULT 'total' NOT NULL;

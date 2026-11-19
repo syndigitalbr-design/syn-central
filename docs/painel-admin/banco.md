@@ -34,6 +34,7 @@ arredondamento. Datas `criado_em`/`criada_em` são preenchidas sozinhas com a ho
 | falhas_login | integer | padrão 0 | senhas erradas seguidas |
 | bloqueado_ate | timestamptz | opcional | bloqueio de 15 min |
 | foto_url | text | opcional | foto do perfil (imagem em texto, até 200 KB) |
+| papel | text | `total` (padrão) ou `leitura` | tipo de acesso: só leitura vê tudo e não muda nada. Migration 0010 |
 | criado_em | timestamptz | automático | |
 
 ### `sessoes` — logins abertos

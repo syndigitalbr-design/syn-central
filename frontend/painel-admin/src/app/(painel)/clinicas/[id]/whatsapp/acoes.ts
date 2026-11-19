@@ -5,19 +5,19 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
-import { exigirAdmin } from "@/lib/auth/sessao";
+import { exigirAdmin, exigirEscrita } from "@/lib/auth/sessao";
+import { conferirConexao, pedirQr, type EstadoQr } from "@/lib/whatsapp-qr";
 import { evolution } from "@/lib/integracoes/evolution";
 import {
   conectarWhatsapp,
   desconectarWhatsapp,
-  sincronizarWhatsapp,
   vincularInstancia,
 } from "@/lib/whatsapp";
 
 const atualizar = (id: string) => revalidatePath(`/clinicas/${id}`, "layout");
 
 export async function acaoConectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("Instância criada. Escaneie o QR Code.", async () =>
     conectarWhatsapp(await db(), await evolution(), admin.id, id),
   );
@@ -26,7 +26,7 @@ export async function acaoConectar(id: string, _: Resultado, _f: FormData): Prom
 }
 
 export async function acaoVincular(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const nome = String(form.get("instancia") ?? "");
   const r = await tentar("Conexão ligada a esta clínica.", async () => {
     const evo = await evolution();
@@ -40,7 +40,7 @@ export async function acaoVincular(id: string, _: Resultado, form: FormData): Pr
 }
 
 export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("WhatsApp desconectado.", async () =>
     desconectarWhatsapp(await db(), await evolution(), admin.id, id),
   );
@@ -50,7 +50,7 @@ export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): P
 
 /** Reconectar: desconecta o número e já abre o QR Code novo para escanear. */
 export async function acaoReconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const r = await tentar("Desconectado. Gerando o QR Code novo…", async () =>
     desconectarWhatsapp(await db(), await evolution(), admin.id, id),
   );
@@ -59,42 +59,23 @@ export async function acaoReconectar(id: string, _: Resultado, _f: FormData): Pr
   redirect(`/clinicas/${id}/whatsapp?qr=1`);
 }
 
-export type EstadoQr = { status: string; qr?: string; erro?: string };
+export type { EstadoQr } from "@/lib/whatsapp-qr";
 
-/**
- * Pede à Evolution o QR Code de pareamento do WhatsApp (o mesmo que aparece no
- * gerenciador da Evolution: GET /instance/connect/<conexão>). Se já conectou, avisa.
- */
+/** Pede à Evolution o QR Code (o admin chama; a lógica fica em lib/whatsapp-qr.ts). */
 export async function gerarQr(id: string): Promise<EstadoQr> {
-  await exigirAdmin();
-  const banco = await db();
+  await exigirEscrita();
   try {
-    const evo = await evolution();
-    const status = await sincronizarWhatsapp(banco, evo, id);
-    if (status === "conectado" || status === "sem_instancia") return { status };
-    const { obterClinica } = await import("@/lib/clinicas");
-    const c = await obterClinica(banco, id);
-    const qr = await evo.qrCode(c!.whatsapp.instancia!);
-    if (!qr) return { status: "conectado" };
-    return { status, qr: qr.base64 };
+    return await pedirQr(await db(), await evolution(), id);
   } catch (e) {
     return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }
 }
 
-/** Só confere se o celular já escaneou (não gera QR novo). */
+/** Só confere se o celular já escaneou (também liberado para "só leitura"). */
 export async function conferirWhatsapp(id: string): Promise<EstadoQr> {
   await exigirAdmin();
-  const banco = await db();
   try {
-    const evo = await evolution();
-    const status = await sincronizarWhatsapp(banco, evo, id);
-    if (status === "conectado") {
-      // acabou de conectar: já puxa a foto e o número do WhatsApp
-      const { atualizarPerfilWhatsapp } = await import("@/lib/whatsapp");
-      await atualizarPerfilWhatsapp(banco, evo, id).catch(() => undefined);
-    }
-    return { status };
+    return await conferirConexao(await db(), await evolution(), id);
   } catch (e) {
     return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }

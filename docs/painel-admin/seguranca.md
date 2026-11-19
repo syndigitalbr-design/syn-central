@@ -54,8 +54,24 @@ para dificultar quem tentar adivinhar). Formato na coluna `admins.senha_hash`:
   - digita o nome, o **e-mail por extenso duas vezes** (é a aprovação escrita) e a senha duas vezes;
   - pode trocar a senha de qualquer acesso (isso derruba as sessões abertas da pessoa);
   - pode remover um acesso digitando o e-mail dele por extenso.
+- **Tipo de acesso** (item K, 19/11/2026, migration 0010 `admins.papel`):
+  - **Acesso total:** muda tudo, menos os acessos (que são só do dono).
+  - **Só leitura:** vê tudo, mas não muda nada. Os botões de salvar aparecem desligados ("(só
+    leitura)") e uma faixa avisa no topo. **O servidor também recusa:** toda ação que muda algo
+    começa com `exigirEscrita()` (em `src/lib/auth/sessao.ts`). Ficam liberados para só leitura:
+    conferir se o WhatsApp conectou, o próprio perfil, a própria senha e sair dos outros aparelhos.
+  - O dono escolhe ao criar o acesso e troca depois em **Trocar tipo de acesso, senha ou
+    remover**. O dono nunca fica só leitura. Permissão por clínica fica para o painel do cliente.
 - Quem não é dono vê a lista de acessos, mas não mexe.
 - Cada pessoa nova também precisa entrar na lista da **Cloudflare Access**.
+
+## Aviso de edição simultânea
+
+Cada formulário da clínica (Dados, Telegram, IA, Modo teste, Regras) leva escondida a hora em que a
+tela foi aberta (`_aberto_em`). Ao salvar, o painel olha na Auditoria se **outra pessoa** salvou o
+mesmo item depois disso; se sim, **não salva** e mostra "Breno mudou isso às 14:02, depois que você
+abriu esta tela. Recarregue a página para ver o que mudou e salve de novo." A mesma pessoa em
+outra aba não é bloqueada. Código: `src/lib/edicao.ts`.
 
 ## Criptografia das chaves de API (APP_SECRET_KEY)
 

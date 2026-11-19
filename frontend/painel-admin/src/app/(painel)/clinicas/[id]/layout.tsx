@@ -14,6 +14,7 @@ const ABAS: [string, string][] = [
   ["regras", "Regras"],
   ["conversas", "Conversas"],
   ["numeros", "Números"],
+  ["historico", "Histórico"],
   ["excluir", "Excluir"],
 ];
 

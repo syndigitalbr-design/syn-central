@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { Resultado } from "@/components/formulario";
 import { db } from "@/db";
 import { tentar } from "@/lib/acao";
-import { exigirAdmin } from "@/lib/auth/sessao";
+import { exigirEscrita } from "@/lib/auth/sessao";
 import { alternarIaContato, alternarIaRecurso, type Dono } from "@/lib/conversas";
 import { alternarIa } from "@/lib/ia";
 
@@ -16,7 +16,7 @@ const atualizar = (dono: Dono) =>
 
 /** IA só para um contato (os outros continuam como estão). */
 export async function acaoIaContato(dono: Dono, contatoId: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   if (!donoValido(dono) || !UUID.test(contatoId)) return { erro: "Conversa inválida." };
   const r = await tentar(ligar ? "IA ligada para este contato." : "IA desligada para este contato.", async () =>
     alternarIaContato(await db(), admin.id, dono, contatoId, ligar),
@@ -27,7 +27,7 @@ export async function acaoIaContato(dono: Dono, contatoId: string, ligar: boolea
 
 /** IA geral da clínica (exige prompt e modelo para ligar) ou do recurso do Controle. */
 export async function acaoIaGeral(dono: Dono, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   if (!donoValido(dono)) return { erro: "Inválido." };
   const r = await tentar(ligar ? "IA ligada." : "IA desligada.", async () =>
     dono.tipo === "clinica"

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import type { Resultado } from "../formulario";
+import { useActionState, useContext } from "react";
+import { SomenteLeitura, type Resultado } from "../formulario";
 
 /**
  * Botão de ligar/desligar a IA (item B da lista A–L): tem cara de botão (contorno, sombra,
@@ -26,6 +26,7 @@ export function BotaoIa({
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
   const pequeno = tamanho === "pequeno";
+  const somenteLeitura = useContext(SomenteLeitura);
   return (
     <form
       action={enviar}
@@ -39,7 +40,7 @@ export function BotaoIa({
         type="submit"
         role="switch"
         aria-checked={ligada}
-        disabled={enviando}
+        disabled={enviando || somenteLeitura}
         title={ligada ? `${rotulo}: ligada. Clique para desligar.` : `${rotulo}: desligada. Clique para ligar.`}
         className={`botao cursor-pointer ${pequeno ? "gap-2 px-2.5 py-1 text-xs" : "gap-2.5 px-3.5 py-1.5 text-sm"} ${
           ligada ? "bg-ok/25 text-tinta hover:bg-ok/40" : "bg-superficie text-tinta hover:bg-superficie-2"

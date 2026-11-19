@@ -5,15 +5,16 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
-import { exigirAdmin } from "@/lib/auth/sessao";
+import { exigirEscrita } from "@/lib/auth/sessao";
 import { atualizarClinica, criarClinica } from "@/lib/clinicas";
+import { conferirEdicao, EdicaoSimultanea } from "@/lib/edicao";
 import { apagarDeVez, emSegundoPlano, mandarParaLixeira, montarClinica, tirarDaLixeira } from "@/lib/orquestracao";
 import { ultimaMontagem } from "@/lib/provisao";
 
 const primeiroErro = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos";
 
 export async function novaClinica(_: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   let id: string;
   try {
@@ -29,12 +30,14 @@ export async function novaClinica(_: Resultado, form: FormData): Promise<Resulta
 }
 
 export async function salvarDadosClinica(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   try {
+    await conferirEdicao(banco, admin.id, id, ["clinica.atualizar"], form);
     await atualizarClinica(banco, admin.id, id, Object.fromEntries(form) as never);
   } catch (e) {
     if (e instanceof z.ZodError) return { erro: primeiroErro(e) };
+    if (e instanceof EdicaoSimultanea) return { erro: e.message };
     throw e;
   }
   // clínica já montada pelo painel: confere lá fora e renomeia pasta e fluxo se o nome mudou
@@ -47,7 +50,7 @@ export async function salvarDadosClinica(id: string, _: Resultado, form: FormDat
 
 /** Excluir: vai para a lixeira na hora e desmonta lá fora (Evolution e n8n) em segundo plano. */
 export async function excluirClinicaAcao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   try {
     await mandarParaLixeira(banco, admin.id, id, String(form.get("confirmacao") ?? ""));
@@ -61,7 +64,7 @@ export async function excluirClinicaAcao(id: string, _: Resultado, form: FormDat
 
 /** "Tentar de novo": continua a última operação (criar / sincronizar / excluir) da etapa que falhou. */
 export async function tentarDeNovoAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   const ultima = await ultimaMontagem(banco, { tipo: "clinica", id });
   if (!ultima) return { erro: "Nada para tentar de novo." };
@@ -71,7 +74,7 @@ export async function tentarDeNovoAcao(id: string, _: Resultado, _f: FormData): 
 
 /** Clínica que ainda não foi montada pelo painel (antiga ou vinda da Operação): monta agora. */
 export async function montarAgoraAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar"));
   revalidatePath(`/clinicas/${id}`);
@@ -79,7 +82,7 @@ export async function montarAgoraAcao(id: string, _: Resultado, _f: FormData): P
 }
 
 export async function restaurarClinicaAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const banco = await db();
   try {
     await tirarDaLixeira(banco, admin.id, id);
@@ -92,7 +95,7 @@ export async function restaurarClinicaAcao(id: string, _: Resultado, _f: FormDat
 }
 
 export async function apagarDeVezAcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   try {
     await apagarDeVez(await db(), admin.id, id);
   } catch (e) {
@@ -103,7 +106,7 @@ export async function apagarDeVezAcao(id: string, _: Resultado, _f: FormData): P
 }
 
 export async function criarFichaCrm(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirAdmin();
+  const admin = await exigirEscrita();
   const { criarFichaDaClinica } = await import("@/lib/crm");
   const fichaId = await criarFichaDaClinica(await db(), admin.id, id);
   revalidatePath("/", "layout");

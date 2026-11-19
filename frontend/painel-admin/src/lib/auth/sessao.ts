@@ -32,6 +32,26 @@ export async function exigirAdmin(): Promise<AdminLogado> {
   return a;
 }
 
+export const MSG_SO_LEITURA = "Seu acesso é só leitura: você pode ver tudo, mas não pode mudar nada. Peça ao dono para liberar.";
+
+/** Erro de quem é só leitura tentando mudar algo (as ações transformam em aviso na tela). */
+export class SoLeitura extends Error {
+  constructor() {
+    super(MSG_SO_LEITURA);
+    this.name = "SoLeitura";
+  }
+}
+
+/**
+ * Use no começo de toda AÇÃO que muda alguma coisa (item K da lista A–L): exige login e
+ * recusa quem tem acesso "só leitura". Páginas e ações que só leem usam exigirAdmin.
+ */
+export async function exigirEscrita(): Promise<AdminLogado> {
+  const a = await exigirAdmin();
+  if (a.papel === "leitura") throw new SoLeitura();
+  return a;
+}
+
 /** Confere o login sem renovar o prazo (para telas que se atualizam sozinhas). */
 export async function adminAtualSemRenovar(): Promise<AdminLogado | null> {
   const token = (await cookies()).get(COOKIE_SESSAO)?.value;

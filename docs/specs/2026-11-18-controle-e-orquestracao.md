@@ -343,11 +343,11 @@ resposta"; `/controle` sem o cabeçalho de destaque.
 Pedidos anteriores, situação:
 | Pedido | Situação |
 |---|---|
-| Aviso de edição simultânea (não sobrescrever) | **A fazer** (antes de ter mais gente usando): cada formulário guarda a hora em que foi aberto; se alguém salvou depois, mostra "Fulano mudou isso às 14:02" em vez de sobrescrever |
-| Histórico de alterações (quem, o quê, quando) | Tela **Auditoria** + "Últimas atividades" no Início + avisos ao vivo. **A fazer:** histórico dentro de cada clínica |
+| Aviso de edição simultânea (não sobrescrever) | **Feito (19/11):** `src/lib/edicao.ts` |
+| Histórico de alterações (quem, o quê, quando) | Tela **Auditoria** (Recentes + Arquivo) + avisos ao vivo + **aba Histórico em cada clínica (feito 19/11)** |
 | Confirmação antes de excluir, com lixeira | Confirmação digitando o nome: **feito**. Lixeira de 30 dias: **fase 2** |
-| Permissões de cada usuário | Documentado no SYN-CONTEXTO (seção 7, "Quem pode o quê") |
-| QR reaproveitável para app.syngroup.online | Anotado no roadmap (item 13) |
+| Permissões de cada usuário | **Só leitura feito (19/11)**; por clínica, no painel do cliente |
+| QR reaproveitável para app.syngroup.online | **Feito (19/11):** `components/whatsapp/qr-whatsapp.tsx` + `lib/whatsapp-qr.ts` |
 
 Próximo: **fase 2**, só com clínicas novas (as 10 atuais são de teste e serão excluídas pelo Matheus).
 

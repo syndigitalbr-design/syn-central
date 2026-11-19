@@ -30,6 +30,8 @@ export const admins = pgTable("admins", {
   bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
   /** Foto da conta Google (preenchida ao entrar com Google). */
   fotoUrl: text("foto_url"),
+  /** "total" = muda tudo (menos acessos, que são do dono) · "leitura" = só vê (item K). */
+  papel: text("papel", { enum: ["total", "leitura"] }).notNull().default("total"),
   criadoEm: quando("criado_em"),
 });
 

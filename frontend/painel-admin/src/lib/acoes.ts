@@ -51,6 +51,7 @@ export const ACOES: Record<string, Acao> = {
   "acesso.criar": { rotulo: "Criou acesso", frase: "criou um acesso para {alvo}", tipo: "criou" },
   "acesso.senha": { rotulo: "Trocou senha de acesso", frase: "trocou a senha de {alvo}", tipo: "alterou" },
   "acesso.remover": { rotulo: "Removeu acesso", frase: "removeu o acesso de {alvo}", tipo: "apagou" },
+  "acesso.papel": { rotulo: "Mudou o tipo de acesso", frase: "mudou o tipo de acesso de {alvo}", tipo: "alterou" },
   "admin.criar": { rotulo: "Criou acesso ao painel", frase: "criou o acesso de {alvo}", tipo: "criou" },
   "senha.redefinir": { rotulo: "Redefiniu senha", frase: "redefiniu a senha de {alvo}", tipo: "alterou" },
   "senha.trocar": { rotulo: "Trocou a senha", frase: "trocou a própria senha", tipo: "alterou" },

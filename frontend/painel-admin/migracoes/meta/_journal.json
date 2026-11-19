@@ -71,6 +71,13 @@
       "when": 1795130530954,
       "tag": "0009_financeiro_por_clinica",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795131096058,
+      "tag": "0010_papel_acesso",
+      "breakpoints": true
     }
   ]
 }
