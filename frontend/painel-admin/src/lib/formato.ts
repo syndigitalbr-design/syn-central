@@ -31,3 +31,14 @@ export const mesTitulo = (mes: string) => {
   const t = mesLongo(mes);
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+
+/** "agora", "há 5 min", "há 2 h", "ontem", "há 3 dias" (para listas que se atualizam sozinhas). */
+export function haQuanto(d: Date, agora: Date = new Date()): string {
+  const min = Math.floor((agora.getTime() - d.getTime()) / 60_000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const dias = Math.floor(h / 24);
+  return dias === 1 ? "ontem" : `há ${dias} dias`;
+}

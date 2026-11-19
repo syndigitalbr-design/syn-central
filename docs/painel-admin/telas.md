@@ -14,7 +14,7 @@ Toda tela, menos `/entrar`, exige login. Toda ação que muda algo fica registra
 | Cartão amarelo "Olá, Nome! 👋" | Mostra sua foto e e-mail. Clicar abre Configurações → Perfil |
 | "N online agora" | Quantas pessoas estão com o painel aberto. Muda **na hora** quando alguém abre o painel; quem fecha some em ~5 s |
 | **Avisos no canto** (embaixo à direita; no celular, embaixo) | Quando **qualquer pessoa** muda algo, todos os logados veem, inclusive quem fez ("Você…"). **Verde** = adicionou, **vermelho** = excluiu, **amarelo** = alterou. A barrinha embaixo marca 6 s; o mouse em cima pausa; o **X** fecha. No máximo 4 ao mesmo tempo |
-| Menu | Clínicas, Servidor, Dashboard, Operação, Auditoria, Configurações |
+| Menu | Início, Clínicas, Servidor, Dashboard, Operação, Auditoria, Configurações |
 | Tema claro / Tema escuro | Troca o tema (fica salvo só no seu navegador). O escuro é o padrão |
 | Sair | Encerra o login neste aparelho |
 
@@ -29,6 +29,34 @@ Se a internet cair, a tela reconecta sozinha e se atualiza ao voltar.
 
 Campos e-mail e senha + botão **Entrar**. 5 senhas erradas seguidas bloqueiam aquele e-mail
 por 15 minutos. Não existe cadastro pela tela nem login com Google (de propósito).
+Depois de entrar, abre a tela **Início**.
+
+## /inicio — Início (tela padrão depois do login)
+
+Resumo do dia e o que precisa de alguém agora. **Atualiza sozinha a cada 30 s** (além dos avisos
+ao vivo). No celular, os blocos ficam um embaixo do outro, nesta ordem:
+
+| Bloco | O que mostra | De onde vem |
+|---|---|---|
+| Saudação | "Bom dia/Boa tarde/Boa noite, Nome!" + dia da semana e data (horário de Brasília) | — |
+| 4 números | **Mensagens hoje** (recebidas desde 0 h), **Leads novos** (hoje), **Pedidos de humano** (conversas passadas para a equipe e ainda abertas; fica vermelho se tiver algum), **Clínicas ativas** | tabelas `mensagens`, `eventos` (tipo `lead`), `conversas`, `clinicas` |
+| **Precisa de você** | Alertas do mais urgente para o menos. Cada um tem um botão que leva direto para onde resolve. Sem nada: **"Tudo em dia ✅"** | ver lista abaixo |
+| Saúde do sistema | Bolinha de cada serviço (Painel, n8n, Evolution, Webhook, Easypanel) + memória e disco (se a chave do Easypanel estiver cadastrada). Clicar abre **Servidor**. Carrega por último, sem travar a tela | `lib/saude.ts`, `usoDoServidor` |
+| Atalhos | **Nova clínica**, **Conversas** (abre a clínica com a conversa mais recente), **Lançar receita/despesa**, **Abrir n8n** (nova aba) | — |
+| Últimas atividades | As 10 últimas ações que mudaram algo, em frase ("Breno moveu Odonto Prime para “Proposta enviada”"), com bolinha verde/vermelha/amarela e "há X min". **Ver tudo** abre a Auditoria | tabela `auditoria` |
+| Implantação das clínicas | Cada clínica em implantação ou ativa: barra "N de 4" e os passos **WhatsApp**, **Telegram**, **Prompt**, **IA ligada** (clicar no passo abre a aba que resolve) | `clinica_whatsapp`, `clinica_telegram`, `clinica_ia` |
+
+**Alertas do "Precisa de você"** (código: `src/lib/inicio.ts`):
+
+| Urgência | Alerta | Botão leva para |
+|---|---|---|
+| Agora (vermelho) | Paciente esperando um humano há mais de **10 min** (a última mensagem da conversa é do paciente) | a conversa |
+| Agora (vermelho) | WhatsApp de uma clínica **ativa** não conectado | aba WhatsApp da clínica |
+| Hoje (laranja) | Painel sem **Cloudflare Access** na frente (só aparece no servidor, nunca no PC) | Cloudflare |
+| Hoje (laranja) | **5 ou mais** senhas erradas em 24 h | Auditoria |
+| Hoje (laranja) | Ações que deram erro nas últimas 24 h (fora login) | Auditoria |
+| Hoje (laranja) | Chaves de API que falharam na última conferência | Configurações → APIs |
+| Quando der (roxo) | Clínica **ativa** sem Telegram, sem prompt ou com a IA desligada | aba que falta |
 
 ## /clinicas — Lista de clínicas
 

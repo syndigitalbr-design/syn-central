@@ -6,6 +6,10 @@
 
 ## 18/11/2026
 
+- **painel** — **Nova tela Início: é a primeira coisa que aparece depois do login.** Mostra os números
+  do dia, o que precisa de vocês agora (com botão que leva direto para resolver), a saúde do
+  sistema, atalhos, as últimas atividades e quanto falta para cada clínica ficar pronta. Atualiza
+  sozinha a cada 30 segundos.
 - **deploy** — **Novidade: a cada atualização do painel, chega um resumo aqui no grupo.** O GitHub
   avisa o n8n (WF 08) só quando os testes passam e a versão nova é publicada. Se o aviso falhar,
   a atualização continua normal.

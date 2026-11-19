@@ -23,7 +23,7 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
     };
   }
   (await cookies()).set(COOKIE_SESSAO, r.token, opcoesCookie());
-  redirect("/dashboard");
+  redirect("/inicio");
 }
 
 export async function sairDoPainel(): Promise<void> {
