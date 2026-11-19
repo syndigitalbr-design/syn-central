@@ -36,7 +36,8 @@ Todas começam conferindo o login (`exigirAdmin`). As de acessos conferem també
 | /entrar | `entrar` | Confere e-mail e senha, cria a sessão e grava o cookie `syn_sessao` |
 | menu | `sairDoPainel` | Apaga a sessão e o cookie |
 | /clinicas/nova | `novaClinica` | Cria a clínica (com o Modelo padrão) e dispara a montagem "criar" em segundo plano (Evolution + n8n) |
-| Clínica → Visão geral | `salvarDadosClinica`, `excluirClinicaAcao`, `tentarDeNovoAcao`, `montarAgoraAcao`, `criarFichaCrm` | Salva dados (e sincroniza, se já montada); manda para a lixeira (com o nome digitado) e desmonta lá fora; continua a montagem da etapa que falhou; monta uma clínica antiga; cria ficha na Operação |
+| Clínica → Visão geral | `salvarDadosClinica`, `tentarDeNovoAcao`, `montarAgoraAcao` | Salva dados (e sincroniza, se já montada); continua a montagem da etapa que falhou; monta uma clínica antiga |
+| Clínica → Excluir | `excluirClinicaAcao` | Manda para a lixeira (com o nome digitado) e desmonta lá fora |
 | Controle → Lixeira | `restaurarClinicaAcao`, `apagarDeVezAcao`, `tentarDeNovoAcao` | Restaura e monta de novo; apaga de vez (só se a desmontagem deu certo) |
 | Clínica → WhatsApp | `acaoConectar`, `gerarQr`, `conferirWhatsapp`, `acaoVincular`, `acaoDesconectar` | Cria instância na Evolution; pega o QR; confere se conectou (e atualiza foto, número e nome); liga instância existente; desconecta |
 | Clínica → Telegram | `acaoSalvarTelegram`, `acaoTesteTelegram` | Salva chat ID e link; manda mensagem de teste |

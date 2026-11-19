@@ -6,6 +6,7 @@
 
 ## 19/11/2026
 
+- **painel** — A tela de cada clínica ficou mais limpa. A Visão geral mostra só nome, área, responsável, mensalidade e situação, e o topo virou uma linha só, sem foto. Excluir a clínica agora fica numa aba própria, a última.
 - **painel** — O Controle abre direto nas conversas, sem título, e ocupa a tela inteira como o WhatsApp Web: a página não rola, só a lista de contatos e o chat, cada um por conta própria. As cores ficaram mais leves, inclusive o cartão do Controle na lista de Clínicas.
 - **painel** — O botão de ligar e desligar a IA nas Conversas agora tem cara de botão, com uma chavinha verde quando está ligada e o texto "clique para ligar" ou "clique para desligar". Vale para a clínica e para o Controle.
 - **painel** — Corrigido o erro "O n8n não listou as pastas" ao montar uma clínica. Quem travou nesse passo pode clicar em "Tentar de novo" na clínica.
