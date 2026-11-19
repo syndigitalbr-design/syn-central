@@ -154,8 +154,15 @@ Endereços antigos `/crm/...` continuam funcionando (levam para `/operacao/...`)
 
 ## /auditoria — Auditoria
 
-Lista de tudo que foi feito: quem, quando, o quê, em que, se deu certo, e o antes/depois.
-Inclui tentativas de login (certas e erradas). Só leitura.
+Lista de tudo que foi feito: quem, quando, o quê, em que, se deu certo. Inclui tentativas de
+login (certas e erradas). Só leitura. Duas abas (item G da lista A–L):
+
+| Aba | O que mostra |
+|---|---|
+| **Recentes** (`/auditoria`) | Só os **100 registros mais recentes** |
+| **Arquivo** (`/auditoria?ver=arquivo`) | Todo o resto (nada some do banco), 100 por página (**Mais antigos →** / **← Mais novos**). Filtros: **Ver por** semana (padrão: a atual), mês, dia ou período (de/até), e **Quem fez** (todos ou um acesso). Os filtros ficam no endereço da página, dá para mandar o link |
+
+Código: `src/lib/auditoria-lista.ts` (+ testes).
 
 ## /configuracoes — Configurações
 
