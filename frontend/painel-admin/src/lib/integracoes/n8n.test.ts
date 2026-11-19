@@ -94,3 +94,16 @@ describe("n8n: pastas e fluxos (fase 2)", () => {
     expect((await criarN8n(cfg(f)).fluxosComNome("Lógica — A")).map((w) => w.id)).toEqual(["1"]);
   });
 });
+
+describe("n8n: listar pastas", () => {
+  it("chama /projects/:projeto/folders sem parâmetros (com ?limit o n8n 2.47 responde 400)", async () => {
+    const { f, chamadas } = n8nFalso({ "/projects/p1/folders": [200, { data: [{ id: "f1", name: "Clínica — A" }] }] });
+    expect(await criarN8n(cfg(f)).pastas("p1")).toEqual([{ id: "f1", nome: "Clínica — A" }]);
+    expect(chamadas[0].caminho).toBe("/projects/p1/folders");
+  });
+
+  it("erro mostra o motivo que o n8n mandou", async () => {
+    const { f } = n8nFalso({ "/projects/p1/folders": [400, { message: "request/query must NOT have additional properties" }] });
+    await expect(criarN8n(cfg(f)).pastas("p1")).rejects.toThrow(/erro 400: request\/query must NOT/);
+  });
+});

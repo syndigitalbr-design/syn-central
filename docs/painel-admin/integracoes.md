@@ -51,7 +51,7 @@ Cada etapa **confere antes de fazer**, então rodar de novo nunca duplica nada.
 |---|---|
 | Instância | `GET /instance/connectionState/syn-<slug>`; se não existe, `POST /instance/create` e guarda o `hash` (chave própria) cifrado em `clinica_whatsapp.instancia_chave_cifrada` |
 | Webhook | `GET /webhook/find/<inst>`; se não aponta para o motor, `POST /webhook/set/<inst>` com `{ webhook: { enabled, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] } }`. O endereço do motor é a chave **`N8N_WEBHOOK_WHATSAPP`** (Configurações → APIs): tem que ser a **Production URL do WF 02**. Sem ela, a etapa para com erro dizendo onde cadastrar |
-| Pasta | projeto pessoal do dono da chave → `GET /projects/:p/folders`; reaproveita pelo ID salvo ou pelo nome; senão `POST /projects/:p/folders`; nome mudou → `PATCH` |
+| Pasta | projeto pessoal do dono da chave → `GET /projects/:p/folders` **sem parâmetros** (com `?limit=` o n8n 2.47.7 responde 400); reaproveita pelo ID salvo ou pelo nome; senão `POST /projects/:p/folders`; nome mudou → `PATCH` |
 | Fluxo | `GET /workflows/<id>`; senão procura pelo nome exato (`GET /workflows?name=`); senão `POST /workflows` com o modelo (nó "Quando o motor chamar" + nó "Resposta", que devolve `resposta`) e `parentFolderId`; nome mudou → `PUT` com o fluxo inteiro |
 | Excluir | `DELETE /instance/logout` → `DELETE /instance/delete` (404 = já não existia) → `DELETE /workflows/<id>` → `DELETE /projects/:p/folders/<id>` |
 

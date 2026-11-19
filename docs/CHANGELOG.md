@@ -6,6 +6,7 @@
 
 ## 19/11/2026
 
+- **painel** — Corrigido o erro "O n8n não listou as pastas" ao montar uma clínica. Quem travou nesse passo pode clicar em "Tentar de novo" na clínica.
 - **painel** — Ao cadastrar uma clínica, o painel já cria sozinho o WhatsApp dela e o fluxo dela no n8n. Depois é só escanear o QR Code. Cada passo aparece na tela com ✅ ou ❌ e tem o botão "Tentar de novo".
 - **painel** — Excluir uma clínica agora manda para uma lixeira, que fica no Controle. O atendimento para na hora e o WhatsApp e o fluxo dela são apagados. Dá para restaurar por 30 dias, com QR Code novo, e depois disso ela some de vez.
 - **painel** — Trocar o nome de uma clínica também troca o nome da pasta e do fluxo dela no n8n. O WhatsApp do Controle (o número do Matheus) nunca é apagado nem mexido por uma clínica.

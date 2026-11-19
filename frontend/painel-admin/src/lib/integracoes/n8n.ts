@@ -69,6 +69,10 @@ export function modeloFluxoLogica(nome: string) {
   };
 }
 
+/** Motivo que o n8n mandou no erro (": request/query must NOT have…"), curto, para a tela. */
+const motivo = (dados: Record<string, unknown>) =>
+  typeof dados.message === "string" && dados.message ? `: ${dados.message.slice(0, 120)}` : "";
+
 export type Pasta = { id: string; nome: string };
 export type Fluxo = { id: string; nome: string; arquivado: boolean };
 
@@ -133,14 +137,14 @@ export function criarN8n(cfg: Cfg) {
     },
 
     async pastas(projeto: string): Promise<Pasta[]> {
-      const { status, dados } = await chamar(`/projects/${projeto}/folders?limit=250`);
-      if (status !== 200) throw new Error(`O n8n não listou as pastas (erro ${status}).`);
+      const { status, dados } = await chamar(`/projects/${projeto}/folders`);
+      if (status !== 200) throw new Error(`O n8n não listou as pastas (erro ${status}${motivo(dados)}).`);
       return lista(dados).map((p) => ({ id: String(p.id), nome: String(p.name ?? "") }));
     },
 
     async criarPasta(projeto: string, nome: string): Promise<string> {
       const { status, dados } = await chamar(`/projects/${projeto}/folders`, "POST", { name: nome });
-      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar a pasta (erro ${status}).`);
+      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar a pasta (erro ${status}${motivo(dados)}).`);
       return String(dados.id);
     },
 
@@ -178,7 +182,7 @@ export function criarN8n(cfg: Cfg) {
     async criarFluxo(nome: string, pastaId: string | null): Promise<string> {
       const corpo = { ...modeloFluxoLogica(nome), ...(pastaId ? { parentFolderId: pastaId } : {}) };
       const { status, dados } = await chamar("/workflows", "POST", corpo);
-      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar o fluxo (erro ${status}).`);
+      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar o fluxo (erro ${status}${motivo(dados)}).`);
       return String(dados.id);
     },
 
