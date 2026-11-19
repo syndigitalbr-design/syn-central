@@ -172,33 +172,62 @@ enviados ao banco (resumo da senha, segredos). Os mais comuns:
 
 ## Acesso do n8n ao banco
 
-Para o n8n ler a configuração e gravar as conversas
-([contrato](../specs/contrato-n8n.md)), crie um usuário só dele, com poderes limitados.
+O n8n entra no banco com um usuário só dele, o **`n8n_app`**, que só pode o que está no
+[contrato](../specs/contrato-n8n.md): ler a configuração e gravar contatos, conversas e
+mensagens. Não lê senhas, acessos, chaves nem Auditoria, e não apaga nada (isso é testado).
 
-1. Easypanel → `syn-central-db` → **Console** → `psql -U syn -d syn_central`.
-2. Rode (o Matheus troca a senha por uma senha forte nova e guarda no gerenciador de senhas):
+**Antes:** o deploy com a migration **0007** precisa estar no ar (Console do `syn-central` →
+`node conferir-banco.mjs` → "Migrations: 8 de 8 aplicadas").
+
+**Passo a passo (o Matheus digita a senha; ela não aparece na tela nem fica salva no histórico):**
+
+1. Easypanel → projeto `agenciadeia` → serviço **`syn-central-db`** → **Console**.
+2. Entre no banco:
+   ```
+   psql -U syn -d syn_central
+   ```
+   Se pedir senha: é a do usuário `syn` (Easypanel → `syn-central-db` → **Credentials**).
+   O cursor muda para `syn_central=#`.
+3. Crie o usuário (sem senha ainda):
    ```sql
-   CREATE ROLE n8n_app LOGIN PASSWORD 'TROQUE-POR-UMA-SENHA-FORTE';
+   CREATE ROLE n8n_app LOGIN;
+   ```
+4. Defina a senha **digitando** (pede duas vezes, não aparece na tela):
+   ```
+   \password n8n_app
+   ```
+   Use uma senha forte nova e guarde no gerenciador de senhas. Ela vai só para a credencial do
+   n8n (passo 8).
+5. Dê só as permissões necessárias (copie e cole o bloco inteiro; é o `@permissoes` de
+   [contrato-n8n.sql](../specs/contrato-n8n.sql)):
+   ```sql
    GRANT USAGE ON SCHEMA public TO n8n_app;
-   GRANT SELECT ON clinicas, clinica_whatsapp, clinica_telegram, clinica_ia, clinica_regras TO n8n_app;
+   GRANT SELECT ON clinicas, clinica_whatsapp, clinica_telegram, clinica_ia, clinica_regras, recursos_controle TO n8n_app;
    GRANT UPDATE (ligada, gasto_mes_centavos) ON clinica_ia TO n8n_app;
    GRANT INSERT ON custos_ia TO n8n_app;
-   GRANT SELECT, INSERT, UPDATE ON contatos, conversas, mensagens, eventos TO n8n_app;
+   GRANT SELECT, INSERT ON contatos, conversas, mensagens TO n8n_app;
+   GRANT UPDATE (nome) ON contatos TO n8n_app;
+   GRANT UPDATE (status, transferida, encerrada_em) ON conversas TO n8n_app;
+   GRANT UPDATE (origem) ON mensagens TO n8n_app;
+   GRANT INSERT ON eventos TO n8n_app;
+   GRANT SELECT, INSERT ON telegram_grupos TO n8n_app;
+   GRANT UPDATE (titulo, situacao, visto_em) ON telegram_grupos TO n8n_app;
    ```
-3. No n8n: Credentials → New → **Postgres**: host `agenciadeia_syn-central-db`, porta `5432`,
-   banco `syn_central`, usuário `n8n_app`, a senha nova, SSL desligado.
+   Cada linha responde `GRANT`.
+6. Confira (tem que dar certo a primeira e **erro** a segunda):
+   ```sql
+   SET ROLE n8n_app;
+   SELECT nome, whatsapp_grupo_id FROM recursos_controle;   -- mostra "SYN | Teste IA"
+   SELECT email FROM admins;                                 -- ERROR: permission denied (certo!)
+   RESET ROLE;
+   ```
+7. Saia: `\q`.
+8. No n8n (Claude do navegador): Credentials → New → **Postgres**: host
+   `agenciadeia_syn-central-db`, porta `5432`, banco `syn_central`, usuário `n8n_app`, a senha
+   do passo 4 (o Matheus cola), SSL **desligado**. Nome sugerido: **"SYN | Banco do painel"**.
 
-Rode esse passo **depois** que o painel ligou pela primeira vez (as tabelas precisam existir).
-
-**Permissões da migration 0006 (Controle e orquestração).** Rode também (se o `n8n_app` já
-existia, rode só isto):
-```sql
-GRANT SELECT ON recursos_controle TO n8n_app;
-GRANT SELECT, INSERT ON telegram_grupos TO n8n_app;
-GRANT UPDATE (titulo, situacao, visto_em) ON telegram_grupos TO n8n_app;
-```
-O `GRANT SELECT ON clinicas, clinica_whatsapp, clinica_regras` de cima já cobre as colunas novas
-dessas tabelas (`n8n_fluxo_id`, `excluida_em`, `mensagens`…).
+Já existia um `n8n_app` de antes? Pule os passos 3 e 4 e rode o 5 (repetir `GRANT` não faz mal).
+Errou a senha? Repita o passo 4.
 
 ## VPS, Easypanel, domínios e Cloudflare
 

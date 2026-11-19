@@ -1,42 +1,131 @@
-import { and, asc, count, desc, eq, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { contatos, conversas, mensagens } from "@/db/schema";
+import { clinicaIa, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
+import { registrarAuditoria } from "./auditoria";
 
-/** Conversas mais recentes da clínica, com quem falou e quantas mensagens. */
-export async function listarConversas(db: Db, clinicaId: string, limite = 100) {
-  const ultima = max(mensagens.criadaEm);
+/**
+ * Conversas (só leitura) de uma clínica ou de um recurso do Controle. Quem grava é o n8n
+ * (contrato em docs/specs/contrato-n8n.md); o painel lê e liga/desliga a IA.
+ */
+
+export type Dono = { tipo: "clinica" | "recurso"; id: string };
+
+const contatoDoDonoSql = (dono: Dono) =>
+  dono.tipo === "clinica" ? eq(contatos.clinicaId, dono.id) : eq(contatos.recursoId, dono.id);
+const mensagemDoDonoSql = (dono: Dono) =>
+  dono.tipo === "clinica" ? eq(mensagens.clinicaId, dono.id) : eq(mensagens.recursoId, dono.id);
+
+/** Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. */
+export async function listarContatos(db: Db, dono: Dono, limite = 200) {
   const linhas = await db
     .select({
-      id: conversas.id,
+      id: contatos.id,
       nome: contatos.nome,
       telefone: contatos.telefone,
-      status: conversas.status,
-      transferida: conversas.transferida,
-      iniciadaEm: conversas.iniciadaEm,
-      ultimaMensagem: ultima,
-      mensagens: count(mensagens.id),
+      iaLigada: contatos.iaLigada,
+      criadoEm: contatos.criadoEm,
+      ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) => (v ? new Date(v) : null)),
+      total: count(mensagens.id),
+      // conversa aberta passada para humano?
+      transferida: sql<boolean>`coalesce(bool_or(${conversas.status} = 'aberta' and ${conversas.transferida}), false)`,
+      ultimoTexto: sql<string | null>`(
+        select m2.texto from mensagens m2
+        join conversas c2 on c2.id = m2.conversa_id
+        where c2.contato_id = ${contatos.id}
+        order by m2.criada_em desc limit 1)`,
+      ultimaOrigem: sql<"paciente" | "ia" | "humano" | null>`(
+        select m3.origem from mensagens m3
+        join conversas c3 on c3.id = m3.conversa_id
+        where c3.contato_id = ${contatos.id}
+        order by m3.criada_em desc limit 1)`,
     })
-    .from(conversas)
-    .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+    .from(contatos)
+    .leftJoin(conversas, eq(conversas.contatoId, contatos.id))
     .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
-    .where(eq(conversas.clinicaId, clinicaId))
-    .groupBy(conversas.id, contatos.id)
-    .orderBy(desc(ultima), desc(conversas.iniciadaEm))
+    .where(contatoDoDonoSql(dono))
+    .groupBy(contatos.id)
+    .orderBy(sql`max(${mensagens.criadaEm}) desc nulls last`, desc(contatos.criadoEm))
     .limit(limite);
-  return linhas.map((l) => ({ ...l, mensagens: Number(l.mensagens) }));
+  return linhas.map((l) => ({ ...l, total: Number(l.total), transferida: !!l.transferida }));
 }
 
-/** Mensagens de uma conversa, só se ela for desta clínica. */
-export async function mensagensDaConversa(db: Db, clinicaId: string, conversaId: string) {
-  return db
+export type ContatoDaLista = Awaited<ReturnType<typeof listarContatos>>[number];
+
+/** Histórico do contato (todas as conversas dele), só se ele for deste dono. Mais antigas primeiro. */
+export async function historicoDoContato(db: Db, dono: Dono, contatoId: string, limite = 300) {
+  const linhas = await db
     .select({
       id: mensagens.id,
       direcao: mensagens.direcao,
       origem: mensagens.origem,
       texto: mensagens.texto,
+      autorNome: mensagens.autorNome,
+      autorNumero: mensagens.autorNumero,
       criadaEm: mensagens.criadaEm,
     })
     .from(mensagens)
-    .where(and(eq(mensagens.conversaId, conversaId), eq(mensagens.clinicaId, clinicaId)))
-    .orderBy(asc(mensagens.criadaEm));
+    .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
+    .where(and(eq(conversas.contatoId, contatoId), mensagemDoDonoSql(dono)))
+    .orderBy(desc(mensagens.criadaEm))
+    .limit(limite);
+  return linhas.reverse();
+}
+
+export type MensagemDoHistorico = Awaited<ReturnType<typeof historicoDoContato>>[number];
+
+/** O contato é deste dono? (protege as ações de ligar/desligar) */
+async function contatoDoDono(db: Db, dono: Dono, contatoId: string) {
+  const [c] = await db.select().from(contatos).where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
+  if (!c) throw new Error("Contato não encontrado.");
+  return c;
+}
+
+/** IA geral do dono: a da clínica (clinica_ia.ligada) ou a do recurso do Controle. */
+export async function iaGeral(db: Db, dono: Dono): Promise<boolean> {
+  if (dono.tipo === "clinica") {
+    const [ia] = await db.select({ ligada: clinicaIa.ligada }).from(clinicaIa).where(eq(clinicaIa.clinicaId, dono.id));
+    return !!ia?.ligada;
+  }
+  const [r] = await db.select({ ligada: recursosControle.iaLigada }).from(recursosControle).where(eq(recursosControle.id, dono.id));
+  return !!r?.ligada;
+}
+
+/** Liga/desliga a IA só para um contato. Fica na Auditoria (quem mudou). */
+export async function alternarIaContato(db: Db, adminId: string | null, dono: Dono, contatoId: string, ligada: boolean) {
+  const c = await contatoDoDono(db, dono, contatoId);
+  if (c.iaLigada === ligada) return;
+  await db.update(contatos).set({ iaLigada: ligada }).where(eq(contatos.id, contatoId));
+  await registrarAuditoria(db, {
+    adminId,
+    acao: ligada ? "ia.contato.ligar" : "ia.contato.desligar",
+    alvo: contatoId,
+    antes: { iaLigada: c.iaLigada },
+    depois: { iaLigada: ligada, contato: c.nome ?? c.telefone },
+    sucesso: true,
+  });
+}
+
+/** Liga/desliga a IA de um recurso do Controle. (Clínica: usa alternarIa, que exige prompt e modelo.) */
+export async function alternarIaRecurso(db: Db, adminId: string | null, recursoId: string, ligada: boolean) {
+  const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
+  if (!r) throw new Error("Recurso não encontrado.");
+  if (r.iaLigada === ligada) return;
+  await db.update(recursosControle).set({ iaLigada: ligada }).where(eq(recursosControle.id, recursoId));
+  await registrarAuditoria(db, {
+    adminId,
+    acao: ligada ? "ia.recurso.ligar" : "ia.recurso.desligar",
+    alvo: recursoId,
+    antes: { iaLigada: r.iaLigada },
+    depois: { iaLigada: ligada },
+    sucesso: true,
+  });
+}
+
+/** Recursos do Controle que podem ter conversas (grupos e instâncias), para escolher na tela. */
+export function recursosComConversas(db: Db) {
+  return db
+    .select({ id: recursosControle.id, nome: recursosControle.nome, tipo: recursosControle.tipo, iaLigada: recursosControle.iaLigada })
+    .from(recursosControle)
+    .where(sql`${recursosControle.excluidoEm} is null and ${recursosControle.tipo} in ('grupo_whatsapp', 'instancia', 'grupo_telegram')`)
+    .orderBy(asc(recursosControle.criadoEm));
 }

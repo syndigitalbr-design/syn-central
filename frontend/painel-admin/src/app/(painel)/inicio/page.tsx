@@ -26,7 +26,7 @@ import {
   type Urgencia,
 } from "@/lib/inicio";
 import { nomeStatus } from "@/lib/rotulos";
-import { AtualizarSozinho } from "./atualizar-sozinho";
+import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { FaixaSaude, FaixaSaudeCarregando } from "./saude";
 
 const FUSO = "America/Sao_Paulo";

@@ -50,6 +50,13 @@
       "when": 1795057050139,
       "tag": "0006_controle_orquestracao",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795058216109,
+      "tag": "0007_conversas_controle",
+      "breakpoints": true
     }
   ]
 }

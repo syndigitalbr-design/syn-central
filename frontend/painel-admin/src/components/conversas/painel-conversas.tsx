@@ -1,0 +1,209 @@
+import Link from "next/link";
+import { ArrowLeft, Headset, UserRound, Users } from "lucide-react";
+import { acaoIaContato, acaoIaGeral } from "@/app/(painel)/_conversas/acoes";
+import { db } from "@/db";
+import { historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
+import { haQuanto, hora, telefone } from "@/lib/formato";
+import { AtualizarSozinho } from "../atualizar-sozinho";
+import { BotaoIa } from "./botao-ia";
+
+/** Quanto tempo entre uma olhada e outra no banco (o n8n grava direto lá). */
+const ATUALIZA_A_CADA_S = 5;
+
+const ehGrupo = (t: string) => t.endsWith("@g.us");
+const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
+  c.nome ?? (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : telefone(c.telefone));
+
+const QUEM = {
+  paciente: { nome: "Cliente", lado: "esquerda", cor: "bg-superficie-2" },
+  ia: { nome: "IA", lado: "direita", cor: "bg-acao/20" },
+  humano: { nome: "Humano", lado: "direita", cor: "bg-secundaria/25" },
+} as const;
+
+/** No Controle quem escreve não é cliente: é participante do grupo (ex.: os sócios). */
+const nomeDeQuem = (origem: keyof typeof QUEM, dono: Dono) =>
+  origem === "paciente" && dono.tipo === "recurso" ? "Participante" : QUEM[origem].nome;
+
+const FUSO = "America/Sao_Paulo";
+const diaDe = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO });
+function rotuloDia(d: Date, agora: Date) {
+  const dia = diaDe(d);
+  if (dia === diaDe(agora)) return "Hoje";
+  if (dia === diaDe(new Date(agora.getTime() - 86_400_000))) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
+}
+
+/**
+ * Conversas de uma clínica ou de um recurso do Controle: lista de contatos + histórico, só
+ * leitura. Atualiza sozinha. IA ligada/desligada geral e por contato (fica na Auditoria).
+ */
+export async function PainelConversas({
+  dono,
+  nomeDono,
+  selecionado,
+  hrefContato,
+  hrefLista,
+  avisoLigarGeral,
+}: {
+  dono: Dono;
+  nomeDono: string;
+  selecionado?: string;
+  /** Link de um contato (ex.: `?c=<id>`). */
+  hrefContato: (id: string) => string;
+  /** Link da lista sem contato aberto (botão "voltar" no celular). */
+  hrefLista: string;
+  avisoLigarGeral: string;
+}) {
+  const banco = await db();
+  const [lista, geral] = await Promise.all([listarContatos(banco, dono), iaGeral(banco, dono)]);
+  const atual = selecionado ? lista.find((c) => c.id === selecionado) : undefined;
+  const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
+  const agora = new Date();
+
+  return (
+    <div className="space-y-3">
+      <AtualizarSozinho segundos={ATUALIZA_A_CADA_S} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-tinta-suave">
+          Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s · {lista.length}{" "}
+          {lista.length === 1 ? "contato" : "contatos"}
+        </p>
+        <BotaoIa
+          ligada={geral}
+          rotulo={`IA de ${nomeDono}`}
+          acao={acaoIaGeral.bind(null, dono, !geral)}
+          confirmarAoLigar={avisoLigarGeral}
+          confirmarAoDesligar={`Desligar a IA de ${nomeDono}? Ninguém recebe resposta automática até ligar de novo.`}
+        />
+      </div>
+
+      {lista.length === 0 ? (
+        <div className="cartao px-4 py-8 text-center">
+          <p className="font-titulo text-lg font-semibold">Nenhuma conversa ainda</p>
+          <p className="mx-auto mt-1 max-w-prose text-tinta-suave">
+            As conversas aparecem aqui sozinhas quando o n8n começar a gravar as mensagens no banco do painel.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+          {/* lista de contatos (no celular, some quando uma conversa está aberta) */}
+          <ul
+            aria-label="Contatos"
+            className={`cartao max-h-[72dvh] divide-y-2 divide-dashed divide-linha overflow-y-auto ${atual ? "hidden lg:block" : ""}`}
+          >
+            {lista.map((c) => {
+              const aberto = c.id === atual?.id;
+              const Icone = ehGrupo(c.telefone) ? Users : c.nome ? null : UserRound;
+              return (
+                <li key={c.id}>
+                  <Link
+                    href={hrefContato(c.id)}
+                    scroll={false}
+                    aria-current={aberto ? "true" : undefined}
+                    className={`item-lista flex gap-3 px-3 py-2.5 ${aberto ? "bg-superficie-2" : ""}`}
+                  >
+                    <span
+                      aria-hidden
+                      className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo font-extrabold text-[#211d3a]"
+                    >
+                      {Icone ? <Icone className="size-5" strokeWidth={2.5} /> : nomeDoContato(c).slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate font-bold">{nomeDoContato(c)}</span>
+                        {c.ultimaEm && <span className="shrink-0 text-xs text-tinta-suave">{haQuanto(c.ultimaEm, agora)}</span>}
+                      </span>
+                      <span className="block truncate text-sm text-tinta-suave">
+                        {c.ultimaOrigem && c.ultimaOrigem !== "paciente" && <strong>{nomeDeQuem(c.ultimaOrigem, dono)}: </strong>}
+                        {c.ultimoTexto ?? "Sem mensagens"}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {c.transferida && (
+                          <span className="inline-flex items-center gap-1 rounded-full border-2 border-contorno bg-atencao px-1.5 text-[11px] font-bold text-[#211d3a]">
+                            <Headset aria-hidden className="size-3" /> esperando humano
+                          </span>
+                        )}
+                        {!c.iaLigada && (
+                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">IA desligada aqui</span>
+                        )}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* histórico */}
+          <section className={`cartao flex max-h-[72dvh] min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`} aria-label="Histórico">
+            {atual ? (
+              <>
+                <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha px-3 py-2">
+                  <Link href={hrefLista} scroll={false} className="grid size-8 place-items-center rounded-full hover:bg-superficie-2 lg:hidden" aria-label="Voltar para os contatos">
+                    <ArrowLeft className="size-5" />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-extrabold">{nomeDoContato(atual)}</p>
+                    <p className="truncate text-xs text-tinta-suave">
+                      {ehGrupo(atual.telefone) ? atual.telefone : telefone(atual.telefone)} · {atual.total}{" "}
+                      {atual.total === 1 ? "mensagem" : "mensagens"}
+                    </p>
+                  </div>
+                  <BotaoIa
+                    tamanho="pequeno"
+                    ligada={atual.iaLigada}
+                    rotulo="IA neste contato"
+                    acao={acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)}
+                  />
+                </header>
+                {!geral && atual.iaLigada && (
+                  <p className="border-b-2 border-dashed border-linha bg-superficie-2 px-3 py-1.5 text-xs">
+                    A IA geral de {nomeDono} está desligada, então ela não responde ninguém (nem este contato).
+                  </p>
+                )}
+                {/* coluna invertida: abre já no fim e continua no fim quando chega mensagem nova */}
+                <div className="flex flex-1 flex-col-reverse overflow-y-auto px-3 py-3">
+                  <ol className="space-y-2">
+                    {historico.map((m, i) => (
+                      <Mensagem key={m.id} m={m} anterior={historico[i - 1]} agora={agora} dono={dono} />
+                    ))}
+                  </ol>
+                </div>
+              </>
+            ) : (
+              <p className="m-auto px-6 text-center text-tinta-suave">Escolha um contato para ler a conversa.</p>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Mensagem({ m, anterior, agora, dono }: { m: MensagemDoHistorico; anterior?: MensagemDoHistorico; agora: Date; dono: Dono }) {
+  const quem = QUEM[m.origem];
+  const novoDia = !anterior || diaDe(anterior.criadaEm) !== diaDe(m.criadaEm);
+  const direita = quem.lado === "direita";
+  return (
+    <>
+      {novoDia && (
+        <li className="py-1 text-center">
+          <span className="rounded-full bg-superficie-2 px-3 py-0.5 text-xs font-bold text-tinta-suave first-letter:uppercase">
+            {rotuloDia(m.criadaEm, agora)}
+          </span>
+        </li>
+      )}
+      <li className={`flex ${direita ? "justify-end" : "justify-start"}`}>
+        <div className={`max-w-[85%] rounded-2xl border-2 border-contorno px-3 py-1.5 text-[15px] shadow-[2px_2px_0_var(--sombra)] ${quem.cor}`}>
+          <p className="text-xs font-extrabold">
+            {nomeDeQuem(m.origem, dono)}
+            {m.autorNome && <span className="font-semibold text-tinta-suave"> · {m.autorNome}</span>}
+          </p>
+          <p className="whitespace-pre-wrap break-words">{m.texto}</p>
+          <p className="mt-0.5 text-right text-[11px] text-tinta-suave tabular-nums">{hora(m.criadaEm)}</p>
+        </div>
+      </li>
+    </>
+  );
+}

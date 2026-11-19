@@ -9,7 +9,7 @@ name: painel-admin
 on:
   push:
     branches: [main]
-    paths: ["frontend/painel-admin/**", ".github/workflows/painel-admin.yml", ".github/scripts/**"]
+    paths: ["frontend/painel-admin/**", ".github/workflows/painel-admin.yml", ".github/scripts/**", "docs/specs/contrato-n8n.sql"]
   workflow_dispatch:
 
 permissions:

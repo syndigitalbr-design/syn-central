@@ -161,6 +161,10 @@ Código: `src/lib/provisao.ts` (executor) e `src/components/montagem.tsx` (quadr
 
 ## Atendimento (o n8n grava, o painel mostra)
 
+> Desde a migration **0007**, contatos, conversas e mensagens pertencem a **uma clínica OU a um
+> recurso do Controle** (`clinica_id` ou `recurso_id`; o banco exige exatamente um: travas
+> `*_um_dono`). O SQL que o n8n usa: [contrato-n8n.sql](../specs/contrato-n8n.sql).
+
 ### `contatos` — pacientes de cada clínica
 | Campo | Tipo | Regras |
 |---|---|---|
@@ -219,6 +223,18 @@ Código: `src/lib/provisao.ts` (executor) e `src/components/montagem.tsx` (quadr
 | criado_em | timestamptz | automático |
 
 Índice: `custos_ia_data_idx` em (`criado_em`).
+
+### Colunas da migration 0007 (conversas no Controle)
+| Tabela | Campo | O que é |
+|---|---|---|
+| contatos, conversas, mensagens | `recurso_id` | dono quando é do Controle (→ `recursos_controle`); `clinica_id` vazio nesse caso |
+| contatos | `ia_ligada` (padrão `true`) | IA **só deste contato**; o painel muda (Auditoria `ia.contato.*`) |
+| mensagens | `whatsapp_id` (**único**) | `key.id` do WhatsApp: impede gravar a mesma mensagem duas vezes |
+| mensagens | `autor_nome`, `autor_numero` | em grupo: quem escreveu |
+| recursos_controle | `ia_ligada` (padrão `false`) | IA geral do recurso (Auditoria `ia.recurso.*`) |
+
+Regras novas: `contatos` único por (`recurso_id`, `telefone`) além de (`clinica_id`, `telefone`);
+`conversas_uma_aberta` = no máximo uma conversa `aberta` por contato.
 
 ## Só do painel (o n8n não mexe)
 
@@ -314,6 +330,7 @@ Código: `src/lib/provisao.ts` (executor) e `src/components/montagem.tsx` (quadr
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0007_conversas_controle.sql` | Conversas também no Controle: `recurso_id` em `contatos`, `conversas`, `mensagens` (e `clinica_id` deixa de ser obrigatório; exatamente um dos dois); `contatos.ia_ligada` (IA por contato); `mensagens.whatsapp_id` (único), `autor_nome`, `autor_numero`; no máximo **uma conversa aberta por contato** (`conversas_uma_aberta`); `recursos_controle.ia_ligada`. Cria os recursos **"syn-teste (provisória)"** e **"SYN \| Teste IA"** (IDs fixos `…c001` e `…c002`). Só afrouxa/acrescenta, não apaga |
 | `0006_controle_orquestracao.sql` | `recursos_controle`, `etapas_provisao`, `modelo_padrao`, `telegram_grupos`; IDs do n8n e lixeira em `clinicas`; chave e webhook da instância em `clinica_whatsapp`; `mensagens` em `clinica_regras`. **Só acrescenta** |
 
 - **Rodam sozinhas:** quando o painel liga e abre o banco pela primeira vez, ele aplica as que

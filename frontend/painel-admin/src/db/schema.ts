@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -8,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -135,23 +138,41 @@ const fkClinica = () =>
     .notNull()
     .references(() => clinicas.id, { onDelete: "cascade" });
 
+/**
+ * Dono de contatos, conversas e mensagens: uma clínica OU um recurso do Controle (ex.: o grupo
+ * "SYN | Teste IA"). Exatamente um dos dois é preenchido (trava `*_um_dono`).
+ */
+const donoClinica = () => uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" });
+const donoRecurso = () => uuid("recurso_id").references(() => recursosControle.id, { onDelete: "cascade" });
+const umDono = (nome: string, t: { clinicaId: unknown; recursoId: unknown }) =>
+  check(nome, sql`num_nonnulls(${t.clinicaId}, ${t.recursoId}) = 1`);
+
 export const contatos = pgTable(
   "contatos",
   {
     id: id(),
-    clinicaId: fkClinica(),
+    clinicaId: donoClinica(),
+    recursoId: donoRecurso(),
+    /** Número (só dígitos, com 55) ou, num grupo, o id do grupo (…@g.us). */
     telefone: text("telefone").notNull(),
     nome: text("nome"),
+    /** IA só para este contato (a geral fica em clinica_ia.ligada / recursos_controle.ia_ligada). */
+    iaLigada: boolean("ia_ligada").notNull().default(true),
     criadoEm: quando("criado_em"),
   },
-  (t) => [unique().on(t.clinicaId, t.telefone)],
+  (t) => [
+    unique().on(t.clinicaId, t.telefone),
+    unique("contatos_recurso_telefone_unique").on(t.recursoId, t.telefone),
+    umDono("contatos_um_dono", t),
+  ],
 );
 
 export const conversas = pgTable(
   "conversas",
   {
     id: id(),
-    clinicaId: fkClinica(),
+    clinicaId: donoClinica(),
+    recursoId: donoRecurso(),
     contatoId: uuid("contato_id")
       .notNull()
       .references(() => contatos.id, { onDelete: "cascade" }),
@@ -162,23 +183,34 @@ export const conversas = pgTable(
     iniciadaEm: quando("iniciada_em"),
     encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
   },
-  (t) => [index("conversas_clinica_idx").on(t.clinicaId, t.iniciadaEm)],
+  (t) => [
+    index("conversas_clinica_idx").on(t.clinicaId, t.iniciadaEm),
+    // no máximo UMA conversa aberta por contato (o n8n usa isso para não abrir duas)
+    uniqueIndex("conversas_uma_aberta").on(t.contatoId).where(sql`status = 'aberta'`),
+    umDono("conversas_um_dono", t),
+  ],
 );
 
 export const mensagens = pgTable(
   "mensagens",
   {
     id: id(),
-    clinicaId: fkClinica(),
+    clinicaId: donoClinica(),
+    recursoId: donoRecurso(),
     conversaId: uuid("conversa_id")
       .notNull()
       .references(() => conversas.id, { onDelete: "cascade" }),
     direcao: text("direcao", { enum: ["entrada", "saida"] }).notNull(),
     origem: text("origem", { enum: ["paciente", "ia", "humano"] }).notNull(),
     texto: text("texto").notNull(),
+    /** id da mensagem no WhatsApp (key.id): único, para o n8n nunca gravar a mesma duas vezes. */
+    whatsappId: text("whatsapp_id").unique(),
+    /** Em grupo: quem escreveu (nome do perfil e número). Fora de grupo: vazio. */
+    autorNome: text("autor_nome"),
+    autorNumero: text("autor_numero"),
     criadaEm: quando("criada_em"),
   },
-  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm)],
+  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm), umDono("mensagens_um_dono", t)],
 );
 
 export const eventos = pgTable(
@@ -358,6 +390,8 @@ export const recursosControle = pgTable("recursos_controle", {
   /** Grupo do Telegram ligado (tipo "grupo_telegram" ou qualquer recurso que avise no Telegram). */
   telegramChatId: text("telegram_chat_id"),
   config: jsonb("config").$type<Record<string, unknown>>().notNull().default({}),
+  /** A IA responde nas conversas deste recurso? (começa desligada) */
+  iaLigada: boolean("ia_ligada").notNull().default(false),
   n8nPastaId: text("n8n_pasta_id"),
   n8nFluxoId: text("n8n_fluxo_id"),
   criadoEm: quando("criado_em"),

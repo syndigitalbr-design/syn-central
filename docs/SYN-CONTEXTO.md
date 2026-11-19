@@ -19,7 +19,7 @@
 | Painel: login, sessão, dono, acessos, criptografia | [painel-admin/seguranca.md](painel-admin/seguranca.md) |
 | Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
 | Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |
-| **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) |
+| **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) + o SQL exato, testado: [specs/contrato-n8n.sql](specs/contrato-n8n.sql) |
 | **Plano: Controle + painel orquestrando Evolution e n8n** (aprovado, em andamento) | [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md) |
 | Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
 | Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
@@ -270,13 +270,14 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 3. ✅ WhatsApp recebendo (instância syn-teste, webhook, WF 02 travado no grupo de teste)
 4. 🔄 Painel admin no ar (build corrigido; falta Actions verde, deploy, criar o dono e a Cloudflare Access)
 5. 🧭 **Nova direção (18/11/2026): a SYN Central é a fonte da verdade e orquestra a Evolution e o n8n.** Área **Controle** (interna, fixa, não pode ser excluída); criar/editar/excluir clínica cria/ajusta/apaga a instância na Evolution (com webhook para o motor) e a pasta + fluxo "Lógica — \<nome\>" no n8n; **motor único** no n8n; Telegram vinculado com um clique quando o bot entra no grupo; lixeira de 30 dias. **Plano aprovado; fases 0 e 1 feitas (banco + quadro de etapas), próxima: fase 2 (Evolution + lixeira):** [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)
-6. ⏳ Banco ligado ao n8n (n8n lê as configurações e grava as mensagens)
+6. 🔄 **Conversas no banco (19/11/2026, antes da fase 2):** aba Conversas (clínica e Controle), só leitura, atualizando sozinha; IA ligada/desligada geral e por contato. Contrato testado em [specs/contrato-n8n.sql](specs/contrato-n8n.sql). **Falta:** criar o usuário `n8n_app` ([passo a passo](painel-admin/deploy.md#acesso-do-n8n-ao-banco)) e o Claude do navegador ligar o **WF 02** ao banco: o grupo **SYN \| Teste IA** é a primeira conversa real, no **Controle**
 7. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
 8. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
 9. ⏳ Backup, monitoramento, 2FA
 10. ⏳ Piloto com uma clínica real (chip separado)
 11. 🧭 **Operação (vendas da SYN)**: o antigo CRM virou "Operação" (quadro de arrastar). A fazer, a desenhar com os sócios: prospecção, follow-up automático, marcar e agendar reuniões pelo n8n. Ver [melhorias.md](areas/melhorias.md)
 12. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
+13. 🔭 **Futuro: a clínica conecta o próprio WhatsApp** no painel do cliente (`app.syngroup.online`), com o login dela. Hoje o QR Code aparece no admin; ao mexer nele, manter a parte de **gerar e mostrar o QR** separada da tela do admin (componente e ações próprios, sem depender do login de sócio), para reaproveitar lá. Hoje: `src/app/(painel)/clinicas/[id]/whatsapp/qr.tsx` + `acoes.ts`.
 
 ---
 

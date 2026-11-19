@@ -1,7 +1,7 @@
 # Plano: SYN Central como fonte da verdade (Controle + orquestração da Evolution e do n8n)
 
 > Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
-> **Situação: APROVADO em 18/11/2026. Fase 0 ✅ · Fase 1 ✅ (banco + quadro de etapas) · próxima: fase 2.** Pedido em 18/11/2026.
+> **Situação: APROVADO em 18/11/2026. Fase 0 ✅ · Fase 1 ✅ (banco + quadro de etapas) · **Conversas** (prioridade nova, 19/11) feita antes da fase 2 · próxima: fase 2.** Pedido em 18/11/2026.
 > Nenhuma senha, token ou chave aqui: só onde ficam.
 
 ## A ideia em uma frase
@@ -322,3 +322,13 @@ Respondidas pelo Matheus em 18/11/2026:
   (girando) · ❌ erro (motivo em vermelho, nº de tentativas) · ◌ esperando; botão "Tentar de novo"
   quando houver erro. Aparece na Visão geral da clínica quando ela já passou por uma montagem.
 - Permissões novas do `n8n_app`: [deploy.md](../painel-admin/deploy.md#acesso-do-n8n-ao-banco).
+
+## 11. Prioridade nova (19/11/2026): Conversas, antes da fase 2
+
+- Migration **0007**: contatos/conversas/mensagens podem ser do **Controle** (`recurso_id`);
+  `whatsapp_id` único; autor em grupo; IA por contato; recursos iniciais **"syn-teste
+  (provisória)"** e **"SYN | Teste IA"** (parte da fase 4 adiantada, só leitura).
+- Tela **Conversas** (clínica e Controle) e área **/controle** com o cartão fixo na lista de
+  Clínicas (visual da seção 6).
+- **Contrato com o n8n** em SQL testado: [contrato-n8n.sql](contrato-n8n.sql).
+- O **WF 02** (grupo SYN | Teste IA) vira a primeira conversa real gravando no banco, no Controle.

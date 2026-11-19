@@ -6,6 +6,15 @@
 
 ## 19/11/2026
 
+- **painel** — Nova área **Controle** (interna, só sócios), fixa no topo da lista de Clínicas, com as
+  conversas do grupo "SYN | Teste IA".
+- **painel** — Aba **Conversas** renovada: contatos e histórico, mostrando o que foi do cliente, da IA
+  ou de um humano, atualizando sozinha a cada 5 segundos.
+- **painel** — Botão de **IA ligada/desligada** para a clínica inteira e para cada contato; quem mudou
+  fica na Auditoria.
+- **n8n** — Contrato com o banco pronto e testado: o n8n já pode gravar as conversas sem duplicar
+  mensagens. Falta criar o usuário do n8n no banco e ligar o WF 02.
+
 - **painel** — Preparado o terreno para o painel montar sozinho o WhatsApp e o n8n de cada clínica:
   o banco ganhou as tabelas do Controle e um quadro que mostra cada etapa com ✅, ⏳ ou ❌. Por
   enquanto nada novo é criado lá fora; isso começa na próxima fase.

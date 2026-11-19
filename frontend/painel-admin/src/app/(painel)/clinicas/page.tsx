@@ -8,6 +8,7 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { filtrarClinicas, listarClinicas, NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
 import { reais, telefone } from "@/lib/formato";
 import { nomeNicho, nomeStatus, sinalWhatsapp } from "@/lib/rotulos";
+import { CartaoControle } from "./cartao-controle";
 import { FiltrosClinicas } from "./filtros";
 
 const COR_STATUS: Record<string, string> = { ativa: "bg-secundaria", implantacao: "bg-acao", pausada: "bg-apagado" };
@@ -37,6 +38,9 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
           </Link>
         }
       />
+
+      {/* Controle: área interna da SYN, sempre fixa no topo */}
+      <CartaoControle />
 
       {todas.length > 0 && (
         <Suspense>

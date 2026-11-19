@@ -12,6 +12,7 @@ import {
   crmContatos,
   eventos,
   mensagens,
+  recursosControle,
   verificacoesApi,
 } from "@/db/schema";
 import { fraseDaAcao, geraAviso, tipoDaAcao, type TipoMudanca } from "./acoes";
@@ -40,9 +41,9 @@ export type NumerosDoDia = {
 export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
   const de = inicioDoDia(agora);
   const [[m], [l], [h], [c]] = await Promise.all([
-    db.select({ n: count() }).from(mensagens).where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de))),
+    db.select({ n: count() }).from(mensagens).where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de), isNotNull(mensagens.clinicaId))),
     db.select({ n: count() }).from(eventos).where(and(eq(eventos.tipo, "lead"), gte(eventos.criadoEm, de))),
-    db.select({ n: count() }).from(conversas).where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true))),
+    db.select({ n: count() }).from(conversas).where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true), isNotNull(conversas.clinicaId))),
     db.select({ n: count() }).from(clinicas).where(eq(clinicas.status, "ativa")),
   ]);
   return { mensagensHoje: m.n, leadsHoje: l.n, humanosPendentes: h.n, clinicasAtivas: c.n };
@@ -221,11 +222,13 @@ export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[
       quem: admins.nome,
       clinica: clinicas.nome,
       contato: crmContatos.empresa,
+      recurso: recursosControle.nome,
     })
     .from(auditoria)
     .leftJoin(admins, eq(admins.id, auditoria.adminId))
     .leftJoin(clinicas, sql`${clinicas.id}::text = ${auditoria.alvo}`)
     .leftJoin(crmContatos, sql`${crmContatos.id}::text = ${auditoria.alvo}`)
+    .leftJoin(recursosControle, sql`${recursosControle.id}::text = ${auditoria.alvo}`)
     .where(and(eq(auditoria.sucesso, true), not(inArray(auditoria.acao, ["login.senha", "login.2fa", "logout", "telegram.teste"]))))
     .orderBy(desc(auditoria.criadoEm))
     .limit(limite * 2);
@@ -238,6 +241,8 @@ export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[
       const dados = (l.depois ?? l.antes ?? null) as Record<string, unknown> | null;
       let alvo: string | null = l.clinica ?? l.contato ?? null;
       if (l.acao.startsWith("lancamento.") && dados?.descricao) alvo = `“${String(dados.descricao)}”`;
+      else if (l.acao.startsWith("ia.contato.") && typeof dados?.contato === "string") alvo = dados.contato;
+      else if (l.acao.startsWith("ia.recurso.")) alvo = l.recurso;
       else if (!alvo && l.alvo && !UUID.test(l.alvo)) alvo = l.alvo;
       // "moveu Odonto Prime" → "moveu Odonto Prime para “Proposta enviada”"
       const etapa = NOMES_ETAPA[dados?.etapa as keyof typeof NOMES_ETAPA];

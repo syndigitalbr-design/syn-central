@@ -60,6 +60,9 @@ ao vivo). No celular, os blocos ficam um embaixo do outro, nesta ordem:
 
 ## /clinicas — Lista de clínicas
 
+No topo, sempre, o cartão **Controle** (roxo com borda turquesa, "só sócios"): resumo dos recursos
+e das mensagens de hoje do Controle. Clicar abre `/controle`. Não tem filtro nem botão de excluir.
+
 - Cartão de cada clínica: foto do WhatsApp (ou as iniciais), nome, nicho, situação,
   sinais de WhatsApp / Telegram / IA, mensalidade.
 - **Busca** (nome, responsável ou telefone): filtra sozinha 0,3 s depois que você para de digitar.
@@ -81,8 +84,17 @@ Topo: foto, nome, nicho, situação e os 3 sinais. Abas:
 | **Telegram** | Chat ID e link do grupo da clínica | **Salvar Telegram**; **Enviar teste** (manda uma mensagem de teste no grupo) |
 | **IA** | Liga/desliga, gasto do mês, prompt, modelo, limite mensal | **Ligar IA / Desligar IA**; **Salvar configuração** |
 | **Regras** | Horário de atendimento por dia, pausa para humano (minutos), números ignorados | **Salvar regras** |
-| **Conversas** | Lista de conversas e as mensagens da escolhida | Só leitura |
+| **Conversas** | Contatos (o mais recente em cima, última mensagem, "esperando humano", "IA desligada aqui") e o histórico do escolhido: **Cliente** à esquerda, **IA** e **Humano** à direita, com horário e separação por dia; em grupo, o nome de quem escreveu. **Só leitura, atualiza sozinha a cada 5 s.** No celular: lista → toque no contato → histórico (seta para voltar) | **IA de \<clínica\>: ligada/desligada** (geral; ligar pede confirmação e exige prompt e modelo); **IA neste contato** (só aquele contato). Os dois ficam na Auditoria |
 | **Números** | Mensagens recebidas, respondidas, leads, agendamentos, transferências no período | Escolher o período |
+
+## /controle — Controle (interno da SYN, só sócios)
+
+Área fixa, **não é clínica e não pode ser excluída**. Cabeçalho roxo com borda turquesa. Abas:
+
+| Aba | O que tem |
+|---|---|
+| **Conversas** (`/controle`) | Escolhe o recurso (ex.: **SYN \| Teste IA**, grupo do WhatsApp) e lê as conversas, igual à aba Conversas da clínica. Em grupo, quem escreve aparece como **Participante** + o nome. Botões **IA de \<recurso\>** (geral, começa desligada) e **IA neste contato** |
+| **Recursos** (`/controle/recursos`) | Lista dos recursos (instância provisória `syn-teste`, grupo "SYN \| Teste IA"…), só leitura por enquanto. Criar e editar: fase 4 do [plano](../specs/2026-11-18-controle-e-orquestracao.md) |
 
 ## /servidor — Servidor
 

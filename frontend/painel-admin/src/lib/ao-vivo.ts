@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
-import { admins, clinicas, crmContatos } from "@/db/schema";
+import { admins, clinicas, crmContatos, recursosControle } from "@/db/schema";
 import { fraseDaAcao, geraAviso, tipoDaAcao, type TipoMudanca } from "./acoes";
 import type { EntradaAuditoria } from "./auditoria";
 import { reais } from "./formato";
@@ -68,8 +68,14 @@ async function nomeDoAlvo(db: Db, e: EntradaAuditoria): Promise<string | null> {
     const etapa = NOMES_ETAPA[(dados?.etapa as keyof typeof NOMES_ETAPA) ?? "novo"];
     return c ? `${c.nome} para “${etapa}”` : null;
   }
+  // IA de um contato: o nome vem junto no registro (contato de clínica ou do Controle)
+  if (e.acao.startsWith("ia.contato.") && typeof dados?.contato === "string") return dados.contato;
   if (!e.alvo) return null;
   if (!UUID.test(e.alvo)) return e.alvo; // já é nome ou e-mail
+  if (e.acao.startsWith("ia.recurso.")) {
+    const [r] = await db.select({ nome: recursosControle.nome }).from(recursosControle).where(eq(recursosControle.id, e.alvo));
+    return r?.nome ?? null;
+  }
   const [cl] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, e.alvo));
   if (cl) return cl.nome;
   const [ct] = await db.select({ nome: crmContatos.empresa }).from(crmContatos).where(eq(crmContatos.id, e.alvo));
