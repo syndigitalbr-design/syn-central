@@ -6,6 +6,9 @@
 
 ## 18/11/2026
 
+- **docs** — Plano da nova direção: o painel vira o centro de tudo e cria sozinho o WhatsApp e os
+  fluxos do n8n de cada clínica, com uma área Controle só da SYN. Ainda é só plano, aguardando o
+  ok ([specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)).
 - **painel** — **Nova tela Início: é a primeira coisa que aparece depois do login.** Mostra os números
   do dia, o que precisa de vocês agora (com botão que leva direto para resolver), a saúde do
   sistema, atalhos, as últimas atividades e quanto falta para cada clínica ficar pronta. Atualiza

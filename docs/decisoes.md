@@ -5,6 +5,16 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-18** · Matheus · **A SYN Central vira a fonte da verdade e orquestra a Evolution e o
+  n8n.** Criar/editar/excluir clínica pelo painel cria/ajusta/apaga a instância na Evolution
+  (webhook para o motor) e a pasta + fluxo "Lógica — <nome>" no n8n. Área **Controle** (interna
+  da SYN, só sócios, fixa, não pode ser excluída) para grupos de WhatsApp/Telegram, instâncias de
+  teste e automações internas. **Um motor único** no n8n (sem duplicar por clínica). Telegram:
+  o bot não cria grupo; o painel detecta quando ele é adicionado (`my_chat_member`) e vincula com
+  um clique. Exclusão vai para lixeira de 30 dias. Operações idempotentes, status de cada etapa
+  visível, tudo na Auditoria. Plano em `specs/2026-11-18-controle-e-orquestracao.md`
+  (aguardando o ok antes de codar). Afeta: banco, n8n, WhatsApp, Telegram, painel. · Um lugar só
+  para criar e controlar tudo, sem configurar à mão em três sistemas.
 - **2026-11-18** · Matheus · **`docs/SYN-CONTEXTO.md` é a fonte única da verdade** do projeto.
   Todo Claude lê esse arquivo no começo de cada sessão. Toda mudança importante atualiza a
   documentação (SYN-CONTEXTO ou um arquivo de `docs/` linkado por ele) e o `docs/CHANGELOG.md`

@@ -20,6 +20,7 @@
 | Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
 | Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |
 | **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) |
+| **Plano: Controle + painel orquestrando Evolution e n8n** (aguardando ok) | [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md) |
 | Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
 | Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
 | Decisões que valem para todas as áreas | [decisoes.md](decisoes.md) |
@@ -268,13 +269,14 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 2. ✅ Telegram + n8n (bot, grupo, credencial, WF 01, WF 01b)
 3. ✅ WhatsApp recebendo (instância syn-teste, webhook, WF 02 travado no grupo de teste)
 4. 🔄 Painel admin no ar (build corrigido; falta Actions verde, deploy, criar o dono e a Cloudflare Access)
-5. ⏳ Banco ligado ao n8n (n8n lê as configurações e grava as mensagens)
-6. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
-7. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
-8. ⏳ Backup, monitoramento, 2FA
-9. ⏳ Piloto com uma clínica real (chip separado)
-10. 🧭 **Operação (vendas da SYN)**: o antigo CRM virou "Operação" (quadro de arrastar). A fazer, a desenhar com os sócios: prospecção, follow-up automático, marcar e agendar reuniões pelo n8n. Ver [melhorias.md](areas/melhorias.md)
-11. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
+5. 🧭 **Nova direção (18/11/2026): a SYN Central é a fonte da verdade e orquestra a Evolution e o n8n.** Área **Controle** (interna, fixa, não pode ser excluída); criar/editar/excluir clínica cria/ajusta/apaga a instância na Evolution (com webhook para o motor) e a pasta + fluxo "Lógica — \<nome\>" no n8n; **motor único** no n8n; Telegram vinculado com um clique quando o bot entra no grupo; lixeira de 30 dias. **Plano aguardando o ok:** [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)
+6. ⏳ Banco ligado ao n8n (n8n lê as configurações e grava as mensagens)
+7. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
+8. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
+9. ⏳ Backup, monitoramento, 2FA
+10. ⏳ Piloto com uma clínica real (chip separado)
+11. 🧭 **Operação (vendas da SYN)**: o antigo CRM virou "Operação" (quadro de arrastar). A fazer, a desenhar com os sócios: prospecção, follow-up automático, marcar e agendar reuniões pelo n8n. Ver [melhorias.md](areas/melhorias.md)
+12. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
 
 ---
 

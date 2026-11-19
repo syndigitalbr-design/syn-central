@@ -1,0 +1,285 @@
+# Plano: SYN Central como fonte da verdade (Controle + orquestração da Evolution e do n8n)
+
+> Parte da documentação do SYN. Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
+> **Situação: PLANO, aguardando o ok do Matheus antes de codar.** Pedido em 18/11/2026.
+> Nenhuma senha, token ou chave aqui: só onde ficam.
+
+## A ideia em uma frase
+
+Tudo nasce, muda e morre **pelo painel**. O painel grava no banco, cria/ajusta a instância na
+Evolution e a pasta/fluxo no n8n, e mostra cada etapa com ✅/⏳/❌. O n8n tem **um motor só**,
+que lê a configuração no banco e chama a lógica certa de cada clínica ou recurso.
+
+```
+ Painel (SYN Central)  ──grava──▶  Banco (fonte da verdade)  ◀──lê/grava──  n8n: MOTOR único
+        │                                                                     │
+        ├── cria/apaga instância + webhook ──▶ Evolution ──mensagens──────────┘
+        └── cria/apaga pasta + "Lógica — X" ──▶ n8n (via API)   motor chama "Lógica — X"
+```
+
+---
+
+## 1. Tabelas novas e mudanças (banco `syn_central`)
+
+Mudança de estrutura é da área **/banco**: este plano vira o pedido para ela. Todas as mudanças
+**só acrescentam** (nada é apagado). Migration nova: `0006_controle_orquestracao.sql`.
+
+### 1.1 `recursos_controle`: o que mora no Controle
+
+| Campo | Tipo | Para quê |
+|---|---|---|
+| `id` | uuid | — |
+| `tipo` | texto: `grupo_whatsapp` · `grupo_telegram` · `instancia` · `automacao` | o que é |
+| `nome` | texto, único | ex.: "SYN \| Atualizações" |
+| `slug` | texto, único | usado nos nomes (instância `syn-ctl-<slug>`, pasta do n8n) |
+| `instancia` | texto, nulo | tipo `instancia`: nome na Evolution |
+| `instancia_chave_cifrada` | texto, nulo | chave própria da instância (cifrada com `APP_SECRET_KEY`) |
+| `whatsapp_grupo_id` | texto, nulo | tipo `grupo_whatsapp`: `...@g.us` |
+| `recurso_instancia_id` | uuid, nulo | tipo `grupo_whatsapp`: por qual instância do Controle o grupo fala |
+| `telegram_chat_id` | texto, nulo | tipo `grupo_telegram` (ou o grupo de Telegram ligado a qualquer recurso) |
+| `config` | jsonb | o que for específico do recurso |
+| `n8n_pasta_id`, `n8n_fluxo_id` | texto, nulo | pasta "Controle — \<nome\>" e fluxo "Lógica — \<nome\>" |
+| `criado_em`, `excluido_em`, `apagar_em` | data/hora | lixeira (30 dias), igual às clínicas |
+
+O **Controle em si não é uma linha de tabela**: é uma área fixa do painel. Por isso não tem como
+ser excluído.
+
+### 1.2 `clinicas` (colunas novas)
+
+| Campo | Tipo | Para quê |
+|---|---|---|
+| `n8n_pasta_id` | texto, nulo | pasta "Clínica — \<nome\>" |
+| `n8n_fluxo_id` | texto, nulo | fluxo "Lógica — \<nome\>" (o motor chama por este ID) |
+| `excluida_em` | data/hora, nulo | foi para a lixeira (some das listas; o motor ignora) |
+| `apagar_em` | data/hora, nulo | `excluida_em + 30 dias`: depois disso apaga de vez |
+
+`clinica_whatsapp` ganha `instancia_chave_cifrada` (chave própria da instância que a Evolution
+devolve ao criar), `webhook_ok` (bool) e `webhook_url` (para conferir se mudou).
+`clinica_regras` ganha `mensagens` (jsonb: boas-vindas, fora do horário, passando para humano).
+
+### 1.3 `etapas_provisao`: o status de cada etapa (o que aparece com ✅/⏳/❌)
+
+| Campo | Tipo | Para quê |
+|---|---|---|
+| `id` | uuid | — |
+| `alvo_tipo` | `clinica` · `recurso` | de quem é |
+| `alvo_id` | uuid | — |
+| `operacao` | `criar` · `sincronizar` · `excluir` | — |
+| `etapa` | texto | ex.: `evolution.instancia`, `evolution.webhook`, `n8n.pasta`, `n8n.fluxo` |
+| `ordem` | inteiro | ordem na tela |
+| `status` | `pendente` · `fazendo` · `ok` · `erro` · `pulada` | — |
+| `detalhe` | texto | mensagem curta ("Instância já existia, reaproveitada") |
+| `tentativas` | inteiro | — |
+| `atualizado_em` | data/hora | — |
+
+Única por (`alvo_tipo`, `alvo_id`, `operacao`, `etapa`): rodar de novo **atualiza a mesma linha**.
+
+### 1.4 `modelo_padrao`: as configurações iniciais de clínica nova (uma linha só)
+
+`prompt`, `modelo_ia`, `limite_mensal_centavos`, `horarios` (jsonb), `pausa_humana_minutos`,
+`mensagens` (jsonb), `atualizado_por`, `atualizado_em`. Clínica nova **copia** daqui; mudar o
+modelo **não** muda clínicas que já existem (para não estragar o que já está ajustado).
+
+### 1.5 `telegram_grupos`: grupos onde o bot foi adicionado
+
+| Campo | Tipo | Para quê |
+|---|---|---|
+| `chat_id` | texto, chave | id do grupo (`-100…`) |
+| `titulo` | texto | nome do grupo |
+| `situacao` | `membro` · `admin` · `saiu` | o bot ainda está lá? |
+| `vinculado_tipo`, `vinculado_id` | texto/uuid, nulos | clínica ou recurso do Controle ligado |
+| `visto_em` | data/hora | última notícia do Telegram |
+
+O **n8n grava** aqui (o usuário `n8n_app` ganha permissão de `insert/update` só nesta tabela).
+O painel lê e faz o vínculo.
+
+---
+
+## 2. Endpoints que o painel vai chamar
+
+### Evolution (v2.3.7, cabeçalho `apikey` = chave global, guardada em Configurações → APIs)
+
+| Para quê | Chamada | Já usamos? |
+|---|---|---|
+| Criar instância | `POST /instance/create` `{ instanceName, qrcode: true, integration: "WHATSAPP-BAILEYS" }`; a resposta traz a **chave própria** da instância (`hash`) | sim |
+| Ver se existe | `GET /instance/fetchInstances?instanceName=<nome>` | sim |
+| QR Code | `GET /instance/connect/<nome>` | sim |
+| Situação | `GET /instance/connectionState/<nome>` | sim |
+| Webhook → motor | `POST /webhook/set/<nome>` `{ enabled: true, url: <motor>, webhookByEvents: false, webhookBase64: false, events: ["MESSAGES_UPSERT"] }` | **novo** |
+| Conferir webhook | `GET /webhook/find/<nome>` | **novo** |
+| Desconectar | `DELETE /instance/logout/<nome>` | sim |
+| Apagar instância | `DELETE /instance/delete/<nome>` (404 = já não existia → conta como feito) | **novo** |
+| Grupos (Controle) | `GET /group/fetchAllGroups/<nome>?getParticipants=false` · `POST /group/create/<nome>` `{ subject, description, participants }` | **novo** |
+
+O endereço do motor (`url` do webhook) é a chave **`N8N_WEBHOOK_WHATSAPP`**, que já existe em
+Configurações → APIs.
+
+### n8n (API pública `/api/v1`, cabeçalho `X-N8N-API-KEY`)
+
+| Para quê | Chamada |
+|---|---|
+| Achar o projeto | `GET /api/v1/projects` (o projeto pessoal do dono, ou um projeto "SYN") |
+| Pastas | listar / criar / renomear / apagar pastas do projeto (`folder:*`) |
+| Criar "Lógica — X" | `POST /api/v1/workflows` com o modelo de fluxo (começa com o nó "Quando chamado por outro fluxo") dentro da pasta, com o cabeçalho `Idempotency-Key` |
+| Renomear (editar a clínica) | `PUT /api/v1/workflows/<id>` |
+| Conferir se existe | `GET /api/v1/workflows/<id>` |
+| Apagar | `DELETE /api/v1/workflows/<id>` e depois a pasta |
+| Abrir para editar | link `https://n8n.syngroup.online/workflow/<id>` (botão "Configurar lógica") |
+
+**Primeira verificação, antes do código:** abrir `https://n8n.syngroup.online/api/v1/docs` e
+confirmar que **a versão instalada** tem os endpoints de pasta. **Se não tiver:** sem pastas; o
+fluxo leva no nome e numa etiqueta (tag) o nome da clínica. Funciona igual; só fica menos
+arrumado no n8n.
+
+### Telegram
+
+O bot já tem dono do webhook: o n8n (um bot = um webhook só). Então **quem escuta é o n8n**: o
+fluxo do Telegram passa a receber também `my_chat_member` (bot entrou, virou admin, saiu do grupo)
+e grava em `telegram_grupos`. O painel **não** fala com o Telegram para isso. Precisa conferir se
+o gatilho do Telegram no n8n entrega `my_chat_member`; se não entregar, troca-se por um Webhook
+comum com `allowed_updates` incluindo `my_chat_member`.
+
+---
+
+## 3. Ordem das etapas (cada uma pode ser repetida sem estragar nada)
+
+**Idempotente** = rodar duas vezes dá o mesmo resultado. Cada etapa **primeiro confere** como está
+lá fora e só faz o que falta. Se uma etapa falha, as seguintes ficam `pendente` e aparece o
+botão **Tentar de novo** (recomeça da que falhou). Tudo entra na Auditoria
+(`provisao.<etapa>`, com sucesso ou erro) e aparece ao vivo para os dois sócios.
+
+### Criar clínica
+
+| # | Etapa | Confere antes | Faz |
+|---|---|---|---|
+| 1 | `banco.clinica` | — | grava a clínica + copia o **Modelo padrão** (prompt, regras, horários, mensagens) |
+| 2 | `evolution.instancia` | instância `syn-<slug>` já existe? | cria; guarda a chave própria (cifrada) |
+| 3 | `evolution.webhook` | webhook já aponta para o motor com `MESSAGES_UPSERT`? | `webhook/set` |
+| 4 | `n8n.pasta` | ID salvo ainda existe? pasta com esse nome existe? | cria "Clínica — \<nome\>" |
+| 5 | `n8n.fluxo` | ID salvo ainda existe? | cria "Lógica — \<nome\>" do modelo, dentro da pasta |
+| 6 | `banco.ids` | — | grava os IDs e marca a clínica como provisionada |
+| 7 | QR Code | — | a tela já mostra o QR para escanear (não é etapa: depende do celular) |
+
+### Editar clínica ("sincronizar")
+
+Nome mudou → renomeia pasta e fluxo no n8n. Sempre: confere webhook (3) e se pasta/fluxo
+existem (4–5); o que sumiu lá fora é recriado. **O nome da instância não muda** (`syn-<slug>`
+fica para sempre, para não desconectar o WhatsApp).
+
+### Excluir clínica
+
+1. Confirmação digitando o nome (como hoje).
+2. `banco.lixeira`: marca `excluida_em` e `apagar_em = +30 dias`; some das listas e **o motor
+   para de atender** na hora.
+3. `evolution.logout` → `evolution.apagar` (404 = já não existia).
+4. `n8n.fluxo.apagar` → `n8n.pasta.apagar`.
+5. Auditoria.
+
+**Lixeira:** tela "Lixeira" (dentro do Controle) com **Restaurar** (volta tudo do banco e roda
+"Criar" a partir da etapa 2; o WhatsApp precisa de **QR novo**) e **Apagar agora**. Todo dia o
+painel apaga de vez o que passou de 30 dias (entra na Auditoria).
+
+### Recursos do Controle
+
+Mesmo esquema, por tipo:
+- **Instância de teste:** etapas 2, 3, 4 e 5 (pasta "Controle — \<nome\>").
+- **Grupo de WhatsApp:** escolher a instância do Controle → **criar grupo novo** (nome + números
+  dos participantes) **ou vincular um que já existe** (lista vinda de `fetchAllGroups`) → pasta e
+  fluxo no n8n.
+- **Grupo de Telegram:** vincular um grupo detectado (seção 5) → pasta e fluxo.
+- **Automação interna:** só pasta e fluxo no n8n.
+
+---
+
+## 4. Arquitetura do n8n
+
+| Fluxo | Quantos | O que faz |
+|---|---|---|
+| **Motor \| WhatsApp** (evolução do WF 02) | **1, compartilhado** | Webhook ← Evolution → pega a `instance` da mensagem → lê no banco quem é (clínica ou recurso do Controle) e a config (IA ligada, horários, números ignorados, `n8n_fluxo_id`) → **chama "Lógica — X"** pelo ID → responde pela Evolution → espelha no Telegram → grava mensagens/eventos no banco |
+| **Lógica — \<nome\>** | 1 por clínica / recurso | Só a parte própria daquela clínica (o que responder). Começa com "Quando chamado por outro fluxo", recebe a mensagem + a config, devolve a resposta |
+| **Telegram \| Bot** (evolução do WF 01b) | 1 | Recebe tudo do bot, inclusive `my_chat_member` → grava em `telegram_grupos` |
+| WF 08 Aviso de atualização | 1 | como hoje |
+
+Regras que continuam valendo: nenhum bot responde no WhatsApp sem autorização; anti-loop 🤖;
+volume baixo. Clínica na lixeira ou com IA desligada → o motor só grava, não responde.
+
+---
+
+## 5. Telegram: vincular com um clique
+
+1. Alguém adiciona o bot `@syngroup_atendimento_bot` num grupo (e o torna admin).
+2. O n8n recebe `my_chat_member` e grava em `telegram_grupos`.
+3. O painel mostra o aviso ao vivo "Bot adicionado em **\<grupo\>**" e a lista **Grupos
+   detectados** (no Controle e na aba Telegram de cada clínica).
+4. Botão **Vincular a…** → escolhe a clínica ou o recurso → grava o `chat_id` (o mesmo campo que
+   hoje se digita à mão). O bot saiu do grupo → aparece como alerta no Início.
+
+---
+
+## 6. Visual do Controle
+
+**Na lista de Clínicas**, fixo no topo, com cara de "sala de máquinas" (diferente das clínicas):
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│ ◆ CONTROLE · interno da SYN                       🔒 só sócios          │  ← fundo roxo profundo,
+│   4 recursos · 2 grupos WhatsApp · 1 grupo Telegram · 1 instância      │    borda turquesa grossa,
+│   ● syn-teste conectada   ● 1 grupo do Telegram esperando vínculo      │    sem botão de excluir
+└────────────────────────────────────────────────────────────────────────┘
+┌ Clínicas ─────────────────────────────────────────────────────────────┐
+│ (lista de sempre)                                                       │
+```
+
+**Tela `/controle`** (abas, como na clínica):
+
+```
+◆ Controle   interno da SYN · não pode ser excluído
+[ Recursos ] [ Modelo padrão ] [ Telegram detectados ] [ Lixeira ]
+
+Recursos                                              [+ Novo recurso]
+┌───────────────────────────────────────────────────────────────────┐
+│ 📱 syn-teste            Instância   ● conectada   [Configurar lógica]│
+│ 💬 SYN | Teste IA       Grupo WA    via syn-teste [Configurar lógica]│
+│ 💬 SYN | Atualizações   Grupo WA    via syn-teste [Configurar lógica]│
+│ ✈️ SYN | Central         Grupo TG    -1004356948011 [Configurar lógica]│
+└───────────────────────────────────────────────────────────────────┘
+```
+
+**Status das etapas** (na criação, na clínica e em cada recurso; muda ao vivo):
+
+```
+Montagem                                           [Tentar de novo]
+ ✅ Banco               clínica gravada, modelo padrão copiado
+ ✅ Instância           syn-bella criada (chave guardada)
+ ✅ Webhook             → motor, MESSAGES_UPSERT
+ ❌ Pasta no n8n        n8n não respondeu (chave da API inválida?)
+ ⏸ Fluxo no n8n        esperando a etapa anterior
+```
+
+Cores e contornos iguais ao resto do painel; o Controle usa o roxo profundo `#211D3A` com
+turquesa `#35D6B0` para se destacar das clínicas (amarelo).
+
+---
+
+## 7. Fases (cada uma termina testada, documentada e no ar)
+
+| Fase | O que entrega | Precisa de vocês |
+|---|---|---|
+| 0 | Verificações: pastas na API do n8n instalado; `my_chat_member` no gatilho do Telegram | criar a **chave da API do n8n** e colar em Configurações → APIs (aviso na hora) |
+| 1 | Banco (migration 0006) + `etapas_provisao` + tela de status das etapas | — |
+| 2 | Clínica: criar/editar/excluir orquestrando a **Evolution** (instância, chave, webhook, apagar) + Lixeira | — |
+| 3 | Clínica: **n8n** (pasta + "Lógica — X", renomear, apagar) + botão **Configurar lógica** | a chave do n8n já colada |
+| 4 | **Controle** (área fixa, recursos, Modelo padrão) | quais números entram nos grupos novos |
+| 5 | **Telegram detectado** (`telegram_grupos`) + vínculo com um clique | ajustar o fluxo do Telegram no n8n (Claude do navegador) |
+| 6 | Motor único no n8n lendo `n8n_fluxo_id` | feito no n8n pelo Claude do navegador, seguindo o contrato |
+
+O painel nunca mexe no **motor** (ele é criado uma vez no n8n); só cria/apaga os fluxos
+"Lógica — X".
+
+## 8. Decisões que precisam de vocês
+
+1. **Número do Controle:** a instância `syn-teste` (o número pessoal do Matheus) vira a instância
+   do Controle, ou compramos um chip só para a SYN? (Recomendado: **chip próprio da SYN**, para
+   não misturar com o WhatsApp pessoal.)
+2. **Restaurar da lixeira** exige escanear o QR de novo (a instância foi apagada). Ok?
+3. **Modelo padrão** só vale para clínicas **novas** (as existentes não mudam sozinhas). Ok?
