@@ -9,7 +9,7 @@ import { exigirEscrita } from "@/lib/auth/sessao";
 import { atualizarClinica, criarClinica } from "@/lib/clinicas";
 import { conferirEdicao, EdicaoSimultanea } from "@/lib/edicao";
 import { apagarDeVez, emSegundoPlano, mandarParaLixeira, montarClinica, tirarDaLixeira } from "@/lib/orquestracao";
-import { ultimaMontagem } from "@/lib/provisao";
+import { ETAPAS_CLINICA, prepararEtapas, ultimaMontagem } from "@/lib/provisao";
 
 const primeiroErro = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos";
 
@@ -24,6 +24,7 @@ export async function novaClinica(_: Resultado, form: FormData): Promise<Resulta
     throw e;
   }
   // já monta lá fora (Evolution + n8n); a tela da clínica mostra cada etapa ao vivo
+  await prepararEtapas(banco, { tipo: "clinica", id }, "criar", ETAPAS_CLINICA.criar);
   emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar"));
   revalidatePath("/clinicas");
   redirect(`/clinicas/${id}`);

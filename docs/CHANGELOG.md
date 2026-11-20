@@ -6,6 +6,7 @@
 
 ## 19/11/2026
 
+- **painel** — Ao criar uma clínica, a Visão geral já abre mostrando cada passo da montagem ao vivo: painel, WhatsApp na Evolution e n8n, cada um com ✅ ou ❌. O quadro continua lá depois que tudo fica pronto.
 - **n8n** — O grupo do Telegram não recebe mais uma cópia de cada mensagem do WhatsApp. Agora só chegam alertas: pedido de humano, lead novo, erro e o resumo do dia.
 - **painel** — Na aba IA de cada clínica tem agora um simulador. O prompt fica à esquerda e uma conversa de teste à direita, para ver o que a IA responderia antes de publicar. Nada vai para o WhatsApp. Ainda falta ligar o fluxo de simulação no n8n.
 - **painel** — O prompt agora tem rascunho e versão publicada. Só a publicada vale no WhatsApp, e cada publicação fica guardada para voltar atrás se precisar.

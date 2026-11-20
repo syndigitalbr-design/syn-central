@@ -61,6 +61,19 @@ async function gravar(db: Db, alvo: Alvo, operacao: Operacao, etapa: string, cam
 }
 
 /**
+ * Deixa as etapas na tela como "esperando" antes de começar (para quem acabou de criar a
+ * clínica já ver o quadro, em vez de uma tela vazia). Não roda nada.
+ */
+export async function prepararEtapas(db: Db, alvo: Alvo, operacao: Operacao, ordem: string[]) {
+  for (const [i, etapa] of ordem.entries()) {
+    await db
+      .insert(etapasProvisao)
+      .values({ alvoTipo: alvo.tipo, alvoId: alvo.id, operacao, etapa, ordem: i + 1, status: "pendente" })
+      .onConflictDoNothing();
+  }
+}
+
+/**
  * Roda as etapas na ordem. `recomecar`: refaz todas (ex.: sincronizar); sem ele, etapas já
  * "ok" são puladas (ex.: "Tentar de novo" continua da que falhou).
  */

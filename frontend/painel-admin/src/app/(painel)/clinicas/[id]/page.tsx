@@ -12,8 +12,8 @@ import { ultimaMontagem } from "@/lib/provisao";
 import { montarAgoraAcao, salvarDadosClinica, tentarDeNovoAcao } from "../acoes";
 
 /**
- * Visão geral enxuta (item E da lista A–L): só os dados básicos. O quadro de montagem só
- * aparece enquanto falta algo (ou deu erro); pronto, vira uma linha discreta.
+ * Visão geral enxuta (item E da lista A–L): os dados básicos e, embaixo, o quadro da montagem
+ * (painel → Evolution → n8n) atualizando ao vivo.
  * Excluir fica na aba própria; a ficha da Operação não é mais criada daqui.
  */
 export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">) {
@@ -48,17 +48,16 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
             </p>
           </Formulario>
         </Painel>
-      ) : pronta ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-tinta-suave">
-          <span>✅ WhatsApp e n8n montados ({c.whatsapp.instancia ?? "sem instância"}).</span>
-          {linkFluxo && (
-            <a href={linkFluxo} target="_blank" rel="noreferrer" className="font-bold text-tinta underline-offset-2 hover:underline">
+      ) : (
+        <div className="space-y-2">
+          {/* sempre o quadro inteiro, ao vivo: painel → Evolution → n8n, cada etapa com ✅ / ⏳ / ❌ */}
+          <QuadroMontagem operacao={montagem.operacao} etapas={montagem.etapas} tentarDeNovo={tentarDeNovoAcao.bind(null, id)} />
+          {pronta && linkFluxo && (
+            <a href={linkFluxo} target="_blank" rel="noreferrer" className="inline-block text-sm font-bold underline-offset-2 hover:underline">
               Configurar lógica no n8n ↗
             </a>
           )}
-        </p>
-      ) : (
-        <QuadroMontagem operacao={montagem.operacao} etapas={montagem.etapas} tentarDeNovo={tentarDeNovoAcao.bind(null, id)} />
+        </div>
       )}
     </div>
   );

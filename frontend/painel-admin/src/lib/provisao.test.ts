@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { auditoria, etapasProvisao } from "@/db/schema";
 import { assinar, type EventoAoVivo } from "./ao-vivo";
-import { executarEtapas, JaEmAndamento, listarEtapas, ultimaMontagem, type Alvo } from "./provisao";
+import { executarEtapas, JaEmAndamento, listarEtapas, prepararEtapas, ultimaMontagem, type Alvo } from "./provisao";
 
 let db: Db;
 const alvo: Alvo = { tipo: "clinica", id: "11111111-1111-4111-8111-111111111111" };
@@ -107,5 +107,19 @@ describe("executor de etapas", () => {
     await new Promise((ok) => setTimeout(ok, 5));
     await executarEtapas(db, null, alvo, "sincronizar", ["x"], { x: async () => "ok" }, { recomecar: true });
     expect((await ultimaMontagem(db, alvo))?.operacao).toBe("sincronizar");
+  });
+});
+
+describe("preparar etapas", () => {
+  it("deixa o quadro pronto como 'esperando' e não estraga uma montagem que já andou", async () => {
+    await prepararEtapas(db, alvo, "criar", ordem);
+    expect(await situacao()).toEqual([
+      ["a", "pendente", null, 0],
+      ["b", "pendente", null, 0],
+      ["c", "pendente", null, 0],
+    ]);
+    await executarEtapas(db, null, alvo, "criar", ordem, { a: async () => "ok", b: async () => "ok", c: async () => "ok" });
+    await prepararEtapas(db, alvo, "criar", ordem);
+    expect((await situacao()).map((l) => l[1])).toEqual(["ok", "ok", "ok"]);
   });
 });
