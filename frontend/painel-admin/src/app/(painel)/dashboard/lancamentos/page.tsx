@@ -4,9 +4,9 @@ import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
-import { CATEGORIAS_DESPESA, CATEGORIAS_RECEITA } from "@/db/schema";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { listarClinicas } from "@/lib/clinicas";
-import { diaDe, listarLancamentos, mesDe, NOMES_CATEGORIA, somarMeses } from "@/lib/financeiro";
+import { diaDe, listarLancamentos, mesDe, somarMeses } from "@/lib/financeiro";
 import { reais } from "@/lib/formato";
 import { mesDaUrl, SeletorMes } from "../mes";
 import { acaoApagarLancamento, acaoNovoLancamento } from "./acoes";
@@ -33,6 +33,8 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
   const filtro = FILTROS.some(([k]) => k === sp.ver) ? String(sp.ver) : "todos";
   const busca = typeof sp.busca === "string" ? sp.busca.trim().toLowerCase() : "";
   const banco = await db();
+  const nomes = await nomesDasOpcoes(banco);
+  const nomeCategoria = nomes.categoria;
   const [lista, anterior, clinicas] = await Promise.all([
     listarLancamentos(banco, mes),
     listarLancamentos(banco, somarMeses(mes, -1)),
@@ -61,7 +63,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
   const visiveis = lista.filter(
     (l) =>
       (filtro === "todos" || (filtro === "automatico" ? l.automatico : l.tipo === filtro)) &&
-      (!busca || l.descricao.toLowerCase().includes(busca) || (NOMES_CATEGORIA[l.categoria] ?? "").toLowerCase().includes(busca)),
+      (!busca || l.descricao.toLowerCase().includes(busca) || nomeCategoria(l.categoria).toLowerCase().includes(busca)),
   );
 
   const cartoes: [string, string, string | null, string][] = [
@@ -100,13 +102,13 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
                 <span className="mb-1 block text-sm font-bold">Tipo</span>
                 <select name="categoria" required className={estiloSelect} defaultValue="servidor">
                   <optgroup label="Saídas (despesas)">
-                    {CATEGORIAS_DESPESA.map((c) => (
-                      <option key={c} value={c}>{NOMES_CATEGORIA[c]}</option>
+                    {nomes.da("despesa").map((o) => (
+                      <option key={o.valor} value={o.valor}>{o.nome}</option>
                     ))}
                   </optgroup>
                   <optgroup label="Entradas (receitas)">
-                    {CATEGORIAS_RECEITA.map((c) => (
-                      <option key={c} value={c}>{NOMES_CATEGORIA[c]}</option>
+                    {nomes.da("receita").map((o) => (
+                      <option key={o.valor} value={o.valor}>{o.nome}</option>
                     ))}
                   </optgroup>
                 </select>
@@ -159,7 +161,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
                 return (
                   <li key={chave} className="inline-flex items-center gap-1.5 rounded-full border-2 border-contorno bg-superficie px-2 py-0.5">
                     <span className={`size-2.5 rounded-full ${tipo === "receita" ? "bg-serie-1" : "bg-serie-2"}`} aria-hidden />
-                    <span className="font-bold">{NOMES_CATEGORIA[cat]}</span>
+                    <span className="font-bold">{nomeCategoria(cat)}</span>
                     <span className="tabular-nums">{reais(v)}</span>
                     <span className="text-tinta-suave">({Math.round((v / ((tipo === "receita" ? entradas : saidas) || 1)) * 100)}%)</span>
                   </li>
@@ -187,7 +189,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-bold">{l.descricao}</p>
                     <p className="text-xs text-tinta-suave">
-                      {NOMES_CATEGORIA[l.categoria]}, {l.data.split("-").reverse().join("/")}
+                      {nomeCategoria(l.categoria)}, {l.data.split("-").reverse().join("/")}
                       {l.automatico && ", automático"}
                     </p>
                   </div>

@@ -3,16 +3,16 @@ import { QuadroMontagem } from "@/components/montagem";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { apagarDeVezAcao, restaurarClinicaAcao, tentarDeNovoAcao } from "@/app/(painel)/clinicas/acoes";
-import { NICHOS } from "@/lib/clinicas";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { dataHora } from "@/lib/formato";
 import { DIAS_NA_LIXEIRA, limparLixeiraDeVezEmQuando, listarLixeira } from "@/lib/orquestracao";
 
-const nicho = Object.fromEntries(NICHOS) as Record<string, string>;
 const diasAte = (d: Date | null) => (d ? Math.max(0, Math.ceil((d.getTime() - Date.now()) / 86_400_000)) : DIAS_NA_LIXEIRA);
 
 /** Clínicas excluídas: ficam 30 dias aqui (dá para restaurar) e depois são apagadas de vez. */
 export default async function Lixeira() {
   const banco = await db();
+  const nomeArea = (await nomesDasOpcoes(banco)).area;
   limparLixeiraDeVezEmQuando(banco);
   const lista = await listarLixeira(banco);
 
@@ -32,7 +32,7 @@ export default async function Lixeira() {
       </p>
       {lista.map((c) => (
         <div key={c.id} className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-          <Painel titulo={c.nome} faixa="roxo" descricao={`${nicho[c.nicho] ?? c.nicho} · excluída em ${c.excluidaEm ? dataHora(c.excluidaEm) : "—"}`}>
+          <Painel titulo={c.nome} faixa="roxo" descricao={`${nomeArea(c.nicho)} · excluída em ${c.excluidaEm ? dataHora(c.excluidaEm) : "—"}`}>
             <p className="mb-3 text-sm">
               Apagada de vez em <b>{diasAte(c.apagarEm)} dia{diasAte(c.apagarEm) === 1 ? "" : "s"}</b>.
             </p>

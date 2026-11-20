@@ -6,6 +6,8 @@
 
 ## 19/11/2026
 
+- **painel** — Nova aba Nichos e categorias em Configurações. Ali dá para adicionar, renomear, mudar a ordem e remover as áreas das clínicas e os tipos de entrada e saída dos lançamentos. Só dá para remover o que não estiver em uso.
+- **banco** — Migration 0013: tabela das áreas e categorias, já com as que existiam.
 - **painel** — Para criar uma clínica agora é preciso informar o WhatsApp dela. Antes de criar, o painel confere na Evolution se o número existe no WhatsApp e se não é de outra clínica.
 - **painel** — Ao conectar o WhatsApp, além do QR Code aparece um código de 8 letras para digitar no celular, para quando não der para usar a câmera. Se conectarem um celular com outro número, o painel avisa.
 - **banco** — Migration 0012: número que cada clínica deve conectar.

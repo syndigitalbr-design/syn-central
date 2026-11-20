@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { CATEGORIAS_RECEITA } from "@/db/schema";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
@@ -11,7 +10,8 @@ import { apagarLancamento, criarLancamento } from "@/lib/financeiro";
 export async function acaoNovoLancamento(_: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const categoria = String(form.get("categoria") ?? "");
-  const tipo = (CATEGORIAS_RECEITA as readonly string[]).includes(categoria) ? "receita" : "despesa";
+  const { tipoDaCategoria } = await import("@/lib/opcoes");
+  const tipo = (await tipoDaCategoria(await db(), categoria)) ?? "despesa";
   const r = await tentar("Lançamento salvo.", async () =>
     criarLancamento(await db(), admin.id, {
       tipo,

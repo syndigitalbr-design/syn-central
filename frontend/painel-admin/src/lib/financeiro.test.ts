@@ -62,7 +62,7 @@ describe("lançamentos", () => {
   });
 
   it("categoria precisa combinar com o tipo; valor e data precisam ser válidos", async () => {
-    const base = { descricao: "x", data: "2026-11-05" };
+    const base = { descricao: "Teste", data: "2026-11-05" };
     await expect(
       criarLancamento(db, null, { ...base, tipo: "receita", categoria: "servidor", valorReais: "10" }),
     ).rejects.toThrow(/categoria/i);

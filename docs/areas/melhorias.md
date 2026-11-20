@@ -27,7 +27,7 @@ Valor e esforço: Alto, Médio ou Baixo. O número entre colchetes leva para a n
 | 11 | 19/11/2026 | **Modelos por nicho** (Estética, Odonto, Fisio…): prompt, regras e mensagens prontos por área, além do Modelo padrão | Matheus | Alto | Médio | Anotada para o futuro |
 | 12 | 19/11/2026 | **Base de conhecimento por clínica** (preços, procedimentos, perguntas frequentes) que a IA consulta | Matheus | Alto | Alto | Anotada para o futuro |
 | 13 | 19/11/2026 | **Formulário de onboarding** para a clínica preencher os dados dela antes da implantação | Matheus | Alto | Médio | Anotada para o futuro |
-| — | 18/11/2026 | ~~Cadastrar/remover nichos pela tela~~ | Matheus | — | — | Desistiu (18/11): nicho novo exige estrutura própria |
+| — | 18/11/2026 | Cadastrar/remover nichos pela tela | Matheus | — | — | **Feito (20/11)**: Configurações → Nichos e categorias (áreas e categorias de lançamento). Modelos por nicho (prompt/regras próprios) continuam no item 11 |
 | — | 18/11/2026 | ~~Trocar o código de 2 etapas~~ [1] | Matheus | — | — | Feito: login só e-mail e senha |
 
 ### Notas

@@ -1,7 +1,7 @@
 import type { EstadoSinal } from "@/components/ui";
-import { NICHOS, STATUS_CLINICA } from "./clinicas";
+import { STATUS_CLINICA } from "./clinicas";
 
-export const nomeNicho = (v: string) => NICHOS.find(([k]) => k === v)?.[1] ?? v;
+// nome da área: vem da tabela `opcoes` (nomesDasOpcoes em ./opcoes.ts), não daqui
 export const nomeStatus = (v: string) => STATUS_CLINICA.find(([k]) => k === v)?.[1] ?? v;
 
 /** Modo de resposta da clínica → cor e texto do sinal (cartão, lista, Conversas). */

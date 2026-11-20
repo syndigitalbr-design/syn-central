@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
-import { gerarMensalidades, mesDe, NOMES_CATEGORIA } from "@/lib/financeiro";
+import { gerarMensalidades, mesDe } from "@/lib/financeiro";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { reais } from "@/lib/formato";
 import {
   agrupamentoAuto,
@@ -65,6 +66,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const anteriorP = periodoAnterior(periodo);
 
   const banco = await db();
+  const nomeCategoria = (await nomesDasOpcoes(banco)).categoria;
   // a mensalidade do mês atual entra sozinha (uma vez por clínica ativa)
   await gerarMensalidades(banco, mesDe(new Date()));
 
@@ -127,7 +129,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               {despesas.map((d) => (
                 <li key={d.categoria}>
                   <div className="mb-1 flex justify-between gap-3 text-sm">
-                    <span className="font-bold">{NOMES_CATEGORIA[d.categoria] ?? d.categoria}</span>
+                    <span className="font-bold">{nomeCategoria(d.categoria)}</span>
                     <span className="tabular-nums">
                       {reais(d.centavos)}{" "}
                       <span className="text-tinta-suave">({Math.round((d.centavos / t.despesa) * 100)}%)</span>

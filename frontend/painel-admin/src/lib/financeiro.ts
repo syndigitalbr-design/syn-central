@@ -3,8 +3,6 @@ import { z } from "zod";
 import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
 import {
-  CATEGORIAS_DESPESA,
-  CATEGORIAS_RECEITA,
   clinicas,
   custosIa,
   lancamentos,
@@ -39,18 +37,7 @@ export function somarMeses(mes: string, n: number): string {
 const primeiroDia = (mes: string) => `${mes}-01`;
 
 // ── Categorias ─────────────────────────────────────────────────────────
-export const NOMES_CATEGORIA: Record<string, string> = {
-  mensalidade: "Mensalidades",
-  implantacao: "Implantação",
-  outra_receita: "Outras receitas",
-  servidor: "Servidor",
-  ia: "IA",
-  ferramentas: "Ferramentas",
-  impostos: "Impostos",
-  marketing: "Marketing",
-  pessoal: "Pessoal",
-  outra_despesa: "Outras despesas",
-};
+// nomes das categorias: tabela `opcoes` (Configurações → Nichos e categorias), ver ./opcoes.ts
 
 // ── Mensalidades automáticas ───────────────────────────────────────────
 /** Cria a receita do mês para cada clínica ativa com mensalidade. Não repete. */
@@ -83,7 +70,7 @@ export async function gerarMensalidades(db: Db, mes: string): Promise<number> {
 const esquemaLancamento = z
   .object({
     tipo: z.enum(["receita", "despesa"]),
-    categoria: z.enum([...CATEGORIAS_RECEITA, ...CATEGORIAS_DESPESA]),
+    categoria: z.string().trim().min(1, "Escolha o tipo.").max(60),
     descricao: z.string().trim().min(2, "Escreva uma descrição.").max(120),
     valorReais: z
       .string()
@@ -92,14 +79,7 @@ const esquemaLancamento = z
       .pipe(z.number({ message: "Valor inválido." }).positive("O valor precisa ser maior que zero.").max(10_000_000)),
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário)."),
     clinicaId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
-  })
-  .refine(
-    (d) =>
-      d.tipo === "receita"
-        ? (CATEGORIAS_RECEITA as readonly string[]).includes(d.categoria)
-        : (CATEGORIAS_DESPESA as readonly string[]).includes(d.categoria),
-    { message: "Essa categoria não combina com o tipo (receita/despesa).", path: ["categoria"] },
-  );
+  });
 
 export async function criarLancamento(
   db: Db,
@@ -107,6 +87,10 @@ export async function criarLancamento(
   dados: z.input<typeof esquemaLancamento>,
 ): Promise<string> {
   const d = esquemaLancamento.parse(dados);
+  const { tipoDaCategoria } = await import("./opcoes");
+  if ((await tipoDaCategoria(db, d.categoria)) !== d.tipo) {
+    throw new Error("Essa categoria não combina com o tipo (receita/despesa).");
+  }
   const valorCentavos = Math.round(d.valorReais * 100);
   const [l] = await db
     .insert(lancamentos)

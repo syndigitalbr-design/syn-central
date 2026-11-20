@@ -63,6 +63,10 @@ export const ACOES: Record<string, Acao> = {
   "sessoes.encerrar": { rotulo: "Encerrou outras sessões", frase: "encerrou as próprias sessões em outros aparelhos", tipo: "apagou" },
   "api.salvar": { rotulo: "Salvou chave de API", frase: "salvou a chave {alvo}", tipo: "alterou" },
   "api.remover": { rotulo: "Removeu chave de API", frase: "removeu a chave {alvo}", tipo: "apagou" },
+  "opcao.criar": { rotulo: "Adicionou área/categoria", frase: "adicionou {alvo} em Nichos e categorias", tipo: "criou" },
+  "opcao.renomear": { rotulo: "Renomeou área/categoria", frase: "mudou o nome para {alvo} em Nichos e categorias", tipo: "alterou" },
+  "opcao.remover": { rotulo: "Removeu área/categoria", frase: "removeu {alvo} de Nichos e categorias", tipo: "apagou" },
+  "opcao.ordem": { rotulo: "Mudou a ordem de áreas/categorias", frase: "mudou a ordem em Nichos e categorias", tipo: "alterou" },
   "aparencia.cores": { rotulo: "Mudou as cores", frase: "mudou as cores do painel", tipo: "alterou" },
   // registradas, mas não mudam dados: só aparecem na Auditoria
   "login.senha": { rotulo: "Digitou a senha", frase: "", tipo: "alterou" },

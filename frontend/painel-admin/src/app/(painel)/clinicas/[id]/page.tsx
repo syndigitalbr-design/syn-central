@@ -5,7 +5,8 @@ import { QuadroMontagem } from "@/components/montagem";
 import { Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
+import { STATUS_CLINICA } from "@/lib/clinicas";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { centavosParaCampo } from "@/lib/dinheiro";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { ultimaMontagem } from "@/lib/provisao";
@@ -20,6 +21,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const banco = await db();
+  const areas = (await nomesDasOpcoes(banco)).da("area");
   const [montagem, n8nUrl] = await Promise.all([ultimaMontagem(banco, { tipo: "clinica", id }), lerChave(banco, "N8N_URL")]);
   const linkFluxo = c.n8nFluxoId && n8nUrl ? `${n8nUrl.replace(/\/+$/, "")}/workflow/${c.n8nFluxoId}` : null;
   const pronta = !!montagem && montagem.etapas.every((e) => e.status === "ok" || e.status === "pulada");
@@ -30,7 +32,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
         <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados" className="space-y-3" versao={abertoAgora()}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required />
-            <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={NICHOS.map(([v, t]) => [v, t])} />
+            <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={areas.map((o) => [o.valor, o.nome])} />
             <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
             <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" defaultValue={c.telefone ?? ""} />
             <CampoDinheiro rotulo="Mensalidade (R$)" name="mensalidadeReais" defaultValue={centavosParaCampo(c.mensalidadeCentavos)} />

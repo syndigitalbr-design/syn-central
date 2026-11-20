@@ -4,7 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { Abas } from "@/components/abas";
 import { Sinal } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { nomeNicho, nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
+import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
+import { db } from "@/db";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 
 const ABAS: [string, string][] = [
   ["", "Visão geral"],
@@ -28,6 +30,7 @@ const COR_STATUS: Record<string, string> = {
 export default async function LayoutClinica({ children, params }: LayoutProps<"/clinicas/[id]">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
+  const nomeNicho = (await nomesDasOpcoes(await db())).area;
   const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp.status];
   // foto do WhatsApp: se tiver mais de 6 h, busca de novo depois de mostrar a tela
   if (c.whatsapp.status === "conectado") {

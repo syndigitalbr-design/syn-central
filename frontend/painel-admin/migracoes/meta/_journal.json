@@ -92,6 +92,13 @@
       "when": 1795137844505,
       "tag": "0012_numero_da_clinica",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795141925070,
+      "tag": "0013_nichos_e_categorias",
+      "breakpoints": true
     }
   ]
 }

@@ -5,10 +5,11 @@ import { FotoClinica } from "@/components/foto-clinica";
 import { Cabecalho, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { filtrarClinicas, listarClinicas, NICHOS, STATUS_CLINICA } from "@/lib/clinicas";
+import { filtrarClinicas, listarClinicas, STATUS_CLINICA } from "@/lib/clinicas";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { limparLixeiraDeVezEmQuando } from "@/lib/orquestracao";
 import { reais, telefone } from "@/lib/formato";
-import { nomeNicho, nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
+import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { CartaoControle } from "./cartao-controle";
 import { FiltrosClinicas } from "./filtros";
 
@@ -19,6 +20,8 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
   const sp = await searchParams;
   const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
   const banco = await db();
+  const nomes = await nomesDasOpcoes(banco);
+  const nomeNicho = nomes.area;
   limparLixeiraDeVezEmQuando(banco);
   const todas = await listarClinicas(banco);
   const lista = filtrarClinicas(todas, {
@@ -47,7 +50,7 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
 
       {todas.length > 0 && (
         <Suspense>
-          <FiltrosClinicas nichos={NICHOS.map(([v, t]) => [v, t])} status={STATUS_CLINICA.map(([v, t]) => [v, t])} />
+          <FiltrosClinicas nichos={nomes.da("area").map((o) => [o.valor, o.nome])} status={STATUS_CLINICA.map(([v, t]) => [v, t])} />
         </Suspense>
       )}
 

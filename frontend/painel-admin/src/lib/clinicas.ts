@@ -13,12 +13,7 @@ import {
 } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 
-export const NICHOS = [
-  ["odonto", "Odontologia"],
-  ["estetica", "Estética"],
-  ["fisio", "Fisioterapia"],
-  ["outro", "Outro"],
-] as const satisfies readonly [string, string][];
+/* Áreas (nichos): editáveis em Configurações → Nichos e categorias (tabela `opcoes`, ver ./opcoes.ts). */
 
 export const STATUS_CLINICA = [
   ["implantacao", "Em implantação"],
@@ -28,7 +23,8 @@ export const STATUS_CLINICA = [
 
 export const esquemaClinica = z.object({
   nome: z.string().trim().min(2, "Digite o nome da clínica").max(80),
-  nicho: z.enum(NICHOS.map(([v]) => v) as [string, ...string[]]),
+  /** Código de uma área da tabela `opcoes` (conferido ao salvar). */
+  nicho: z.string().trim().min(1, "Escolha a área").max(60),
   responsavel: z.string().trim().max(80).optional().transform((v) => v || null),
   telefone: z.string().trim().max(30).optional().transform((v) => v || null),
 });
@@ -78,7 +74,9 @@ export async function criarClinica(
   dados: DadosClinica,
   extra: { numeroEsperado?: string | null } = {},
 ) {
-  const d = esquemaClinica.parse(dados);
+  const parsed = esquemaClinica.parse(dados);
+  // área desconhecida (ex.: removida) cai na primeira da lista
+  const d = { ...parsed, nicho: await (await import("./opcoes")).areaValida(db, parsed.nicho) };
   // slugs já usados + nomes de instância do Controle (syn-teste → "teste"), para nunca colidir
   const [usados, doControle] = await Promise.all([
     db.select({ s: clinicas.slug }).from(clinicas),
@@ -176,6 +174,9 @@ export async function atualizarClinica(
   const d = esquemaAtualizar.parse(dados);
   const [antes] = await db.select().from(clinicas).where(eq(clinicas.id, id));
   if (!antes) throw new Error("Clínica não encontrada");
+  if (d.nicho !== antes.nicho && (await (await import("./opcoes")).areaValida(db, d.nicho)) !== d.nicho) {
+    throw new z.ZodError([{ code: "custom", path: ["nicho"], message: "Essa área não existe mais. Escolha outra.", input: d.nicho }]);
+  }
   await db.update(clinicas).set(d).where(eq(clinicas.id, id));
   await registrarAuditoria(db, {
     adminId,

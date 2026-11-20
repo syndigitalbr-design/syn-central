@@ -269,12 +269,26 @@ Regras novas: `contatos` único por (`recurso_id`, `telefone`) além de (`clinic
 
 Índice: `auditoria_data_idx` em (`criado_em`).
 
+### `opcoes` — áreas e categorias editáveis (0013)
+Configurações → **Nichos e categorias**. `valor` é o código guardado em `clinicas.nicho` e
+`lancamentos.categoria` (nunca muda); `nome` é o que aparece na tela (pode mudar).
+| Campo | Tipo | Regras | O que é |
+|---|---|---|---|
+| id | uuid | chave | |
+| lista | text | `area`, `receita` ou `despesa` | qual lista |
+| valor | text | **único por lista** | código (ex.: `estetica`, `aluguel`); receita e despesa nunca repetem o mesmo código |
+| nome | text | obrigatório | nome na tela (ex.: "Estética") |
+| ordem | integer | padrão 0 | posição na lista |
+| criado_em | timestamptz | automático | |
+
+A migration 0013 já cria as áreas e categorias que existiam fixas no código. O n8n não acessa esta tabela.
+
 ### `lancamentos` — dinheiro da SYN (Dashboard)
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | uuid | chave |
 | tipo | text | `receita` ou `despesa` |
-| categoria | text | receita: `mensalidade`, `implantacao`, `outra_receita`; despesa: `servidor`, `ia`, `ferramentas`, `impostos`, `marketing`, `pessoal`, `outra_despesa` |
+| categoria | text | código de uma categoria da tabela `opcoes` (lista `receita` ou `despesa`, editável em Configurações → Nichos e categorias). Padrão: receita `mensalidade`, `implantacao`, `outra_receita`; despesa `servidor`, `ia`, `ferramentas`, `impostos`, `marketing`, `pessoal`, `outra_despesa` |
 | descricao | text | obrigatório |
 | valor_centavos | integer | obrigatório |
 | data | date | dia de competência |

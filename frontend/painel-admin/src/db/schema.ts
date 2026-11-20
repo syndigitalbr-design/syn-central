@@ -299,6 +299,25 @@ export const custosIa = pgTable(
   (t) => [index("custos_ia_data_idx").on(t.criadoEm)],
 );
 
+/**
+ * Listas editáveis em Configurações → Nichos e categorias: áreas das clínicas e categorias de
+ * receita e despesa. `valor` é o código guardado nas clínicas/lançamentos (não muda); `nome` é o
+ * que aparece na tela (pode mudar). As listas abaixo são só o padrão inicial (migration 0013).
+ */
+export const LISTAS_OPCOES = ["area", "receita", "despesa"] as const;
+export const opcoes = pgTable(
+  "opcoes",
+  {
+    id: id(),
+    lista: text("lista", { enum: LISTAS_OPCOES }).notNull(),
+    valor: text("valor").notNull(),
+    nome: text("nome").notNull(),
+    ordem: integer("ordem").notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [unique("opcoes_lista_valor").on(t.lista, t.valor)],
+);
+
 export const CATEGORIAS_RECEITA = ["mensalidade", "implantacao", "outra_receita"] as const;
 export const CATEGORIAS_DESPESA = [
   "servidor",
@@ -319,9 +338,8 @@ export const lancamentos = pgTable(
   {
     id: id(),
     tipo: text("tipo", { enum: ["receita", "despesa"] }).notNull(),
-    categoria: text("categoria", {
-      enum: [...CATEGORIAS_RECEITA, ...CATEGORIAS_DESPESA],
-    }).notNull(),
+    /** Código de uma categoria da tabela `opcoes` (receita ou despesa), editável em Configurações. */
+    categoria: text("categoria").notNull(),
     descricao: text("descricao").notNull(),
     valorCentavos: integer("valor_centavos").notNull(),
     /** Dia de competência (yyyy-mm-dd). */

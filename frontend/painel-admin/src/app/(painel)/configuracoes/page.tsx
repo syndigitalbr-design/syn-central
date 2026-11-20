@@ -13,7 +13,11 @@ import { dataHora } from "@/lib/formato";
 import { resumoChaves } from "@/lib/integracoes/chaves";
 import { ultimasVerificacoes } from "@/lib/integracoes/verificar";
 import {
+  acaoAdicionarOpcao,
   acaoCriarAcesso,
+  acaoMoverOpcao,
+  acaoRemoverOpcao,
+  acaoRenomearOpcao,
   acaoMudarPapel,
   acaoRemoverAcesso,
   acaoSairOutros,
@@ -25,6 +29,7 @@ import {
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { CampoFoto } from "./foto";
+import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
 
@@ -33,6 +38,7 @@ const ABAS = [
   ["apis", "APIs"],
   ["acessos", "Acessos"],
   ["aparencia", "Aparência"],
+  ["listas", "Nichos e categorias"],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
@@ -86,6 +92,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
       {aba === "acessos" && <AbaAcessos eu={admin} />}
 
       {aba === "aparencia" && <AbaAparencia />}
+      {aba === "listas" && <AbaListas />}
     </>
   );
 }
@@ -351,6 +358,86 @@ async function AbaAparencia() {
           </div>
         </div>
       </Painel>
+    </div>
+  );
+}
+
+/**
+ * Nichos e categorias: áreas das clínicas e categorias de receita/despesa dos lançamentos.
+ * Adicionar, mudar o nome, mudar a ordem e remover (só o que não está em uso).
+ */
+async function AbaListas() {
+  const banco = await db();
+  const todas = await listarOpcoes(banco);
+  const usos = new Map(await Promise.all(todas.map(async (o) => [o.id, await usoDaOpcao(banco, o.lista, o.valor)] as const)));
+  const listas: Lista[] = ["area", "receita", "despesa"];
+  const faixas = ["amarelo", "verde", "roxo"] as const;
+  return (
+    <div className="space-y-4">
+      <p className="max-w-prose text-sm text-tinta-suave">
+        Mudar o nome vale na hora em todo o painel. Remover só é possível quando nada usa o item; se estiver em uso, troque
+        antes nas clínicas ou nos lançamentos, ou só mude o nome.
+      </p>
+      <div className="grid gap-4 xl:grid-cols-3">
+        {listas.map((lista, i) => {
+          const itens = todas.filter((o) => o.lista === lista);
+          const info = NOMES_LISTA[lista];
+          return (
+            <Painel key={lista} titulo={info.titulo} descricao={info.explica} faixa={faixas[i]}>
+              <ul className="space-y-2">
+                {itens.map((o, k) => {
+                  const uso = usos.get(o.id) ?? 0;
+                  const protegida = PROTEGIDAS[`${o.lista}:${o.valor}`];
+                  const ondeUsa = lista === "area" ? (uso === 1 ? "clínica" : "clínicas") : uso === 1 ? "lançamento" : "lançamentos";
+                  return (
+                    <li key={o.id} className="rounded-xl border-2 border-linha p-2">
+                      <Formulario acao={acaoRenomearOpcao.bind(null, o.id)} textoBotao="Salvar" variante="secundario" className="flex flex-wrap items-center gap-2">
+                        <input
+                          name="nome"
+                          defaultValue={o.nome}
+                          required
+                          maxLength={40}
+                          aria-label={`Nome de ${o.nome}`}
+                          className="min-w-0 flex-1 rounded-lg border-2 border-contorno bg-superficie px-2 py-1 text-sm"
+                        />
+                      </Formulario>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tinta-suave">
+                        <span>{uso === 0 ? "sem uso" : `em uso: ${uso} ${ondeUsa}`}</span>
+                        {protegida && <span title={protegida}>🔒 não pode ser removida</span>}
+                        <span className="ml-auto flex items-center gap-1">
+                          {k > 0 && <Formulario acao={acaoMoverOpcao.bind(null, o.id, -1)} textoBotao="↑" variante="discreto" className="inline" />}
+                          {k < itens.length - 1 && (
+                            <Formulario acao={acaoMoverOpcao.bind(null, o.id, 1)} textoBotao="↓" variante="discreto" className="inline" />
+                          )}
+                          {!protegida && uso === 0 && itens.length > 1 && (
+                            <Formulario
+                              acao={acaoRemoverOpcao.bind(null, o.id)}
+                              textoBotao="Remover"
+                              variante="perigo"
+                              confirmar={`Remover “${o.nome}”?`}
+                              className="inline"
+                            />
+                          )}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Formulario acao={acaoAdicionarOpcao.bind(null, lista)} textoBotao="Adicionar" className="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  name="nome"
+                  required
+                  maxLength={40}
+                  placeholder={`Nova ${info.item}`}
+                  aria-label={`Nova ${info.item}`}
+                  className="min-w-0 flex-1 rounded-lg border-2 border-contorno bg-superficie px-2 py-1.5 text-sm"
+                />
+              </Formulario>
+            </Painel>
+          );
+        })}
+      </div>
     </div>
   );
 }

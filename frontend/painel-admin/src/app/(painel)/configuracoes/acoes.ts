@@ -142,3 +142,36 @@ export async function acaoSalvarCores(_: Resultado, form: FormData): Promise<Res
   revalidatePath("/", "layout");
   return r;
 }
+
+// ── Nichos e categorias (áreas das clínicas, categorias de receita e despesa) ──
+export async function acaoAdicionarOpcao(lista: "area" | "receita" | "despesa", _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { adicionarOpcao } = await import("@/lib/opcoes");
+  const r = await tentar("Adicionado.", async () => adicionarOpcao(await db(), admin.id, lista, String(form.get("nome") ?? "")));
+  revalidatePath("/", "layout");
+  return r;
+}
+
+export async function acaoRenomearOpcao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { renomearOpcao } = await import("@/lib/opcoes");
+  const r = await tentar("Nome salvo.", async () => renomearOpcao(await db(), admin.id, id, String(form.get("nome") ?? "")));
+  revalidatePath("/", "layout");
+  return r;
+}
+
+export async function acaoRemoverOpcao(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { removerOpcao } = await import("@/lib/opcoes");
+  const r = await tentar("Removido.", async () => removerOpcao(await db(), admin.id, id));
+  revalidatePath("/", "layout");
+  return r;
+}
+
+export async function acaoMoverOpcao(id: string, direcao: -1 | 1, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { moverOpcao } = await import("@/lib/opcoes");
+  const r = await tentar("", async () => moverOpcao(await db(), admin.id, id, direcao));
+  revalidatePath("/", "layout");
+  return r?.erro ? r : null;
+}
