@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 export function Abas({
   base,
   itens,
-  rotulo = "Partes da clínica",
+  rotulo = "Partes do cliente",
 }: {
   base: string;
   itens: [string, string][];

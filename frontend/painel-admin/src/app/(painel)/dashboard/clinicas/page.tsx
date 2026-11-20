@@ -13,19 +13,19 @@ export default async function FinanceiroPorClinica() {
   const lista = await financeiroPorClinica(banco);
   const total = lista.reduce((t, c) => ({ pago: t.pago + c.totalPago, ia: t.ia + c.custoIa }), { pago: 0, ia: 0 });
 
-  if (lista.length === 0) return <p className="cartao px-4 py-6 text-center text-tinta-suave">Nenhuma clínica cadastrada.</p>;
+  if (lista.length === 0) return <p className="cartao px-4 py-6 text-center text-tinta-suave">Nenhum cliente cadastrado.</p>;
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-tinta-suave">
-        A mensalidade de cada mês entra sozinha como “a receber”. Marque como paga no mês a mês da clínica (clique no nome).
+        A mensalidade de cada mês entra sozinha como “a receber”. Marque como paga no mês a mês do cliente (clique no nome).
         Sobrou = total pago menos o custo de IA.
       </p>
       <div className="cartao overflow-x-auto">
         <table className="w-full min-w-[860px] text-left text-[15px]">
           <thead className="border-b-2 border-contorno text-sm text-tinta-suave">
             <tr>
-              <th className="px-4 py-3 font-bold">Clínica</th>
+              <th className="px-4 py-3 font-bold">Cliente</th>
               <th className="px-4 py-3 font-bold">Por mês</th>
               <th className="px-4 py-3 font-bold">Paga desde</th>
               <th className="px-4 py-3 font-bold">Próx. vencimento</th>

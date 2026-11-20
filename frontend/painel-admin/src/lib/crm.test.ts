@@ -51,7 +51,7 @@ describe("CRM", () => {
     expect(await obterContato(db, a)).toMatchObject({ empresa: "Clínica A Centro", etapa: "conversando", telefone: "(11) 99999-0000" });
   });
 
-  it("virar clínica cria a clínica com a mensalidade e fecha o contato", async () => {
+  it("virar cliente cria o cliente com a mensalidade e fecha o contato", async () => {
     const a = await criarContato(db, null, { empresa: "Clínica Sorrir Mais", nicho: "Odonto", valorMensal: "697" });
     const clinicaId = await virarClinica(db, null, a);
     const c = await obterClinica(db, clinicaId);
@@ -62,8 +62,8 @@ describe("CRM", () => {
   });
 });
 
-describe("CRM e clínicas juntos", () => {
-  it("clínica cadastrada direto ganha ficha de cliente, sem duplicar", async () => {
+describe("CRM e clientes juntos", () => {
+  it("cliente cadastrado direto ganha ficha de cliente, sem duplicar", async () => {
     const { criarClinica } = await import("./clinicas");
     const { contatoDaClinica, criarFichaDaClinica } = await import("./crm");
     const clinicaId = await criarClinica(db, null, { nome: "Clínica Direta", nicho: "fisio", responsavel: "Ana" });

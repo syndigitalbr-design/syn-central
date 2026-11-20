@@ -240,7 +240,7 @@ function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string
                 draggable={false}
                 className="inline-flex items-center gap-1 rounded-full bg-secundaria/25 px-1.5 font-bold hover:bg-secundaria/50"
               >
-                Clínica: {c.situacaoClinica ?? "apagada"}
+                Cliente: {c.situacaoClinica ?? "apagada"}
               </Link>
             )}
           </p>

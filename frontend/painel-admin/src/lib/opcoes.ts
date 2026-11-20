@@ -14,7 +14,7 @@ export type Lista = (typeof LISTAS_OPCOES)[number];
 export type Opcao = { id: string; lista: Lista; valor: string; nome: string; ordem: number };
 
 export const NOMES_LISTA: Record<Lista, { titulo: string; explica: string; item: string }> = {
-  area: { titulo: "Áreas das clínicas", explica: "Aparecem em Nova clínica, na Visão geral e no filtro da lista de Clínicas.", item: "área" },
+  area: { titulo: "Áreas dos clientes", explica: "Aparecem em Novo cliente, na Visão geral e no filtro da lista de Clientes.", item: "área" },
   receita: { titulo: "Categorias de receita", explica: "O “Tipo” das entradas em Dashboard → Lançamentos.", item: "categoria" },
   despesa: { titulo: "Categorias de despesa", explica: "O “Tipo” das saídas em Dashboard → Lançamentos.", item: "categoria" },
 };
@@ -107,7 +107,7 @@ export async function removerOpcao(db: Db, adminId: string | null, id: string) {
   if (protegida) throw new Error(`“${o.nome}” não pode ser removida: ${protegida}. Dá para mudar o nome.`);
   const uso = await usoDaOpcao(db, o.lista, o.valor);
   if (uso > 0) {
-    const onde = o.lista === "area" ? `${uso} ${uso === 1 ? "clínica usa" : "clínicas usam"}` : `${uso} ${uso === 1 ? "lançamento usa" : "lançamentos usam"}`;
+    const onde = o.lista === "area" ? `${uso} ${uso === 1 ? "cliente usa" : "clientes usam"}` : `${uso} ${uso === 1 ? "lançamento usa" : "lançamentos usam"}`;
     throw new Error(`“${o.nome}” está em uso (${onde}). Troque antes de remover, ou só mude o nome.`);
   }
   if ((await listarOpcoes(db, o.lista)).length <= 1) throw new Error("A lista precisa ter pelo menos um item.");

@@ -46,7 +46,7 @@ describe("números do dia", () => {
     expect(await numerosDoDia(db, agora)).toEqual({ mensagensHoje: 1, mensagensControleHoje: 0, humanosEsperando: 1, clinicasAtivas: 1 });
   });
 
-  it("pedido de humano já respondido não conta; clínica na lixeira não conta", async () => {
+  it("pedido de humano já respondido não conta; cliente na lixeira não conta", async () => {
     await conversaComHumano(minAtras(5), true);
     expect((await numerosDoDia(db, agora)).humanosEsperando).toBe(0);
     await conversaComHumano(minAtras(5));
@@ -67,7 +67,7 @@ describe("números do dia", () => {
 });
 
 describe("Precisa de você", () => {
-  it("clínica ativa sem WhatsApp é urgente; em implantação não alerta", async () => {
+  it("cliente ativo sem WhatsApp é urgente; em implantação não alerta", async () => {
     const lista = await alertas(db, { agora, acessoProtegido: true });
     expect(lista[0]).toMatchObject({ urgencia: 1, titulo: "WhatsApp de Bella desconectado", href: `/clinicas/${ativa}/whatsapp` });
     expect(lista.some((a) => a.titulo.includes("Sorriso"))).toBe(false);
@@ -86,7 +86,7 @@ describe("Precisa de você", () => {
     expect(lista.some((a) => a.id.startsWith("humano-"))).toBe(false);
   });
 
-  it("falta de Telegram e de prompt numa clínica ativa vira pendência", async () => {
+  it("falta de Telegram e de prompt num cliente ativo vira pendência", async () => {
     const lista = await alertas(db, { agora, acessoProtegido: true });
     expect(lista.find((a) => a.id === `config-${ativa}`)).toMatchObject({ urgencia: 3, titulo: "Bella: falta Telegram e prompt da IA" });
   });
@@ -118,11 +118,11 @@ describe("atividades e implantação", () => {
     await moverEtapa(db, null, contato, "proposta");
     const lista = await ultimasAtividades(db);
     expect(lista[0]).toMatchObject({ frase: "moveu Odonto Prime para “Proposta enviada”", tipo: "alterou" });
-    expect(lista[2]).toMatchObject({ frase: "alterou os dados da clínica Bella", tipo: "alterou" });
+    expect(lista[2]).toMatchObject({ frase: "alterou os dados do cliente Bella", tipo: "alterou" });
     expect(lista.some((a) => a.frase.includes("senha"))).toBe(false);
   });
 
-  it("progresso mostra os 4 passos de cada clínica", async () => {
+  it("progresso mostra os 4 passos de cada cliente", async () => {
     await db.update(clinicaTelegram).set({ chatId: "-100123" }).where(eq(clinicaTelegram.clinicaId, implantacao));
     const sorriso = (await progressoImplantacao(db)).find((c) => c.id === implantacao)!;
     expect(sorriso.passos.map((p) => [p.nome, p.feito])).toEqual([

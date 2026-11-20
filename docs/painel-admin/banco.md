@@ -63,7 +63,7 @@ arredondamento. Datas `criado_em`/`criada_em` são preenchidas sozinhas com a ho
 | mensalidade_centavos | integer | padrão 0 | vira receita automática no Dashboard |
 | vencimento_dia | integer | padrão 10 | dia do mês em que a mensalidade vence (1 a 28). Migration 0009 |
 | criada_em | timestamptz | automático | |
-| n8n_pasta_id | text | opcional | pasta "Clínica — \<nome\>" no n8n (0006) |
+| n8n_pasta_id | text | opcional | pasta "Cliente — \<nome\>" no n8n (0006) |
 | n8n_fluxo_id | text | opcional | fluxo "Lógica — \<nome\>"; **o motor do n8n chama a lógica por este ID** (0006) |
 | excluida_em | timestamptz | opcional | **lixeira**: preenchido = some das listas e o motor **não atende** (0006) |
 | apagar_em | timestamptz | opcional | quando sai da lixeira e é apagada de vez (excluída + 30 dias) (0006) |

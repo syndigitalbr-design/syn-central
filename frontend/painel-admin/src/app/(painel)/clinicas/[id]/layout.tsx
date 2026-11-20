@@ -50,7 +50,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   return (
     <>
       <header className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link href="/clinicas" className="grid size-8 place-items-center rounded-full text-tinta-suave hover:bg-superficie-2 hover:text-tinta" title="Voltar para clínicas">
+        <Link href="/clinicas" className="grid size-8 place-items-center rounded-full text-tinta-suave hover:bg-superficie-2 hover:text-tinta" title="Voltar para clientes">
           <ArrowLeft aria-hidden className="size-5" strokeWidth={2.5} />
         </Link>
         <h1 className="truncate font-titulo text-xl font-extrabold">{c.nome}</h1>

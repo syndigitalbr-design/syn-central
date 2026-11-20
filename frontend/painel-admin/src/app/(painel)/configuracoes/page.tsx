@@ -345,7 +345,7 @@ async function AbaAparencia() {
     <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
       <Painel
         titulo="Cores do painel"
-        descricao="Vale para os dois sócios e, no futuro, para o painel das clínicas. O texto se ajusta sozinho para continuar legível."
+        descricao="Vale para os dois sócios e, no futuro, para o painel dos clientes. O texto se ajusta sozinho para continuar legível."
         faixa="amarelo"
       >
         <EditorCores salvas={cores ?? PADRAO} personalizado={!!cores} paletas={PALETAS} />
@@ -376,7 +376,7 @@ async function AbaListas() {
     <div className="space-y-4">
       <p className="max-w-prose text-sm text-tinta-suave">
         Mudar o nome vale na hora em todo o painel. Remover só é possível quando nada usa o item; se estiver em uso, troque
-        antes nas clínicas ou nos lançamentos, ou só mude o nome.
+        antes nos clientes ou nos lançamentos, ou só mude o nome.
       </p>
       <div className="grid gap-4 xl:grid-cols-3">
         {listas.map((lista, i) => {
@@ -388,7 +388,7 @@ async function AbaListas() {
                 {itens.map((o, k) => {
                   const uso = usos.get(o.id) ?? 0;
                   const protegida = PROTEGIDAS[`${o.lista}:${o.valor}`];
-                  const ondeUsa = lista === "area" ? (uso === 1 ? "clínica" : "clínicas") : uso === 1 ? "lançamento" : "lançamentos";
+                  const ondeUsa = lista === "area" ? (uso === 1 ? "cliente" : "clientes") : uso === 1 ? "lançamento" : "lançamentos";
                   return (
                     <li key={o.id} className="rounded-xl border-2 border-linha p-2">
                       <Formulario acao={acaoRenomearOpcao.bind(null, o.id)} textoBotao="Salvar" variante="secundario" className="flex flex-wrap items-center gap-2">

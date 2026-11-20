@@ -28,7 +28,7 @@ export async function acaoConectar(id: string, _: Resultado, _f: FormData): Prom
 export async function acaoVincular(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const nome = String(form.get("instancia") ?? "");
-  const r = await tentar("Conexão ligada a esta clínica.", async () => {
+  const r = await tentar("Conexão ligada a este cliente.", async () => {
     const evo = await evolution();
     await vincularInstancia(await db(), evo, admin.id, id, nome);
     // já puxa a foto e o número, se estiver conectado

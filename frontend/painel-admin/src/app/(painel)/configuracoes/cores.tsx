@@ -82,7 +82,7 @@ export function EditorCores({
         <div className="flex gap-3 rounded-2xl border-2 border-black/60 p-3" style={{ background: cores.fundo }}>
           <div className="flex w-28 shrink-0 flex-col gap-1.5 rounded-xl p-2" style={{ background: cores.principal, color: tinta }}>
             <span className="rounded-full px-2 py-1 text-xs font-bold" style={{ background: cores.destaque, color: textoSobre(cores.destaque) }}>
-              Clínicas
+              Clientes
             </span>
             <span className="px-2 text-xs opacity-80">Servidor</span>
             <span className="px-2 text-xs opacity-80">Dashboard</span>

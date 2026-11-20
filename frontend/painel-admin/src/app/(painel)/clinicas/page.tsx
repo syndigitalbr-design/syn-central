@@ -36,11 +36,11 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
   return (
     <>
       <Cabecalho
-        titulo="Clínicas"
-        descricao={`${todas.length} ${todas.length === 1 ? "clínica" : "clínicas"}. Verde é funcionando.`}
+        titulo="Clientes"
+        descricao={`${todas.length} ${todas.length === 1 ? "cliente" : "clientes"}. Verde é funcionando.`}
         acoes={
           <Link href="/clinicas/nova" className="botao botao-primario">
-            <Plus aria-hidden className="size-4" strokeWidth={3} /> Nova clínica
+            <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo cliente
           </Link>
         }
       />
@@ -56,14 +56,14 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
 
       {todas.length === 0 ? (
         <div className="rounded-painel border-2 border-dashed border-linha-forte bg-superficie/60 px-6 py-14 text-center">
-          <p className="font-titulo text-lg font-semibold">Nenhuma clínica ainda</p>
+          <p className="font-titulo text-lg font-semibold">Nenhum cliente ainda</p>
           <p className="mx-auto mt-1 max-w-sm text-tinta-suave">
-            Cadastre a primeira clínica para conectar o WhatsApp dela e ligar a IA.
+            Cadastre o primeiro cliente para conectar o WhatsApp dele e ligar a IA.
           </p>
         </div>
       ) : lista.length === 0 ? (
         <div className="rounded-painel border-2 border-dashed border-linha-forte bg-superficie/60 px-6 py-10 text-center text-tinta-suave">
-          Nenhuma clínica com esses filtros.
+          Nenhum cliente com esses filtros.
         </div>
       ) : (
         <>

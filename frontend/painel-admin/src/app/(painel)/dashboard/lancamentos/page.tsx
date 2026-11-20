@@ -114,7 +114,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm font-bold">Clínica</span>
+                <span className="mb-1 block text-sm font-bold">Cliente</span>
                 <select name="clinicaId" className={estiloSelect} defaultValue="">
                   <option value="">Da SYN</option>
                   {clinicas.map((c) => (

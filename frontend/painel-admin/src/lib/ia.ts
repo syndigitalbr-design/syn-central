@@ -32,7 +32,7 @@ const esquema = z.object({
 
 async function lerIa(db: Db, clinicaId: string) {
   const [l] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  if (!l) throw new Error("Clínica não encontrada");
+  if (!l) throw new Error("Cliente não encontrado");
   return l;
 }
 

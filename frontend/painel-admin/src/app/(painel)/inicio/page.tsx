@@ -55,7 +55,7 @@ export default async function Inicio() {
     {
       nome: "Mensagens hoje",
       valor: numeros.mensagensHoje,
-      extra: numeros.mensagensControleHoje ? `de clientes · + ${numeros.mensagensControleHoje.toLocaleString("pt-BR")} no Controle` : "de clientes das clínicas",
+      extra: numeros.mensagensControleHoje ? `recebidas pelos clientes · + ${numeros.mensagensControleHoje.toLocaleString("pt-BR")} no Controle` : "recebidas pelos clientes",
       Icone: MessageCircle,
       href: conversasHref,
       cor: "bg-secundaria",
@@ -70,7 +70,7 @@ export default async function Inicio() {
       alerta: esperando,
     },
     {
-      nome: "Clínicas ativas",
+      nome: "Clientes ativos",
       valor: numeros.clinicasAtivas,
       extra: "atendendo pela SYN",
       Icone: Building2,

@@ -36,7 +36,7 @@ beforeEach(async () => {
   id = await criarClinica(db, null, { nome: "Clínica Sorriso", nicho: "odonto" });
 });
 
-describe("WhatsApp da clínica", () => {
+describe("WhatsApp do cliente", () => {
   it("conectar cria a instância syn-<slug>, marca 'conectando' e audita", async () => {
     const evo = evoFalsa();
     await conectarWhatsapp(db, evo, null, id);
@@ -107,7 +107,7 @@ describe("foto do WhatsApp", () => {
     expect(evo.perfil).not.toHaveBeenCalled();
   });
 
-  it("clínica sem WhatsApp conectado não busca nada", async () => {
+  it("cliente sem WhatsApp conectado não busca nada", async () => {
     expect(await atualizarPerfilWhatsapp(db, evoFalsa(), id)).toBe("sem_conexao");
   });
 

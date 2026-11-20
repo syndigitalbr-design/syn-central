@@ -29,12 +29,12 @@ export default async function FinanceiroDaClinica({ params }: PageProps<"/dashbo
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/dashboard/clinicas" className="pilula -ml-3 text-sm">
-          ← Por clínica
+          ← Por cliente
         </Link>
         <h2 className="font-titulo text-xl font-extrabold">{c.nome}</h2>
         <SeloSituacao situacao={c.situacao} emAtraso={c.emAtraso} />
         <Link href={`/clinicas/${id}`} className="text-sm font-bold text-tinta-suave hover:text-tinta">
-          Abrir a clínica →
+          Abrir o cliente →
         </Link>
       </div>
 
@@ -63,12 +63,12 @@ export default async function FinanceiroDaClinica({ params }: PageProps<"/dashbo
               />
             </label>
           </Formulario>
-          <p className="mt-2 text-xs text-tinta-suave">De 1 a 28 (todo mês tem). O valor é a mensalidade cadastrada na clínica.</p>
+          <p className="mt-2 text-xs text-tinta-suave">De 1 a 28 (todo mês tem). O valor é a mensalidade cadastrada no cliente (Visão geral).</p>
         </Painel>
 
         <Painel titulo="Mês a mês" faixa="verde">
           {meses.length === 0 ? (
-            <p className="text-sm text-tinta-suave">Nenhuma mensalidade ainda. Ela aparece sozinha quando a clínica está Ativa e tem mensalidade.</p>
+            <p className="text-sm text-tinta-suave">Nenhuma mensalidade ainda. Ela aparece sozinha quando o cliente está ativo e tem mensalidade.</p>
           ) : (
             <ul className="divide-y-2 divide-dashed divide-linha">
               {meses.map((m) => (

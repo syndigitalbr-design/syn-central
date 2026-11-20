@@ -74,17 +74,17 @@ export default async function FichaContato({ params }: PageProps<"/operacao/[id]
           <Painel titulo={c.clinicaId ? "Já é cliente" : "Fechou negócio?"} faixa="verde">
             {c.clinicaId ? (
               <Link href={`/clinicas/${c.clinicaId}`} className="botao botao-secundario">
-                Abrir a clínica
+                Abrir o cliente
               </Link>
             ) : (
               <Formulario
                 acao={acaoVirarClinica.bind(null, c.id)}
-                textoBotao="Virou cliente: criar clínica"
+                textoBotao="Virou cliente: criar cliente"
                 textoEnviando="Criando…"
-                confirmar={`Criar a clínica "${c.empresa}" com a mensalidade combinada?`}
+                confirmar={`Criar o cliente "${c.empresa}" com a mensalidade combinada?`}
               >
                 <p className="text-sm text-tinta-suave">
-                  Cria a clínica com nome, responsável, telefone e mensalidade daqui, e marca como fechado.
+                  Cria o cliente com nome, responsável, telefone e mensalidade daqui, e marca como fechado.
                 </p>
               </Formulario>
             )}

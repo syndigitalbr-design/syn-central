@@ -101,7 +101,7 @@ export function Simulador({
           maxLength={20_000}
           aria-label="Prompt (rascunho)"
           className="w-full flex-1 rounded-xl border-2 border-contorno bg-superficie p-3 font-mono text-sm"
-          placeholder="Quem a IA é, o que a clínica oferece, preços, tom de voz e quando chamar um humano."
+          placeholder="Quem a IA é, o que a empresa oferece, preços, tom de voz e quando chamar um humano."
         />
         <div className="flex flex-wrap gap-2">
           <button
@@ -211,7 +211,7 @@ export function Simulador({
         <div className="flex min-h-80 flex-1 flex-col gap-2 overflow-y-auto rounded-xl border-2 border-contorno bg-superficie-2/40 p-3 lg:max-h-[30rem]" aria-live="polite">
           {falas.length === 0 && (
             <p className="m-auto max-w-xs text-center text-sm text-tinta-suave">
-              Escreva como se fosse um cliente. Nada vai para o WhatsApp e nada fica gravado nas conversas.
+              Escreva como se fosse um contato mandando mensagem para a empresa. Nada vai para o WhatsApp e nada fica gravado nas conversas.
             </p>
           )}
           {falas.map((f, i) => (
@@ -221,7 +221,7 @@ export function Simulador({
                   f.erro ? "border-falha bg-falha/10" : f.de === "cliente" ? "border-linha bg-superficie" : "border-linha bg-acao/15"
                 }`}
               >
-                <p className="text-xs font-extrabold">{f.erro ? "Erro" : f.de === "cliente" ? "Cliente (teste)" : "IA"}</p>
+                <p className="text-xs font-extrabold">{f.erro ? "Erro" : f.de === "cliente" ? "Contato (teste)" : "IA"}</p>
                 <TextoWhatsapp texto={f.texto} />
                 {f.aviso && <p className="mt-0.5 text-[11px] text-tinta-suave">{f.aviso}</p>}
               </div>
@@ -240,8 +240,8 @@ export function Simulador({
           <input
             value={mensagem}
             onChange={(e) => setMensagem(e.target.value)}
-            placeholder="Mensagem do cliente…"
-            aria-label="Mensagem do cliente de teste"
+            placeholder="Mensagem do contato…"
+            aria-label="Mensagem do contato de teste"
             maxLength={4000}
             className="min-w-0 flex-1 rounded-full border-2 border-contorno bg-superficie px-4 py-2"
             disabled={somenteLeitura}

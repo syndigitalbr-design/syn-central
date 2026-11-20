@@ -125,7 +125,7 @@ export async function marcarPago(db: Db, adminId: string | null, lancamentoId: s
 export async function salvarVencimento(db: Db, adminId: string | null, clinicaId: string, dia: number) {
   if (!Number.isInteger(dia) || dia < 1 || dia > 28) throw new Error("Escolha um dia de 1 a 28.");
   const [antes] = await db.select({ dia: clinicas.vencimentoDia }).from(clinicas).where(eq(clinicas.id, clinicaId));
-  if (!antes) throw new Error("Clínica não encontrada.");
+  if (!antes) throw new Error("Cliente não encontrado.");
   await db.update(clinicas).set({ vencimentoDia: dia }).where(eq(clinicas.id, clinicaId));
   await registrarAuditoria(db, { adminId, acao: "financeiro.vencimento", alvo: clinicaId, antes: { dia: antes.dia }, depois: { dia }, sucesso: true });
 }

@@ -77,12 +77,12 @@ describe("contrato n8n: identificar", () => {
     expect(d).toMatchObject({ dono_tipo: "recurso", dono_id: RECURSO_GRUPO, ia_geral: false });
   });
 
-  it("instância de clínica → clínica, com as regras", async () => {
+  it("instância de cliente → cliente, com as regras", async () => {
     const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; pausa_humana_minutos: number }>(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net", "false"]);
     expect(d).toMatchObject({ dono_tipo: "clinica", dono_id: clinica, pausa_humana_minutos: 120 });
   });
 
-  it("clínica na lixeira ou instância desconhecida → ninguém (não grava)", async () => {
+  it("cliente na lixeira ou instância desconhecida → ninguém (não grava)", async () => {
     await db.update(clinicas).set({ excluidaEm: new Date() }).where(eq(clinicas.id, clinica));
     expect(await comoN8n(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net", "false"])).toEqual([]);
     expect(await comoN8n(blocos.identificar, ["nao-existe", "x@s.whatsapp.net", "false"])).toEqual([]);
@@ -119,7 +119,7 @@ describe("contrato n8n: modo de resposta", () => {
     expect((await identificar("5521988887777@s.whatsapp.net")).ignorar).toBe(false);
   });
 
-  it("clínica sem Telegram continua sendo encontrada (LEFT JOIN)", async () => {
+  it("cliente sem Telegram continua sendo encontrado (LEFT JOIN)", async () => {
     await db.delete(clinicaTelegram).where(eq(clinicaTelegram.clinicaId, clinica));
     expect(await identificar("5511999990000@s.whatsapp.net")).toMatchObject({ dono_tipo: "clinica" });
   });
@@ -191,7 +191,7 @@ describe("contrato n8n: só as permissões necessárias", () => {
     await expect(comoN8n("UPDATE recursos_controle SET ia_ligada = true")).rejects.toThrow(/permission denied/);
   });
 
-  it("contato sem dono (nem clínica nem Controle) é recusado pelo banco", async () => {
+  it("contato sem dono (nem cliente nem Controle) é recusado pelo banco", async () => {
     await expect(db.insert(contatos).values({ telefone: "1" })).rejects.toThrow();
   });
 });

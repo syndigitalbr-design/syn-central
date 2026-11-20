@@ -7,7 +7,7 @@ import { Building2, ContactRound, House, LayoutDashboard, ScrollText, Server, Se
 // cada seção com a sua cor (amarelo / turquesa / roxo claro), para o menu não ficar só roxo
 const itens = [
   { href: "/inicio", texto: "Início", Icone: House, cor: "bg-acao" },
-  { href: "/clinicas", texto: "Clínicas", Icone: Building2, cor: "bg-secundaria" },
+  { href: "/clinicas", texto: "Clientes", Icone: Building2, cor: "bg-secundaria" },
   { href: "/servidor", texto: "Servidor", Icone: Server, cor: "bg-acao" },
   { href: "/dashboard", texto: "Dashboard", Icone: LayoutDashboard, cor: "bg-secundaria" },
   { href: "/operacao", texto: "Operação", Icone: ContactRound, cor: "bg-acao" },

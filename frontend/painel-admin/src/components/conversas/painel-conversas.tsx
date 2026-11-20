@@ -24,7 +24,7 @@ const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
 
 // cores leves (item D): balões claros, sem contorno grosso nem sombra
 const QUEM = {
-  paciente: { nome: "Cliente", lado: "esquerda", cor: "bg-superficie" },
+  paciente: { nome: "Contato", lado: "esquerda", cor: "bg-superficie" },
   ia: { nome: "IA", lado: "direita", cor: "bg-acao/15" },
   humano: { nome: "Humano", lado: "direita", cor: "bg-secundaria/15" },
 } as const;

@@ -97,8 +97,8 @@ describe("n8n: pastas e fluxos (fase 2)", () => {
 
 describe("n8n: listar pastas", () => {
   it("chama /projects/:projeto/folders sem parâmetros (com ?limit o n8n 2.47 responde 400)", async () => {
-    const { f, chamadas } = n8nFalso({ "/projects/p1/folders": [200, { data: [{ id: "f1", name: "Clínica — A" }] }] });
-    expect(await criarN8n(cfg(f)).pastas("p1")).toEqual([{ id: "f1", nome: "Clínica — A" }]);
+    const { f, chamadas } = n8nFalso({ "/projects/p1/folders": [200, { data: [{ id: "f1", name: "Cliente — A" }] }] });
+    expect(await criarN8n(cfg(f)).pastas("p1")).toEqual([{ id: "f1", nome: "Cliente — A" }]);
     expect(chamadas[0].caminho).toBe("/projects/p1/folders");
   });
 

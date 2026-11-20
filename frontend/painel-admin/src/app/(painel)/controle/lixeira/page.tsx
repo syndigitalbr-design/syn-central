@@ -18,7 +18,7 @@ export default async function Lixeira() {
 
   if (lista.length === 0) {
     return (
-      <Painel titulo="Lixeira" faixa="verde" descricao={`Clínicas excluídas ficam aqui por ${DIAS_NA_LIXEIRA} dias.`}>
+      <Painel titulo="Lixeira" faixa="verde" descricao={`Clientes excluídos ficam aqui por ${DIAS_NA_LIXEIRA} dias.`}>
         <p className="text-sm text-tinta-suave">A lixeira está vazia.</p>
       </Painel>
     );
@@ -27,7 +27,7 @@ export default async function Lixeira() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-tinta-suave">
-        Clínicas excluídas ficam aqui por {DIAS_NA_LIXEIRA} dias e depois são apagadas de vez, com as conversas.
+        Clientes excluídos ficam aqui por {DIAS_NA_LIXEIRA} dias e depois são apagadas de vez, com as conversas.
         Restaurar monta tudo de novo e pede um QR Code novo.
       </p>
       {lista.map((c) => (

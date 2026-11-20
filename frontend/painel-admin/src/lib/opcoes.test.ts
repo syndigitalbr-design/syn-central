@@ -34,7 +34,7 @@ describe("nichos e categorias", () => {
     const db = await criarDbTeste();
     await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
     const areas = await listarOpcoes(db, "area");
-    await expect(removerOpcao(db, null, areas.find((a) => a.valor === "estetica")!.id)).rejects.toThrow(/em uso \(1 clínica usa\)/);
+    await expect(removerOpcao(db, null, areas.find((a) => a.valor === "estetica")!.id)).rejects.toThrow(/em uso \(1 cliente usa\)/);
     await removerOpcao(db, null, areas.find((a) => a.valor === "outro")!.id);
     expect((await listarOpcoes(db, "area")).map((a) => a.valor)).not.toContain("outro");
 
@@ -52,7 +52,7 @@ describe("nichos e categorias", () => {
     ).rejects.toThrow(/não combina/);
   });
 
-  it("clínica com área desconhecida cai na primeira da lista", async () => {
+  it("cliente com área desconhecida cai na primeira da lista", async () => {
     const db = await criarDbTeste();
     const id = await criarClinica(db, null, { nome: "Bella", nicho: "nao-existe" });
     expect((await obterClinica(db, id))?.nicho).toBe("odonto");

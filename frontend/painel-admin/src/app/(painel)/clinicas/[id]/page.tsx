@@ -28,10 +28,10 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
 
   return (
     <div className="grid max-w-4xl gap-4">
-      <Painel titulo="Dados da clínica" faixa="amarelo">
+      <Painel titulo="Dados do cliente" faixa="amarelo">
         <Formulario acao={salvarDadosClinica.bind(null, id)} textoBotao="Salvar dados" className="space-y-3" versao={abertoAgora()}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required />
+            <Campo rotulo="Nome da empresa" name="nome" defaultValue={c.nome} required />
             <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={areas.map((o) => [o.valor, o.nome])} />
             <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
             <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" defaultValue={c.telefone ?? ""} />
@@ -45,8 +45,8 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
         <Painel titulo="Montagem" faixa="verde">
           <Formulario acao={montarAgoraAcao.bind(null, id)} textoBotao="Montar agora" textoEnviando="Montando…" variante="secundario">
             <p className="text-sm text-tinta-suave">
-              Esta clínica não foi montada pelo painel. “Montar agora” cria a instância do WhatsApp na Evolution, liga ao motor
-              e cria a pasta e o fluxo dela no n8n.
+              Este cliente não foi montado pelo painel. “Montar agora” cria a instância do WhatsApp na Evolution, liga ao motor
+              e cria a pasta e o fluxo dele no n8n.
             </p>
           </Formulario>
         </Painel>

@@ -72,7 +72,7 @@ export async function acaoVirarClinica(id: string, _: Resultado, _f: FormData): 
   try {
     clinicaId = await virarClinica(await db(), admin.id, id);
   } catch (e) {
-    return { erro: e instanceof Error ? e.message : "Não deu para criar a clínica." };
+    return { erro: e instanceof Error ? e.message : "Não deu para criar o cliente." };
   }
   revalidatePath("/", "layout");
   redirect(`/clinicas/${clinicaId}`);

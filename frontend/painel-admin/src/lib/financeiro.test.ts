@@ -36,7 +36,7 @@ describe("mesDe", () => {
 });
 
 describe("mensalidades automáticas", () => {
-  it("gera uma receita por clínica ativa com mensalidade, sem repetir", async () => {
+  it("gera uma receita por cliente ativo com mensalidade, sem repetir", async () => {
     expect(await gerarMensalidades(db, "2026-11")).toBe(1);
     expect(await gerarMensalidades(db, "2026-11")).toBe(0);
     const l = await db.select().from(lancamentos);
@@ -114,14 +114,14 @@ describe("resumos do Dashboard", () => {
     ]);
   });
 
-  it("resumo das clínicas: contagem por situação e lucro de cada uma", async () => {
+  it("resumo dos clientes: contagem por situação e lucro de cada um", async () => {
     const r = await resumoClinicas(db, "2026-11");
     expect(r.contagem).toMatchObject({ ativa: 1, pausada: 1, implantacao: 0, total: 2 });
     const ca = r.clinicas.find((c) => c.id === a)!;
     expect(ca).toMatchObject({ mensalidade: 50000, custoIa: 2000, lucro: 48000 });
   });
 
-  it("atendimento geral soma eventos de todas as clínicas no período", async () => {
+  it("atendimento geral soma eventos de todos os clientes no período", async () => {
     await db.insert(eventos).values([
       { clinicaId: a, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-10T12:00:00Z") },
       { clinicaId: b, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-11T12:00:00Z") },

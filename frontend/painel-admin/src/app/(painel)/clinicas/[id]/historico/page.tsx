@@ -14,7 +14,7 @@ export default async function HistoricoClinica({ params }: PageProps<"/clinicas/
     <Painel
       titulo="Histórico"
       faixa="roxo"
-      descricao={`Tudo o que foi feito nesta clínica, do mais novo para o mais antigo (até ${LIMITE_HISTORICO}). O resto está na Auditoria.`}
+      descricao={`Tudo o que foi feito neste cliente, do mais novo para o mais antigo (até ${LIMITE_HISTORICO}). O resto está na Auditoria.`}
     >
       {linhas.length === 0 ? (
         <p className="text-sm text-tinta-suave">Nada registrado ainda.</p>

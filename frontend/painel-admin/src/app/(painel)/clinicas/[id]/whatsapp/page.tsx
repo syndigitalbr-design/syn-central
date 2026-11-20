@@ -34,7 +34,7 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
       <AtualizarSozinho segundos={10} />
       <Painel
         titulo="Conexão"
-        descricao="O número de WhatsApp da clínica, onde a IA atende os pacientes."
+        descricao="O número de WhatsApp da empresa, onde a IA atende os pacientes."
         acoes={<Sinal estado={estado} rotulo={texto} />}
       >
         {erro && (
@@ -45,8 +45,8 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
         {numeroErrado && (
           <div className="mb-4">
             <Aviso tipo="erro">
-              Conectou o número {telefone(c.whatsapp.numero!)}, mas o da clínica é {telefone(esperado!)}. Use “Reconectar” com o celular
-              certo, ou troque o número da clínica abaixo.
+              Conectou o número {telefone(c.whatsapp.numero!)}, mas o da empresa é {telefone(esperado!)}. Use “Reconectar” com o celular
+              certo, ou troque o número da empresa abaixo.
             </Aviso>
           </div>
         )}
@@ -54,9 +54,9 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
         {status === "sem_instancia" && !erro && (
           <div className="space-y-3">
             <p className="max-w-prose">
-              Esta clínica ainda não tem WhatsApp. Ao clicar em conectar, criamos na Evolution uma conexão chamada{" "}
+              Este cliente ainda não tem WhatsApp. Ao clicar em conectar, criamos na Evolution uma conexão chamada{" "}
               <code className="codigo">syn-{c.slug}</code> e mostramos o QR Code para escanear
-              com o celular da clínica.
+              com o celular da empresa.
             </p>
             <Formulario acao={acaoConectar.bind(null, id)} textoBotao="Conectar WhatsApp" textoEnviando="Criando…" />
           </div>
@@ -80,12 +80,12 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
       </Painel>
 
       <Painel
-        titulo="Número da clínica"
+        titulo="Número da empresa"
         descricao="O WhatsApp que deve ser conectado aqui. A Evolution confere se o número existe antes de salvar."
       >
         <Formulario acao={acaoTrocarNumero.bind(null, id)} textoBotao={esperado ? "Trocar número" : "Salvar número"} variante="secundario" className="flex flex-wrap items-end gap-3">
           <Campo
-            rotulo="WhatsApp da clínica"
+            rotulo="WhatsApp da empresa"
             name="numero"
             inputMode="tel"
             required
@@ -114,7 +114,7 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
       {c.whatsapp.instancia && (
         <Painel
           titulo="Desconectar"
-          descricao="Tira o número da clínica do sistema. Ninguém recebe resposta até conectar de novo."
+          descricao="Tira o número da empresa do sistema. Ninguém recebe resposta até conectar de novo."
         >
           <Formulario
             acao={acaoDesconectar.bind(null, id)}
@@ -129,11 +129,11 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
       {status === "sem_instancia" && (
         <Painel
           titulo="Usar uma conexão que já existe"
-          descricao="Na Evolution, cada número de WhatsApp conectado ganha um nome (lá aparece como “instância”). O número de teste de vocês, por exemplo, se chama syn-teste. Se o número desta clínica já está conectado lá, digite o nome para ligar os dois."
+          descricao="Na Evolution, cada número de WhatsApp conectado ganha um nome (lá aparece como “instância”). O número de teste de vocês, por exemplo, se chama syn-teste. Se o número deste cliente já está conectado lá, digite o nome para ligar os dois."
         >
           <Formulario
             acao={acaoVincular.bind(null, id)}
-            textoBotao="Ligar a esta clínica"
+            textoBotao="Ligar a este cliente"
             textoEnviando="Conferindo…"
             variante="secundario"
           >

@@ -3,7 +3,7 @@
 
 /** Nome e explicação de cada etapa, para a tela (em português simples). */
 export const ETAPAS: Record<string, { nome: string; explica: string }> = {
-  "banco.clinica": { nome: "Banco", explica: "Grava a clínica e copia o Modelo padrão." },
+  "banco.clinica": { nome: "Banco", explica: "Grava o cliente e copia o Modelo padrão." },
   "banco.recurso": { nome: "Banco", explica: "Grava o recurso do Controle." },
   "evolution.instancia": { nome: "Instância do WhatsApp", explica: "Cria a conexão na Evolution e guarda a chave dela." },
   "evolution.webhook": { nome: "Webhook", explica: "Faz a Evolution mandar as mensagens para o motor do n8n." },

@@ -30,7 +30,7 @@ describe("gerarSlug", () => {
   });
 });
 
-describe("clínicas no banco", () => {
+describe("clientes no banco", () => {
   let db: Db;
   beforeEach(async () => {
     db = await criarDbTeste();
@@ -48,7 +48,7 @@ describe("clínicas no banco", () => {
     expect(a.map((l) => l.acao)).toEqual(["clinica.criar"]);
   });
 
-  it("duas clínicas com o mesmo nome ganham slugs diferentes", async () => {
+  it("dois clientes com o mesmo nome ganham slugs diferentes", async () => {
     await criarClinica(db, null, { nome: "Clínica Sorriso", nicho: "odonto" });
     const id2 = await criarClinica(db, null, { nome: "Clinica sorriso", nicho: "odonto" });
     expect((await obterClinica(db, id2))?.slug).toBe("clinica-sorriso-2");
@@ -89,7 +89,7 @@ describe("clínicas no banco", () => {
 });
 
 describe("modelo padrão e nomes reservados", () => {
-  it("clínica nova copia o modelo padrão e nunca ganha o slug de uma instância do Controle", async () => {
+  it("cliente novo copia o modelo padrão e nunca ganha o slug de uma instância do Controle", async () => {
     const db = await criarDbTeste();
     const { modeloPadrao } = await import("@/db/schema");
     await db

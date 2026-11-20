@@ -6,14 +6,14 @@ export default async function LayoutDashboard({ children }: LayoutProps<"/dashbo
   await exigirAdmin();
   return (
     <>
-      <Cabecalho titulo="Dashboard" descricao="Dinheiro, clínicas e atendimento da SYN." />
+      <Cabecalho titulo="Dashboard" descricao="Dinheiro, clientes e atendimento da SYN." />
       <Abas
         base="/dashboard"
         rotulo="Partes do Dashboard"
         itens={[
           ["", "Visão geral"],
           ["lancamentos", "Lançamentos"],
-          ["clinicas", "Por clínica"],
+          ["clinicas", "Por cliente"],
         ]}
       />
       {children}

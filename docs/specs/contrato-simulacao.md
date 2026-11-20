@@ -50,7 +50,7 @@ O histórico da conversa de teste fica só na tela (o botão **Recomeçar conver
   ],
   "mensagem": {
     "texto": "E vocês abrem sábado?",
-    "nome": "Cliente de teste",
+    "nome": "Contato de teste",
     "telefone": "5500000000000",
     "em": "2026-11-19T18:01:00.000Z"
   }

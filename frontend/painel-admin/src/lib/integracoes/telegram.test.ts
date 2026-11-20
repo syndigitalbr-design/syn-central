@@ -72,7 +72,7 @@ describe("salvarTelegram", () => {
     ).rejects.toThrow(/t\.me/);
   });
 
-  it("chat ID vazio desliga o Telegram da clínica", async () => {
+  it("chat ID vazio desliga o Telegram do cliente", async () => {
     await salvarTelegram(db, null, id, { chatId: "-100", link: "" });
     await salvarTelegram(db, null, id, { chatId: "", link: "" });
     expect((await obterClinica(db, id))?.telegram.chatId).toBeNull();

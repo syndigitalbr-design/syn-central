@@ -27,7 +27,7 @@ describe("datas de vencimento", () => {
   });
 });
 
-describe("financeiro por clínica no banco", () => {
+describe("financeiro por cliente no banco", () => {
   it("total pago, custo de IA, sobrou, desde quando e situação", async () => {
     const db = await criarDbTeste();
     const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });

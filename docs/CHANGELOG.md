@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 20/11/2026
+
+- **painel** — O que antes se chamava Clínicas agora se chama Clientes em todo o painel: no menu, nos títulos e nas mensagens. Os dados do negócio aparecem como da empresa, por exemplo "Nome da empresa" e "WhatsApp da empresa". Quem manda mensagem no WhatsApp aparece como contato.
+
 ## 19/11/2026
 
 - **painel** — Nova aba Nichos e categorias em Configurações. Ali dá para adicionar, renomear, mudar a ordem e remover as áreas das clínicas e os tipos de entrada e saída dos lançamentos. Só dá para remover o que não estiver em uso.

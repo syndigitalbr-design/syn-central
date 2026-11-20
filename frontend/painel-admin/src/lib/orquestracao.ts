@@ -42,7 +42,7 @@ export const dependenciasReais: Dependencias = {
   motor: async (db) => (await import("./integracoes/chaves")).lerChave(db, "N8N_WEBHOOK_WHATSAPP"),
 };
 
-export const nomePasta = (nome: string) => `Clínica — ${nome}`;
+export const nomePasta = (nome: string) => `Cliente — ${nome}`;
 export const nomeFluxo = (nome: string) => `Lógica — ${nome}`;
 export const instanciaPadrao = (slug: string) => `syn-${slug}`;
 
@@ -61,7 +61,7 @@ async function ler(db: Db, id: string) {
     .from(clinicas)
     .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
     .where(eq(clinicas.id, id));
-  if (!l) throw new Error("Clínica não encontrada.");
+  if (!l) throw new Error("Cliente não encontrado.");
   return l;
 }
 
@@ -79,13 +79,13 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
 
   return {
     "banco.clinica": async () =>
-      opcoes.restaurada ? "Restaurada da lixeira." : `Clínica gravada, modelo padrão copiado.${opcoes.nota ? ` ${opcoes.nota}` : ""}`,
+      opcoes.restaurada ? "Restaurado da lixeira." : `Cliente gravado, modelo padrão copiado.${opcoes.nota ? ` ${opcoes.nota}` : ""}`,
 
     "evolution.instancia": async () => {
       const { c, w } = await ler(db, id);
       const nome = w.instancia ?? instanciaPadrao(c.slug);
       if (!w.instancia && (await instanciasProtegidas(db)).has(nome)) {
-        throw new Error(`O nome ${nome} é de uma instância do Controle. Troque o nome da clínica.`);
+        throw new Error(`O nome ${nome} é de uma instância do Controle. Troque o nome do cliente.`);
       }
       const evo = await deps.evo();
       if ((await evo.status(nome)) !== "inexistente") {
@@ -99,7 +99,7 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
 
     "evolution.webhook": async () => {
       const { w } = await ler(db, id);
-      if (!w.instancia) throw new Error("A clínica ainda não tem instância.");
+      if (!w.instancia) throw new Error("O cliente ainda não tem instância.");
       if ((await instanciasProtegidas(db)).has(w.instancia)) {
         return { pulada: `${w.instancia} é do Controle: o webhook dela não é mexido daqui.` };
       }
@@ -155,7 +155,7 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
       const { c, w } = await ler(db, id);
       const faltando = [!w.instancia && "instância", !c.n8nPastaId && "pasta", !c.n8nFluxoId && "fluxo"].filter(Boolean);
       if (faltando.length) throw new Error(`Faltou guardar: ${faltando.join(", ")}.`);
-      return `Instância ${w.instancia}, pasta e fluxo do n8n ligados à clínica.`;
+      return `Instância ${w.instancia}, pasta e fluxo do n8n ligados ao cliente.`;
     },
 
     "banco.lixeira": async () => {
@@ -181,7 +181,7 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
       const desligar = { instancia: null, status: "sem_instancia" as const, webhookOk: false, webhookUrl: null, instanciaChaveCifrada: null };
       if (!(await instanciaNossa(c, w.instancia))) {
         await setWhats(desligar);
-        return { pulada: `${w.instancia} não foi criada pelo painel: só foi desligada da clínica.` };
+        return { pulada: `${w.instancia} não foi criada pelo painel: só foi desligada do cliente.` };
       }
       const apagou = await (await deps.evo()).apagar(w.instancia);
       await setWhats(desligar);
@@ -234,9 +234,9 @@ export function emSegundoPlano(trabalho: () => Promise<unknown>): void {
 /** Excluir: confere o nome digitado e manda para a lixeira na hora (some das listas). */
 export async function mandarParaLixeira(db: Db, adminId: string | null, id: string, confirmacao: string) {
   const [c] = await db.select().from(clinicas).where(eq(clinicas.id, id));
-  if (!c || c.excluidaEm) throw new Error("Clínica não encontrada.");
+  if (!c || c.excluidaEm) throw new Error("Cliente não encontrado.");
   if (confirmacao.trim().toLowerCase() !== c.nome.trim().toLowerCase()) {
-    throw new Error(`Para excluir, digite exatamente o nome da clínica: ${c.nome}`);
+    throw new Error(`Para excluir, digite exatamente o nome do cliente: ${c.nome}`);
   }
   const apagarEm = new Date(Date.now() + DIAS_NA_LIXEIRA * 86_400_000);
   await db.update(clinicas).set({ excluidaEm: new Date(), apagarEm }).where(eq(clinicas.id, id));
@@ -247,7 +247,7 @@ export async function mandarParaLixeira(db: Db, adminId: string | null, id: stri
 /** Tira da lixeira. Depois disso, rode a montagem "criar" de novo (QR Code novo). */
 export async function tirarDaLixeira(db: Db, adminId: string | null, id: string) {
   const [c] = await db.select().from(clinicas).where(eq(clinicas.id, id));
-  if (!c?.excluidaEm) throw new Error("Essa clínica não está na lixeira.");
+  if (!c?.excluidaEm) throw new Error("Esse cliente não está na lixeira.");
   await db.update(clinicas).set({ excluidaEm: null, apagarEm: null }).where(eq(clinicas.id, id));
   await registrarAuditoria(db, { adminId, acao: "clinica.restaurar", alvo: id, sucesso: true });
   avisarTelaMudou();

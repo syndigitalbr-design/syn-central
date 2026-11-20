@@ -4,7 +4,7 @@ import { criarDbTeste } from "./teste";
 import { clinicas, clinicaRegras } from "./schema";
 
 describe("banco (PGlite com migrações)", () => {
-  it("cria clínica e lê de volta", async () => {
+  it("cria cliente e lê de volta", async () => {
     const db = await criarDbTeste();
     const [c] = await db
       .insert(clinicas)

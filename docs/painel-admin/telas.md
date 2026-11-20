@@ -66,7 +66,14 @@ clínica).
 | Hoje (laranja) | Chaves de API que falharam na última conferência | Configurações → APIs |
 | Quando der (roxo) | Clínica **ativa** sem Telegram, sem prompt ou com a IA desligada | aba que falta |
 
-## /clinicas — Lista de clínicas
+> **Nome na tela (20/11/2026): "Clínicas" virou "Clientes".** O menu, os títulos e as mensagens
+> falam em **cliente** (o negócio que a SYN atende) e **empresa** para os dados dele ("Nome da
+> empresa", "WhatsApp da empresa"). Quem manda mensagem no WhatsApp para o cliente aparece como
+> **contato**. Por baixo nada mudou de nome: endereços continuam `/clinicas/...`, a tabela continua
+> `clinicas` (o n8n depende dela) e o código usa `clinica`. A pasta no n8n passou a ser
+> "Cliente — \<nome\>" (as antigas são renomeadas na próxima sincronização).
+
+## /clinicas — Clientes (antes "Clínicas")
 
 No topo, sempre, o cartão **Controle** (roxo com borda turquesa, "só sócios"): resumo dos recursos
 e das mensagens de hoje do Controle. Clicar abre `/controle`. Não tem filtro nem botão de excluir.
@@ -77,15 +84,15 @@ e das mensagens de hoje do Controle. Clicar abre `/controle`. Não tem filtro ne
 - **Filtros**: situação (implantação, ativa, pausada); WhatsApp (conectado, desconectado, sem WhatsApp); IA (ligada, desligada); ordem (nome, mais novas, maior mensalidade).
 - **+ Nova clínica**: abre `/clinicas/nova`.
 
-### /clinicas/nova
+### /clinicas/nova — Novo cliente
 Nome, **WhatsApp da clínica** (obrigatório: o número que vai atender), área, responsável, telefone → **Cadastrar clínica**. **Antes de criar**, a Evolution confere (pelo WhatsApp do Controle, que precisa estar conectado) se o número tem WhatsApp: sem WhatsApp → não cria e diz o motivo; número de outra clínica → não cria; Controle desconectado → cria e anota "não deu para conferir" na etapa Banco.
 Cria a clínica (copiando o **Modelo padrão**: prompt, modelo, limite, horários, pausa e mensagens)
 e abre a página dela. **Na mesma hora o painel monta tudo lá fora**, sem esperar o "Gerar QR Code":
 instância `syn-<slug>` na Evolution (com a chave dela guardada cifrada), webhook para o motor do
-n8n, pasta **"Clínica — \<nome\>"** e fluxo **"Lógica — \<nome\>"** no n8n. O quadro **Montagem**
+n8n, pasta **"Cliente — \<nome\>"** e fluxo **"Lógica — \<nome\>"** no n8n. O quadro **Montagem**
 da Visão geral mostra cada etapa ao vivo. Depois é só escanear o QR Code na aba WhatsApp.
 
-### /clinicas/[id] — Página da clínica
+### /clinicas/[id] — Página do cliente
 
 Topo **discreto, numa linha** (item E): voltar, nome, área, situação e os 3 sinais pequenos (WhatsApp, Telegram, modo de resposta). Sem foto nem cartão. Abas:
 

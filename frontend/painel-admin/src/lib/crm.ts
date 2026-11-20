@@ -182,7 +182,7 @@ export async function virarClinica(db: Db, adminId: string | null, id: string): 
   });
   await db.update(clinicas).set({ mensalidadeCentavos: c.valorMensalCentavos }).where(eq(clinicas.id, clinicaId));
   await db.update(crmContatos).set({ etapa: "fechado", clinicaId, atualizadoEm: new Date() }).where(eq(crmContatos.id, id));
-  await db.insert(crmNotas).values({ contatoId: id, adminId, texto: "Virou clínica cliente." });
+  await db.insert(crmNotas).values({ contatoId: id, adminId, texto: "Virou cliente." });
   await registrarAuditoria(db, { adminId, acao: "crm.virar_clinica", alvo: clinicaId, sucesso: true });
   return clinicaId;
 }
@@ -198,7 +198,7 @@ export async function criarFichaDaClinica(db: Db, adminId: string | null, clinic
   const existente = await contatoDaClinica(db, clinicaId);
   if (existente) return existente.id;
   const [c] = await db.select().from(clinicas).where(eq(clinicas.id, clinicaId));
-  if (!c) throw new Error("Clínica não encontrada.");
+  if (!c) throw new Error("Cliente não encontrado.");
   const [novo] = await db
     .insert(crmContatos)
     .values({
@@ -206,7 +206,7 @@ export async function criarFichaDaClinica(db: Db, adminId: string | null, clinic
       etapa: "fechado", valorMensalCentavos: c.mensalidadeCentavos, clinicaId, criadoPor: adminId, origem: "Cadastro direto",
     })
     .returning({ id: crmContatos.id });
-  await db.insert(crmNotas).values({ contatoId: novo.id, adminId, texto: "Ficha criada a partir da clínica já cadastrada." });
+  await db.insert(crmNotas).values({ contatoId: novo.id, adminId, texto: "Ficha criada a partir do cliente já cadastrado." });
   await registrarAuditoria(db, { adminId, acao: "crm.criar", alvo: novo.id, depois: { empresa: c.nome, etapa: "fechado" }, sucesso: true });
   return novo.id;
 }

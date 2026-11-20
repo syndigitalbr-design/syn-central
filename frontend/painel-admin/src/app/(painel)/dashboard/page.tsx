@@ -147,7 +147,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           )}
         </Painel>
 
-        <Painel faixa="roxo" titulo="Clínicas no período" descricao="Receita lançada para cada clínica, custo de IA e o que sobrou.">
+        <Painel faixa="roxo" titulo="Clientes no período" descricao="Receita lançada para cada cliente, custo de IA e o que sobrou.">
           <div className="mb-4 flex flex-wrap gap-2 text-sm">
             {(
               [
@@ -166,7 +166,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             <table className="w-full min-w-[520px] text-left text-sm tabular-nums">
               <thead className="border-b-2 border-contorno text-tinta-suave">
                 <tr>
-                  <th className="px-2 py-1.5 font-bold">Clínica</th>
+                  <th className="px-2 py-1.5 font-bold">Cliente</th>
                   <th className="px-2 py-1.5 font-bold">Situação</th>
                   <th className="px-2 py-1.5 text-right font-bold">Receita</th>
                   <th className="px-2 py-1.5 text-right font-bold">IA</th>

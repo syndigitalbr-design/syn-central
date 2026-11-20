@@ -29,7 +29,7 @@ export function QrCodeWhatsapp({
   pedirQr,
   conferir,
   iniciar = false,
-  textoParado = "O WhatsApp desta clínica está desconectado. Gere o QR Code e escaneie com o celular da clínica em até 1 minuto.",
+  textoParado = "O WhatsApp deste cliente está desconectado. Gere o QR Code e escaneie com o celular da empresa em até 1 minuto.",
 }: {
   pedirQr: () => Promise<EstadoQr>;
   conferir: () => Promise<EstadoQr>;
@@ -123,7 +123,7 @@ export function QrCodeWhatsapp({
           {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada pela Evolution */}
           <img
             src={qr}
-            alt="QR Code para conectar o WhatsApp da clínica"
+            alt="QR Code para conectar o WhatsApp da empresa"
             className="size-60 rounded-2xl border-2 border-contorno bg-white p-2 shadow-[4px_4px_0_var(--sombra)] sm:size-64"
           />
           <div className="h-2.5 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="presentation">
@@ -138,7 +138,7 @@ export function QrCodeWhatsapp({
         </div>
         <div className="max-w-xs space-y-3">
           <ol className="list-decimal space-y-2 pl-5 text-[15px]">
-            <li>No celular da clínica, abra o WhatsApp.</li>
+            <li>No celular da empresa, abra o WhatsApp.</li>
             <li>
               Toque em <strong>Dispositivos conectados</strong> e depois em <strong>Conectar dispositivo</strong>.
             </li>

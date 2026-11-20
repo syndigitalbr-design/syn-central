@@ -48,9 +48,9 @@ const NOMES: Record<string, [string, string]> = {
   traefik: ["Porteiro (Traefik)", "Recebe os acessos e manda cada um ao serviço certo."],
   panel: ["Easypanel", "O painel que gerencia o servidor."],
   "painel-admin": ["SYN Central", "Esta central."],
-  "painel-db": ["Banco da SYN Central", "Clínicas, acessos e finanças desta central."],
+  "painel-db": ["Banco da SYN Central", "Clientes, acessos e finanças desta central."],
   "syn-central": ["SYN Central", "Esta central."],
-  "syn-central-db": ["Banco da SYN Central", "Clínicas, acessos e finanças desta central."],
+  "syn-central-db": ["Banco da SYN Central", "Clientes, acessos e finanças desta central."],
 };
 
 const TIPOS: Record<string, string> = {

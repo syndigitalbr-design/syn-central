@@ -22,7 +22,7 @@ type Valores = {
 export function CamposContato({ v = {} }: { v?: Valores }) {
   return (
     <div className="space-y-3">
-      <Campo rotulo="Empresa / clínica" name="empresa" required defaultValue={v.empresa ?? ""} placeholder="Ex.: Clínica Sorriso" />
+      <Campo rotulo="Empresa / cliente" name="empresa" required defaultValue={v.empresa ?? ""} placeholder="Ex.: Clínica Sorriso" />
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo rotulo="Responsável" name="responsavel" defaultValue={v.responsavel ?? ""} />
         <Campo rotulo="Telefone / WhatsApp" name="telefone" inputMode="tel" defaultValue={v.telefone ?? ""} placeholder="(11) 99999-9999" />

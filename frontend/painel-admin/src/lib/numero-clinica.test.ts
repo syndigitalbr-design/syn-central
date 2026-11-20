@@ -13,7 +13,7 @@ const evoFalsa = (o: { controleConectado?: boolean; existe?: boolean } = {}) =>
     numeroTemWhatsapp: vi.fn(async () => o.existe !== false),
   }) as unknown as Evolution;
 
-describe("número da clínica", () => {
+describe("número do cliente", () => {
   it("lê com DDD e compara com ou sem o 9º dígito", () => {
     expect(lerNumeroDaClinica("(11) 99999-0000")).toBe("5511999990000");
     expect(() => lerNumeroDaClinica("1234")).toThrow(/DDD/);
@@ -29,10 +29,10 @@ describe("número da clínica", () => {
     expect(r.conferencia.estado).toBe("nao_conferido");
   });
 
-  it("não deixa duas clínicas com o mesmo número; trocar confere de novo", async () => {
+  it("não deixa dois clientes com o mesmo número; trocar confere de novo", async () => {
     const db = await criarDbTeste();
     const a = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" }, { numeroEsperado: "5511999990000" });
-    await expect(validarNumero(db, evoFalsa(), "11 9999-0000")).rejects.toThrow(/já é da clínica Bella/);
+    await expect(validarNumero(db, evoFalsa(), "11 9999-0000")).rejects.toThrow(/já é do cliente Bella/);
     // a própria clínica pode manter o número
     await trocarNumero(db, evoFalsa(), null, a, "11 99999-0000");
     const b = await criarClinica(db, null, { nome: "Sorriso", nicho: "odonto" });

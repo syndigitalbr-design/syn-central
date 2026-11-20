@@ -48,7 +48,7 @@ ser excluído.
 
 | Campo | Tipo | Para quê |
 |---|---|---|
-| `n8n_pasta_id` | texto, nulo | pasta "Clínica — \<nome\>" |
+| `n8n_pasta_id` | texto, nulo | pasta "Cliente — \<nome\>" |
 | `n8n_fluxo_id` | texto, nulo | fluxo "Lógica — \<nome\>" (o motor chama por este ID) |
 | `excluida_em` | data/hora, nulo | foi para a lixeira (some das listas; o motor ignora) |
 | `apagar_em` | data/hora, nulo | `excluida_em + 30 dias`: depois disso apaga de vez |
@@ -168,7 +168,7 @@ botão **Tentar de novo** (recomeça da que falhou). Tudo entra na Auditoria
 | 1 | `banco.clinica` | — | grava a clínica + copia o **Modelo padrão** (prompt, regras, horários, mensagens) |
 | 2 | `evolution.instancia` | instância `syn-<slug>` já existe? | cria; guarda a chave própria (cifrada) |
 | 3 | `evolution.webhook` | webhook já aponta para o motor com `MESSAGES_UPSERT`? | `webhook/set` |
-| 4 | `n8n.pasta` | ID salvo ainda existe? pasta com esse nome existe? | cria "Clínica — \<nome\>" |
+| 4 | `n8n.pasta` | ID salvo ainda existe? pasta com esse nome existe? | cria "Cliente — \<nome\>" |
 | 5 | `n8n.fluxo` | ID salvo ainda existe? | cria "Lógica — \<nome\>" do modelo, dentro da pasta |
 | 6 | `banco.ids` | — | grava os IDs e marca a clínica como provisionada |
 | 7 | QR Code | — | a tela já mostra o QR para escanear (não é etapa: depende do celular) |

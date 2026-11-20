@@ -36,7 +36,7 @@ export async function montarCorpo(db: Db, clinicaId: string, p: PedidoSimulacao,
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
     .leftJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
     .where(eq(clinicas.id, clinicaId));
-  if (!l) throw new Error("Clínica não encontrada.");
+  if (!l) throw new Error("Cliente não encontrado.");
   return {
     versao_contrato: VERSAO_CONTRATO,
     simulacao: true,
@@ -51,7 +51,7 @@ export async function montarCorpo(db: Db, clinicaId: string, p: PedidoSimulacao,
       mensagens: l.regras?.mensagens ?? {},
     },
     historico: p.historico.slice(-HISTORICO_MAX).map((f) => ({ de: f.de, texto: f.texto.slice(0, 4000), em: f.em })),
-    mensagem: { texto: p.mensagem.slice(0, 4000), nome: "Cliente de teste", telefone: TELEFONE_FICTICIO, em: agora.toISOString() },
+    mensagem: { texto: p.mensagem.slice(0, 4000), nome: "Contato de teste", telefone: TELEFONE_FICTICIO, em: agora.toISOString() },
   };
 }
 

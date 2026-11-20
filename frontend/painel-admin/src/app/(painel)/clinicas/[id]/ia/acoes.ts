@@ -33,7 +33,7 @@ export async function acaoAlternarIa(id: string, ligar: boolean, _: Resultado, _
 
 const OK_MODO: Record<ModoResposta, string> = {
   desligado: "Atendimento desligado. As mensagens continuam sendo gravadas e aparecem em Conversas.",
-  teste: "Modo teste ligado. A clínica responde com a mensagem de teste, sem IA.",
+  teste: "Modo teste ligado. O cliente responde com a mensagem de teste, sem IA.",
   ia: "IA ligada. Ela responde sozinha no WhatsApp.",
 };
 

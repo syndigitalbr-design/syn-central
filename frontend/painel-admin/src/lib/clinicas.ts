@@ -22,7 +22,7 @@ export const STATUS_CLINICA = [
 ] as const satisfies readonly [string, string][];
 
 export const esquemaClinica = z.object({
-  nome: z.string().trim().min(2, "Digite o nome da clínica").max(80),
+  nome: z.string().trim().min(2, "Digite o nome da empresa").max(80),
   /** Código de uma área da tabela `opcoes` (conferido ao salvar). */
   nicho: z.string().trim().min(1, "Escolha a área").max(60),
   responsavel: z.string().trim().max(80).optional().transform((v) => v || null),
@@ -173,7 +173,7 @@ export async function atualizarClinica(
 ) {
   const d = esquemaAtualizar.parse(dados);
   const [antes] = await db.select().from(clinicas).where(eq(clinicas.id, id));
-  if (!antes) throw new Error("Clínica não encontrada");
+  if (!antes) throw new Error("Cliente não encontrado");
   if (d.nicho !== antes.nicho && (await (await import("./opcoes")).areaValida(db, d.nicho)) !== d.nicho) {
     throw new z.ZodError([{ code: "custom", path: ["nicho"], message: "Essa área não existe mais. Escolha outra.", input: d.nicho }]);
   }

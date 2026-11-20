@@ -43,25 +43,25 @@ describe("catálogo de ações", () => {
   });
 
   it("monta a frase com o nome da coisa", () => {
-    expect(fraseDaAcao("clinica.criar", "Bella")).toBe("cadastrou a clínica Bella");
-    expect(fraseDaAcao("clinica.criar", null)).toBe("cadastrou a clínica");
+    expect(fraseDaAcao("clinica.criar", "Bella")).toBe("cadastrou o cliente Bella");
+    expect(fraseDaAcao("clinica.criar", null)).toBe("cadastrou o cliente");
     expect(fraseDaAcao("acesso.criar", null)).toBe("criou um acesso");
-    expect(fraseDaAcao("clinica.apagar", "Clínica Sorriso")).toBe("apagou a Clínica Sorriso");
+    expect(fraseDaAcao("clinica.apagar", "Clínica Sorriso")).toBe("apagou o cliente Clínica Sorriso");
     expect(fraseDaAcao("crm.criar", null)).toBe("adicionou na Operação");
     expect(fraseDaAcao("acao.desconhecida", "x")).toBe("fez uma alteração no painel");
   });
 });
 
 describe("avisos ao vivo", () => {
-  it("cadastrar e apagar clínica avisa todas as telas com quem fez e o nome", async () => {
+  it("cadastrar e apagar cliente avisa todas as telas com quem fez e o nome", async () => {
     const { mudancas } = ouvir();
     const id = await criarClinica(db, adminId, { nome: "Bella Estética", nicho: "estetica" });
     await mandarParaLixeira(db, adminId, id, "Bella Estética");
     await apagarDeVez(db, adminId, id, depsFalsas().deps);
     expect(mudancas()).toMatchObject([
-      { tipo: "criou", quem: "Breno", quemId: adminId, frase: "cadastrou a clínica Bella Estética" },
-      { tipo: "apagou", quem: "Breno", frase: "mandou a clínica Bella Estética para a lixeira" },
-      { tipo: "apagou", quem: "Breno", frase: "apagou a clínica Bella Estética" },
+      { tipo: "criou", quem: "Breno", quemId: adminId, frase: "cadastrou o cliente Bella Estética" },
+      { tipo: "apagou", quem: "Breno", frase: "mandou o cliente Bella Estética para a lixeira" },
+      { tipo: "apagou", quem: "Breno", frase: "apagou o cliente Bella Estética" },
     ]);
   });
 
@@ -97,11 +97,11 @@ describe("avisos ao vivo", () => {
 });
 
 describe("avisos do modo de resposta", () => {
-  it("diz para qual modo a clínica foi", async () => {
+  it("diz para qual modo o cliente foi", async () => {
     const { definirModo } = await import("./ia");
     const { mudancas } = ouvir();
     const id = await criarClinica(db, adminId, { nome: "Clínica da Mãe", nicho: "estetica" });
     await definirModo(db, adminId, id, "teste");
-    expect(mudancas().at(-1)).toMatchObject({ tipo: "alterou", frase: "colocou a Clínica da Mãe no modo Teste" });
+    expect(mudancas().at(-1)).toMatchObject({ tipo: "alterou", frase: "colocou o cliente Clínica da Mãe no modo Teste" });
   });
 });

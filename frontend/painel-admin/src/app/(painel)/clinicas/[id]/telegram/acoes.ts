@@ -33,7 +33,7 @@ export async function acaoTesteTelegram(id: string, _: Resultado, _f: FormData):
   const r = await tentar("Mensagem de teste enviada. Confira o grupo.", async () =>
     (await telegram()).enviar(
       c.telegram.chatId!,
-      `✅ Teste do painel SYN\nClínica: ${c.nome}\nEnviado por ${admin.nome} em ${quando}`,
+      `✅ Teste do painel SYN\nCliente: ${c.nome}\nEnviado por ${admin.nome} em ${quando}`,
     ),
   );
   await registrarAuditoria(banco, {

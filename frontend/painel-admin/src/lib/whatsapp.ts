@@ -16,7 +16,7 @@ async function lerWhatsapp(db: Db, clinicaId: string) {
     .from(clinicas)
     .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
     .where(eq(clinicas.id, clinicaId));
-  if (!l) throw new Error("Clínica não encontrada");
+  if (!l) throw new Error("Cliente não encontrado");
   return l;
 }
 

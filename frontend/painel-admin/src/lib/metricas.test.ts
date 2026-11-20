@@ -38,7 +38,7 @@ beforeEach(async () => {
 });
 
 describe("metricasClinica", () => {
-  it("conta por tipo dentro do período e só da clínica pedida", async () => {
+  it("conta por tipo dentro do período e só do cliente pedido", async () => {
     expect(await metricasClinica(db, a, d("01"), d("15"))).toEqual({
       recebidas: 2, respondidas: 1, leads: 1, agendamentos: 0, transferencias: 0,
     });
@@ -48,7 +48,7 @@ describe("metricasClinica", () => {
 });
 
 describe("conversas", () => {
-  it("lista os contatos da clínica com a última mensagem", async () => {
+  it("lista os contatos do cliente com a última mensagem", async () => {
     const lista = await listarContatos(db, { tipo: "clinica", id: a });
     expect(lista).toHaveLength(1);
     expect(lista[0]).toMatchObject({ nome: "Maria", telefone: "5511999999999", total: 2, ultimoTexto: "Olá, Maria!", ultimaOrigem: "ia" });
@@ -61,7 +61,7 @@ describe("conversas", () => {
     expect(m.map((x) => x.texto)).toEqual(["Oi", "Olá, Maria!"]);
   });
 
-  it("outra clínica não lê a conversa (multi-cliente)", async () => {
+  it("outro cliente não lê a conversa (multi-cliente)", async () => {
     expect(await historicoDoContato(db, { tipo: "clinica", id: b }, contatoA)).toEqual([]);
   });
 });

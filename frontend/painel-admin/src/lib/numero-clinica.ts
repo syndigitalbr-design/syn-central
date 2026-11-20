@@ -23,7 +23,7 @@ export const mesmoNumero = (a: string | null | undefined, b: string | null | und
 /** "11 99999-0000" → "5511999990000" (ou erro em português). */
 export function lerNumeroDaClinica(texto: string): string {
   const n = normalizarNumero(texto.trim());
-  if (!n) throw new Error("Digite o WhatsApp da clínica com DDD, por exemplo 11 99999-0000.");
+  if (!n) throw new Error("Digite o WhatsApp da empresa com DDD, por exemplo 11 99999-0000.");
   return n;
 }
 
@@ -69,7 +69,7 @@ export async function clinicaComNumero(db: Db, numero: string, exceto?: string):
 export async function validarNumero(db: Db, evo: Evolution | null, texto: string, exceto?: string): Promise<{ numero: string; conferencia: Conferencia }> {
   const numero = lerNumeroDaClinica(texto);
   const outra = await clinicaComNumero(db, numero, exceto);
-  if (outra) throw new Error(`Esse número já é da clínica ${outra}.`);
+  if (outra) throw new Error(`Esse número já é do cliente ${outra}.`);
   const conferencia: Conferencia = evo
     ? await conferirNumero(db, evo, numero)
     : { estado: "nao_conferido", detalhe: "não deu para conferir (Evolution não configurada)" };

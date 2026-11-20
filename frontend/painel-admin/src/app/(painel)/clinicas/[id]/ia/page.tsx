@@ -61,7 +61,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       <Painel
         faixa="amarelo"
         titulo="Modo de resposta"
-        descricao="O que acontece quando chega mensagem no WhatsApp desta clínica. Toda troca fica na Auditoria."
+        descricao="O que acontece quando chega mensagem no WhatsApp deste cliente. Toda troca fica na Auditoria."
       >
         <div className="grid gap-3 md:grid-cols-3">
           {MODOS.map((m) => {
@@ -144,7 +144,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </Formulario>
       </Painel>
 
-      <Painel titulo="Gasto do mês" descricao="Quanto a IA desta clínica já custou neste mês, perto do limite.">
+      <Painel titulo="Gasto do mês" descricao="Quanto a IA deste cliente já custou neste mês, perto do limite.">
         <p className="font-titulo text-3xl font-extrabold">
           R$ {reais(ia.gastoMesCentavos)}{" "}
           <span className="text-base font-normal text-tinta-suave">de R$ {reais(ia.limiteMensalCentavos)}</span>
@@ -161,7 +161,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         <Painel
           titulo="Prompt e simulador"
           faixa="verde"
-          descricao="O prompt é a instrução que a IA segue: quem ela é, o que a clínica oferece, preços, tom de voz e quando chamar um humano. Edite à esquerda, teste à direita e publique quando estiver bom."
+          descricao="O prompt é a instrução que a IA segue: quem ela é, o que a empresa oferece, preços, tom de voz e quando chamar um humano. Edite à esquerda, teste à direita e publique quando estiver bom."
         >
           <Simulador
             publicado={ia.prompt}

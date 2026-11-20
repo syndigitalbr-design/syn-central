@@ -12,16 +12,16 @@ export default async function NovaClinica() {
   return (
     <>
       <Link href="/clinicas" className="pilula -ml-3 text-sm">
-        Voltar para clínicas
+        Voltar para clientes
       </Link>
       <div className="mt-2">
-        <Cabecalho titulo="Nova clínica" descricao="Ao salvar, o painel já cria o WhatsApp dela na Evolution e a pasta e o fluxo no n8n. Depois é só escanear o QR Code." />
+        <Cabecalho titulo="Novo cliente" descricao="Ao salvar, o painel já cria o WhatsApp dele na Evolution e a pasta e o fluxo no n8n. Depois é só escanear o QR Code." />
       </div>
       <Painel className="max-w-xl">
-        <Formulario acao={novaClinica} textoBotao="Cadastrar clínica" textoEnviando="Cadastrando…">
-          <Campo rotulo="Nome da clínica" name="nome" required autoFocus placeholder="Ex.: Clínica Sorriso" />
+        <Formulario acao={novaClinica} textoBotao="Cadastrar cliente" textoEnviando="Cadastrando…">
+          <Campo rotulo="Nome da empresa" name="nome" required autoFocus placeholder="Ex.: Clínica Sorriso" />
           <Campo
-            rotulo="WhatsApp da clínica (o número que vai atender)"
+            rotulo="WhatsApp da empresa (o número que vai atender)"
             name="numeroWhatsapp"
             required
             inputMode="tel"
@@ -29,7 +29,7 @@ export default async function NovaClinica() {
             ajuda="A Evolution confere se o número tem WhatsApp antes de criar. Depois é só conectar o celular desse número."
           />
           <Selecao rotulo="Área" name="nicho" opcoes={areas.map((o) => [o.valor, o.nome])} />
-          <Campo rotulo="Responsável" name="responsavel" placeholder="Quem fala com a gente na clínica" />
+          <Campo rotulo="Responsável" name="responsavel" placeholder="Quem fala com a gente na empresa" />
           <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" />
         </Formulario>
       </Painel>

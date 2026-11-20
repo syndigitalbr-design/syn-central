@@ -11,8 +11,8 @@ export default async function AbaTelegram({ params }: PageProps<"/clinicas/[id]/
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <Painel
-        titulo="Grupo da clínica"
-        descricao="O grupo do Telegram que recebe o relatório de cada atendimento desta clínica."
+        titulo="Grupo do cliente"
+        descricao="O grupo do Telegram que recebe o relatório de cada atendimento deste cliente."
       >
         <Formulario acao={acaoSalvarTelegram.bind(null, id)} textoBotao="Salvar Telegram" versao={abertoAgora()}>
           <Campo
@@ -55,7 +55,7 @@ export default async function AbaTelegram({ params }: PageProps<"/clinicas/[id]/
         <details className="cartao px-5 py-4 text-sm">
           <summary className="cursor-pointer font-bold hover:text-acao">Como descobrir o Chat ID</summary>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-tinta-suave">
-            <li>Adicione o bot da SYN ao grupo da clínica.</li>
+            <li>Adicione o bot da SYN ao grupo do cliente.</li>
             <li>Adicione também o @RawDataBot ao grupo.</li>
             <li>Ele responde com um número começando em -100. Esse é o Chat ID.</li>
             <li>Copie o número e remova o @RawDataBot do grupo.</li>

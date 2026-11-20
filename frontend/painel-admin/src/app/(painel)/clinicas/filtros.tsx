@@ -56,7 +56,7 @@ export function FiltrosClinicas({ nichos, status }: { nichos: Opcao[]; status: O
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar nome, responsável ou telefone…"
-          aria-label="Buscar clínica"
+          aria-label="Buscar cliente"
           className="w-full rounded-full border-2 border-contorno bg-superficie py-1.5 pr-3 pl-9 text-sm"
         />
       </label>

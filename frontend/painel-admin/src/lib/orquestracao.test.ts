@@ -29,7 +29,7 @@ const etapas = async (id: string, op: "criar" | "sincronizar" | "excluir") =>
 const whats = async (id: string) => (await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id)))[0];
 const linha = async (id: string) => (await db.select().from(clinicas).where(eq(clinicas.id, id)))[0];
 
-describe("criar clínica monta tudo lá fora", () => {
+describe("criar cliente monta tudo lá fora", () => {
   it("instância + chave + webhook no motor + pasta + fluxo dentro da pasta", async () => {
     const f = depsFalsas();
     const id = await criarClinica(db, null, { nome: "Bella Estética", nicho: "estetica" });
@@ -44,7 +44,7 @@ describe("criar clínica monta tudo lá fora", () => {
     expect(f.instancias.get("syn-bella-estetica")?.webhook?.url).toBe("https://webhook.teste/motor");
 
     const c = await linha(id);
-    expect(f.pastas.get(c.n8nPastaId!)).toBe("Clínica — Bella Estética");
+    expect(f.pastas.get(c.n8nPastaId!)).toBe("Cliente — Bella Estética");
     expect(f.fluxos.get(c.n8nFluxoId!)).toEqual({ nome: "Lógica — Bella Estética", pasta: c.n8nPastaId });
   });
 
@@ -98,7 +98,7 @@ describe("sincronizar (salvar os dados)", () => {
     await atualizarClinica(db, null, id, { nome: "Bella Centro", nicho: "estetica", status: "ativa" });
     expect((await montarClinica(db, null, id, "sincronizar", { deps: f.deps, recomecar: true })).ok).toBe(true);
     const c = await linha(id);
-    expect(f.pastas.get(c.n8nPastaId!)).toBe("Clínica — Bella Centro");
+    expect(f.pastas.get(c.n8nPastaId!)).toBe("Cliente — Bella Centro");
     expect(f.fluxos.get(c.n8nFluxoId!)?.nome).toBe("Lógica — Bella Centro");
     expect((await whats(id)).instancia).toBe("syn-bella");
   });

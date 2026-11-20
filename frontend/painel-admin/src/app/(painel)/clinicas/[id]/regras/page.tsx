@@ -20,7 +20,7 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
     <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar regras" className="space-y-6" versao={abertoAgora()}>
       <Painel
         titulo="Horário de atendimento"
-        descricao="Fora deste horário, a IA avisa que a clínica está fechada e anota o pedido. Dia sem horário fica fechado."
+        descricao="Fora deste horário, a IA avisa que a empresa está fechada e anota o pedido. Dia sem horário fica fechado."
       >
         <div className="divide-y-2 divide-dashed divide-linha">
           {DIAS.map(([dia, nome]) => {
@@ -53,7 +53,7 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
 
       <Painel
         titulo="Pausa para atendimento humano"
-        descricao="Quando alguém da clínica responde um paciente pelo celular, a IA fica quieta nessa conversa por este tempo."
+        descricao="Quando alguém da empresa responde um paciente pelo celular, a IA fica quieta nessa conversa por este tempo."
       >
         <Campo
           rotulo="Minutos de pausa"

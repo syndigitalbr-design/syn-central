@@ -86,7 +86,7 @@ export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
         ),
     ),
     contar(
-      "clínicas ativas",
+      "clientes ativos",
       db.select({ n: count() }).from(clinicas).where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
     ),
   ]);
@@ -176,7 +176,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: `numero-${c.id}`,
       urgencia: 1,
       titulo: `${c.nome}: conectaram o número errado`,
-      detalhe: `Está conectado +${c.numero}, mas o WhatsApp da clínica é +${c.numeroEsperado}.`,
+      detalhe: `Está conectado +${c.numero}, mas o WhatsApp da empresa é +${c.numeroEsperado}.`,
       href: `/clinicas/${c.id}/whatsapp`,
       acao: "Corrigir",
     });
@@ -189,7 +189,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: `whatsapp-${c.id}`,
       urgencia: 1,
       titulo: `WhatsApp de ${c.nome} desconectado`,
-      detalhe: "A clínica está ativa, mas os pacientes não estão sendo atendidos. Gere o QR Code e escaneie de novo.",
+      detalhe: "O cliente está ativo, mas os pacientes não estão sendo atendidos. Gere o QR Code e escaneie de novo.",
       href: `/clinicas/${c.id}/whatsapp`,
       acao: "Reconectar",
     });
@@ -252,7 +252,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: `config-${c.id}`,
       urgencia: 3,
       titulo: `${c.nome}: falta ${falta.map(([n]) => n).join(" e ")}`,
-      detalhe: "A clínica está ativa, mas a configuração não está completa.",
+      detalhe: "O cliente está ativo, mas a configuração não está completa.",
       href: `/clinicas/${c.id}/${falta[0][1]}`,
       acao: "Completar",
     });
