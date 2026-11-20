@@ -51,7 +51,7 @@ Campos do webhook que importam: `instance`, `data.key.remoteJid`, `data.key.from
   no modo **teste** com a lista "Responder só estes números" preenchida, quando a mensagem é de
   outro número, de um grupo, ou foi enviada pelo próprio celular conectado. O número bate com ou
   sem o 9º dígito.
-- **`modo_resposta`**: `desligado` (só grava e mostra; espelho "🔕 IA desligada") ·
+- **`modo_resposta`**: `desligado` (só grava e mostra) ·
   **`teste`** (responde **`mensagem_teste`**, sem IA e sem custo) · `ia` (prompt + modelo).
   Recurso do Controle: `ia` se a IA dele estiver ligada, senão `desligado`.
 - `ia_geral` = `modo_resposta <> 'desligado'` (e clínica não pausada).
@@ -102,8 +102,8 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
 - **WF 02** (`gDV39ZxVv7vEtUUi`): `@identificar` → `@gravar_mensagem` → decide se responde
   (`ia_geral` + `ia_contato` + entrada + não começa com 🤖; **exceção:** nos recursos do Controle,
   mensagens `fromMe` também são respondidas, porque o grupo de teste usa o número do Matheus) →
-  envia pela Evolution → grava a resposta (`saida`, `ia`, `key.id` da Evolution) → espelha no
-  Telegram. Atendimento desligado: grava + espelho "🔕 IA desligada".
+  envia pela Evolution → grava a resposta (`saida`, `ia`, `key.id` da Evolution). Atendimento
+  desligado: só grava. **Telegram só para alertas** (desde 19/11/2026): não espelha mais cada mensagem; só 🆘 humano, 🔥 lead, 🔴 erro e 📊 resumo diário.
 - **Pendente (Claude do navegador):** atualizar o WF 02 para o `@identificar` novo (3º parâmetro
   `fromMe`; parar em `ignorar`; modo `teste` responde `mensagem_teste`) e rodar no Console:
   `GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
