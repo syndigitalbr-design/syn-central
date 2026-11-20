@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useContext } from "react";
+import { useActionState, useContext, useState } from "react";
+import { PerguntaNaLinha } from "../pergunta-na-linha";
 import { SomenteLeitura, type Resultado } from "../formulario";
 
 /**
@@ -27,13 +28,19 @@ export function BotaoIa({
   const [r, enviar, enviando] = useActionState(acao, null);
   const pequeno = tamanho === "pequeno";
   const somenteLeitura = useContext(SomenteLeitura);
+  const [perguntando, setPerguntando] = useState(false);
+  const pergunta = ligada ? confirmarAoDesligar : confirmarAoLigar;
   return (
     <form
       action={enviar}
       className="inline-flex flex-col items-start gap-1"
       onSubmit={(e) => {
-        const pergunta = ligada ? confirmarAoDesligar : confirmarAoLigar;
-        if (pergunta && !window.confirm(pergunta)) e.preventDefault();
+        // pergunta na própria tela (sem janela do navegador)
+        if (pergunta && !perguntando) {
+          e.preventDefault();
+          return setPerguntando(true);
+        }
+        setPerguntando(false);
       }}
     >
       <button
@@ -66,6 +73,17 @@ export function BotaoIa({
           </span>
         </span>
       </button>
+      {perguntando && pergunta && (
+        <PerguntaNaLinha
+          pergunta={pergunta}
+          aoCancelar={() => setPerguntando(false)}
+          sim={
+            <button type="submit" disabled={enviando} className="botao botao-primario px-3 py-1 text-sm">
+              Sim, {ligada ? "desligar" : "ligar"}
+            </button>
+          }
+        />
+      )}
       {r?.erro && <span className="max-w-xs text-xs font-semibold text-falha">{r.erro}</span>}
     </form>
   );

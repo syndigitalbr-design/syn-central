@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useActionState, useContext, useState, type ReactNode } from "react";
+import { PerguntaNaLinha } from "./pergunta-na-linha";
 import { Aviso, Botao } from "./ui";
 
 export type Resultado = { ok?: string; erro?: string } | null;
@@ -44,23 +45,42 @@ export function Formulario({
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
   const [abertoEm] = useState(versao);
+  const [perguntando, setPerguntando] = useState(false);
   const somenteLeitura = useContext(SomenteLeitura);
+  const rotulo = somenteLeitura ? `${textoBotao} (só leitura)` : enviando ? textoEnviando : textoBotao;
   return (
     <form
       action={enviar}
       className={className}
       onSubmit={(e) => {
         if (somenteLeitura) return e.preventDefault();
-        if (confirmar && !window.confirm(confirmar)) e.preventDefault();
+        // ação perigosa: primeiro pergunta na própria tela (sem janela do navegador)
+        if (confirmar && !perguntando) {
+          e.preventDefault();
+          return setPerguntando(true);
+        }
+        setPerguntando(false);
       }}
     >
       {abertoEm !== undefined && <input type="hidden" name="_aberto_em" value={abertoEm} />}
       {children}
       {r?.erro && <Aviso tipo="erro">{r.erro}</Aviso>}
       {r?.ok && <Aviso tipo="ok">{r.ok}</Aviso>}
-      <Botao type="submit" variante={variante} disabled={enviando || somenteLeitura} title={somenteLeitura ? "Seu acesso é só leitura" : undefined}>
-        {somenteLeitura ? `${textoBotao} (só leitura)` : enviando ? textoEnviando : textoBotao}
-      </Botao>
+      {perguntando && confirmar ? (
+        <PerguntaNaLinha
+          pergunta={confirmar}
+          aoCancelar={() => setPerguntando(false)}
+          sim={
+            <Botao type="submit" variante={variante === "perigo" ? "perigo" : "primario"} disabled={enviando} className="px-3 py-1 text-sm">
+              Sim, {textoBotao.charAt(0).toLowerCase() + textoBotao.slice(1)}
+            </Botao>
+          }
+        />
+      ) : (
+        <Botao type="submit" variante={variante} disabled={enviando || somenteLeitura} title={somenteLeitura ? "Seu acesso é só leitura" : undefined}>
+          {rotulo}
+        </Botao>
+      )}
     </form>
   );
 }

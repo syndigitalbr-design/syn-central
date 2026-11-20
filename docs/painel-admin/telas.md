@@ -7,6 +7,10 @@ Toda tela, menos `/entrar`, exige login. Toda ação que muda algo fica registra
 
 ## Partes fixas (aparecem em todas as telas)
 
+**Confirmações:** nenhuma ação usa a janela de confirmação do navegador. Quando algo pede
+confirmação (ligar a IA, trocar de modo, excluir, publicar o prompt…), a pergunta aparece **no
+lugar do botão**, com **Sim, …** e **Cancelar** (`src/components/pergunta-na-linha.tsx`).
+
 **No computador:** menu à esquerda. **No celular:** barra fina no topo + botão ☰ que abre o menu.
 
 | Item | O que faz |

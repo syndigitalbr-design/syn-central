@@ -4,6 +4,7 @@ import { useContext, useRef, useState, useTransition } from "react";
 import { History, RotateCcw, Send } from "lucide-react";
 import { SomenteLeitura, type Resultado } from "@/components/formulario";
 import { TextoWhatsapp } from "@/components/conversas/texto-whatsapp";
+import { PerguntaNaLinha } from "@/components/pergunta-na-linha";
 import { Aviso } from "@/components/ui";
 import type { FalaSimulada, PedidoSimulacao, RespostaSimulacao } from "@/lib/simulador";
 
@@ -41,6 +42,7 @@ export function Simulador({
   const [falas, setFalas] = useState<Fala[]>([]);
   const [mensagem, setMensagem] = useState("");
   const [pensando, setPensando] = useState(false);
+  const [confirmando, setConfirmando] = useState<"publicar" | "descartar" | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
   const igualPublicado = texto === publicado;
@@ -114,11 +116,7 @@ export function Simulador({
             type="button"
             className="botao botao-primario px-3 py-1.5 text-sm"
             disabled={salvando || somenteLeitura || igualPublicado || !texto.trim()}
-            onClick={() => {
-              if (window.confirm("Publicar este prompt? Ele passa a valer no WhatsApp a partir da próxima mensagem.")) {
-                fazer(() => publicar(texto), () => setSalvo(texto));
-              }
-            }}
+            onClick={() => setConfirmando("publicar")}
           >
             Publicar
           </button>
@@ -127,19 +125,41 @@ export function Simulador({
               type="button"
               className="botao botao-secundario px-3 py-1.5 text-sm"
               disabled={salvando || somenteLeitura}
-              onClick={() => {
-                if (window.confirm("Descartar o rascunho e voltar ao publicado?")) {
-                  fazer(descartar, () => {
-                    setTexto(publicado);
-                    setSalvo(publicado);
-                  });
-                }
-              }}
+              onClick={() => setConfirmando("descartar")}
             >
               Descartar rascunho
             </button>
           )}
         </div>
+        {confirmando && (
+          <PerguntaNaLinha
+            pergunta={
+              confirmando === "publicar"
+                ? "Publicar este prompt? Ele passa a valer no WhatsApp a partir da próxima mensagem."
+                : "Descartar o rascunho e voltar ao publicado?"
+            }
+            aoCancelar={() => setConfirmando(null)}
+            sim={
+              <button
+                type="button"
+                className="botao botao-primario px-3 py-1 text-sm"
+                disabled={salvando}
+                onClick={() => {
+                  const qual = confirmando;
+                  setConfirmando(null);
+                  if (qual === "publicar") fazer(() => publicar(texto), () => setSalvo(texto));
+                  else
+                    fazer(descartar, () => {
+                      setTexto(publicado);
+                      setSalvo(publicado);
+                    });
+                }}
+              >
+                {confirmando === "publicar" ? "Sim, publicar" : "Sim, descartar"}
+              </button>
+            }
+          />
+        )}
         {resultado?.erro && <Aviso tipo="erro">{resultado.erro}</Aviso>}
         {resultado?.ok && <Aviso tipo="ok">{resultado.ok}</Aviso>}
 
