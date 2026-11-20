@@ -6,6 +6,9 @@
 
 ## 19/11/2026
 
+- **painel** — Para criar uma clínica agora é preciso informar o WhatsApp dela. Antes de criar, o painel confere na Evolution se o número existe no WhatsApp e se não é de outra clínica.
+- **painel** — Ao conectar o WhatsApp, além do QR Code aparece um código de 8 letras para digitar no celular, para quando não der para usar a câmera. Se conectarem um celular com outro número, o painel avisa.
+- **banco** — Migration 0012: número que cada clínica deve conectar.
 - **painel** — As confirmações (ligar a IA, trocar de modo, excluir, publicar o prompt) não abrem mais aquela janela do navegador. A pergunta aparece ali mesmo, embaixo do botão, com Sim e Cancelar.
 - **painel** — Ao criar uma clínica, a Visão geral já abre mostrando cada passo da montagem ao vivo: painel, WhatsApp na Evolution e n8n, cada um com ✅ ou ❌. O quadro continua lá depois que tudo fica pronto.
 - **n8n** — O grupo do Telegram não recebe mais uma cópia de cada mensagem do WhatsApp. Agora só chegam alertas: pedido de humano, lead novo, erro e o resumo do dia.

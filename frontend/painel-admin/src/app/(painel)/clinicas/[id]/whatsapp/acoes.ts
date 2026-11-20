@@ -80,3 +80,16 @@ export async function conferirWhatsapp(id: string): Promise<EstadoQr> {
     return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }
 }
+
+/** Troca o número que a clínica deve conectar (a Evolution confere de novo). */
+export async function acaoTrocarNumero(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { trocarNumero } = await import("@/lib/numero-clinica");
+  const r = await tentar("Número salvo.", async () => {
+    const evo = await evolution().catch(() => null);
+    const c = await trocarNumero(await db(), evo, admin.id, id, String(form.get("numero") ?? ""));
+    if (c.estado === "nao_conferido") throw new Error(`Número salvo, mas ${c.detalhe}.`);
+  });
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
+}

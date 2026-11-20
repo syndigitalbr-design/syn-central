@@ -68,7 +68,7 @@ async function ler(db: Db, id: string) {
 const dataCurta = (d: Date) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /** As funções de cada etapa, para uma clínica. */
-export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: { restaurada?: boolean } = {}): Passos {
+export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: { restaurada?: boolean; nota?: string } = {}): Passos {
   const setWhats = (campos: Partial<typeof clinicaWhatsapp.$inferInsert>) =>
     db.update(clinicaWhatsapp).set({ ...campos, atualizadoEm: new Date() }).where(eq(clinicaWhatsapp.clinicaId, id));
   const setClinica = (campos: Partial<typeof clinicas.$inferInsert>) => db.update(clinicas).set(campos).where(eq(clinicas.id, id));
@@ -78,7 +78,8 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
     instancia === instanciaPadrao(c.slug) && !(await instanciasProtegidas(db)).has(instancia);
 
   return {
-    "banco.clinica": async () => (opcoes.restaurada ? "Restaurada da lixeira." : "Clínica gravada, modelo padrão copiado."),
+    "banco.clinica": async () =>
+      opcoes.restaurada ? "Restaurada da lixeira." : `Clínica gravada, modelo padrão copiado.${opcoes.nota ? ` ${opcoes.nota}` : ""}`,
 
     "evolution.instancia": async () => {
       const { c, w } = await ler(db, id);
@@ -212,9 +213,9 @@ export function montarClinica(
   adminId: string | null,
   id: string,
   operacao: Operacao,
-  opcoes: { recomecar?: boolean; restaurada?: boolean; deps?: Dependencias } = {},
+  opcoes: { recomecar?: boolean; restaurada?: boolean; nota?: string; deps?: Dependencias } = {},
 ): Promise<Execucao> {
-  const passos = passosDaClinica(db, id, opcoes.deps ?? dependenciasReais, { restaurada: opcoes.restaurada });
+  const passos = passosDaClinica(db, id, opcoes.deps ?? dependenciasReais, { restaurada: opcoes.restaurada, nota: opcoes.nota });
   return executarEtapas(db, adminId, { tipo: "clinica", id }, operacao, ETAPAS_CLINICA[operacao], passos, {
     recomecar: opcoes.recomecar,
   });

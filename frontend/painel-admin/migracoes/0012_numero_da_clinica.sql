@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_whatsapp" ADD COLUMN "numero_esperado" text;

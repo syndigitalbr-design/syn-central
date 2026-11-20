@@ -81,6 +81,7 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | foto | text | opcional | foto de perfil do WhatsApp (imagem pequena em texto) |
 | foto_atualizada_em | timestamptz | opcional | a foto é atualizada a cada 6 h |
 | numero | text | opcional | número conectado |
+| numero_esperado | text | opcional | número que a clínica deve conectar (digitado ao criar e conferido na Evolution), só dígitos com 55 (0012) |
 | nome_perfil | text | opcional | nome do perfil no WhatsApp |
 | instancia_chave_cifrada | text | opcional | chave própria da instância na Evolution, **cifrada** (0006) |
 | webhook_ok | boolean | padrão `false` | a instância está mandando as mensagens para o motor? (0006) |

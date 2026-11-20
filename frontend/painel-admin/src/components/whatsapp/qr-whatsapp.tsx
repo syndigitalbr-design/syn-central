@@ -46,6 +46,7 @@ export function QrCodeWhatsapp({
   });
   const [fase, setFase] = useState<Fase>("parado");
   const [qr, setQr] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState<{ codigo: string; numero?: string } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [restante, setRestante] = useState(VALIDADE_MS);
   const prazo = useRef(0);
@@ -66,6 +67,7 @@ export function QrCodeWhatsapp({
       return parar("parado");
     }
     setQr(r.qr);
+    setCodigo(r.codigo ? { codigo: r.codigo, numero: r.numero } : null);
     prazo.current = Date.now() + VALIDADE_MS;
     ultimaImagem.current = Date.now();
     setRestante(VALIDADE_MS);
@@ -100,7 +102,10 @@ export function QrCodeWhatsapp({
       if (Date.now() - ultimaImagem.current >= RENOVAR_IMAGEM_MS && prazo.current - Date.now() > 5_000) {
         ultimaImagem.current = Date.now();
         const novo = await fns.current.pedirQr();
-        if (vivo && novo.qr) setQr(novo.qr);
+        if (vivo && novo.qr) {
+          setQr(novo.qr);
+          if (novo.codigo) setCodigo({ codigo: novo.codigo, numero: novo.numero });
+        }
       }
     }, CONFERIR_MS);
     return () => {
@@ -139,6 +144,18 @@ export function QrCodeWhatsapp({
             </li>
             <li>Aponte a câmera para o código.</li>
           </ol>
+          {codigo && (
+            <div className="rounded-xl border-2 border-contorno bg-superficie-2 p-3 text-sm">
+              <p className="font-bold">Sem câmera? Conecte pelo código</p>
+              <p className="mt-1">
+                No WhatsApp{codigo.numero ? ` do número +${codigo.numero}` : ""}: <strong>Dispositivos conectados</strong> →{" "}
+                <strong>Conectar dispositivo</strong> → <strong>Conectar com número de telefone</strong>, e digite:
+              </p>
+              <p className="mt-2 text-center font-mono text-2xl font-extrabold tracking-[0.3em] select-all">
+                {codigo.codigo.length === 8 ? `${codigo.codigo.slice(0, 4)}-${codigo.codigo.slice(4)}` : codigo.codigo}
+              </p>
+            </div>
+          )}
           <p className="text-sm text-tinta-suave">Quando conectar, esta tela muda sozinha.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="botao botao-secundario px-3 py-1.5 text-sm" onClick={gerar}>

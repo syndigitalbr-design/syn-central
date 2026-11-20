@@ -85,6 +85,13 @@
       "when": 1795131790193,
       "tag": "0011_simulador_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795137844505,
+      "tag": "0012_numero_da_clinica",
+      "breakpoints": true
     }
   ]
 }

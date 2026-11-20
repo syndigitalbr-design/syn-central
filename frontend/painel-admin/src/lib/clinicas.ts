@@ -72,7 +72,12 @@ export function gerarSlug(nome: string, existentes: string[]): string {
   }
 }
 
-export async function criarClinica(db: Db, adminId: string | null, dados: DadosClinica) {
+export async function criarClinica(
+  db: Db,
+  adminId: string | null,
+  dados: DadosClinica,
+  extra: { numeroEsperado?: string | null } = {},
+) {
   const d = esquemaClinica.parse(dados);
   // slugs já usados + nomes de instância do Controle (syn-teste → "teste"), para nunca colidir
   const [usados, doControle] = await Promise.all([
@@ -87,7 +92,7 @@ export async function criarClinica(db: Db, adminId: string | null, dados: DadosC
       .insert(clinicas)
       .values({ ...d, slug })
       .returning({ id: clinicas.id });
-    await tx.insert(clinicaWhatsapp).values({ clinicaId: c.id });
+    await tx.insert(clinicaWhatsapp).values({ clinicaId: c.id, numeroEsperado: extra.numeroEsperado ?? null });
     await tx.insert(clinicaTelegram).values({ clinicaId: c.id });
     // Modelo padrão (Controle): prompt, modelo, limite, horários, pausa e mensagens iniciais
     await tx.insert(clinicaIa).values({
@@ -101,7 +106,7 @@ export async function criarClinica(db: Db, adminId: string | null, dados: DadosC
     return c.id;
   });
   await registrarAuditoria(db, {
-    adminId, acao: "clinica.criar", alvo: id, depois: { ...d, slug }, sucesso: true,
+    adminId, acao: "clinica.criar", alvo: id, depois: { ...d, slug, numero: extra.numeroEsperado ?? null }, sucesso: true,
   });
   return id;
 }

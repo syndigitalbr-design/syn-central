@@ -18,6 +18,14 @@ export default async function NovaClinica() {
       <Painel className="max-w-xl">
         <Formulario acao={novaClinica} textoBotao="Cadastrar clínica" textoEnviando="Cadastrando…">
           <Campo rotulo="Nome da clínica" name="nome" required autoFocus placeholder="Ex.: Clínica Sorriso" />
+          <Campo
+            rotulo="WhatsApp da clínica (o número que vai atender)"
+            name="numeroWhatsapp"
+            required
+            inputMode="tel"
+            placeholder="11 99999-0000"
+            ajuda="A Evolution confere se o número tem WhatsApp antes de criar. Depois é só conectar o celular desse número."
+          />
           <Selecao rotulo="Área" name="nicho" opcoes={NICHOS.map(([v, t]) => [v, t])} />
           <Campo rotulo="Responsável" name="responsavel" placeholder="Quem fala com a gente na clínica" />
           <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" />

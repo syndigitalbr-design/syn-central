@@ -93,6 +93,8 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
   /** Número e nome do perfil do WhatsApp conectado. */
   numero: text("numero"),
   nomePerfil: text("nome_perfil"),
+  /** Número que a clínica DEVE conectar (digitado ao criar e conferido na Evolution). Só dígitos, com 55. */
+  numeroEsperado: text("numero_esperado"),
   /** Chave própria da instância que a Evolution devolve ao criar (cifrada com APP_SECRET_KEY). */
   instanciaChaveCifrada: text("instancia_chave_cifrada"),
   /** Webhook da instância apontando para o motor do n8n (conferido em cada sincronização). */

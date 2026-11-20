@@ -62,7 +62,7 @@ describe("Evolution", () => {
 
   it("qrCode devolve a imagem; se já conectado devolve null", async () => {
     const f = vi.fn<Fetch>(async () => resposta(200, { base64: "data:image/png;base64,AAA", code: "x" }));
-    expect(await evo(f).qrCode("syn-a")).toEqual({ base64: "data:image/png;base64,AAA" });
+    expect(await evo(f).qrCode("syn-a")).toEqual({ base64: "data:image/png;base64,AAA", codigo: null });
     const g = vi.fn<Fetch>(async () => resposta(200, { instance: { state: "open" } }));
     expect(await evo(g).qrCode("syn-a")).toBeNull();
   });

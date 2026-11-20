@@ -28,6 +28,7 @@ const NOMES: Record<string, string> = {
   horarios: "Horários",
   dia: "Dia do vencimento",
   instancia: "Instância",
+  numero: "WhatsApp da clínica",
 };
 
 const reais = (c: unknown) => (typeof c === "number" ? `R$ ${(c / 100).toFixed(2).replace(".", ",")}` : String(c));

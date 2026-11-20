@@ -8,7 +8,8 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { evolution } from "@/lib/integracoes/evolution";
 import { sinalWhatsapp } from "@/lib/rotulos";
 import { sincronizarWhatsapp } from "@/lib/whatsapp";
-import { acaoConectar, acaoDesconectar, acaoReconectar, acaoVincular } from "./acoes";
+import { mesmoNumero } from "@/lib/numero-clinica";
+import { acaoConectar, acaoDesconectar, acaoReconectar, acaoTrocarNumero, acaoVincular } from "./acoes";
 import { QrWhatsapp } from "./qr";
 
 export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/clinicas/[id]/whatsapp">) {
@@ -24,6 +25,8 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
     erro = e instanceof Error ? e.message : "Não foi possível consultar a Evolution.";
   }
   const [estado, texto] = erro ? (["falha", "Evolution indisponível"] as const) : sinalWhatsapp[status];
+  const esperado = c.whatsapp.numeroEsperado;
+  const numeroErrado = status === "conectado" && !!c.whatsapp.numero && !!esperado && !mesmoNumero(c.whatsapp.numero, esperado);
 
   return (
     <div className="space-y-6">
@@ -37,6 +40,14 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
         {erro && (
           <div className="mb-4">
             <Aviso tipo="erro">{erro}</Aviso>
+          </div>
+        )}
+        {numeroErrado && (
+          <div className="mb-4">
+            <Aviso tipo="erro">
+              Conectou o número {telefone(c.whatsapp.numero!)}, mas o da clínica é {telefone(esperado!)}. Use “Reconectar” com o celular
+              certo, ou troque o número da clínica abaixo.
+            </Aviso>
           </div>
         )}
 
@@ -66,6 +77,23 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
             </p>
           </div>
         )}
+      </Painel>
+
+      <Painel
+        titulo="Número da clínica"
+        descricao="O WhatsApp que deve ser conectado aqui. A Evolution confere se o número existe antes de salvar."
+      >
+        <Formulario acao={acaoTrocarNumero.bind(null, id)} textoBotao={esperado ? "Trocar número" : "Salvar número"} variante="secundario" className="flex flex-wrap items-end gap-3">
+          <Campo
+            rotulo="WhatsApp da clínica"
+            name="numero"
+            inputMode="tel"
+            required
+            defaultValue={esperado ? telefone(esperado) : ""}
+            placeholder="11 99999-0000"
+            className="max-w-xs"
+          />
+        </Formulario>
       </Painel>
 
       {c.whatsapp.instancia && status === "conectado" && (

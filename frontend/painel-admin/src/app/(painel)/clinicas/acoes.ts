@@ -17,15 +17,23 @@ export async function novaClinica(_: Resultado, form: FormData): Promise<Resulta
   const admin = await exigirEscrita();
   const banco = await db();
   let id: string;
+  let nota: string;
   try {
-    id = await criarClinica(banco, admin.id, Object.fromEntries(form) as never);
+    // o número precisa ter WhatsApp (a Evolution confere) e não pode ser de outra clínica
+    const { validarNumero } = await import("@/lib/numero-clinica");
+    const { evolution } = await import("@/lib/integracoes/evolution");
+    const evo = await evolution().catch(() => null);
+    const { numero, conferencia } = await validarNumero(banco, evo, String(form.get("numeroWhatsapp") ?? ""));
+    nota = `WhatsApp +${numero}: ${conferencia.detalhe}.`;
+    id = await criarClinica(banco, admin.id, Object.fromEntries(form) as never, { numeroEsperado: numero });
   } catch (e) {
     if (e instanceof z.ZodError) return { erro: primeiroErro(e) };
+    if (e instanceof Error && !("digest" in e)) return { erro: e.message };
     throw e;
   }
   // já monta lá fora (Evolution + n8n); a tela da clínica mostra cada etapa ao vivo
   await prepararEtapas(banco, { tipo: "clinica", id }, "criar", ETAPAS_CLINICA.criar);
-  emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar"));
+  emSegundoPlano(() => montarClinica(banco, admin.id, id, "criar", { nota }));
   revalidatePath("/clinicas");
   redirect(`/clinicas/${id}`);
 }

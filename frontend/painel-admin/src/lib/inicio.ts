@@ -134,6 +134,8 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
         id: clinicas.id,
         nome: clinicas.nome,
         whatsapp: clinicaWhatsapp.status,
+        numero: clinicaWhatsapp.numero,
+        numeroEsperado: clinicaWhatsapp.numeroEsperado,
         chatId: clinicaTelegram.chatId,
         iaLigada: clinicaIa.ligada,
         prompt: clinicaIa.prompt,
@@ -163,6 +165,20 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       detalhe: `${e.clinica}: a IA passou a conversa para a equipe e ninguém respondeu ainda.`,
       href: `/clinicas/${e.clinicaId}/conversas?c=${e.conversaId}`,
       acao: "Abrir conversa",
+    });
+  }
+
+  // 1 — conectaram o celular errado (número diferente do cadastrado)
+  const { mesmoNumero } = await import("./numero-clinica");
+  for (const c of clinicasAtivas) {
+    if (c.whatsapp !== "conectado" || !c.numero || !c.numeroEsperado || mesmoNumero(c.numero, c.numeroEsperado)) continue;
+    lista.push({
+      id: `numero-${c.id}`,
+      urgencia: 1,
+      titulo: `${c.nome}: conectaram o número errado`,
+      detalhe: `Está conectado +${c.numero}, mas o WhatsApp da clínica é +${c.numeroEsperado}.`,
+      href: `/clinicas/${c.id}/whatsapp`,
+      acao: "Corrigir",
     });
   }
 

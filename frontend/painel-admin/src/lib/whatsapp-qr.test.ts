@@ -9,7 +9,7 @@ import { conferirConexao, pedirQr } from "./whatsapp-qr";
 const evo = (estado: "desconectado" | "conectado") =>
   ({
     status: vi.fn(async () => estado),
-    qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA" })),
+    qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA", codigo: null })),
     perfil: vi.fn(async () => null),
   }) as unknown as Evolution;
 

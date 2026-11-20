@@ -77,11 +77,25 @@ export function criarEvolution(cfg: Config) {
       return ESTADOS[estado] ?? "desconectado";
     },
 
-    /** Imagem do QR Code para escanear, ou null se já está conectado. */
-    async qrCode(instancia: string): Promise<{ base64: string } | null> {
-      const { status, dados } = await chamar("GET", `/instance/connect/${nome(instancia)}`);
+    /**
+     * Imagem do QR Code para escanear (ou null se já está conectado). Com o número, a Evolution
+     * também devolve o CÓDIGO de 8 letras para "Conectar com número de telefone" no celular.
+     */
+    async qrCode(instancia: string, numero?: string): Promise<{ base64: string; codigo: string | null } | null> {
+      const consulta = numero ? `?number=${encodeURIComponent(numero)}` : "";
+      const { status, dados } = await chamar("GET", `/instance/connect/${nome(instancia)}${consulta}`);
       if (status === 404) throw new Error("Essa instância não existe mais na Evolution.");
-      return typeof dados.base64 === "string" ? { base64: dados.base64 } : null;
+      if (typeof dados.base64 !== "string") return null;
+      const codigo = typeof dados.pairingCode === "string" && dados.pairingCode ? dados.pairingCode : null;
+      return { base64: dados.base64, codigo };
+    },
+
+    /** O WhatsApp conhece este número? (usa uma instância já conectada para perguntar) */
+    async numeroTemWhatsapp(instancia: string, numero: string): Promise<boolean> {
+      const { status, dados } = await chamar("POST", `/chat/whatsappNumbers/${nome(instancia)}`, { numbers: [numero] });
+      if (status >= 400) throw new Error(`A Evolution não conseguiu conferir o número (erro ${status}).`);
+      const lista = (Array.isArray(dados) ? dados : []) as { exists?: unknown }[];
+      return lista.some((x) => x.exists === true);
     },
 
     /** Confere endereço e chave: devolve quantas conexões (instâncias) existem. */

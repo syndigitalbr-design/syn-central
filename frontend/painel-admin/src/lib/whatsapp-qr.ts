@@ -8,7 +8,15 @@ import { atualizarPerfilWhatsapp, sincronizarWhatsapp } from "./whatsapp";
  * por `clinicas/[id]/whatsapp/acoes.ts`; o painel do cliente chamará com o login da clínica.
  * A tela fica em `components/whatsapp/qr-whatsapp.tsx`.
  */
-export type EstadoQr = { status: string; qr?: string; erro?: string };
+export type EstadoQr = {
+  status: string;
+  qr?: string;
+  /** Código de 8 letras para "Conectar com número de telefone" (quando a clínica tem número cadastrado). */
+  codigo?: string;
+  /** Número que deve ser conectado (para mostrar na tela). */
+  numero?: string;
+  erro?: string;
+};
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : "Erro desconhecido.");
 
@@ -18,11 +26,11 @@ export async function pedirQr(db: Db, evo: Evolution, clinicaId: string): Promis
     const status = await sincronizarWhatsapp(db, evo, clinicaId);
     if (status === "conectado" || status === "sem_instancia") return { status };
     const { obterClinica } = await import("./clinicas");
-    const instancia = (await obterClinica(db, clinicaId))?.whatsapp.instancia;
-    if (!instancia) return { status: "sem_instancia" };
-    const qr = await evo.qrCode(instancia);
+    const w = (await obterClinica(db, clinicaId))?.whatsapp;
+    if (!w?.instancia) return { status: "sem_instancia" };
+    const qr = await evo.qrCode(w.instancia, w.numeroEsperado ?? undefined);
     if (!qr) return { status: "conectado" };
-    return { status, qr: qr.base64 };
+    return { status, qr: qr.base64, ...(qr.codigo ? { codigo: qr.codigo } : {}), ...(w.numeroEsperado ? { numero: w.numeroEsperado } : {}) };
   } catch (e) {
     return { status: "erro", erro: mensagem(e) };
   }
