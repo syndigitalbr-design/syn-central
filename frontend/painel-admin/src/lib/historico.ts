@@ -19,7 +19,7 @@ const NOMES: Record<string, string> = {
   link: "Link do grupo",
   prompt: "Prompt",
   modelo: "Modelo",
-  limiteMensalCentavos: "Limite mensal",
+  limiteMensalCentavos: "Limite mensal (US$)",
   modo: "Modo de resposta",
   mensagem: "Mensagem de teste",
   numeros: "Números de teste",

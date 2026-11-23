@@ -6,6 +6,10 @@
 
 ## 23/11/2026
 
+- **painel** — O simulador da aba IA agora funciona direto com a IA (Claude), sem esperar nada no n8n. Basta ter a chave da Anthropic em Configurações e o modelo escolhido. Ele mostra quanto cada resposta custaria.
+- **painel** — O modelo da IA agora é escolhido numa tabela (Haiku, Sonnet ou Opus), com o preço e quanto custam mil respostas, em vez de digitar o nome. O limite de gasto passou a ser em dólar e o campo fica vazio quando não há limite.
+- **painel** — A IA não usa mais o 🤖: a mensagem de teste vai exatamente como foi escrita. A aba IA separa bem os modos: Teste responde só a mensagem fixa, e IA responde seguindo o prompt, que vai para a IA exatamente como está escrito.
+- **banco** — Migration 0015: tira o 🤖 das mensagens de teste e guarda a cotação do dólar para o financeiro.
 - **painel** — Corrigido o QR Code do WhatsApp que não escaneava. Agora dá para conectar pelo QR ou por um código de 8 letras, e o QR aberto é o mesmo para todo mundo que estiver na tela: se um sócio gerar, o outro vê na hora quem gerou e quanto tempo falta.
 - **painel** — Desconectar o WhatsApp agora desconecta de verdade e na hora: o aparelho sai do celular da empresa, a foto e o número somem do painel, e se a Evolution não desconectar o painel avisa.
 - **painel** — A Operação começou a virar a central de prospecção. Por enquanto mudou só por dentro: o funil tem as etapas novas (Lead frio, Primeiro contato feito, Respondeu, Conversando, Reunião marcada, Proposta enviada, Negociação, Fechado e Perdido) e os contatos que já existiam foram para a etapa equivalente. As telas novas chegam nas próximas etapas.

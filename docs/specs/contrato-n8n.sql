@@ -81,7 +81,7 @@ LIMIT 1;
 -- $4 nome do contato (pushName; num grupo, o nome do grupo; pode ser vazio)
 -- $5 whatsapp_id = data.key.id
 -- $6 direcao: 'entrada' (fromMe = false) | 'saida' (fromMe = true)
--- $7 origem: 'paciente' (fromMe = false) | 'ia' (o n8n que mandou, ou texto começa com 🤖) | 'humano' (fromMe e não foi o n8n)
+-- $7 origem: 'paciente' (fromMe = false) | 'ia' (o n8n que mandou) | 'humano' (fromMe e não foi o n8n). Sem 🤖 desde 23/11/2026
 -- $8 texto   $9 autor_nome (grupo: pushName de quem escreveu; senão vazio)
 -- $10 autor_numero (grupo: data.key.participant só dígitos; senão vazio)
 -- $11 quando (data.messageTimestamp convertido para data/hora ISO)
@@ -137,7 +137,7 @@ UPDATE mensagens SET origem = 'ia' WHERE whatsapp_id = $1 AND origem <> 'ia';
 -- @ia_pode_responder
 -- Regra (o n8n aplica): responde só se TODAS forem verdade:
 --   ia_geral (do @identificar) = true   E   ia_contato (do @gravar_mensagem) = true
---   E a mensagem é de entrada (fromMe = false) E o texto não começa com 🤖
+--   E a mensagem é de entrada (fromMe = false). Anti-loop: mensagem repetida (mesmo whatsapp_id) já para no @gravar_mensagem
 --   E o número não está em numeros_ignorados E está dentro dos horários (clínica).
 -- Este bloco só confere a IA do contato de novo (útil antes de mandar a resposta):
 -- $1 = contato_id

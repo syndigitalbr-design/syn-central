@@ -26,7 +26,7 @@ async function main() {
   await salvarIa(db, null, id, {
     prompt: "Você é a Bia, atendente da Clínica Sorriso. Seja simpática e objetiva.",
     modelo: "claude-haiku-5-5",
-    limiteReais: "150",
+    limiteDolares: "30",
   });
 
   const agora = Date.now();

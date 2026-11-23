@@ -1,18 +1,21 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras, clinicas } from "@/db/schema";
+import { clinicaIa } from "@/db/schema";
+import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
-import { chamarServico } from "./integracoes/http";
 
 /**
- * Simulador de prompt (item J da lista A–L): manda a conversa de teste para o webhook de
- * simulação do n8n e devolve a resposta. NÃO envia no WhatsApp, NÃO grava conversas: o fluxo
- * do n8n segue docs/specs/contrato-simulacao.md. O histórico fica só na tela.
+ * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
+ * Configurações → APIs) o que a IA responderia. NÃO envia no WhatsApp, NÃO grava conversas, NÃO
+ * soma no gasto do mês. O histórico fica só na tela.
+ *
+ * O pedido é montado por `montarPedidoIa`, que é exatamente o que o motor do n8n deve mandar no
+ * WhatsApp (docs/specs/contrato-n8n.md → "Pedido para a IA"): o prompt vai como instrução de
+ * sistema SEM NADA acrescentado, para a IA obedecer só ao que vocês escreveram.
  */
-export const VERSAO_CONTRATO = 1;
 export const HISTORICO_MAX = 30;
-export const TELEFONE_FICTICIO = "5500000000000";
-const TEMPO_MS = 60_000;
+export const MAX_TOKENS = 2048;
 
 export type FalaSimulada = { de: "cliente" | "ia"; texto: string; em: string };
 export type PedidoSimulacao = {
@@ -22,71 +25,91 @@ export type PedidoSimulacao = {
   mensagem: string;
 };
 export type RespostaSimulacao =
-  | { ok: true; resposta: string; passouParaHumano: boolean; custoCentavos: number | null; observacoes: string[] }
+  | { ok: true; resposta: string; modelo: string; custoUsd: number | null; tokensEntrada: number; tokensSaida: number }
   | { ok: false; erro: string };
 
-const NAO_LIGADO =
-  "O simulador ainda não está ligado: falta o fluxo de simulação no n8n (Claude do navegador) e cadastrar em Configurações → APIs o “Webhook do simulador de prompt” e o “Segredo do simulador”.";
+/** O mínimo do cliente da Anthropic que o simulador usa (nos testes, uma versão de mentira). */
+export type ClienteIa = Pick<Anthropic, "beta">;
+export const criarClienteIa = (apiKey: string): ClienteIa => new Anthropic({ apiKey, maxRetries: 1, timeout: 60_000 });
 
-/** Monta o corpo do pedido (exatamente o formato do contrato). */
-export async function montarCorpo(db: Db, clinicaId: string, p: PedidoSimulacao, agora = new Date()) {
-  const [l] = await db
-    .select({ fluxo: clinicas.n8nFluxoId, modelo: clinicaIa.modelo, regras: clinicaRegras })
-    .from(clinicas)
-    .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
-    .leftJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
-    .where(eq(clinicas.id, clinicaId));
-  if (!l) throw new Error("Cliente não encontrado.");
-  return {
-    versao_contrato: VERSAO_CONTRATO,
-    simulacao: true,
-    clinica_id: clinicaId,
-    n8n_fluxo_id: l.fluxo,
-    prompt: p.prompt,
-    versao_prompt: p.versaoPrompt,
-    modelo: l.modelo,
-    regras: {
-      horarios: l.regras?.horarios ?? {},
-      pausa_humana_minutos: l.regras?.pausaHumanaMinutos ?? 120,
-      mensagens: l.regras?.mensagens ?? {},
-    },
-    historico: p.historico.slice(-HISTORICO_MAX).map((f) => ({ de: f.de, texto: f.texto.slice(0, 4000), em: f.em })),
-    mensagem: { texto: p.mensagem.slice(0, 4000), nome: "Contato de teste", telefone: TELEFONE_FICTICIO, em: agora.toISOString() },
-  };
-}
-
-/** Lê a resposta do n8n com cuidado (campos opcionais, tipos errados viram padrão). */
-export function lerResposta(status: number, dados: Record<string, unknown>): RespostaSimulacao {
-  if (status === 401 || status === 403) return { ok: false, erro: "O n8n recusou o segredo do simulador. Confira o “Segredo do simulador” em Configurações → APIs." };
-  if (status === 404) return { ok: false, erro: "O n8n não achou o webhook do simulador (o fluxo está publicado?)." };
-  if (status >= 400) return { ok: false, erro: typeof dados.erro === "string" ? dados.erro : `O n8n respondeu erro ${status}.` };
-  if (typeof dados.resposta !== "string") return { ok: false, erro: "O n8n respondeu sem o campo “resposta”." };
-  return {
-    ok: true,
-    resposta: dados.resposta,
-    passouParaHumano: dados.passou_para_humano === true,
-    custoCentavos: typeof dados.custo_centavos === "number" ? dados.custo_centavos : null,
-    observacoes: Array.isArray(dados.observacoes) ? dados.observacoes.filter((o): o is string => typeof o === "string").slice(0, 10) : [],
-  };
-}
-
-/** Faz a simulação. Nunca lança: erro vira mensagem para mostrar na conversa de teste. */
-export async function simular(db: Db, clinicaId: string, p: PedidoSimulacao, buscar?: typeof fetch): Promise<RespostaSimulacao> {
-  if (!p.mensagem.trim()) return { ok: false, erro: "Escreva uma mensagem." };
-  if (!p.prompt.trim()) return { ok: false, erro: "O prompt está vazio." };
-  try {
-    const [url, segredo] = await Promise.all([lerChave(db, "N8N_WEBHOOK_SIMULACAO"), lerChave(db, "N8N_SIMULACAO_SEGREDO")]);
-    if (!url || !segredo) return { ok: false, erro: NAO_LIGADO };
-    const corpo = await montarCorpo(db, clinicaId, p);
-    const r = await chamarServico("n8n (simulador)", url, {
-      metodo: "POST",
-      cabecalhos: { "X-SYN-Simulacao": segredo },
-      corpo,
-      fetch: buscar,
-      timeoutMs: TEMPO_MS,
-    });
-    return lerResposta(r.status, r.dados);
-  } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Erro desconhecido." };
+/**
+ * Monta o pedido para a IA (o mesmo formato para o simulador e para o motor do n8n):
+ * - `system` = o prompt, exatamente como foi escrito;
+ * - mensagens = as últimas falas (contato → "user", IA → "assistant") + a mensagem nova;
+ * - começa sempre por uma fala do contato e junta falas seguidas do mesmo lado.
+ */
+export function montarPedidoIa(modelo: string, prompt: string, historico: FalaSimulada[], mensagem: string) {
+  const falas = [...historico.slice(-HISTORICO_MAX), { de: "cliente" as const, texto: mensagem, em: "" }]
+    .map((f) => ({ role: f.de === "cliente" ? ("user" as const) : ("assistant" as const), content: f.texto.trim().slice(0, 4000) }))
+    .filter((f) => f.content);
+  while (falas.length && falas[0].role !== "user") falas.shift();
+  const messages: { role: "user" | "assistant"; content: string }[] = [];
+  for (const f of falas) {
+    const ultima = messages.at(-1);
+    if (ultima && ultima.role === f.role) ultima.content += `\n${f.content}`;
+    else messages.push({ ...f });
   }
+  return {
+    model: modelo,
+    max_tokens: MAX_TOKENS,
+    system: prompt,
+    messages,
+    // conversa de atendimento: esforço baixo já responde bem e sai mais barato e rápido
+    output_config: { effort: "low" as const },
+    // se a IA recusar por um filtro de segurança, a Anthropic tenta outro modelo sozinha
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default" as const,
+  };
+}
+
+/** Faz a simulação. Nunca lança: erro vira mensagem em português para mostrar na conversa. */
+export async function simular(
+  db: Db,
+  clinicaId: string,
+  p: PedidoSimulacao,
+  criar: (apiKey: string) => ClienteIa = criarClienteIa,
+): Promise<RespostaSimulacao> {
+  if (!p.mensagem.trim()) return { ok: false, erro: "Escreva uma mensagem." };
+  if (!p.prompt.trim()) return { ok: false, erro: "O prompt está vazio. Escreva à esquerda antes de testar." };
+  const [ia] = await db.select({ modelo: clinicaIa.modelo }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  if (!ia) return { ok: false, erro: "Cliente não encontrado." };
+  if (!modeloDaTabela(ia.modelo)) return { ok: false, erro: "Escolha o modelo da IA (abaixo, em “Modo IA: modelo e limite”) e salve." };
+  const chave = await lerChave(db, "ANTHROPIC_API_KEY");
+  if (!chave) return { ok: false, erro: "Falta a chave da Anthropic: Configurações → APIs → “Chave da Anthropic (Claude)”." };
+
+  try {
+    const r = await criar(chave).beta.messages.create(montarPedidoIa(ia.modelo, p.prompt, p.historico, p.mensagem));
+    if (r.stop_reason === "refusal") {
+      return { ok: false, erro: "A IA se recusou a responder essa mensagem (filtro de segurança da Anthropic). Reformule o teste ou o prompt." };
+    }
+    const resposta = r.content
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .join("")
+      .trim();
+    const entrada = r.usage.input_tokens ?? 0;
+    const saida = r.usage.output_tokens ?? 0;
+    return {
+      ok: true,
+      resposta: resposta || "(a IA não escreveu nada)",
+      modelo: r.model,
+      custoUsd: custoUsd(ia.modelo, entrada, saida),
+      tokensEntrada: entrada,
+      tokensSaida: saida,
+    };
+  } catch (e) {
+    return { ok: false, erro: explicarErro(e) };
+  }
+}
+
+/** Erro da API → frase em português (do mais específico para o mais geral). */
+function explicarErro(e: unknown): string {
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+    return "A Anthropic recusou a chave. Confira a “Chave da Anthropic (Claude)” em Configurações → APIs.";
+  }
+  if (e instanceof Anthropic.NotFoundError) return "Esse modelo não está disponível para a chave cadastrada. Escolha outro modelo.";
+  if (e instanceof Anthropic.RateLimitError) return "Muitos pedidos seguidos (limite da Anthropic). Espere alguns segundos e tente de novo.";
+  if (e instanceof Anthropic.BadRequestError) return `A Anthropic recusou o pedido: ${e.message.slice(0, 200)}`;
+  if (e instanceof Anthropic.APIConnectionError) return "Sem conexão com a Anthropic agora. Tente de novo em instantes.";
+  if (e instanceof Anthropic.APIError) return `A Anthropic respondeu erro ${e.status ?? ""}. Tente de novo em instantes.`.replace("  ", " ");
+  return e instanceof Error ? e.message : "Erro desconhecido.";
 }

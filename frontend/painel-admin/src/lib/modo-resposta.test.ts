@@ -24,11 +24,12 @@ describe("modo de resposta", () => {
     expect(await ia()).toMatchObject({ modoResposta: "teste", ligada: false });
   });
 
-  it("IA exige prompt, modelo e a chave certa (Claude → Anthropic, GPT → OpenAI)", async () => {
+  it("IA exige prompt, modelo da tabela e a chave da Anthropic", async () => {
     expect(await faltaParaModoIa(db, { prompt: "", modelo: "" })).toEqual(["o prompt", "o modelo"]);
-    await salvarIa(db, null, id, { prompt: "Você é a recepcionista.", modelo: "gpt-5-mini", limiteReais: "0" });
-    await expect(definirModo(db, null, id, "ia")).rejects.toThrow("Para usar a IA, falta a chave da OpenAI.");
-    await salvarChave(db, null, "OPENAI_API_KEY", "sk-teste");
+    await expect(salvarIa(db, null, id, { prompt: "x", modelo: "gpt-5-mini", limiteDolares: "" })).rejects.toThrow(/modelos da tabela/);
+    await salvarIa(db, null, id, { prompt: "Você é a recepcionista.", modelo: "claude-haiku-5-5", limiteDolares: "" });
+    await expect(definirModo(db, null, id, "ia")).rejects.toThrow("Para usar a IA, falta a chave da Anthropic.");
+    await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
     await definirModo(db, null, id, "ia");
     expect(await ia()).toMatchObject({ modoResposta: "ia", ligada: true });
   });
@@ -43,9 +44,9 @@ describe("modo de resposta", () => {
     ]);
   });
 
-  it("mensagem de teste sempre começa com 🤖 e os números são arrumados", async () => {
+  it("mensagem de teste vai exatamente como foi escrita (sem 🤖) e os números são arrumados", async () => {
     await salvarTeste(db, null, id, { mensagem: "Oi! Recebemos.", numeros: "(11) 99999-0000\n+55 11 99999-0000\n21 3333-4444" });
-    expect(await ia()).toMatchObject({ mensagemTeste: "🤖 Oi! Recebemos.", numerosTeste: ["5511999990000", "552133334444"] });
+    expect(await ia()).toMatchObject({ mensagemTeste: "Oi! Recebemos.", numerosTeste: ["5511999990000", "552133334444"] });
     await expect(salvarTeste(db, null, id, { mensagem: "Oi", numeros: "123" })).rejects.toThrow(/Não entendi este número: 123/);
   });
 });

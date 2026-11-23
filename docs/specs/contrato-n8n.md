@@ -51,8 +51,9 @@ Campos do webhook que importam: `instance`, `data.key.remoteJid`, `data.key.from
   no modo **teste** com a lista "Responder só estes números" preenchida, quando a mensagem é de
   outro número, de um grupo, ou foi enviada pelo próprio celular conectado. O número bate com ou
   sem o 9º dígito.
-- **`modo_resposta`**: `desligado` (só grava e mostra) ·
-  **`teste`** (responde **`mensagem_teste`**, sem IA e sem custo) · `ia` (prompt + modelo).
+- **`modo_resposta`** (bem separados, pedido do Matheus em 23/11/2026): `desligado` (só grava e mostra) ·
+  **`teste`** (responde **só** o texto de `mensagem_teste`, exatamente como está; não chama a IA) ·
+  **`ia`** (chama a IA com o pedido da seção "Pedido para a IA"; `mensagem_teste` não é usada).
   Recurso do Controle: `ia` se a IA dele estiver ligada, senão `desligado`.
 - `ia_geral` = `modo_resposta <> 'desligado'` (e clínica não pausada).
 - Clínica sem linha de Telegram ou de regras **continua sendo encontrada** (LEFT JOIN).
@@ -71,7 +72,7 @@ se faltar e **nunca duplica** (o `whatsapp_id` é único: o mesmo webhook duas v
 | `$4` nome | `pushName` (num grupo, o nome do grupo; pode ser vazio) |
 | `$5` | `data.key.id` |
 | `$6` direção | `entrada` se `fromMe = false`; `saida` se `fromMe = true` |
-| `$7` origem | `paciente` se `fromMe = false`; `ia` se foi o n8n que mandou **ou** o texto começa com 🤖; senão `humano` (alguém digitou no celular) |
+| `$7` origem | `paciente` se `fromMe = false`; `ia` se foi o n8n que mandou; senão `humano` (alguém digitou no celular). **Sem 🤖 desde 23/11/2026** |
 | `$8` | texto |
 | `$9`, `$10` | **grupo:** `pushName` e o número de `data.key.participant` (só dígitos) de quem escreveu; fora de grupo: vazio |
 | `$11` | `data.messageTimestamp` em data/hora ISO (vazio = agora) |
@@ -82,7 +83,10 @@ Devolve `mensagem_id` (vazio se já existia → **pare aqui**, é repetição), 
 **Passo 3, responde?** Responde só se **todas** forem verdade:
 1. `ia_geral = true` (passo 1) **e** `ia_contato = true` (passo 2);
    o que mandar: `modo_resposta = 'teste'` → o texto de `mensagem_teste`; `'ia'` → a resposta da IA;
-2. mensagem de entrada (`fromMe = false`) e texto que **não** começa com 🤖 (anti-loop);
+2. mensagem de entrada (`fromMe = false`). **Anti-loop sem 🤖 (23/11/2026):** a resposta do robô é
+   gravada com o `key.id` da Evolution; se a mesma mensagem voltar pelo webhook, `@gravar_mensagem`
+   devolve `mensagem_id` vazio (o `whatsapp_id` é único) e o fluxo **para** ali. A Evolution também
+   não manda `MESSAGES_UPSERT` do que foi enviado pela API (verificado em 19/11);
 3. clínica: número fora de `numeros_ignorados`, dentro de `horarios`, sem resposta `humano`
    nos últimos `pausa_humana_minutos`, e gasto abaixo do limite.
 
@@ -100,13 +104,37 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   `recursos_controle`, recebe "permission denied" em `admins`).
 - Credencial Postgres **"SYN | Banco do painel"** no n8n.
 - **WF 02** (`gDV39ZxVv7vEtUUi`): `@identificar` → `@gravar_mensagem` → decide se responde
-  (`ia_geral` + `ia_contato` + entrada + não começa com 🤖; **exceção:** nos recursos do Controle,
+  (`ia_geral` + `ia_contato` + entrada; **exceção:** nos recursos do Controle,
   mensagens `fromMe` também são respondidas, porque o grupo de teste usa o número do Matheus) →
   envia pela Evolution → grava a resposta (`saida`, `ia`, `key.id` da Evolution). Atendimento
   desligado: só grava. **Telegram só para alertas** (desde 19/11/2026): não espelha mais cada mensagem; só 🆘 humano, 🔥 lead, 🔴 erro e 📊 resumo diário.
 - **Pendente (Claude do navegador):** atualizar o WF 02 para o `@identificar` novo (3º parâmetro
   `fromMe`; parar em `ignorar`; modo `teste` responde `mensagem_teste`) e rodar no Console:
   `GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
+
+## Pedido para a IA (modo `ia`) — igual ao simulador do painel (23/11/2026)
+
+O simulador da aba IA chama a Claude direto do painel com **este mesmo pedido**
+(`src/lib/simulador.ts` → `montarPedidoIa`). O motor do n8n deve mandar igual, para o WhatsApp
+responder como o simulador mostrou:
+
+| Campo | Valor |
+|---|---|
+| Endpoint | `POST https://api.anthropic.com/v1/messages` (cabeçalhos `x-api-key` = chave da Anthropic numa credencial do n8n, `anthropic-version: 2023-06-01`, `anthropic-beta: server-side-fallback-2026-07-01`, `content-type: application/json`) |
+| `model` | `clinica_ia.modelo` (um da tabela: `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`) |
+| `system` | `clinica_ia.prompt` **exatamente como está** (o publicado; nada acrescentado) |
+| `messages` | as últimas 30 mensagens da conversa, da mais antiga para a mais nova: `paciente` → `"user"`, `ia`/`humano` → `"assistant"`; começa por `"user"`; falas seguidas do mesmo lado juntas com quebra de linha; por último a mensagem nova (`"user"`) |
+| `max_tokens` | `2048` |
+| `output_config` | `{ "effort": "low" }` |
+| `fallbacks` | `"default"` (se um filtro de segurança recusar, a Anthropic tenta outro modelo sozinha) |
+
+Resposta: juntar os blocos `content` de `type = "text"`. `stop_reason = "refusal"` → não responder
+e avisar no grupo interno. Custo: `usage.input_tokens × preço de leitura + usage.output_tokens ×
+preço de escrita` (US$ por 1 milhão de tokens: Haiku 0,10 / 0,50 · Sonnet 2 / 10 · Opus 4 / 20;
+tabela em `src/lib/ia-modelos.ts`).
+
+**Limite e gasto em dólar:** `clinica_ia.limite_mensal_centavos` e `gasto_mes_centavos` são em
+**centavos de dólar** (US$ 20,00 = 2000). `limite = 0` = sem limite.
 
 ## 2. Outras gravações
 ```sql
@@ -120,9 +148,11 @@ UPDATE conversas SET transferida = true WHERE id = $conversa;
 -- conversa parada há 24 h
 UPDATE conversas SET status = 'encerrada', encerrada_em = now() WHERE id = $conversa;
 
--- custo da IA (centavos) depois de cada resposta: as DUAS linhas
-UPDATE clinica_ia SET gasto_mes_centavos = gasto_mes_centavos + $centavos WHERE clinica_id = $clinica;
-INSERT INTO custos_ia (clinica_id, centavos) VALUES ($clinica, $centavos);
+-- custo da IA depois de cada resposta: as DUAS linhas (desde 23/11/2026)
+-- $usd_centavos = custo da resposta em CENTAVOS DE DÓLAR (tokens × preço da tabela abaixo)
+-- $brl_centavos = $usd_centavos × cotação (preferencias.chave = 'ia.cotacao_dolar', padrão 5.5)
+UPDATE clinica_ia SET gasto_mes_centavos = gasto_mes_centavos + $usd_centavos WHERE clinica_id = $clinica;
+INSERT INTO custos_ia (clinica_id, centavos) VALUES ($clinica, $brl_centavos);   -- financeiro em reais
 
 -- todo dia 1º, 00:05
 UPDATE clinica_ia SET gasto_mes_centavos = 0;

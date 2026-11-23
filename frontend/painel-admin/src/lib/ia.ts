@@ -6,8 +6,9 @@ import { registrarAuditoria } from "./auditoria";
 import { lerChave } from "./integracoes/chaves";
 import { lerListaNumeros } from "./numeros";
 
-/** Sugestões (a IA é trocável: o n8n usa o que estiver aqui). */
-export const MODELOS_SUGERIDOS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+import { lerDolares, modeloDaTabela } from "./ia-modelos";
+
+/* Modelos: a tabela de escolha fica em ./ia-modelos.ts (Claude pela API da Anthropic). */
 
 export const MODOS = ["desligado", "teste", "ia"] as const;
 export type ModoResposta = (typeof MODOS)[number];
@@ -17,17 +18,17 @@ export const NOME_MODO: Record<ModoResposta, string> = { desligado: "Desligado",
 const esquema = z.object({
   /** Sem o campo = não muda (o prompt agora é publicado pelo simulador). */
   prompt: z.string().max(20_000, "Prompt muito longo (máx. 20 mil caracteres).").optional(),
-  modelo: z.string().trim().max(80),
-  limiteReais: z
+  /** Um modelo da tabela (ou vazio = ainda não escolhido). */
+  modelo: z
     .string()
     .trim()
-    .transform((v) => Number(v.replace(/\./g, "").replace(",", ".") || "0"))
-    .pipe(
-      z
-        .number({ message: "Limite precisa ser um valor em reais, como 150,00." })
-        .min(0, "Limite não pode ser negativo.")
-        .max(100_000),
-    ),
+    .refine((v) => !v || !!modeloDaTabela(v), "Escolha um dos modelos da tabela."),
+  /** Limite por mês em DÓLAR ("20", "20,50"); vazio = sem limite. Guardado em centavos de dólar. */
+  limiteDolares: z
+    .string()
+    .trim()
+    .transform((v) => lerDolares(v))
+    .refine((v): v is number => v !== null && v <= 10_000_000, "Limite inválido. Use só o número em dólares, ex.: 20 ou 20,50."),
 });
 
 async function lerIa(db: Db, clinicaId: string) {
@@ -39,7 +40,7 @@ async function lerIa(db: Db, clinicaId: string) {
 export async function salvarIa(db: Db, adminId: string | null, clinicaId: string, dados: z.input<typeof esquema>) {
   const d = esquema.parse(dados);
   const antes = await lerIa(db, clinicaId);
-  const novo = { prompt: d.prompt ?? antes.prompt, modelo: d.modelo, limiteMensalCentavos: Math.round(d.limiteReais * 100) };
+  const novo = { prompt: d.prompt ?? antes.prompt, modelo: d.modelo, limiteMensalCentavos: d.limiteDolares as number };
   await db.update(clinicaIa).set(novo).where(eq(clinicaIa.clinicaId, clinicaId));
   await registrarAuditoria(db, {
     adminId, acao: "ia.salvar", alvo: clinicaId,
@@ -89,14 +90,14 @@ export const alternarIa = (db: Db, adminId: string | null, clinicaId: string, li
 
 /**
  * Salva a mensagem fixa do modo Teste e a lista "Responder só estes números".
- * A mensagem sempre começa com 🤖 (é assim que o motor reconhece a própria resposta e não
- * responde a si mesmo).
+ * A mensagem vai exatamente como foi escrita (desde 23/11/2026 o painel não coloca mais 🤖).
  */
 export async function salvarTeste(db: Db, adminId: string | null, clinicaId: string, dados: { mensagem: string; numeros: string }) {
   const texto = dados.mensagem.trim();
   if (!texto) throw new Error("Escreva a mensagem de teste.");
   if (texto.length > 1000) throw new Error("Mensagem muito longa (máx. 1000 caracteres).");
-  const mensagem = texto.startsWith("🤖") ? texto : `🤖 ${texto}`;
+  // sem emoji obrigatório (pedido do Matheus, 23/11): a mensagem vai exatamente como foi escrita
+  const mensagem = texto;
   const { numeros, invalidos } = lerListaNumeros(dados.numeros);
   if (invalidos.length) {
     throw new Error(

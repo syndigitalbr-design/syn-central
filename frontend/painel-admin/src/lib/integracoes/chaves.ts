@@ -14,8 +14,6 @@ export const CHAVES = [
   { nome: "OPENAI_API_KEY", grupo: "IA", rotulo: "Chave da OpenAI (GPT)", secreta: true, exemplo: "sk-...", onde: "https://platform.openai.com/api-keys", passo: "Clique em Create new secret key e copie a chave. Ela só aparece uma vez." },
   { nome: "N8N_URL", grupo: "n8n", rotulo: "Endereço do n8n", secreta: false, exemplo: "https://n8n.syngroup.online" },
   { nome: "N8N_API_KEY", grupo: "n8n", rotulo: "Chave da API do n8n", secreta: true, exemplo: "", onde: "https://n8n.syngroup.online/settings/api", passo: "Clique em Create an API key, dê um nome (ex.: SYN Central) e copie." },
-  { nome: "N8N_WEBHOOK_SIMULACAO", grupo: "n8n", rotulo: "Webhook do simulador de prompt", secreta: false, exemplo: "https://webhook.syngroup.online/webhook/...", onde: "https://n8n.syngroup.online", passo: "No n8n, abra o fluxo WF 09 — IA | Simulação, clique no nó Webhook e copie a Production URL." },
-  { nome: "N8N_SIMULACAO_SEGREDO", grupo: "n8n", rotulo: "Segredo do simulador", secreta: true, exemplo: "um texto aleatório longo", passo: "Invente um texto longo e aleatório (ex.: gerado num gerenciador de senhas) e cole aqui e no fluxo WF 09 do n8n (cabeçalho X-SYN-Simulacao)." },
   { nome: "EASYPANEL_URL", grupo: "Easypanel (servidor)", rotulo: "Endereço do Easypanel", secreta: false, exemplo: "https://painel.syngroup.online" },
   { nome: "EASYPANEL_API_TOKEN", grupo: "Easypanel (servidor)", rotulo: "Chave da API do Easypanel", secreta: true, exemplo: "Cole aqui a API Key do Easypanel", onde: "https://painel.syngroup.online/settings", passo: "Em Settings → Users, clique em Generate API Key e copie o código." },
 ] as const;

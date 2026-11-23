@@ -2,11 +2,12 @@ import { abertoAgora } from "@/lib/edicao";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { Formulario } from "@/components/formulario";
-import { AreaTexto, Campo, Painel } from "@/components/ui";
+import { AreaTexto, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { telefone } from "@/lib/formato";
-import { chaveDoModelo, MODELOS_SUGERIDOS, MODOS, type ModoResposta } from "@/lib/ia";
+import { chaveDoModelo, MODOS, type ModoResposta } from "@/lib/ia";
+import { custoUsd, dolares, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
@@ -20,8 +21,11 @@ import {
 } from "./acoes";
 import { Simulador } from "./simulador";
 
-const reais = (centavos: number) =>
-  (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Estimativa de 1 resposta típica de WhatsApp: ~2.000 tokens lidos (prompt + conversa) e ~200 escritos. */
+const porMilRespostas = (id: string) => {
+  const c = custoUsd(id, 2_000, 200);
+  return c === null ? "" : `≈ US$ ${(c * 1000).toFixed(2).replace(".", ",")} a cada 1.000 respostas`;
+};
 
 const MODO: Record<ModoResposta, { nome: string; explica: string; cor: string }> = {
   desligado: {
@@ -31,12 +35,12 @@ const MODO: Record<ModoResposta, { nome: string; explica: string; cor: string }>
   },
   teste: {
     nome: "Teste",
-    explica: "Responde sempre a mesma mensagem fixa (abaixo). Sem IA e sem custo. Liga sem prompt nem chave.",
+    explica: "Responde SÓ a mensagem fixa do bloco “Modo Teste”. Não usa IA, prompt nem modelo, e não custa nada.",
     cor: "bg-atencao",
   },
   ia: {
     nome: "IA",
-    explica: "A IA responde usando o prompt e o modelo. Precisa de prompt, modelo e da chave da IA.",
+    explica: "A IA responde de verdade, seguindo o Prompt e usando o Modelo dos blocos “Modo IA”. A mensagem de teste não é usada.",
     cor: "bg-ok",
   },
 };
@@ -51,8 +55,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
   const requisitos: [string, boolean, string][] = [
-    ["Prompt salvo", !!ia.prompt.trim(), "#como-a-ia-atende"],
-    ["Modelo escolhido", !!ia.modelo.trim(), "#como-a-ia-atende"],
+    ["Prompt publicado", !!ia.prompt.trim(), "#como-a-ia-atende"],
+    ["Modelo escolhido", !!modeloDaTabela(ia.modelo), "#modelo-da-ia"],
     [chave === "OPENAI_API_KEY" ? "Chave da OpenAI" : "Chave da Anthropic", temChave, "/configuracoes?aba=apis"],
   ];
 
@@ -124,14 +128,17 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </div>
       </Painel>
 
-      <Painel titulo="Modo teste" descricao="A mensagem fixa e quem pode recebê-la. Vale quando o modo Teste estiver em uso.">
+      <Painel
+        titulo="Modo Teste: mensagem fixa"
+        descricao="Só vale quando o modo é Teste. É exatamente o texto que a pessoa recebe; não passa pela IA."
+      >
         <Formulario acao={acaoSalvarTeste.bind(null, id)} textoBotao="Salvar modo teste" versao={abertoAgora()}>
           <AreaTexto
             rotulo="Mensagem de teste"
             name="mensagem"
             rows={3}
             defaultValue={ia.mensagemTeste}
-            ajuda="Ela sempre começa com 🤖 (se você não colocar, o painel coloca): é assim que o sistema reconhece a própria resposta e não responde a si mesmo."
+            ajuda="Vai exatamente como você escrever."
           />
           <AreaTexto
             rotulo="Responder só estes números"
@@ -144,24 +151,11 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </Formulario>
       </Painel>
 
-      <Painel titulo="Gasto do mês" descricao="Quanto a IA deste cliente já custou neste mês, perto do limite.">
-        <p className="font-titulo text-3xl font-extrabold">
-          R$ {reais(ia.gastoMesCentavos)}{" "}
-          <span className="text-base font-normal text-tinta-suave">de R$ {reais(ia.limiteMensalCentavos)}</span>
-        </p>
-        <div className="mt-3 h-4 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="presentation">
-          <div
-            className={`h-full ${usoPct >= 90 ? "bg-falha" : usoPct >= 70 ? "bg-atencao" : "bg-ok"}`}
-            style={{ width: `${usoPct}%` }}
-          />
-        </div>
-      </Painel>
-
       <div id="como-a-ia-atende" className="scroll-mt-4">
         <Painel
-          titulo="Prompt e simulador"
+          titulo="Modo IA: prompt (como a IA responde)"
           faixa="verde"
-          descricao="O prompt é a instrução que a IA segue: quem ela é, o que a empresa oferece, preços, tom de voz e quando chamar um humano. Edite à esquerda, teste à direita e publique quando estiver bom."
+          descricao="Só vale quando o modo é IA. O prompt é a ordem que a IA segue: quem ela é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano. Vai para a IA exatamente como está escrito, sem nada acrescentado. Edite à esquerda, teste à direita e publique quando estiver bom."
         >
           <Simulador
             publicado={ia.prompt}
@@ -175,34 +169,87 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </Painel>
       </div>
 
-      <div>
-        <Painel titulo="Modelo e limite" descricao="Qual IA responde e quanto ela pode gastar por mês.">
-          <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar configuração" versao={abertoAgora()}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo
-                rotulo="Modelo de IA"
-                name="modelo"
-                defaultValue={ia.modelo}
-                list="modelos"
-                placeholder="claude-haiku-5-5"
-                ajuda="Haiku é mais barato e rápido; Sonnet é mais caprichado."
-              />
-              <datalist id="modelos">
-                {MODELOS_SUGERIDOS.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
-              <Campo
-                rotulo="Limite de gasto por mês (R$)"
-                name="limiteReais"
-                inputMode="decimal"
-                defaultValue={reais(ia.limiteMensalCentavos)}
-                ajuda="Ao chegar no limite, o n8n desliga o atendimento e avisa no Telegram."
-              />
-            </div>
+      <div id="modelo-da-ia" className="scroll-mt-4">
+        <Painel titulo="Modo IA: modelo e limite" descricao="Qual Claude responde (pela API da Anthropic) e quanto pode gastar por mês, em dólar.">
+          <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar modelo e limite" versao={abertoAgora()} className="space-y-4">
+            <fieldset>
+              <legend className="mb-2 text-sm font-bold">Modelo</legend>
+              <div className="overflow-x-auto rounded-xl border-2 border-contorno">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="bg-superficie-2 text-tinta-suave">
+                    <tr>
+                      <th className="w-10 px-3 py-2" />
+                      <th className="px-3 py-2 font-bold">Modelo</th>
+                      <th className="px-3 py-2 font-bold">Para quê</th>
+                      <th className="px-3 py-2 font-bold">Preço (US$ por 1 milhão de tokens)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-linha">
+                    {MODELOS_IA.map((m) => (
+                      <tr key={m.id} className="has-[:checked]:bg-acao/15">
+                        <td className="px-3 py-2.5 align-top">
+                          <input
+                            type="radio"
+                            name="modelo"
+                            value={m.id}
+                            id={`modelo-${m.id}`}
+                            defaultChecked={ia.modelo === m.id}
+                            required
+                            className="size-4 accent-[var(--acao)]"
+                          />
+                        </td>
+                        <td className="px-3 py-2.5 align-top">
+                          <label htmlFor={`modelo-${m.id}`} className="cursor-pointer font-extrabold">
+                            {m.nome}
+                          </label>
+                        </td>
+                        <td className="px-3 py-2.5 align-top text-tinta-suave">{m.resumo}</td>
+                        <td className="px-3 py-2.5 align-top tabular-nums">
+                          lê {m.entradaUsd.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} · escreve {m.saidaUsd.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                          <span className="block text-xs text-tinta-suave">{porMilRespostas(m.id)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </fieldset>
+            <label className="block max-w-xs">
+              <span className="mb-1 block text-sm font-bold">Limite de gasto por mês</span>
+              <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
+                <span className="pl-3 font-bold text-tinta-suave">US$</span>
+                <input
+                  name="limiteDolares"
+                  inputMode="decimal"
+                  defaultValue={dolaresParaCampo(ia.limiteMensalCentavos)}
+                  placeholder="sem limite (ex.: 20)"
+                  className="w-full bg-transparent px-2 py-2 outline-none"
+                />
+              </span>
+              <span className="mt-1 block text-xs text-tinta-suave">
+                Só o número. Vazio = sem limite. Ao chegar no limite, o atendimento por IA desliga sozinho e avisa no Telegram.
+              </span>
+            </label>
           </Formulario>
         </Painel>
       </div>
+
+      <Painel titulo="Gasto da IA no mês" descricao="Quanto a IA deste cliente já custou neste mês (em dólar, direto da Anthropic).">
+        <p className="font-titulo text-3xl font-extrabold">
+          {dolares(ia.gastoMesCentavos)}{" "}
+          <span className="text-base font-normal text-tinta-suave">
+            {ia.limiteMensalCentavos ? `de ${dolares(ia.limiteMensalCentavos)}` : "· sem limite"}
+          </span>
+        </p>
+        {ia.limiteMensalCentavos > 0 && (
+          <div className="mt-3 h-4 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="presentation">
+            <div
+              className={`h-full ${usoPct >= 90 ? "bg-falha" : usoPct >= 70 ? "bg-atencao" : "bg-ok"}`}
+              style={{ width: `${usoPct}%` }}
+            />
+          </div>
+        )}
+      </Painel>
     </div>
   );
 }

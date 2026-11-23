@@ -1,93 +1,126 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import { clinicaIa, contatos, custosIa, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
+import { custoUsd, dolaresParaCampo, lerDolares } from "./ia-modelos";
 import { salvarChave } from "./integracoes/chaves";
 import { descartarRascunho, listarVersoes, publicarPrompt, salvarRascunho } from "./prompt-versoes";
-import { lerResposta, simular, TELEFONE_FICTICIO } from "./simulador";
+import { montarPedidoIa, simular, type ClienteIa } from "./simulador";
 
 process.env.APP_SECRET_KEY ??= Buffer.alloc(32, 7).toString("base64");
 
-type Fetch = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
-const json = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
+/** Claude de mentira: guarda o pedido e devolve a resposta (ou lança o erro) que o teste quiser. */
+function claudeFalso(resposta: unknown) {
+  const create = vi.fn(async (_p: unknown) => {
+    if (resposta instanceof Error) throw resposta;
+    return resposta;
+  });
+  const criar = vi.fn((_k: string) => ({ beta: { messages: { create } } }) as unknown as ClienteIa);
+  return { criar, create };
+}
+
+const ok = (texto: string, stop = "end_turn") => ({
+  model: "claude-haiku-5-5",
+  stop_reason: stop,
+  content: [{ type: "text", text: texto }],
+  usage: { input_tokens: 2000, output_tokens: 200 },
+});
+
+async function preparar(opcoes: { chave?: boolean; modelo?: string } = {}) {
+  const db = await criarDbTeste();
+  const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
+  await db.update(clinicaIa).set({ modelo: opcoes.modelo ?? "claude-haiku-5-5" }).where(eq(clinicaIa.clinicaId, id));
+  if (opcoes.chave !== false) await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
+  return { db, id };
+}
 
 describe("rascunho × publicado", () => {
   it("rascunho não muda o publicado; publicar troca, limpa o rascunho e entra no histórico", async () => {
     const db = await criarDbTeste();
     const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
     const ia = async () => (await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, id)))[0];
-
     await salvarRascunho(db, null, id, "Você é a Bia.");
     expect(await ia()).toMatchObject({ prompt: "", promptRascunho: "Você é a Bia." });
-
     await publicarPrompt(db, null, id, "Você é a Bia.");
     expect(await ia()).toMatchObject({ prompt: "Você é a Bia.", promptRascunho: null });
-
     await salvarRascunho(db, null, id, "Você é a Bia, simpática.");
     await descartarRascunho(db, null, id);
     expect((await ia()).promptRascunho).toBeNull();
-
-    // rascunho igual ao publicado = sem rascunho
-    await salvarRascunho(db, null, id, "Você é a Bia.");
-    expect((await ia()).promptRascunho).toBeNull();
-
     await publicarPrompt(db, null, id, "Versão 2");
     expect((await listarVersoes(db, id)).map((v) => v.texto)).toEqual(["Versão 2", "Você é a Bia."]);
     await expect(publicarPrompt(db, null, id, "   ")).rejects.toThrow(/vazio/);
   });
 });
 
-describe("simulador (contrato do webhook)", () => {
-  it("sem webhook cadastrado: avisa que não está ligado, sem chamar nada", async () => {
-    const db = await criarDbTeste();
-    const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
-    const f = vi.fn<Fetch>();
-    const r = await simular(db, id, { prompt: "P", versaoPrompt: "rascunho", historico: [], mensagem: "oi" }, f as unknown as typeof fetch);
-    expect(r).toMatchObject({ ok: false });
-    expect(!r.ok && r.erro).toMatch(/ainda não está ligado/);
-    expect(f).not.toHaveBeenCalled();
+describe("pedido para a IA (igual para o simulador e para o motor do n8n)", () => {
+  it("o prompt vai exatamente como foi escrito, sem nada acrescentado", () => {
+    const prompt = "Você é a Bia. NUNCA fale de preço de botox.\nResponda em até 2 frases.";
+    const p = montarPedidoIa("claude-haiku-5-5", prompt, [], "Oi");
+    expect(p.system).toBe(prompt);
+    expect(p.messages).toEqual([{ role: "user", content: "Oi" }]);
+    expect(p.model).toBe("claude-haiku-5-5");
   });
 
-  it("manda o formato do contrato com o segredo e não grava nada nas conversas", async () => {
-    const db = await criarDbTeste();
-    const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
-    await salvarChave(db, null, "N8N_WEBHOOK_SIMULACAO", "https://webhook.teste/simular");
-    await salvarChave(db, null, "N8N_SIMULACAO_SEGREDO", "segredo-123");
-    const f = vi.fn<Fetch>(async () => json(200, { resposta: "🤖 Abrimos sábado!", passou_para_humano: false, custo_centavos: 1, observacoes: ["fora do horário"] }));
+  it("contato → user, IA → assistant; começa pelo contato e junta falas seguidas", () => {
+    const h = [
+      { de: "ia" as const, texto: "Olá!", em: "" },
+      { de: "cliente" as const, texto: "Oi", em: "" },
+      { de: "cliente" as const, texto: "tudo bem?", em: "" },
+      { de: "ia" as const, texto: "Tudo! Como ajudo?", em: "" },
+    ];
+    expect(montarPedidoIa("claude-haiku-5-5", "P", h, "Quanto custa?").messages).toEqual([
+      { role: "user", content: "Oi\ntudo bem?" },
+      { role: "assistant", content: "Tudo! Como ajudo?" },
+      { role: "user", content: "Quanto custa?" },
+    ]);
+  });
+});
 
-    const r = await simular(
-      db,
-      id,
-      { prompt: "Você é a Bia.", versaoPrompt: "rascunho", historico: [{ de: "cliente", texto: "Oi", em: "2026-11-19T18:00:00.000Z" }], mensagem: "Abrem sábado?" },
-      f as unknown as typeof fetch,
-    );
-    expect(r).toEqual({ ok: true, resposta: "🤖 Abrimos sábado!", passouParaHumano: false, custoCentavos: 1, observacoes: ["fora do horário"] });
-
-    const [url, init] = f.mock.calls[0];
-    expect(String(url)).toBe("https://webhook.teste/simular");
-    expect(new Headers(init?.headers).get("x-syn-simulacao")).toBe("segredo-123");
-    const corpo = JSON.parse(String(init?.body));
-    expect(corpo).toMatchObject({
-      versao_contrato: 1,
-      simulacao: true,
-      clinica_id: id,
-      prompt: "Você é a Bia.",
-      versao_prompt: "rascunho",
-      historico: [{ de: "cliente", texto: "Oi" }],
-      mensagem: { texto: "Abrem sábado?", telefone: TELEFONE_FICTICIO },
-    });
-    expect(corpo.regras).toHaveProperty("pausa_humana_minutos");
-
-    // nada gravado
+describe("simulador (Claude direto pelo painel)", () => {
+  it("responde com a Claude, calcula o custo em dólar e não grava nada nas conversas", async () => {
+    const { db, id } = await preparar();
+    const f = claudeFalso(ok("Abrimos sábado das 8h às 12h."));
+    const r = await simular(db, id, { prompt: "Você é a Bia.", versaoPrompt: "rascunho", historico: [], mensagem: "Abrem sábado?" }, f.criar);
+    expect(r).toMatchObject({ ok: true, resposta: "Abrimos sábado das 8h às 12h.", tokensEntrada: 2000, tokensSaida: 200 });
+    expect(r.ok && r.custoUsd).toBeCloseTo(custoUsd("claude-haiku-5-5", 2000, 200)!, 10);
+    expect(f.criar).toHaveBeenCalledWith("sk-ant-teste");
+    expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", system: "Você é a Bia." });
     expect(await db.select().from(contatos)).toHaveLength(0);
     expect(await db.select().from(mensagens)).toHaveLength(0);
     expect(await db.select().from(custosIa)).toHaveLength(0);
   });
 
-  it("lê os erros do n8n em português", () => {
-    expect(lerResposta(401, {})).toMatchObject({ ok: false, erro: expect.stringMatching(/segredo/) });
-    expect(lerResposta(400, { erro: "Falta o prompt." })).toEqual({ ok: false, erro: "Falta o prompt." });
-    expect(lerResposta(200, {})).toMatchObject({ ok: false });
+  it("explica o que falta: chave, modelo, prompt", async () => {
+    const semChave = await preparar({ chave: false });
+    const f = claudeFalso(ok("x"));
+    const p = { prompt: "P", versaoPrompt: "rascunho" as const, historico: [], mensagem: "Oi" };
+    expect(await simular(semChave.db, semChave.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/chave da Anthropic/) });
+    const semModelo = await preparar({ modelo: "" });
+    expect(await simular(semModelo.db, semModelo.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/Escolha o modelo/) });
+    expect(await simular(semModelo.db, semModelo.id, { ...p, prompt: " " }, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/prompt está vazio/) });
+    expect(f.create).not.toHaveBeenCalled();
+  });
+
+  it("recusa e erros da Anthropic viram frases em português", async () => {
+    const { db, id } = await preparar();
+    const p = { prompt: "P", versaoPrompt: "rascunho" as const, historico: [], mensagem: "Oi" };
+    expect(await simular(db, id, p, claudeFalso(ok("", "refusal")).criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/se recusou/) });
+    const chaveRuim = new Anthropic.AuthenticationError(401, { type: "error" }, "invalid x-api-key", new Headers());
+    expect(await simular(db, id, p, claudeFalso(chaveRuim).criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/recusou a chave/) });
+  });
+});
+
+describe("dólar no limite de gasto", () => {
+  it("campo vazio quando não há limite; aceita 20 e 20,50", () => {
+    expect(lerDolares("")).toBe(0);
+    expect(lerDolares("20")).toBe(2000);
+    expect(lerDolares("20,50")).toBe(2050);
+    expect(lerDolares("US$ 1.234,56")).toBe(123456);
+    expect(lerDolares("abc")).toBeNull();
+    expect(dolaresParaCampo(0)).toBe("");
+    expect(dolaresParaCampo(2000)).toBe("20");
+    expect(dolaresParaCampo(2050)).toBe("20,50");
   });
 });

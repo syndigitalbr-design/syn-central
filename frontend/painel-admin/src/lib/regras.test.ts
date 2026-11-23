@@ -52,7 +52,7 @@ describe("salvar IA e regras", () => {
   });
 
   it("salvar IA converte reais em centavos e audita antes/depois", async () => {
-    await salvarIa(db, null, id, { prompt: "Você é a atendente.", modelo: "claude-haiku-5-5", limiteReais: "150,50" });
+    await salvarIa(db, null, id, { prompt: "Você é a atendente.", modelo: "claude-haiku-5-5", limiteDolares: "150,50" });
     const c = await obterClinica(db, id);
     expect(c?.ia).toMatchObject({ prompt: "Você é a atendente.", modelo: "claude-haiku-5-5", limiteMensalCentavos: 15050 });
     const a = (await db.select().from(auditoria)).find((l) => l.acao === "ia.salvar");
@@ -62,7 +62,7 @@ describe("salvar IA e regras", () => {
 
   it("ligar IA sem prompt, modelo ou chave da IA é recusado", async () => {
     await expect(alternarIa(db, null, id, true)).rejects.toThrow(/prompt/);
-    await salvarIa(db, null, id, { prompt: "Oi", modelo: "claude-haiku-5-5", limiteReais: "100" });
+    await salvarIa(db, null, id, { prompt: "Oi", modelo: "claude-haiku-5-5", limiteDolares: "100" });
     await expect(alternarIa(db, null, id, true)).rejects.toThrow(/chave da Anthropic/);
     await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
     await alternarIa(db, null, id, true);

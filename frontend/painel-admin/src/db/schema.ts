@@ -116,7 +116,9 @@ export const clinicaIa = pgTable("clinica_ia", {
   /** Rascunho do simulador (item J): só vale depois de "Publicar". Vazio = sem rascunho. */
   promptRascunho: text("prompt_rascunho"),
   modelo: text("modelo").notNull().default(""),
+  /** Limite de gasto da IA por mês, em CENTAVOS DE DÓLAR (US$ 20,00 = 2000). 0 = sem limite. */
   limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
+  /** Quanto a IA já gastou no mês, em CENTAVOS DE DÓLAR (o n8n soma o custo de cada resposta). */
   gastoMesCentavos: integer("gasto_mes_centavos").notNull().default(0),
   /**
    * Como a clínica responde no WhatsApp: "desligado" (só grava e mostra), "teste" (manda
@@ -125,7 +127,7 @@ export const clinicaIa = pgTable("clinica_ia", {
   modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
   mensagemTeste: text("mensagem_teste")
     .notNull()
-    .default("🤖 Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
+    .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
   /** Modo teste: se tiver números, SÓ eles são processados (o resto nem é gravado). Só dígitos, com 55. */
   numerosTeste: text("numeros_teste").array().notNull().default([]),
 });

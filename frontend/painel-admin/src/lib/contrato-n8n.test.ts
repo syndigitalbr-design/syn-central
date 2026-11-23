@@ -102,7 +102,7 @@ describe("contrato n8n: modo de resposta", () => {
     await db.update(clinicaIa).set({ modoResposta: "teste" }).where(eq(clinicaIa.clinicaId, clinica));
     const d = await identificar("5521988887777@s.whatsapp.net");
     expect(d).toMatchObject({ modo_resposta: "teste", ia_geral: true, ignorar: false });
-    expect(d.mensagem_teste).toMatch(/^🤖/);
+    expect(d.mensagem_teste).toBe("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem.");
   });
 
   it("teste com “Responder só estes números”: o resto é ignorado por completo", async () => {

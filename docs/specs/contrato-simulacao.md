@@ -1,3 +1,9 @@
+> ⚠️ **SUBSTITUÍDO em 23/11/2026.** O simulador agora chama a Claude **direto do painel** (chave da
+> Anthropic em Configurações → APIs); o fluxo WF 09 e as chaves `N8N_WEBHOOK_SIMULACAO` /
+> `N8N_SIMULACAO_SEGREDO` **não são mais usados** (não precisa criar). O pedido que o simulador
+> monta está em [contrato-n8n.md → Pedido para a IA](contrato-n8n.md#pedido-para-a-ia-modo-ia--igual-ao-simulador-do-painel-23112026),
+> e é o mesmo que o motor do n8n deve usar no WhatsApp. O texto abaixo fica só como histórico.
+
 # Contrato: webhook de simulação do prompt (painel → n8n)
 
 > Item **J** da lista A–L ([melhorias.md](../areas/melhorias.md#lista-de-feedback-al-do-painel-matheus-19112026)).

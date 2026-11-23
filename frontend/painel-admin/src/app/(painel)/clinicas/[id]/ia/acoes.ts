@@ -15,7 +15,7 @@ export async function acaoSalvarIa(id: string, _: Resultado, form: FormData): Pr
     return salvarIa(await db(), admin.id, id, {
       prompt: form.has("prompt") ? String(form.get("prompt")) : undefined,
       modelo: String(form.get("modelo") ?? ""),
-      limiteReais: String(form.get("limiteReais") ?? "0"),
+      limiteDolares: String(form.get("limiteDolares") ?? ""),
     });
   });
   revalidatePath(`/clinicas/${id}`, "layout");

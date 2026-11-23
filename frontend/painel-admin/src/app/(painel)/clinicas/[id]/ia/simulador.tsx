@@ -73,7 +73,7 @@ export function Simulador({
             de: "ia",
             texto: r.resposta || "(a IA não responderia)",
             em: new Date().toISOString(),
-            aviso: [r.passouParaHumano ? "passaria para um humano" : "", ...r.observacoes, r.custoCentavos !== null ? `custo ≈ R$ ${(r.custoCentavos / 100).toFixed(2).replace(".", ",")}` : ""]
+            aviso: [r.custoUsd !== null ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}` : "", `${r.tokensEntrada + r.tokensSaida} tokens`]
               .filter(Boolean)
               .join(" · "),
           }

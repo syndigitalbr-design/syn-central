@@ -1,3 +1,4 @@
+import { dolares } from "@/lib/ia-modelos";
 import Link from "next/link";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
@@ -38,7 +39,7 @@ export default async function AbaNumeros({ params, searchParams }: PageProps<"/c
   const dinheiro: [string, string, string][] = [
     ["Mensalidade", reais(c.mensalidadeCentavos), "border-t-secundaria"],
     ["Gasto com IA no mês", reais(c.ia.gastoMesCentavos), "border-t-acao"],
-    ["Limite de IA no mês", c.ia.limiteMensalCentavos ? reais(c.ia.limiteMensalCentavos) : "Sem limite", "border-t-[#9d8cf0]"],
+    ["Limite de IA no mês", c.ia.limiteMensalCentavos ? dolares(c.ia.limiteMensalCentavos) : "Sem limite", "border-t-[#9d8cf0]"],
     ["Sobra no mês", reais(c.mensalidadeCentavos - c.ia.gastoMesCentavos), "border-t-secundaria"],
   ];
 

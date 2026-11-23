@@ -76,14 +76,17 @@ Os relatórios de atendimento no Telegram são feitos pelo **n8n**, não pelo pa
 
 ## IA (Anthropic e OpenAI)
 
-Hoje o painel **só confere** as chaves. Quem vai usar a IA é o n8n (WF 03, planejado).
+A IA da SYN é a **Claude, pela API da Anthropic** (decisão de 23/11/2026). O painel usa a Claude no
+**simulador** da aba IA (SDK oficial `@anthropic-ai/sdk`, `src/lib/simulador.ts`); no WhatsApp, quem chama é
+o motor do n8n, com o **mesmo pedido** ([contrato-n8n.md → Pedido para a IA](../specs/contrato-n8n.md#pedido-para-a-ia-modo-ia--igual-ao-simulador-do-painel-23112026)).
+Modelos na tabela de escolha (`src/lib/ia-modelos.ts`): Haiku 5.5, Sonnet 5.5, Opus 5.5.
 
 | Chamada | Para quê |
 |---|---|
 | Anthropic: `models.list({ limit: 1 })` pelo SDK oficial | Confere a chave sem gerar texto e sem custo |
 | OpenAI: `GET https://api.openai.com/v1/models` | Confere a chave sem custo |
 
-O prompt, o modelo e o limite de gasto de cada clínica ficam na tabela `clinica_ia`.
+O prompt, o modelo e o limite de gasto (em **dólar**) de cada cliente ficam na tabela `clinica_ia`.
 
 ## n8n
 
