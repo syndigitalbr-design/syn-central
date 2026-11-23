@@ -25,6 +25,7 @@
 | Deploy: Actions, Dockerfile, imagem, variáveis, rollback, logs, criar-admin | [painel-admin/deploy.md](painel-admin/deploy.md) |
 | Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
 | **Lista de feedback A–L do painel** (o que falta, na ordem combinada) | [areas/melhorias.md → Lista de feedback A–L](areas/melhorias.md#lista-de-feedback-al-do-painel-matheus-19112026) |
+| **Plano: Operação → central de prospecção e follow-up** (em andamento) | [specs/2026-11-23-prospeccao.md](specs/2026-11-23-prospeccao.md) |
 | Decisões que valem para todas as áreas | [decisoes.md](decisoes.md) |
 | Planejamento do produto | [planejamento.md](planejamento.md) |
 
@@ -283,7 +284,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 8. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
 9. ⏳ Backup, monitoramento, 2FA
 10. ⏳ Piloto com uma clínica real (chip separado)
-11. 🧭 **Operação (vendas da SYN)**: o antigo CRM virou "Operação" (quadro de arrastar). A fazer, a desenhar com os sócios: prospecção, follow-up automático, marcar e agendar reuniões pelo n8n. Ver [melhorias.md](areas/melhorias.md)
+11. 🔄 **Operação (vendas da SYN) vira a central de prospecção e follow-up** (plano aprovado em 23/11/2026, 7 etapas; etapa 1 ✅ banco): [specs/2026-11-23-prospeccao.md](specs/2026-11-23-prospeccao.md)
 12. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
 13. 🔭 **Futuro: a clínica conecta o próprio WhatsApp** no painel do cliente (`app.syngroup.online`), com o login dela. Hoje o QR Code aparece no admin; ao mexer nele, manter a parte de **gerar e mostrar o QR** separada da tela do admin (componente e ações próprios, sem depender do login de sócio), para reaproveitar lá. **Feito em 19/11/2026 (item K):** a tela do QR é `src/components/whatsapp/qr-whatsapp.tsx` (recebe as funções `pedirQr` e `conferir`, não sabe nada de login) e a lógica é `src/lib/whatsapp-qr.ts` (`pedirQr`, `conferirConexao`, sem login). O admin só liga as duas às ações dele (`clinicas/[id]/whatsapp/qr.tsx` + `acoes.ts`); o painel do cliente fará o mesmo com o login da clínica.
 

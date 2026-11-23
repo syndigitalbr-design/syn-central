@@ -366,7 +366,33 @@ export const integracoes = pgTable("integracoes", {
 });
 
 // ── CRM (clientes e possíveis clientes da SYN) ─────────────────────────
-export const ETAPAS_CRM = ["novo", "conversando", "proposta", "fechado", "perdido"] as const;
+/** Funil de prospecção (Operação). Migration 0014: "novo" virou "lead_frio". */
+export const ETAPAS_CRM = [
+  "lead_frio",
+  "primeiro_contato",
+  "respondeu",
+  "conversando",
+  "reuniao",
+  "proposta",
+  "negociacao",
+  "fechado",
+  "perdido",
+] as const;
+/** Por onde o lead chegou / é trabalhado. */
+export const CANAIS_CRM = ["instagram", "linkedin", "whatsapp", "cold_call", "cold_email", "indicacao", "outro"] as const;
+export const TEMPERATURAS_CRM = ["frio", "morno", "quente"] as const;
+/** Tipo de interação (também é o "canal" dos passos de cadência e dos modelos de mensagem). */
+export const TIPOS_INTERACAO = ["dm_instagram", "msg_linkedin", "whatsapp", "ligacao", "email", "reuniao", "nota"] as const;
+export const RESULTADOS_INTERACAO = [
+  "sem_resposta",
+  "respondeu",
+  "interessado",
+  "nao_interessado",
+  "caixa_postal",
+  "nao_atendeu",
+  "agendou",
+] as const;
+export const TIPOS_TAREFA = ["followup", "ligacao", "reuniao", "tarefa"] as const;
 
 export const crmContatos = pgTable(
   "crm_contatos",
@@ -378,18 +404,33 @@ export const crmContatos = pgTable(
     email: text("email"),
     nicho: text("nicho"),
     cidade: text("cidade"),
-    etapa: text("etapa", { enum: ETAPAS_CRM }).notNull().default("novo"),
+    etapa: text("etapa", { enum: ETAPAS_CRM }).notNull().default("lead_frio"),
     valorMensalCentavos: integer("valor_mensal_centavos").notNull().default(0),
     origem: text("origem"),
     proximoContato: date("proximo_contato"),
     observacoes: text("observacoes"),
     /** Preenchido quando o contato vira clínica cliente. */
     clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+    // ── prospecção (migration 0014) ── `responsavel` = nome do contato; `nicho` = segmento
+    cargo: text("cargo"),
+    instagram: text("instagram"),
+    linkedinUrl: text("linkedin_url"),
+    whatsapp: text("whatsapp"),
+    site: text("site"),
+    canalOrigem: text("canal_origem", { enum: CANAIS_CRM }),
+    temperatura: text("temperatura", { enum: TEMPERATURAS_CRM }).notNull().default("frio"),
+    tags: text("tags").array().notNull().default([]),
+    /** Quem da SYN cuida do lead (um acesso do painel). */
+    responsavelId: uuid("responsavel_id").references(() => admins.id, { onDelete: "set null" }),
+    /** Próximo passo marcado (data e hora). Lead ativo sem isto = alerta. */
+    proximoFollowupEm: timestamp("proximo_followup_em", { withTimezone: true }),
+    ultimoContatoEm: timestamp("ultimo_contato_em", { withTimezone: true }),
+    motivoPerda: text("motivo_perda"),
     criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
-  (t) => [index("crm_etapa_idx").on(t.etapa)],
+  (t) => [index("crm_etapa_idx").on(t.etapa), index("crm_followup_idx").on(t.proximoFollowupEm)],
 );
 
 export const crmNotas = pgTable(
@@ -405,6 +446,85 @@ export const crmNotas = pgTable(
   },
   (t) => [index("crm_notas_contato_idx").on(t.contatoId, t.criadoEm)],
 );
+
+/** Tudo o que foi feito com um lead: DM, mensagem, ligação, e-mail, reunião, nota. */
+export const crmInteracoes = pgTable(
+  "crm_interacoes",
+  {
+    id: id(),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .references(() => crmContatos.id, { onDelete: "cascade" }),
+    tipo: text("tipo", { enum: TIPOS_INTERACAO }).notNull(),
+    direcao: text("direcao", { enum: ["enviada", "recebida"] }).notNull().default("enviada"),
+    resultado: text("resultado", { enum: RESULTADOS_INTERACAO }),
+    conteudo: text("conteudo"),
+    data: quando("data"),
+    usuarioId: uuid("usuario_id").references(() => admins.id, { onDelete: "set null" }),
+  },
+  (t) => [index("crm_interacoes_contato_idx").on(t.contatoId, t.data), index("crm_interacoes_data_idx").on(t.data)],
+);
+
+/** Follow-ups, ligações, reuniões e tarefas (com ou sem lead). Agenda e aba Hoje. */
+export const crmTarefas = pgTable(
+  "crm_tarefas",
+  {
+    id: id(),
+    contatoId: uuid("contato_id").references(() => crmContatos.id, { onDelete: "cascade" }),
+    tipo: text("tipo", { enum: TIPOS_TAREFA }).notNull(),
+    titulo: text("titulo").notNull(),
+    inicio: timestamp("inicio", { withTimezone: true }).notNull(),
+    fim: timestamp("fim", { withTimezone: true }),
+    localOuLink: text("local_ou_link"),
+    concluida: boolean("concluida").notNull().default(false),
+    concluidaEm: timestamp("concluida_em", { withTimezone: true }),
+    usuarioId: uuid("usuario_id").references(() => admins.id, { onDelete: "set null" }),
+    /** Marca de origem para não duplicar (ex.: "cadencia:<lead_cadencia>:<passo>"). */
+    chave: text("chave").unique(),
+    /** Id do evento no Google Agenda, quando a integração existir. */
+    googleEventoId: text("google_evento_id"),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("crm_tarefas_inicio_idx").on(t.inicio), index("crm_tarefas_contato_idx").on(t.contatoId)],
+);
+
+/** Passo de uma cadência: no dia N depois de começar, fazer X pelo canal Y. */
+export type PassoCadencia = { dia: number; canal: (typeof TIPOS_INTERACAO)[number]; texto: string };
+
+export const crmCadencias = pgTable("crm_cadencias", {
+  id: id(),
+  nome: text("nome").notNull().unique(),
+  passos: jsonb("passos").$type<PassoCadencia[]>().notNull().default([]),
+  ativa: boolean("ativa").notNull().default(true),
+  criadoEm: quando("criado_em"),
+});
+
+/** Lead dentro de uma cadência (pausa sozinha quando o lead responde). */
+export const crmLeadCadencias = pgTable(
+  "crm_lead_cadencias",
+  {
+    id: id(),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .references(() => crmContatos.id, { onDelete: "cascade" }),
+    cadenciaId: uuid("cadencia_id")
+      .notNull()
+      .references(() => crmCadencias.id, { onDelete: "cascade" }),
+    passoAtual: integer("passo_atual").notNull().default(0),
+    pausada: boolean("pausada").notNull().default(false),
+    iniciadaEm: quando("iniciada_em"),
+  },
+  (t) => [unique("crm_lead_cadencia_unica").on(t.contatoId, t.cadenciaId)],
+);
+
+/** Modelos de mensagem por canal, com {{nome}} {{empresa}} {{segmento}}. */
+export const crmTemplates = pgTable("crm_templates", {
+  id: id(),
+  canal: text("canal", { enum: TIPOS_INTERACAO }).notNull(),
+  nome: text("nome").notNull(),
+  texto: text("texto").notNull(),
+  criadoEm: quando("criado_em"),
+});
 
 /** Resultado da última verificação de cada chave de API (ok = válida; null = não deu para conferir). */
 export const verificacoesApi = pgTable("verificacoes_api", {

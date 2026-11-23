@@ -18,7 +18,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const hoje = hojeBrasilia(new Date());
   const [contatos, r, situacoes] = await Promise.all([
     listarContatos(banco, { busca: termo }),
-    resumoCrm(banco, hoje),
+    resumoCrm(banco),
     situacaoDasClinicas(banco),
   ]);
 

@@ -9,6 +9,8 @@ import {
   listarContatos,
   moverEtapa,
   obterContato,
+  estaAtrasado,
+  lerConfigCrm,
   resumoCrm,
   virarClinica,
 } from "./crm";
@@ -39,7 +41,7 @@ describe("CRM", () => {
     const b = await criarContato(db, null, { empresa: "Clínica B", proximoContato: "2026-11-10" });
     await moverEtapa(db, null, a, "proposta");
     await adicionarNota(db, null, b, "Ligar de novo semana que vem");
-    const r = await resumoCrm(db, "2026-11-18");
+    const r = await resumoCrm(db, new Date("2026-11-18T12:00:00Z"));
     expect(r).toMatchObject({ emAberto: 2, valorEmProposta: 50000, atrasados: 1, conversao: null });
     const ca = await obterContato(db, a);
     expect(ca?.notas[0].texto).toMatch(/Proposta enviada/);
@@ -58,7 +60,7 @@ describe("CRM", () => {
     expect(c).toMatchObject({ nome: "Clínica Sorrir Mais", nicho: "odonto", mensalidadeCentavos: 69700 });
     expect(await obterContato(db, a)).toMatchObject({ etapa: "fechado", clinicaId });
     expect(await virarClinica(db, null, a)).toBe(clinicaId); // não duplica
-    expect((await resumoCrm(db, "2026-11-18")).conversao).toBe(100);
+    expect((await resumoCrm(db)).conversao).toBe(100);
   });
 });
 
@@ -71,5 +73,38 @@ describe("CRM e clientes juntos", () => {
     const id = await criarFichaDaClinica(db, null, clinicaId);
     expect(await criarFichaDaClinica(db, null, clinicaId)).toBe(id);
     expect(await contatoDaClinica(db, clinicaId)).toMatchObject({ empresa: "Clínica Direta", etapa: "fechado", responsavel: "Ana" });
+  });
+});
+
+describe("prospecção (etapa 1: banco)", () => {
+  it("lead novo começa como Lead frio, com follow-up em data e hora e tags", async () => {
+    const id = await criarContato(db, null, {
+      empresa: "Clínica Nova", canalOrigem: "instagram", temperatura: "quente", tags: "botox, Premium, botox",
+      proximoFollowup: "2026-11-25T14:30", instagram: "@clinicanova",
+    });
+    const c = await obterContato(db, id);
+    expect(c).toMatchObject({ etapa: "lead_frio", canalOrigem: "instagram", temperatura: "quente", tags: ["botox", "premium"], instagram: "@clinicanova" });
+    expect(c?.proximoFollowupEm?.toISOString()).toBe("2026-11-25T17:30:00.000Z");
+    expect(c?.proximoContato).toBe("2026-11-25");
+  });
+
+  it("atrasado: follow-up vencido ou sem contato há mais de X dias (padrão 3); fechado/perdido nunca", () => {
+    const agora = new Date("2026-11-20T12:00:00Z");
+    const base = { etapa: "conversando" as const, proximoFollowupEm: null, ultimoContatoEm: null, criadoEm: new Date("2026-11-19T12:00:00Z") };
+    expect(estaAtrasado(base, agora, 3)).toBe(false);
+    expect(estaAtrasado({ ...base, proximoFollowupEm: new Date("2026-11-20T11:00:00Z") }, agora, 3)).toBe(true);
+    expect(estaAtrasado({ ...base, ultimoContatoEm: new Date("2026-11-16T11:00:00Z") }, agora, 3)).toBe(true);
+    expect(estaAtrasado({ ...base, etapa: "perdido", ultimoContatoEm: new Date("2026-01-01") }, agora, 3)).toBe(false);
+  });
+
+  it("configuração padrão: 3 dias de atraso e meta de 30 abordagens por dia", async () => {
+    expect(await lerConfigCrm(db)).toEqual({ atrasoDias: 3, metaDiaria: 30 });
+  });
+
+  it("migration já traz a cadência padrão e os modelos por canal", async () => {
+    const { crmCadencias, crmTemplates } = await import("@/db/schema");
+    const [cad] = await db.select().from(crmCadencias);
+    expect(cad.passos.map((p) => [p.dia, p.canal])).toEqual([[0, "dm_instagram"], [2, "whatsapp"], [4, "ligacao"], [7, "email"], [14, "whatsapp"]]);
+    expect((await db.select().from(crmTemplates)).map((t) => t.canal).sort()).toEqual(["dm_instagram", "email", "ligacao", "msg_linkedin", "whatsapp"]);
   });
 });

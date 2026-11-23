@@ -19,7 +19,7 @@ import { GripVertical } from "lucide-react";
 import { reais } from "@/lib/formato";
 import { acaoMoverEtapa } from "./acoes";
 
-export type Etapa = "novo" | "conversando" | "proposta" | "fechado" | "perdido";
+export type Etapa = (typeof import("@/db/schema").ETAPAS_CRM)[number];
 
 export type CartaoContato = {
   id: string;
@@ -35,9 +35,13 @@ export type CartaoContato = {
 };
 
 const COR_ETAPA: Record<Etapa, string> = {
-  novo: "bg-[#9d8cf0]",
+  lead_frio: "bg-[#9d8cf0]",
+  primeiro_contato: "bg-[#b3a6f5]",
+  respondeu: "bg-[#7fd1ff]",
   conversando: "bg-acao",
+  reuniao: "bg-[#ffd479]",
   proposta: "bg-[#ff9f43]",
+  negociacao: "bg-[#ff7f50]",
   fechado: "bg-secundaria",
   perdido: "bg-apagado",
 };

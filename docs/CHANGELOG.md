@@ -4,6 +4,11 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 23/11/2026
+
+- **painel** — A Operação começou a virar a central de prospecção. Por enquanto mudou só por dentro: o funil tem as etapas novas (Lead frio, Primeiro contato feito, Respondeu, Conversando, Reunião marcada, Proposta enviada, Negociação, Fechado e Perdido) e os contatos que já existiam foram para a etapa equivalente. As telas novas chegam nas próximas etapas.
+- **banco** — Migration 0014: dados de prospecção do lead e as tabelas de interações, tarefas, cadências e modelos de mensagem. Dá para desfazer.
+
 ## 20/11/2026
 
 - **painel** — O que antes se chamava Clínicas agora se chama Clientes em todo o painel: no menu, nos títulos e nas mensagens. Os dados do negócio aparecem como da empresa, por exemplo "Nome da empresa" e "WhatsApp da empresa". Quem manda mensagem no WhatsApp aparece como contato.

@@ -322,17 +322,41 @@ A migration 0013 já cria as áreas e categorias que existiam fixas no código. 
 |---|---|---|
 | id | uuid | chave |
 | empresa | text | obrigatório |
-| responsavel, telefone, email, nicho, cidade, origem, observacoes | text | opcionais |
-| etapa | text | `novo` (padrão), `conversando`, `proposta`, `fechado`, `perdido` |
+| responsavel, telefone, email, nicho, cidade, origem, observacoes | text | opcionais. **`responsavel` = nome do contato** e **`nicho` = segmento** na prospecção |
+| etapa | text | `lead_frio` (padrão), `primeiro_contato`, `respondeu`, `conversando`, `reuniao`, `proposta`, `negociacao`, `fechado`, `perdido` (0014; antes `novo` virou `lead_frio`) |
 | valor_mensal_centavos | integer | padrão 0 |
-| proximo_contato | date | opcional |
+| proximo_contato | date | opcional. Mantido em dia junto com `proximo_followup_em` (só para dar para desfazer a 0014) |
+| cargo, instagram, linkedin_url, whatsapp, site, motivo_perda | text | opcionais (0014) |
+| canal_origem | text | `instagram`, `linkedin`, `whatsapp`, `cold_call`, `cold_email`, `indicacao`, `outro` (0014) |
+| temperatura | text | `frio` (padrão), `morno`, `quente` (0014) |
+| tags | text[] | padrão vazio (0014) |
+| responsavel_id | uuid | → admins: quem da SYN cuida do lead (0014) |
+| proximo_followup_em | timestamptz | próximo passo, com hora. Lead ativo sem isto = alerta (0014) |
+| ultimo_contato_em | timestamptz | atualizado ao registrar interação (0014) |
 | clinica_id | uuid | → clinicas, preenchido quando vira cliente |
 | criado_por | uuid | → admins |
 | criado_em, atualizado_em | timestamptz | automáticos |
 
-Índice: `crm_etapa_idx` em (`etapa`).
+Índices: `crm_etapa_idx` em (`etapa`), `crm_followup_idx` em (`proximo_followup_em`).
 
-### `crm_notas`
+**Atrasado** (contador da Operação e selo no menu): lead ativo com `proximo_followup_em` vencido **ou**
+sem contato (`ultimo_contato_em`, ou `criado_em` se nunca teve) há mais de `crm.atraso_dias` dias
+(tabela `preferencias`, padrão 3). Meta diária de abordagens: `crm.meta_diaria` (padrão 30).
+
+### Prospecção (0014): `crm_interacoes`, `crm_tarefas`, `crm_cadencias`, `crm_lead_cadencias`, `crm_templates`
+| Tabela | Campos | O que é |
+|---|---|---|
+| `crm_interacoes` | contato_id (→ crm_contatos, apaga junto), tipo (`dm_instagram`, `msg_linkedin`, `whatsapp`, `ligacao`, `email`, `reuniao`, `nota`), direcao (`enviada`/`recebida`), resultado (`sem_resposta`, `respondeu`, `interessado`, `nao_interessado`, `caixa_postal`, `nao_atendeu`, `agendou`), conteudo, data, usuario_id | linha do tempo do lead. As anotações antigas (`crm_notas`) foram copiadas para cá como `nota` |
+| `crm_tarefas` | contato_id (opcional), tipo (`followup`, `ligacao`, `reuniao`, `tarefa`), titulo, inicio, fim, local_ou_link, concluida, concluida_em, usuario_id, chave (única, evita duplicar tarefa de cadência), google_evento_id (para o Google Agenda, futuro) | agenda e aba Hoje |
+| `crm_cadencias` | nome (único), passos (JSON: `[{dia, canal, texto}]`), ativa | sequências de contato. Já vem a "Padrão SYN (14 dias)": D0 DM Instagram → D2 WhatsApp → D4 ligação → D7 e-mail → D14 último toque |
+| `crm_lead_cadencias` | contato_id, cadencia_id (únicos juntos), passo_atual, pausada, iniciada_em | lead dentro de uma cadência |
+| `crm_templates` | canal (mesmos tipos da interação), nome, texto com `{{nome}}` `{{empresa}}` `{{segmento}}` | modelos de mensagem (já vem um por canal) |
+
+**Desfazer a 0014** (só à mão): `migracoes/reverter/0014_desfazer.sql` (devolve as etapas antigas e o
+`proximo_contato`, apaga as tabelas e colunas novas; `crm_notas` nunca foi apagada). Testado numa cópia
+do banco do PC em 23/11/2026.
+
+### `crm_notas` (antiga: desde a 0014 o painel grava em `crm_interacoes`; fica para dar para desfazer)
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | uuid | chave |

@@ -32,7 +32,7 @@ export function CamposContato({ v = {} }: { v?: Valores }) {
         <Campo rotulo="Como chegou" name="origem" defaultValue={v.origem ?? ""} placeholder="Indicação, Instagram…" />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Selecao rotulo="Etapa" name="etapa" defaultValue={v.etapa ?? "novo"} opcoes={ETAPAS_CRM.map((e) => [e, NOMES_ETAPA[e]])} />
+        <Selecao rotulo="Etapa" name="etapa" defaultValue={v.etapa ?? "lead_frio"} opcoes={ETAPAS_CRM.map((e) => [e, NOMES_ETAPA[e]])} />
         <CampoDinheiro
           rotulo="Mensalidade (R$)"
           name="valorMensal"

@@ -1,19 +1,72 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
-import { admins, clinicas, crmContatos, crmNotas, ETAPAS_CRM } from "@/db/schema";
+import { admins, CANAIS_CRM, clinicas, crmContatos, crmInteracoes, ETAPAS_CRM, preferencias, TEMPERATURAS_CRM } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { criarClinica } from "./clinicas";
 
 export const NOMES_ETAPA: Record<(typeof ETAPAS_CRM)[number], string> = {
-  novo: "Novo contato",
+  lead_frio: "Lead frio",
+  primeiro_contato: "Primeiro contato feito",
+  respondeu: "Respondeu",
   conversando: "Conversando",
+  reuniao: "Reunião marcada",
   proposta: "Proposta enviada",
+  negociacao: "Negociação",
   fechado: "Fechado",
   perdido: "Perdido",
 };
 export type Etapa = (typeof ETAPAS_CRM)[number];
+export type Canal = (typeof CANAIS_CRM)[number];
+export type Temperatura = (typeof TEMPERATURAS_CRM)[number];
+
+export const NOMES_CANAL: Record<Canal, string> = {
+  instagram: "Instagram",
+  linkedin: "LinkedIn",
+  whatsapp: "WhatsApp",
+  cold_call: "Cold call",
+  cold_email: "Cold e-mail",
+  indicacao: "Indicação",
+  outro: "Outro",
+};
+export const NOMES_TEMPERATURA: Record<Temperatura, string> = { frio: "Frio", morno: "Morno", quente: "Quente" };
+
+/** Etapas em que o lead ainda está "em jogo" (precisa de próximo passo). */
+export const ETAPAS_ATIVAS = ETAPAS_CRM.filter((e) => e !== "fechado" && e !== "perdido");
+export const ehAtiva = (e: Etapa) => e !== "fechado" && e !== "perdido";
+
+// ── Configurações da prospecção (preferencias) ─────────────────────────
+export type ConfigCrm = { atrasoDias: number; metaDiaria: number };
+export const CONFIG_PADRAO: ConfigCrm = { atrasoDias: 3, metaDiaria: 30 };
+
+export async function lerConfigCrm(db: Db): Promise<ConfigCrm> {
+  const linhas = await db.select().from(preferencias).where(inArray(preferencias.chave, ["crm.atraso_dias", "crm.meta_diaria"]));
+  const valor = (k: string, padrao: number) => {
+    const v = Number(linhas.find((l) => l.chave === k)?.valor);
+    return Number.isFinite(v) && v > 0 ? v : padrao;
+  };
+  return { atrasoDias: valor("crm.atraso_dias", CONFIG_PADRAO.atrasoDias), metaDiaria: valor("crm.meta_diaria", CONFIG_PADRAO.metaDiaria) };
+}
+
+/**
+ * Atrasado = lead ativo com o follow-up vencido, OU sem contato há mais de `atrasoDias`
+ * (sem nenhum contato ainda, conta desde quando foi criado).
+ */
+export function estaAtrasado(
+  l: { etapa: Etapa; proximoFollowupEm: Date | null; ultimoContatoEm: Date | null; criadoEm: Date },
+  agora: Date,
+  atrasoDias: number,
+): boolean {
+  if (!ehAtiva(l.etapa)) return false;
+  if (l.proximoFollowupEm && l.proximoFollowupEm < agora) return true;
+  const base = l.ultimoContatoEm ?? l.criadoEm;
+  return agora.getTime() - base.getTime() > atrasoDias * 86_400_000;
+}
+
+/** Dias inteiros desde o último contato (ou desde a criação). */
+export const diasSemContato = (l: { ultimoContatoEm: Date | null; criadoEm: Date }, agora: Date) =>
+  Math.floor((agora.getTime() - (l.ultimoContatoEm ?? l.criadoEm).getTime()) / 86_400_000);
 
 const opcional = z
   .string()
@@ -44,7 +97,32 @@ export const esquemaContato = z.object({
   nicho: opcional,
   cidade: opcional,
   origem: opcional,
-  etapa: z.enum(ETAPAS_CRM).default("novo"),
+  cargo: opcional,
+  instagram: opcional,
+  linkedinUrl: opcional,
+  whatsapp: opcional,
+  site: opcional,
+  canalOrigem: z
+    .string()
+    .optional()
+    .transform((v) => ((CANAIS_CRM as readonly string[]).includes(v ?? "") ? (v as Canal) : null)),
+  temperatura: z.enum(TEMPERATURAS_CRM).default("frio"),
+  tags: z
+    .string()
+    .optional()
+    .transform((v) => [...new Set((v ?? "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 20)),
+  responsavelId: z
+    .string()
+    .optional()
+    .transform((v) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null)),
+  /** "2026-11-20T14:30" (do campo data e hora); vazio = sem follow-up. */
+  proximoFollowup: z
+    .string()
+    .optional()
+    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v), "Data do próximo follow-up inválida.")
+    .transform((v) => v || null),
+  motivoPerda: opcional,
+  etapa: z.enum(ETAPAS_CRM).default("lead_frio"),
   valorMensal: reaisParaCentavos,
   proximoContato: z
     .string()
@@ -60,9 +138,24 @@ export const esquemaContato = z.object({
 });
 export type DadosContato = z.input<typeof esquemaContato>;
 
+/** "2026-11-20T14:30" ou "2026-11-20" (09:00) no horário de Brasília → Date. */
+export function lerDataHora(v: string): Date {
+  const [dia, hora = "09:00"] = v.split("T");
+  return new Date(`${dia}T${hora}:00-03:00`);
+}
+
 const paraBanco = (d: z.output<typeof esquemaContato>) => {
-  const { valorMensal, ...resto } = d;
-  return { ...resto, valorMensalCentavos: valorMensal };
+  const { valorMensal, proximoFollowup, proximoContato, ...resto } = d;
+  // o campo antigo (só data) ainda vale; o novo (data e hora) vence
+  const quando = proximoFollowup ?? proximoContato;
+  const followup = quando ? lerDataHora(quando) : null;
+  return {
+    ...resto,
+    valorMensalCentavos: valorMensal,
+    proximoFollowupEm: followup,
+    // mantido em dia para dar para desfazer a migration 0014 sem perder a data
+    proximoContato: followup ? new Date(followup.getTime() - 3 * 3600_000).toISOString().slice(0, 10) : null,
+  };
 };
 
 export async function criarContato(db: Db, adminId: string | null, dados: DadosContato): Promise<string> {
@@ -91,7 +184,7 @@ export async function moverEtapa(db: Db, adminId: string | null, id: string, eta
     .where(eq(crmContatos.id, id))
     .returning({ empresa: crmContatos.empresa });
   if (!antes) throw new Error("Contato não encontrado.");
-  await db.insert(crmNotas).values({ contatoId: id, adminId, texto: `Mudou para “${NOMES_ETAPA[etapa]}”.` });
+  await db.insert(crmInteracoes).values({ contatoId: id, usuarioId: adminId, tipo: "nota", conteudo: `Mudou para “${NOMES_ETAPA[etapa]}”.` });
   await registrarAuditoria(db, { adminId, acao: "crm.etapa", alvo: id, depois: { etapa }, sucesso: true });
 }
 
@@ -99,7 +192,7 @@ export async function adicionarNota(db: Db, adminId: string | null, id: string, 
   const t = texto.trim();
   if (!t) throw new Error("Escreva a anotação.");
   if (t.length > 3000) throw new Error("Anotação grande demais.");
-  await db.insert(crmNotas).values({ contatoId: id, adminId, texto: t });
+  await db.insert(crmInteracoes).values({ contatoId: id, usuarioId: adminId, tipo: "nota", conteudo: t });
   await db.update(crmContatos).set({ atualizadoEm: new Date() }).where(eq(crmContatos.id, id));
   await registrarAuditoria(db, { adminId, acao: "crm.nota", alvo: id, sucesso: true });
 }
@@ -131,39 +224,49 @@ export async function obterContato(db: Db, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [c] = await db.select().from(crmContatos).where(eq(crmContatos.id, id));
   if (!c) return null;
+  // anotações = interações do tipo "nota" (a linha do tempo completa chega no drawer, etapa 3)
   const notas = await db
-    .select({ id: crmNotas.id, texto: crmNotas.texto, criadoEm: crmNotas.criadoEm, autor: admins.nome })
-    .from(crmNotas)
-    .leftJoin(admins, eq(admins.id, crmNotas.adminId))
-    .where(eq(crmNotas.contatoId, id))
-    .orderBy(desc(crmNotas.criadoEm));
+    .select({ id: crmInteracoes.id, texto: sql<string>`coalesce(${crmInteracoes.conteudo}, '')`, criadoEm: crmInteracoes.data, autor: admins.nome })
+    .from(crmInteracoes)
+    .leftJoin(admins, eq(admins.id, crmInteracoes.usuarioId))
+    .where(and(eq(crmInteracoes.contatoId, id), eq(crmInteracoes.tipo, "nota")))
+    .orderBy(desc(crmInteracoes.data));
   return { ...c, notas };
 }
 
-/** Números do funil. */
-export async function resumoCrm(db: Db, hoje: string) {
+/** Números do funil (o "agora" e o limite de atraso vêm da configuração da prospecção). */
+export async function resumoCrm(db: Db, agora: Date = new Date()) {
+  const { atrasoDias } = await lerConfigCrm(db);
+  const limite = new Date(agora.getTime() - atrasoDias * 86_400_000);
   const linhas = await db
     .select({
       etapa: crmContatos.etapa,
       total: sql<number>`count(*)`,
       valor: sql<number>`coalesce(sum(${crmContatos.valorMensalCentavos}), 0)`,
-      atrasados: sql<number>`count(*) filter (where ${crmContatos.proximoContato} < ${hoje})`,
+      atrasados: sql<number>`count(*) filter (where ${crmContatos.proximoFollowupEm} < ${agora.toISOString()}
+        or coalesce(${crmContatos.ultimoContatoEm}, ${crmContatos.criadoEm}) < ${limite.toISOString()})`,
+      semProximoPasso: sql<number>`count(*) filter (where ${crmContatos.proximoFollowupEm} is null)`,
     })
     .from(crmContatos)
     .groupBy(crmContatos.etapa);
   const por = Object.fromEntries(ETAPAS_CRM.map((e) => [e, { total: 0, valor: 0 }])) as Record<Etapa, { total: number; valor: number }>;
   let atrasados = 0;
+  let semProximoPasso = 0;
   for (const l of linhas) {
     por[l.etapa] = { total: Number(l.total), valor: Number(l.valor) };
-    if (l.etapa !== "fechado" && l.etapa !== "perdido") atrasados += Number(l.atrasados);
+    if (ehAtiva(l.etapa)) {
+      atrasados += Number(l.atrasados);
+      semProximoPasso += Number(l.semProximoPasso);
+    }
   }
   const decididos = por.fechado.total + por.perdido.total;
   return {
     porEtapa: por,
-    emAberto: por.novo.total + por.conversando.total + por.proposta.total,
-    valorEmProposta: por.proposta.valor,
+    emAberto: ETAPAS_ATIVAS.reduce((t, e) => t + por[e].total, 0),
+    valorEmProposta: por.proposta.valor + por.negociacao.valor,
     conversao: decididos ? Math.round((por.fechado.total / decididos) * 100) : null,
     atrasados,
+    semProximoPasso,
   };
 }
 
@@ -182,7 +285,7 @@ export async function virarClinica(db: Db, adminId: string | null, id: string): 
   });
   await db.update(clinicas).set({ mensalidadeCentavos: c.valorMensalCentavos }).where(eq(clinicas.id, clinicaId));
   await db.update(crmContatos).set({ etapa: "fechado", clinicaId, atualizadoEm: new Date() }).where(eq(crmContatos.id, id));
-  await db.insert(crmNotas).values({ contatoId: id, adminId, texto: "Virou cliente." });
+  await db.insert(crmInteracoes).values({ contatoId: id, usuarioId: adminId, tipo: "nota", conteudo: "Virou cliente." });
   await registrarAuditoria(db, { adminId, acao: "crm.virar_clinica", alvo: clinicaId, sucesso: true });
   return clinicaId;
 }
@@ -206,7 +309,7 @@ export async function criarFichaDaClinica(db: Db, adminId: string | null, clinic
       etapa: "fechado", valorMensalCentavos: c.mensalidadeCentavos, clinicaId, criadoPor: adminId, origem: "Cadastro direto",
     })
     .returning({ id: crmContatos.id });
-  await db.insert(crmNotas).values({ contatoId: novo.id, adminId, texto: "Ficha criada a partir do cliente já cadastrado." });
+  await db.insert(crmInteracoes).values({ contatoId: novo.id, usuarioId: adminId, tipo: "nota", conteudo: "Ficha criada a partir do cliente já cadastrado." });
   await registrarAuditoria(db, { adminId, acao: "crm.criar", alvo: novo.id, depois: { empresa: c.nome, etapa: "fechado" }, sucesso: true });
   return novo.id;
 }

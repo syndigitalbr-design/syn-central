@@ -25,7 +25,7 @@ const campos = (form: FormData): DadosContato => ({
   nicho: String(form.get("nicho") ?? ""),
   cidade: String(form.get("cidade") ?? ""),
   origem: String(form.get("origem") ?? ""),
-  etapa: String(form.get("etapa") ?? "novo") as Etapa,
+  etapa: String(form.get("etapa") ?? "lead_frio") as Etapa,
   valorMensal: String(form.get("valorMensal") ?? ""),
   proximoContato: String(form.get("proximoContato") ?? ""),
   observacoes: String(form.get("observacoes") ?? ""),

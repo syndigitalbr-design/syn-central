@@ -1,0 +1,37 @@
+# Plano: Operação vira a central de prospecção e follow-up
+
+> **Pedido do Matheus em 23/11/2026, plano aprovado.** Índice geral: [SYN-CONTEXTO.md](../SYN-CONTEXTO.md).
+> Banco: [painel-admin/banco.md](../painel-admin/banco.md#prospecção-0014-crm_interacoes-crm_tarefas-crm_cadencias-crm_lead_cadencias-crm_templates).
+
+## Ideia
+A tela `/operacao` deixa de ser só um quadro de vendas e vira o lugar onde a SYN prospecta e faz
+follow-up: abas **Hoje | Pipeline | Prospecção | Follow-ups | Agenda | Cadências | Relatórios**,
+chips finos de números, filtros numa linha, drawer do lead à direita, regras automáticas
+(nenhum lead ativo sem próximo passo; resposta pausa a cadência; "agendou" cria reunião).
+Mantém o visual atual e o quadro de arrastar (funciona no celular).
+
+## Decisões
+- O lead continua na tabela `crm_contatos` (não quebra "Virou cliente" nem o vínculo com o cliente).
+- Responsável do lead = um acesso do painel.
+- Botões "Abrir WhatsApp / Instagram / LinkedIn" abrem o app com o texto do modelo; **nada é enviado
+  sozinho** (risco de bloqueio do número).
+- Google Agenda: só um ponto de integração preparado (campo `google_evento_id` e função vazia), sem ligar.
+
+## Etapas (um commit cada; ao fim de cada uma, como testar)
+| # | Etapa | Situação |
+|---|---|---|
+| 1 | Banco + migration 0014 (reversível) | ✅ 23/11/2026 |
+| 2 | Layout (chips, abas, filtros) + Pipeline (colunas de 260 px, total em R$, vista em tabela) + selo de atrasados no menu | a fazer |
+| 3 | Drawer do lead + registrar interação com próximo passo obrigatório + atalhos N, /, R | a fazer |
+| 4 | Hoje (fila do dia, botões de 1 clique, meta diária) + Follow-ups (grupos e ações em lote) + Prospecção (tabela, CSV com duplicados, lote) | a fazer |
+| 5 | Agenda (dia, semana, mês; criar arrastando) | a fazer |
+| 6 | Cadências + modelos de mensagem | a fazer |
+| 7 | Relatórios | a fazer |
+
+## Etapa 1 (feita)
+- Etapas novas; leads antigos migrados (`novo` → `lead_frio`, as outras iguais).
+- `proximo_contato` (data) virou `proximo_followup_em` (data e hora, 09:00) e continua sincronizado.
+- Anotações antigas copiadas para `crm_interacoes` (tipo `nota`); o painel passou a gravar lá.
+- Canal de origem reconhecido do texto antigo (Instagram, Indicação, Google → outro…).
+- Cadência padrão e 5 modelos de mensagem já criados; configuração `crm.atraso_dias` = 3 e `crm.meta_diaria` = 30.
+- O quadro atual continua funcionando, já com as 9 colunas (a tela nova vem na etapa 2).

@@ -67,7 +67,7 @@ async function nomeDoAlvo(db: Db, e: EntradaAuditoria): Promise<string | null> {
   if (e.acao === "crm.etapa" && e.alvo) {
     const { NOMES_ETAPA } = await import("./crm");
     const [c] = await db.select({ nome: crmContatos.empresa }).from(crmContatos).where(eq(crmContatos.id, e.alvo));
-    const etapa = NOMES_ETAPA[(dados?.etapa as keyof typeof NOMES_ETAPA) ?? "novo"];
+    const etapa = NOMES_ETAPA[(dados?.etapa as keyof typeof NOMES_ETAPA) ?? "lead_frio"];
     return c ? `${c.nome} para “${etapa}”` : null;
   }
   // IA de um contato: o nome vem junto no registro (contato de clínica ou do Controle)
