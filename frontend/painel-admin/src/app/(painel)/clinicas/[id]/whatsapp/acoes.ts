@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { exigirAdmin, exigirEscrita } from "@/lib/auth/sessao";
-import { conferirConexao, pedirQr, type EstadoQr } from "@/lib/whatsapp-qr";
+import { encerrarPareamento, estadoPareamento, iniciarPareamento, type EstadoPareamento, type Modo } from "@/lib/whatsapp-qr";
 import { evolution } from "@/lib/integracoes/evolution";
 import {
   conectarWhatsapp,
@@ -48,48 +47,64 @@ export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): P
   return r;
 }
 
-/** Reconectar: desconecta o número e já abre o QR Code novo para escanear. */
+/** Reconectar: desconecta o número e já abre o QR Code novo (para todos que estão na tela). */
 export async function acaoReconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("Desconectado. Gerando o QR Code novo…", async () =>
-    desconectarWhatsapp(await db(), await evolution(), admin.id, id),
-  );
+  const r = await tentar("Desconectado. QR Code novo aberto: escaneie com o celular da empresa.", async () => {
+    const banco = await db();
+    const evo = await evolution();
+    await desconectarWhatsapp(banco, evo, admin.id, id);
+    const e = await iniciarPareamento(banco, evo, id, "qr", primeiroNome(admin.nome));
+    if (e.erro) throw new Error(e.erro);
+  });
   atualizar(id);
-  if (r?.erro) return r;
-  redirect(`/clinicas/${id}/whatsapp?qr=1`);
+  return r;
 }
 
-export type { EstadoQr } from "@/lib/whatsapp-qr";
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || "Alguém";
 
-/** Pede à Evolution o QR Code (o admin chama; a lógica fica em lib/whatsapp-qr.ts). */
-export async function gerarQr(id: string): Promise<EstadoQr> {
-  await exigirEscrita();
+// ── Pareamento (QR Code / código): um só por cliente, todos veem o mesmo ──
+export type { EstadoPareamento } from "@/lib/whatsapp-qr";
+
+/** Gera o QR Code ou o código (se alguém já gerou, devolve o mesmo). */
+export async function acaoIniciarPareamento(id: string, modo: Modo): Promise<EstadoPareamento> {
+  const admin = await exigirEscrita();
   try {
-    return await pedirQr(await db(), await evolution(), id);
+    return await iniciarPareamento(await db(), await evolution(), id, modo, primeiroNome(admin.nome));
   } catch (e) {
-    return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
+    return { status: "erro", ativo: false, temNumero: false, erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }
 }
 
-/** Só confere se o celular já escaneou (também liberado para "só leitura"). */
-export async function conferirWhatsapp(id: string): Promise<EstadoQr> {
+/** Estado atual (a tela pergunta a cada 2 s). Liberado também para "só leitura": só olha. */
+export async function acaoEstadoPareamento(id: string): Promise<EstadoPareamento> {
   await exigirAdmin();
+  const banco = await db();
+  const evo = await evolution().catch(() => null);
   try {
-    return await conferirConexao(await db(), await evolution(), id);
+    return await estadoPareamento(banco, evo, id);
   } catch (e) {
-    return { status: "erro", erro: e instanceof Error ? e.message : "Erro desconhecido." };
+    return { status: "erro", ativo: false, temNumero: false, erro: e instanceof Error ? e.message : "Erro desconhecido." };
   }
+}
+
+/** Cancelar: fecha o QR/código para todos. */
+export async function acaoCancelarPareamento(id: string): Promise<void> {
+  await exigirEscrita();
+  encerrarPareamento(id);
 }
 
 /** Troca o número que a clínica deve conectar (a Evolution confere de novo). */
 export async function acaoTrocarNumero(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { trocarNumero } = await import("@/lib/numero-clinica");
-  const r = await tentar("Número salvo.", async () => {
+  // salvou mas não deu para conferir (WhatsApp do Controle desconectado) NÃO é erro: avisa em verde
+  let aviso = "Número salvo e conferido no WhatsApp.";
+  const r = await tentar("", async () => {
     const evo = await evolution().catch(() => null);
     const c = await trocarNumero(await db(), evo, admin.id, id, String(form.get("numero") ?? ""));
-    if (c.estado === "nao_conferido") throw new Error(`Número salvo, mas ${c.detalhe}.`);
+    if (c.estado === "nao_conferido") aviso = `Número salvo. Só não deu para conferir se ele tem WhatsApp agora: ${c.detalhe.replace(/^não deu para conferir /, "")}.`;
   });
   revalidatePath(`/clinicas/${id}`, "layout");
-  return r;
+  return r?.erro ? r : { ok: aviso };
 }

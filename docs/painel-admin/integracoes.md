@@ -55,7 +55,7 @@ Cada etapa **confere antes de fazer**, então rodar de novo nunca duplica nada.
 | Fluxo | `GET /workflows/<id>`; senão procura pelo nome exato (`GET /workflows?name=`); senão `POST /workflows` com o modelo (nó "Quando o motor chamar" + nó "Resposta", que devolve `resposta`) e `parentFolderId`; nome mudou → `PUT` com o fluxo inteiro |
 | Excluir | `DELETE /instance/logout` → `DELETE /instance/delete` (404 = já não existia) → `DELETE /workflows/<id>` → `DELETE /projects/:p/folders/<id>` |
 
-**Número da clínica (20/11/2026):** antes de criar, `POST /chat/whatsappNumbers/<instância do Controle conectada>` com `{ numbers: ["55…"] }` (`exists: true` = tem WhatsApp). Ao gerar o QR, `GET /instance/connect/<inst>?number=55…` devolve também o `pairingCode` (código de 8 letras). Código: `src/lib/numero-clinica.ts`.
+**Número da clínica (20/11/2026):** antes de criar, `POST /chat/whatsappNumbers/<instância do Controle conectada>` com `{ numbers: ["55…"] }` (`exists: true` = tem WhatsApp). **QR × código (corrigido em 23/11/2026):** o QR é pedido **sem** o número (`GET /instance/connect/<inst>`). Com `?number=55…` a Evolution entra no modo "conectar por código" e devolve o `pairingCode`, **mas aí o QR não escaneia** (era o bug de 23/11). Por isso o número só vai quando alguém pede o código, e todo pareamento novo começa com `DELETE /instance/logout/<inst>` (só quando não está conectado) para limpar a tentativa anterior. Código: `src/lib/whatsapp-qr.ts`. Código: `src/lib/numero-clinica.ts`.
 
 **Proteções:** o painel **nunca** desconecta, apaga ou muda o webhook de uma instância do Controle
 (`syn-teste` e as de `recursos_controle`) nem de uma instância **vinculada à mão** (nome diferente

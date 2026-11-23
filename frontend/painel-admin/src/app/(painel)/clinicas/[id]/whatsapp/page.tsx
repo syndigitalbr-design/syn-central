@@ -12,9 +12,8 @@ import { mesmoNumero } from "@/lib/numero-clinica";
 import { acaoConectar, acaoDesconectar, acaoReconectar, acaoTrocarNumero, acaoVincular } from "./acoes";
 import { QrWhatsapp } from "./qr";
 
-export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/clinicas/[id]/whatsapp">) {
+export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/whatsapp">) {
   const { id } = await params;
-  const { qr } = await searchParams;
   const c = await clinicaDaRota(id);
 
   let status = c.whatsapp.status;
@@ -26,7 +25,10 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
   }
   const [estado, texto] = erro ? (["falha", "Evolution indisponível"] as const) : sinalWhatsapp[status];
   const esperado = c.whatsapp.numeroEsperado;
-  const numeroErrado = status === "conectado" && !!c.whatsapp.numero && !!esperado && !mesmoNumero(c.whatsapp.numero, esperado);
+  // só compara quando o WhatsApp devolveu um número de telefone de verdade (às vezes vem um
+  // identificador interno, "@lid", que não é o número: aí não dá para comparar e não avisa)
+  const numeroConectado = c.whatsapp.numero && /^55\d{10,11}$/.test(c.whatsapp.numero) ? c.whatsapp.numero : null;
+  const numeroErrado = status === "conectado" && !!numeroConectado && !!esperado && !mesmoNumero(numeroConectado, esperado);
 
   return (
     <div className="space-y-6">
@@ -62,7 +64,7 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
           </div>
         )}
 
-        {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} iniciar={qr === "1"} />}
+        {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} />}
 
         {status === "conectado" && !erro && (
           <div className="flex flex-wrap items-center gap-3">
@@ -114,7 +116,7 @@ export default async function AbaWhatsapp({ params, searchParams }: PageProps<"/
       {c.whatsapp.instancia && (
         <Painel
           titulo="Desconectar"
-          descricao="Tira o número da empresa do sistema. Ninguém recebe resposta até conectar de novo."
+          descricao="Desconecta na hora: o aparelho sai de “Dispositivos conectados” no celular da empresa e some a foto e o número daqui. Ninguém recebe resposta até conectar de novo. Se tiver um QR Code aberto, ele fecha para todos."
         >
           <Formulario
             acao={acaoDesconectar.bind(null, id)}

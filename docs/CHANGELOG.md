@@ -6,6 +6,8 @@
 
 ## 23/11/2026
 
+- **painel** — Corrigido o QR Code do WhatsApp que não escaneava. Agora dá para conectar pelo QR ou por um código de 8 letras, e o QR aberto é o mesmo para todo mundo que estiver na tela: se um sócio gerar, o outro vê na hora quem gerou e quanto tempo falta.
+- **painel** — Desconectar o WhatsApp agora desconecta de verdade e na hora: o aparelho sai do celular da empresa, a foto e o número somem do painel, e se a Evolution não desconectar o painel avisa.
 - **painel** — A Operação começou a virar a central de prospecção. Por enquanto mudou só por dentro: o funil tem as etapas novas (Lead frio, Primeiro contato feito, Respondeu, Conversando, Reunião marcada, Proposta enviada, Negociação, Fechado e Perdido) e os contatos que já existiam foram para a etapa equivalente. As telas novas chegam nas próximas etapas.
 - **banco** — Migration 0014: dados de prospecção do lead e as tabelas de interações, tarefas, cadências e modelos de mensagem. Dá para desfazer.
 

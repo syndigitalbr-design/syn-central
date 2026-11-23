@@ -96,12 +96,27 @@ export async function sincronizarWhatsapp(db: Db, evo: Evolution, clinicaId: str
   return s;
 }
 
+/**
+ * Desconecta DE VERDADE: fecha o QR/código aberto (para todos), tira o aparelho na Evolution
+ * (o WhatsApp some de "Dispositivos conectados" no celular), confere que saiu e apaga da tela a
+ * foto, o nome e o número do perfil. A conexão syn-<nome> continua existindo para reconectar.
+ */
 export async function desconectarWhatsapp(db: Db, evo: Evolution, adminId: string | null, clinicaId: string) {
   const w = await lerWhatsapp(db, clinicaId);
+  const { encerrarPareamento } = await import("./whatsapp-qr");
+  encerrarPareamento(clinicaId);
   if (!w.instancia) return;
   await auditado(db, adminId, "whatsapp.desconectar", clinicaId, { instancia: w.instancia }, async () => {
     await evo.desconectar(w.instancia!);
+    if ((await evo.status(w.instancia!)) === "conectado") {
+      throw new Error("A Evolution ainda mostra o WhatsApp conectado. Tente de novo em alguns segundos.");
+    }
+    await db
+      .update(clinicaWhatsapp)
+      .set({ foto: null, fotoAtualizadaEm: null, numero: null, nomePerfil: null })
+      .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     await gravar(db, clinicaId, w.instancia, "desconectado");
+    avisarTelaMudou();
   });
 }
 

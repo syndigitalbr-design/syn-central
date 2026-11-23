@@ -132,8 +132,12 @@ export function criarEvolution(cfg: Config) {
       };
     },
 
+    /** Tira o aparelho (logout). Já desconectado ou inexistente conta como feito; outro erro avisa. */
     async desconectar(instancia: string): Promise<void> {
-      await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
+      const { status } = await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
+      if (status >= 400 && status !== 400 && status !== 404) {
+        throw new Error(`A Evolution não desconectou (erro ${status}). Tente de novo.`);
+      }
     },
 
     /** Para onde a instância manda as mensagens (null = sem webhook ou instância inexistente). */
