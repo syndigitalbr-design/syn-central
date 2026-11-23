@@ -171,8 +171,12 @@ export function passosDaClinica(db: Db, id: string, deps: Dependencias, opcoes: 
       if (!(await instanciaNossa(c, w.instancia))) {
         return { pulada: `${w.instancia} não foi criada pelo painel: fica como está.` };
       }
-      await (await deps.evo()).desconectar(w.instancia);
-      return `${w.instancia} desconectada.`;
+      // logout de verdade (tira o aparelho do celular); se a Evolution recusar, registra o motivo e
+      // segue: a etapa seguinte apaga a instância de qualquer jeito
+      const r = await (await deps.evo()).logout(w.instancia);
+      return r.ok
+        ? `${w.instancia} desconectada (aparelho tirado do celular).`
+        : `${w.instancia}: a Evolution não fez o logout${r.motivo ? ` (${r.motivo})` : ""}. Se o aparelho continuar no celular, tire por lá em Dispositivos conectados.`;
     },
 
     "evolution.apagar": async () => {

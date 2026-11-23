@@ -57,6 +57,8 @@ Cada etapa **confere antes de fazer**, então rodar de novo nunca duplica nada.
 
 **Número da clínica (20/11/2026):** antes de criar, `POST /chat/whatsappNumbers/<instância do Controle conectada>` com `{ numbers: ["55…"] }` (`exists: true` = tem WhatsApp). **QR × código (corrigido em 23/11/2026):** o QR é pedido **sem** o número (`GET /instance/connect/<inst>`). Com `?number=55…` a Evolution entra no modo "conectar por código" e devolve o `pairingCode`, **mas aí o QR não escaneia** (era o bug de 23/11). Por isso o número só vai quando alguém pede o código, e todo pareamento novo começa com `DELETE /instance/logout/<inst>` (só quando não está conectado) para limpar a tentativa anterior. Código: `src/lib/whatsapp-qr.ts`. Código: `src/lib/numero-clinica.ts`.
 
+**Desconectar (corrigido em 23/11/2026):** `DELETE /instance/logout/<inst>` e **a resposta é conferida**. Erro 400 "instance is not connected" quer dizer que a sessão da Evolution caiu por dentro e o logout **não chegou ao celular** (o aparelho "Evolution API" continuava em Dispositivos conectados). Aí o painel reabre a sessão salva (`GET /instance/connect/<inst>`, espera até 10 s pelo `open`) e faz o logout de novo. Código: `desconectarWhatsapp` em `src/lib/whatsapp.ts`.
+
 **Proteções:** o painel **nunca** desconecta, apaga ou muda o webhook de uma instância do Controle
 (`syn-teste` e as de `recursos_controle`) nem de uma instância **vinculada à mão** (nome diferente
 de `syn-<slug>`): nesses casos só desliga a instância da clínica. Clínica nova nunca ganha o slug

@@ -19,6 +19,8 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     status: vi.fn(async () => "conectando" as const),
     qrCode: vi.fn(async () => ({ base64: "data:image/png;base64,AAA", codigo: null })),
     desconectar: vi.fn(async () => {}),
+    logout: vi.fn(async () => ({ ok: true, status: 200, motivo: "" })),
+    reabrir: vi.fn(async () => {}),
     testar: vi.fn(async () => 1),
     perfil: vi.fn(async () => ({ nome: "Clínica Sorriso", numero: "5511999990000", fotoUrl: "https://pps.whatsapp.net/f.jpg" })),
     numeroTemWhatsapp: vi.fn(async () => true),
@@ -79,7 +81,7 @@ describe("WhatsApp do cliente", () => {
     await vincularInstancia(db, evoFalsa({ status: vi.fn(async () => "conectado" as const) }), null, id, "syn-teste");
     const evo = evoFalsa();
     await desconectarWhatsapp(db, evo, null, id);
-    expect(evo.desconectar).toHaveBeenCalledWith("syn-teste");
+    expect(evo.logout).toHaveBeenCalledWith("syn-teste");
     expect((await obterClinica(db, id))?.whatsapp.status).toBe("desconectado");
   });
 });

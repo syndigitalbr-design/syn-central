@@ -132,12 +132,29 @@ export function criarEvolution(cfg: Config) {
       };
     },
 
-    /** Tira o aparelho (logout). Já desconectado ou inexistente conta como feito; outro erro avisa. */
-    async desconectar(instancia: string): Promise<void> {
-      const { status } = await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
-      if (status >= 400 && status !== 400 && status !== 404) {
-        throw new Error(`A Evolution não desconectou (erro ${status}). Tente de novo.`);
+    /**
+     * Logout: pede à Evolution para tirar o aparelho do WhatsApp (some de "Dispositivos conectados"
+     * no celular). Devolve o que ela respondeu, SEM esconder erro: 400 "not connected" quer dizer
+     * que a sessão dela caiu por dentro e o logout NÃO chegou ao celular (bug de 23/11/2026).
+     */
+    async logout(instancia: string): Promise<{ ok: boolean; status: number; motivo: string }> {
+      try {
+        const { status, dados } = await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
+        return { ok: status < 300, status, motivo: motivoDe(dados) };
+      } catch (e) {
+        // 5xx / sem conexão: devolve como falha, com a frase segura
+        return { ok: false, status: 0, motivo: e instanceof Error ? e.message : "sem resposta" };
       }
+    },
+
+    /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */
+    async reabrir(instancia: string): Promise<void> {
+      await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(() => undefined);
+    },
+
+    /** Fecha a conexão sem se importar com o resultado (usado antes de gerar um QR novo). */
+    async desconectar(instancia: string): Promise<void> {
+      await chamar("DELETE", `/instance/logout/${nome(instancia)}`).catch(() => undefined);
     },
 
     /** Para onde a instância manda as mensagens (null = sem webhook ou instância inexistente). */
@@ -168,6 +185,14 @@ export function criarEvolution(cfg: Config) {
       return true;
     },
   };
+}
+
+/** Mensagem de erro da Evolution (vem em formatos diferentes conforme a versão). */
+function motivoDe(dados: Record<string, unknown>): string {
+  const r = dados.response as { message?: unknown } | undefined;
+  const m = r?.message ?? dados.message ?? dados.error;
+  const texto = Array.isArray(m) ? m.map(String).join("; ") : typeof m === "string" ? m : "";
+  return texto.slice(0, 200);
 }
 
 export type WebhookEvolution = { ativo: boolean; url: string; eventos: string[] };

@@ -101,22 +101,74 @@ export async function sincronizarWhatsapp(db: Db, evo: Evolution, clinicaId: str
  * (o WhatsApp some de "Dispositivos conectados" no celular), confere que saiu e apaga da tela a
  * foto, o nome e o número do perfil. A conexão syn-<nome> continua existindo para reconectar.
  */
-export async function desconectarWhatsapp(db: Db, evo: Evolution, adminId: string | null, clinicaId: string) {
+const COMO_TIRAR_PELO_CELULAR =
+  "Para garantir, no celular da empresa: WhatsApp → Dispositivos conectados → toque em “Evolution API” (ou “Google Chrome”) → Desconectar.";
+
+/**
+ * Desconecta DE VERDADE (revisado em 23/11/2026):
+ *  1. fecha o QR/código aberto (para todos);
+ *  2. logout na Evolution. Se ela disser que não está conectada (a sessão dela caiu por dentro,
+ *     mas o celular continua vinculado), REABRE a sessão salva, espera abrir e faz o logout de
+ *     novo: é o único jeito de o aparelho sair de "Dispositivos conectados" no celular;
+ *  3. só diz "desconectado" sem ressalva se o logout foi aceito. Se não deu, o painel para de
+ *     usar a conexão, mas avisa o motivo e como tirar pelo celular (nunca finge que deu certo);
+ *  4. apaga foto, nome e número da tela. Tudo vai para a Auditoria com a resposta da Evolution.
+ */
+export async function desconectarWhatsapp(
+  db: Db,
+  evo: Evolution,
+  adminId: string | null,
+  clinicaId: string,
+  opcoes: { esperar?: (ms: number) => Promise<void>; tentativas?: number } = {},
+) {
+  const esperar = opcoes.esperar ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
   const w = await lerWhatsapp(db, clinicaId);
   const { encerrarPareamento } = await import("./whatsapp-qr");
   encerrarPareamento(clinicaId);
   if (!w.instancia) return;
-  await auditado(db, adminId, "whatsapp.desconectar", clinicaId, { instancia: w.instancia }, async () => {
-    await evo.desconectar(w.instancia!);
-    if ((await evo.status(w.instancia!)) === "conectado") {
-      throw new Error("A Evolution ainda mostra o WhatsApp conectado. Tente de novo em alguns segundos.");
-    }
+  const inst = w.instancia;
+  const passos: string[] = [];
+
+  const limparTela = async () => {
     await db
       .update(clinicaWhatsapp)
       .set({ foto: null, fotoAtualizadaEm: null, numero: null, nomePerfil: null })
       .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
-    await gravar(db, clinicaId, w.instancia, "desconectado");
+    await gravar(db, clinicaId, inst, "desconectado");
     avisarTelaMudou();
+  };
+
+  await auditado(db, adminId, "whatsapp.desconectar", clinicaId, { instancia: inst, passos }, async () => {
+    let r = await evo.logout(inst);
+    passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
+
+    if (!r.ok) {
+      // a sessão caiu por dentro: reabre com a sessão salva e tenta o logout de novo
+      await evo.reabrir(inst);
+      let aberta = false;
+      for (let i = 0; i < (opcoes.tentativas ?? 10) && !aberta; i++) {
+        await esperar(1_000);
+        aberta = (await evo.status(inst)) === "conectado";
+      }
+      passos.push(aberta ? "sessão reaberta" : "sessão não reabriu");
+      if (aberta) {
+        r = await evo.logout(inst);
+        passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
+      }
+    }
+
+    if (!r.ok) {
+      // a Evolution já não recebe nada desta conexão: o painel para de usar, mas conta a verdade
+      await limparTela();
+      throw new Error(
+        `A Evolution não conseguiu tirar o aparelho do celular${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
+          `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
+      );
+    }
+    if ((await evo.status(inst)) === "conectado") {
+      throw new Error("A Evolution ainda mostra o WhatsApp conectado. Tente de novo em alguns segundos.");
+    }
+    await limparTela();
   });
 }
 

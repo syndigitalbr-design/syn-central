@@ -118,19 +118,66 @@ describe("pareamento do WhatsApp (revisão de 23/11)", () => {
   });
 });
 
-describe("desconectar de verdade", () => {
-  it("fecha o QR aberto, tira o aparelho e apaga foto, nome e número da tela", async () => {
-    const f = evoFalsa("conectado");
+/**
+ * Evolution de mentira para o desconectar: `logout` devolve o que a Evolution responderia.
+ * Caso real de 23/11: a sessão da Evolution tinha caído por dentro (responde 400 "not connected"),
+ * mas o celular continuava com o aparelho "Evolution API" em Dispositivos conectados.
+ */
+function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boolean) {
+  let estado = "conectado";
+  const passos: string[] = [];
+  const evo = {
+    status: vi.fn(async () => estado),
+    logout: vi.fn(async () => {
+      const r = roteiro.shift() ?? { status: 200 };
+      passos.push(`logout:${r.status}`);
+      if (r.status < 300) estado = "desconectado";
+      return { ok: r.status < 300, status: r.status, motivo: r.motivo ?? "" };
+    }),
+    reabrir: vi.fn(async () => {
+      passos.push("reabrir");
+      if (reabre) estado = "conectado";
+    }),
+    desconectar: vi.fn(async () => undefined),
+  } as unknown as Evolution;
+  return { evo, passos, setEstado: (e: string) => (estado = e) };
+}
+const semEspera = { esperar: async () => undefined };
+
+describe("desconectar de verdade (tirar o aparelho do celular)", () => {
+  beforeEach(async () => {
     await db.update(clinicaWhatsapp).set({ status: "conectado", numero: "5511999990000", nomePerfil: "Bella", foto: "data:x" }).where(eq(clinicaWhatsapp.clinicaId, id));
-    await desconectarWhatsapp(db, f.evo, null, id);
-    expect(f.evo.desconectar).toHaveBeenCalledWith("syn-bella");
+  });
+
+  it("logout aceito: tira o aparelho, fecha o QR e apaga foto, nome e número da tela", async () => {
+    const f = evoLogout([{ status: 200 }], true);
+    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    expect(f.passos).toEqual(["logout:200"]);
     const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
     expect(w).toMatchObject({ status: "desconectado", numero: null, nomePerfil: null, foto: null, instancia: "syn-bella" });
   });
 
-  it("se a Evolution continuar conectada, avisa em vez de fingir que desconectou", async () => {
-    const f = evoFalsa("conectado");
-    (f.evo.desconectar as ReturnType<typeof vi.fn>).mockImplementation(async () => undefined);
-    await expect(desconectarWhatsapp(db, f.evo, null, id)).rejects.toThrow(/ainda mostra o WhatsApp conectado/);
+  it("Evolution diz 'não está conectado' (sessão caída por dentro): reabre a sessão e faz o logout de novo", async () => {
+    const f = evoLogout([{ status: 400, motivo: "The instance is not connected" }, { status: 200 }], true);
+    f.setEstado("desconectado");
+    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    expect(f.passos).toEqual(["logout:400", "reabrir", "logout:200"]);
+  });
+
+  it("não deu para tirar o aparelho: NÃO finge que deu; diz o motivo e como tirar pelo celular", async () => {
+    const f = evoLogout([{ status: 400, motivo: "The instance is not connected" }], false);
+    f.setEstado("desconectado");
+    const erro = await desconectarWhatsapp(db, f.evo, null, id, semEspera).catch((e) => e);
+    expect(erro.message).toMatch(/The instance is not connected/);
+    expect(erro.message).toMatch(/Dispositivos conectados/);
+    // o painel para de usar a conexão (a Evolution já não recebe nada), mas o aviso fica claro
+    const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
+    expect(w.status).toBe("desconectado");
+  });
+
+  it("logout respondeu ok mas a Evolution continua conectada: avisa", async () => {
+    const f = evoLogout([{ status: 200 }], true);
+    (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ok: true, status: 200, motivo: "" }));
+    await expect(desconectarWhatsapp(db, f.evo, null, id, semEspera)).rejects.toThrow(/ainda mostra o WhatsApp conectado/);
   });
 });

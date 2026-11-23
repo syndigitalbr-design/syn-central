@@ -138,3 +138,12 @@ describe("Evolution: montagem (fase 2)", () => {
     expect(await evo(vi.fn<Fetch>(async () => resposta(200, {}))).apagar("syn-a")).toBe(true);
   });
 });
+
+describe("Evolution: logout que não esconde erro (23/11)", () => {
+  it("devolve o status e o motivo da Evolution", async () => {
+    const ok = vi.fn<Fetch>(async () => resposta(200, { status: "SUCCESS", error: false, response: { message: "Instance logged out" } }));
+    expect(await evo(ok).logout("syn-a")).toEqual({ ok: true, status: 200, motivo: "Instance logged out" });
+    const caiu = vi.fn<Fetch>(async () => resposta(400, { status: 400, error: "Bad Request", response: { message: ["The \"syn-a\" instance is not connected"] } }));
+    expect(await evo(caiu).logout("syn-a")).toEqual({ ok: false, status: 400, motivo: 'The "syn-a" instance is not connected' });
+  });
+});

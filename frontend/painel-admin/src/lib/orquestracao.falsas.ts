@@ -40,6 +40,12 @@ export function depsFalsas(opcoes: { motor?: string | undefined } = {}) {
       if (!x) throw new Error("A instância não existe na Evolution.");
       x.webhook = { ativo: true, url, eventos: ["MESSAGES_UPSERT"] };
     },
+    async logout(i: string) {
+      registrar("desconectar", i);
+      const x = instancias.get(i);
+      if (x) x.conectada = false;
+      return { ok: true, status: 200, motivo: "" };
+    },
     async desconectar(i: string) {
       registrar("desconectar", i);
       const x = instancias.get(i);

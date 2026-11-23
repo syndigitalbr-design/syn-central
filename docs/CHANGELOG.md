@@ -6,6 +6,7 @@
 
 ## 23/11/2026
 
+- **painel** — Corrigido o desconectar do WhatsApp que tirava a conexão do painel mas deixava o aparelho "Evolution API" no celular. Agora o painel confere a resposta da Evolution e, se a sessão dela tinha caído, reabre e desconecta de novo. Se mesmo assim não der, ele avisa e explica como tirar pelo celular.
 - **painel** — O simulador da aba IA agora funciona direto com a IA (Claude), sem esperar nada no n8n. Basta ter a chave da Anthropic em Configurações e o modelo escolhido. Ele mostra quanto cada resposta custaria.
 - **painel** — O modelo da IA agora é escolhido numa tabela (Haiku, Sonnet ou Opus), com o preço e quanto custam mil respostas, em vez de digitar o nome. O limite de gasto passou a ser em dólar e o campo fica vazio quando não há limite.
 - **painel** — A IA não usa mais o 🤖: a mensagem de teste vai exatamente como foi escrita. A aba IA separa bem os modos: Teste responde só a mensagem fixa, e IA responde seguindo o prompt, que vai para a IA exatamente como está escrito.
