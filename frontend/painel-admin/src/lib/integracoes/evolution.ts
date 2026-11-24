@@ -163,6 +163,20 @@ export function criarEvolution(cfg: Config) {
       await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(() => undefined);
     },
 
+    /**
+     * Reinicia a sessão na Evolution (destrava quando ela fica dizendo "conectado" depois que o
+     * aparelho já saiu do celular: ao reiniciar, ela percebe e passa para "close"). v2 = POST.
+     */
+    async reiniciar(instancia: string): Promise<boolean> {
+      try {
+        let { status } = await chamar("POST", `/instance/restart/${nome(instancia)}`);
+        if (status === 404 || status === 405) ({ status } = await chamar("PUT", `/instance/restart/${nome(instancia)}`));
+        return status < 300;
+      } catch {
+        return false;
+      }
+    },
+
     /** Fecha a conexão sem se importar com o resultado (usado antes de gerar um QR novo). */
     async desconectar(instancia: string): Promise<void> {
       await chamar("DELETE", `/instance/logout/${nome(instancia)}`).catch(() => undefined);

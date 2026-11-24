@@ -160,7 +160,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (l.ia.modoResposta !== "ia") return pular("o cliente não está no modo IA");
   if (l.c.excluidaEm) return pular("cliente na lixeira");
   if (l.c.status === "pausada") return pular("cliente pausado");
-  if (!l.w.instancia) return pular("o cliente não tem WhatsApp conectado");
+  if (!l.w.instancia || l.w.status !== "conectado") return pular("o cliente não tem WhatsApp conectado");
   if (l.contato.telefone.endsWith("@g.us")) return pular("grupo: a IA não responde em grupo");
   if (!l.contato.iaLigada) return pular("resposta desligada para este contato");
   if ((l.regras?.numerosIgnorados ?? []).some((n) => mesmoNumero(n, l.contato.telefone))) return pular("número na lista de ignorados");

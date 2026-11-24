@@ -10,6 +10,7 @@ import { evolution } from "@/lib/integracoes/evolution";
 import {
   conectarWhatsapp,
   desconectarWhatsapp,
+  type FimDesconectar,
   vincularInstancia,
 } from "@/lib/whatsapp";
 
@@ -38,17 +39,22 @@ export async function acaoVincular(id: string, _: Resultado, form: FormData): Pr
   return r;
 }
 
+const MENSAGEM_DESCONECTAR: Record<FimDesconectar, string> = {
+  desconectado: "WhatsApp desconectado e aparelho tirado do celular. Confira: “Evolution API” deve sumir de Dispositivos conectados.",
+  conexao_apagada:
+    "WhatsApp desconectado. A Evolution tinha travado, então apagamos a conexão dela por completo: o aparelho sai do celular. Para conectar de novo, clique em “Conectar WhatsApp”.",
+  so_no_painel:
+    "WhatsApp desconectado do painel. A Evolution deu erro e não confirmou a saída do celular: se “Evolution API” ainda aparecer em Dispositivos conectados, toque nele e em Desconectar.",
+  sem_conexao: "Este cliente já estava sem WhatsApp.",
+};
+
 export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   let fim = "";
   const r = await tentar("", async () => {
     fim = await desconectarWhatsapp(await db(), await evolution(), admin.id, id);
   });
-  if (r?.ok !== undefined)
-    r.ok =
-      fim === "conexao_apagada"
-        ? "WhatsApp desconectado. A Evolution tinha travado, então apagamos a conexão dela por completo: o aparelho sai do celular. Para conectar de novo, clique em “Conectar WhatsApp”."
-        : "WhatsApp desconectado e aparelho tirado do celular. Confira: “Evolution API” deve sumir de Dispositivos conectados.";
+  if (r?.ok !== undefined) r.ok = MENSAGEM_DESCONECTAR[fim as FimDesconectar] ?? MENSAGEM_DESCONECTAR.desconectado;
   atualizar(id);
   return r;
 }

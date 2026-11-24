@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { clinicaWhatsapp } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import type { Evolution } from "./integracoes/evolution";
-import { desconectarWhatsapp } from "./whatsapp";
+import { atualizarPerfilWhatsapp, desconectarWhatsapp, sincronizarWhatsapp } from "./whatsapp";
 import { _limparPareamentos, encerrarPareamento, estadoPareamento, iniciarPareamento } from "./whatsapp-qr";
 
 /** Evolution de mentira: guarda o estado da conexão e conta as chamadas. */
@@ -120,10 +120,9 @@ describe("pareamento do WhatsApp (revisão de 23/11)", () => {
 
 /**
  * Evolution de mentira para o desconectar: `logout` devolve o que a Evolution responderia.
- * Caso real de 23/11: a sessão da Evolution tinha caído por dentro (responde 400 "not connected"),
- * mas o celular continuava com o aparelho "Evolution API" em Dispositivos conectados.
+ * `destrava` = reiniciar a sessão faz ela perceber que o aparelho saiu.
  */
-function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boolean) {
+function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boolean, op: { destrava?: boolean; apagaFalha?: boolean } = {}) {
   let estado = "conectado";
   const passos: string[] = [];
   const evo = {
@@ -138,9 +137,15 @@ function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boole
       passos.push("reabrir");
       if (reabre) estado = "conectado";
     }),
+    reiniciar: vi.fn(async () => {
+      passos.push("reiniciar");
+      if (op.destrava) estado = "desconectado";
+      return true;
+    }),
     desconectar: vi.fn(async () => undefined),
     apagar: vi.fn(async () => {
       passos.push("apagar");
+      if (op.apagaFalha) throw new Error("A Evolution recusou apagar a instância (erro 500).");
       estado = "inexistente";
       return true;
     }),
@@ -148,70 +153,92 @@ function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boole
   return { evo, passos, setEstado: (e: string) => (estado = e) };
 }
 const semEspera = { esperar: async () => undefined };
+/** logout que responde erro 500 (como no caso real), sem mudar o estado da Evolution. */
+const erro500 = (f: ReturnType<typeof evoLogout>) =>
+  (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ok: false, status: 0, motivo: "Evolution indisponível: erro 500." }));
+const whats = async () => (await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id)))[0];
 
-describe("desconectar de verdade (tirar o aparelho do celular)", () => {
+describe("desconectar (o painel SEMPRE fica desconectado no fim)", () => {
   beforeEach(async () => {
     await db.update(clinicaWhatsapp).set({ status: "conectado", numero: "5511999990000", nomePerfil: "Bella", foto: "data:x" }).where(eq(clinicaWhatsapp.clinicaId, id));
   });
 
   it("logout aceito: tira o aparelho, fecha o QR e apaga foto, nome e número da tela", async () => {
     const f = evoLogout([{ status: 200 }], true);
-    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("desconectado");
     expect(f.passos).toEqual(["logout:200"]);
-    const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
-    expect(w).toMatchObject({ status: "desconectado", numero: null, nomePerfil: null, foto: null, instancia: "syn-bella" });
+    expect(await whats()).toMatchObject({ status: "desconectado", numero: null, nomePerfil: null, foto: null, instancia: "syn-bella" });
   });
 
   it("Evolution diz 'não está conectado' (sessão caída por dentro): reabre a sessão e faz o logout de novo", async () => {
     const f = evoLogout([{ status: 400, motivo: "The instance is not connected" }, { status: 200 }], true);
     f.setEstado("desconectado");
-    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("desconectado");
     expect(f.passos).toEqual(["logout:400", "reabrir", "logout:200"]);
   });
 
-  it("não deu para tirar o aparelho: NÃO finge que deu; diz o motivo e como tirar pelo celular", async () => {
+  it("sessão caída que não reabre: desconecta no painel e avisa para conferir o celular", async () => {
     const f = evoLogout([{ status: 400, motivo: "The instance is not connected" }], false);
     f.setEstado("desconectado");
-    const erro = await desconectarWhatsapp(db, f.evo, null, id, semEspera).catch((e) => e);
-    expect(erro.message).toMatch(/The instance is not connected/);
-    expect(erro.message).toMatch(/Dispositivos conectados/);
-    // o painel para de usar a conexão (a Evolution já não recebe nada), mas o aviso fica claro
-    const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
-    expect(w.status).toBe("desconectado");
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("so_no_painel");
+    expect((await whats()).status).toBe("desconectado");
   });
 
-  it("logout respondeu ok mas a Evolution continua dizendo conectado: apaga a conexão dela (tira o aparelho)", async () => {
-    const f = evoLogout([{ status: 200 }], true);
-    (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ok: true, status: 200, motivo: "" }));
-    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("conexao_apagada");
-    expect(f.passos).toContain("apagar");
-    const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
-    expect(w).toMatchObject({ status: "sem_instancia", instancia: null, foto: null, numero: null });
-  });
-
-  it("caso real de 23/11: desconectar logo depois de conectar dá erro 500, mas o aparelho saiu: conta como desconectado", async () => {
+  it("erro 500 logo depois de conectar, mas o aparelho saiu: desconectado", async () => {
     const f = evoLogout([], true);
     (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => {
-      f.setEstado("desconectado"); // o celular saiu, mesmo com a Evolution respondendo erro
+      f.setEstado("desconectado");
       return { ok: false, status: 0, motivo: "Evolution indisponível: erro 500." };
     });
     expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("desconectado");
     expect(f.passos).not.toContain("apagar");
-    const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, id));
-    expect(w).toMatchObject({ status: "desconectado", foto: null, numero: null, instancia: "syn-bella" });
+    expect(await whats()).toMatchObject({ status: "desconectado", foto: null, numero: null, instancia: "syn-bella" });
   });
 
-  it("erro 500 e a Evolution travada em 'conectado': apaga a conexão dela (a tela não volta a mostrar conectado)", async () => {
-    const f = evoLogout([{ status: 500 }], true);
-    (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ok: false, status: 0, motivo: "erro 500" }));
+  it("erro 500 e a Evolution travada em 'conectado': reinicia a sessão dela e destrava", async () => {
+    const f = evoLogout([], true, { destrava: true });
+    erro500(f);
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("desconectado");
+    expect(f.passos).toEqual(["reiniciar"]);
+  });
+
+  it("reiniciar não destrava: apaga a conexão syn-<nome> do cliente", async () => {
+    const f = evoLogout([], true);
+    erro500(f);
     expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("conexao_apagada");
+    expect(await whats()).toMatchObject({ status: "sem_instancia", instancia: null, foto: null, numero: null });
   });
 
-  it("conexão vinculada à mão (ex.: syn-teste) travada: nunca apaga, avisa como tirar pelo celular", async () => {
+  it("CASO REAL 23/11: erro 500, travada e nem apagar deu → o painel fica desconectado e NÃO volta a 'conectado'", async () => {
+    const f = evoLogout([], true, { apagaFalha: true });
+    erro500(f);
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("so_no_painel");
+    expect(await whats()).toMatchObject({ status: "desconectado", foto: null, numero: null, nomePerfil: null });
+    // a tela abre de novo e pergunta à Evolution, que continua dizendo "conectado" (velho)
+    expect(await sincronizarWhatsapp(db, f.evo, id)).toBe("desconectado");
+    expect((await whats()).status).toBe("desconectado");
+    // e a foto não volta
+    expect(await atualizarPerfilWhatsapp(db, f.evo, id)).toBe("sem_conexao");
+  });
+
+  it("conexão vinculada à mão (ex.: syn-teste) travada: nunca apaga; desconecta no painel", async () => {
     await db.update(clinicaWhatsapp).set({ instancia: "syn-teste" }).where(eq(clinicaWhatsapp.clinicaId, id));
     const f = evoLogout([], true);
-    (f.evo.logout as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ok: false, status: 0, motivo: "erro 500" }));
-    await expect(desconectarWhatsapp(db, f.evo, null, id, semEspera)).rejects.toThrow(/Dispositivos conectados/);
+    erro500(f);
+    expect(await desconectarWhatsapp(db, f.evo, null, id, semEspera)).toBe("so_no_painel");
     expect(f.evo.apagar).not.toHaveBeenCalled();
+    expect((await whats()).status).toBe("desconectado");
+  });
+
+  it("depois de desconectar, ao gerar QR novo a marca some e a conexão volta a valer", async () => {
+    const f = evoLogout([], true, { apagaFalha: true });
+    erro500(f);
+    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    (f.evo as unknown as { qrCode: unknown }).qrCode = vi.fn(async () => ({ base64: "data:qr", codigo: null }));
+    f.setEstado("desconectado"); // reiniciar destravou
+    await iniciarPareamento(db, f.evo, id, "qr", "Matheus");
+    expect(f.evo.reiniciar).toHaveBeenCalled();
+    expect((await whats()).desconectadoEm).toBeNull();
+    encerrarPareamento(id);
   });
 });

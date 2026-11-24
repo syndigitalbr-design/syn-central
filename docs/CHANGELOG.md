@@ -6,6 +6,8 @@
 
 ## 23/11/2026
 
+- **painel** — Desconectar o WhatsApp agora sempre deixa o painel desconectado, mesmo quando a Evolution dá erro. Antes, o aparelho saía do celular mas o painel continuava mostrando conectado. Se a Evolution travar, o painel reinicia a conexão dela, depois apaga, e se nada der ele desconecta só no painel e avisa para conferir o celular. Ao gerar um QR Code novo, tudo volta ao normal.
+- **banco** — Migration 0017: guarda quando o painel desconectou o WhatsApp, para não voltar a mostrar conectado por causa de uma informação velha da Evolution.
 - **painel** — Corrigido o WhatsApp que, ao desconectar, saía do celular mas continuava aparecendo como conectado no painel, com foto e o botão Desconectar. Acontecia ao desconectar logo depois de conectar: a Evolution respondia erro mesmo tendo desconectado. Agora o painel confere de novo, e se a Evolution travar ele apaga a conexão dela e volta para "Conectar WhatsApp". O botão Desconectar só aparece quando está tudo conectado.
 - **painel** — Novo botão **Desligar todas as IAs** em Clientes, para emergência. Ele pergunta se você tem certeza e pede para digitar 4 letras que aparecem na hora. Desliga a IA de todos os clientes e do Controle; as mensagens continuam sendo gravadas.
 - **painel** — A IA agora responde de verdade no WhatsApp. É só publicar o prompt e escolher o modo IA na aba IA do cliente: a próxima mensagem que chegar já é respondida pela IA, em poucos segundos. Ela espera a pessoa terminar de escrever, não responde quando um humano está atendendo e para sozinha se o limite de gasto acabar.

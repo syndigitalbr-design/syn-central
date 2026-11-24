@@ -12,7 +12,7 @@ const paraBanco = (s: StatusEvolution): StatusBanco => (s === "inexistente" ? "s
 
 async function lerWhatsapp(db: Db, clinicaId: string) {
   const [l] = await db
-    .select({ slug: clinicas.slug, instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status })
+    .select({ slug: clinicas.slug, instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status, desconectadoEm: clinicaWhatsapp.desconectadoEm })
     .from(clinicas)
     .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
     .where(eq(clinicas.id, clinicaId));
@@ -64,6 +64,7 @@ export async function conectarWhatsapp(db: Db, evo: Evolution, adminId: string |
       const chave = await evo.criarInstancia(instancia);
       if (chave) await db.update(clinicaWhatsapp).set({ instanciaChaveCifrada: cifrar(chave) }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     }
+    await db.update(clinicaWhatsapp).set({ desconectadoEm: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     await gravar(db, clinicaId, instancia, "conectando");
   });
   return instancia;
@@ -82,6 +83,7 @@ export async function vincularInstancia(
     if (!/^[\w.-]{1,60}$/.test(instancia)) throw new Error("Nome de instância inválido.");
     const s = await evo.status(instancia);
     if (s === "inexistente") throw new Error(`A instância "${instancia}" não existe na Evolution.`);
+    await db.update(clinicaWhatsapp).set({ desconectadoEm: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     await gravar(db, clinicaId, instancia, paraBanco(s));
   });
 }
@@ -90,35 +92,30 @@ export async function vincularInstancia(
 export async function sincronizarWhatsapp(db: Db, evo: Evolution, clinicaId: string): Promise<StatusBanco> {
   const w = await lerWhatsapp(db, clinicaId);
   if (!w.instancia) return "sem_instancia";
-  const s = paraBanco(await evo.status(w.instancia));
+  let s = paraBanco(await evo.status(w.instancia));
+  // o painel desconectou: "conectado" da Evolution aqui é informação velha (ela trava em "open")
+  if (w.desconectadoEm && s === "conectado") s = "desconectado";
   if (s === "sem_instancia") await gravar(db, clinicaId, null, s);
   else if (s !== w.status) await gravar(db, clinicaId, w.instancia, s);
   return s;
 }
 
-/**
- * Desconecta DE VERDADE: fecha o QR/código aberto (para todos), tira o aparelho na Evolution
- * (o WhatsApp some de "Dispositivos conectados" no celular), confere que saiu e apaga da tela a
- * foto, o nome e o número do perfil. A conexão syn-<nome> continua existindo para reconectar.
- */
-const COMO_TIRAR_PELO_CELULAR =
-  "Para garantir, no celular da empresa: WhatsApp → Dispositivos conectados → toque em “Evolution API” (ou “Google Chrome”) → Desconectar.";
+export type FimDesconectar = "desconectado" | "conexao_apagada" | "so_no_painel" | "sem_conexao";
 
 /**
- * Desconecta DE VERDADE (revisado em 23/11/2026, 2ª vez):
+ * Desconecta (revisado em 23/11/2026, 3ª vez). O PAINEL SEMPRE FICA DESCONECTADO no fim, mesmo
+ * se a Evolution der erro: nunca volta a mostrar "conectado" por causa dela.
  *  1. fecha o QR/código aberto (para todos);
- *  2. logout na Evolution.
- *     - 4xx "não está conectada" (a sessão dela caiu por dentro, mas o celular continua
- *       vinculado): REABRE a sessão salva e faz o logout de novo;
- *     - 5xx / sem resposta (caso real: desconectar logo depois de conectar, com a Evolution ainda
- *       sincronizando): o logout costuma ter funcionado mesmo assim. Confere a situação por alguns
- *       segundos antes de concluir qualquer coisa;
- *  3. se a Evolution continua dizendo "conectado" (travou), APAGA a conexão syn-<nome> dela por
- *     completo: isso derruba a sessão e tira o aparelho do celular. O painel volta para
- *     "Conectar WhatsApp" (cria uma conexão nova na hora). Conexões vinculadas à mão (ex.:
- *     syn-teste, do Controle) nunca são apagadas;
- *  4. apaga foto, nome e número da tela. Tudo vai para a Auditoria com a resposta da Evolution.
- *     Nunca finge que deu certo.
+ *  2. logout na Evolution. 4xx "não está conectada" (sessão caída por dentro, celular ainda
+ *     vinculado) → reabre a sessão salva e faz o logout de novo;
+ *  3. confere por alguns segundos se ela saiu de "conectado" (erro 500 ao desconectar logo depois
+ *     de conectar é comum, e o aparelho sai do celular mesmo assim);
+ *  4. continua "conectado"? REINICIA a sessão dela (ela percebe que o aparelho saiu) e confere;
+ *  5. ainda travada e a conexão é a syn-<nome> do cliente → APAGA a conexão dela;
+ *  6. se nada disso deu: o painel fica desconectado assim mesmo (marca `desconectado_em`, e a
+ *     sincronização passa a ignorar o "conectado" velho da Evolution) e avisa para conferir o
+ *     celular. Conexões vinculadas à mão (ex.: syn-teste) nunca são apagadas.
+ * Foto, nome e número somem da tela em todos os casos. Tudo vai para a Auditoria.
  */
 export async function desconectarWhatsapp(
   db: Db,
@@ -126,10 +123,9 @@ export async function desconectarWhatsapp(
   adminId: string | null,
   clinicaId: string,
   opcoes: { esperar?: (ms: number) => Promise<void>; tentativas?: number } = {},
-): Promise<"desconectado" | "conexao_apagada" | "sem_conexao"> {
+): Promise<FimDesconectar> {
   const esperar = opcoes.esperar ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
   const tentativas = opcoes.tentativas ?? 8;
-  let fim: "desconectado" | "conexao_apagada" = "desconectado";
   const w = await lerWhatsapp(db, clinicaId);
   const { encerrarPareamento } = await import("./whatsapp-qr");
   encerrarPareamento(clinicaId);
@@ -137,11 +133,12 @@ export async function desconectarWhatsapp(
   const inst = w.instancia;
   const propria = inst === `syn-${w.slug}`;
   const passos: string[] = [];
+  const anotar = (r: { status: number; motivo: string }) => passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
 
   const limparTela = async (instancia: string | null, status: StatusBanco) => {
     await db
       .update(clinicaWhatsapp)
-      .set({ foto: null, fotoAtualizadaEm: null, numero: null, nomePerfil: null })
+      .set({ foto: null, fotoAtualizadaEm: null, numero: null, nomePerfil: null, desconectadoEm: new Date() })
       .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     await gravar(db, clinicaId, instancia, status);
     avisarTelaMudou();
@@ -155,9 +152,10 @@ export async function desconectarWhatsapp(
     return false;
   };
 
+  let fim: FimDesconectar = "desconectado";
   await auditado(db, adminId, "whatsapp.desconectar", clinicaId, { instancia: inst, passos }, async () => {
-    let r = await evo.logout(inst);
-    passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
+    const r = await evo.logout(inst);
+    anotar(r);
 
     if (!r.ok && r.status >= 400 && r.status < 500) {
       // a sessão caiu por dentro: reabre com a sessão salva e tenta o logout de novo
@@ -165,32 +163,32 @@ export async function desconectarWhatsapp(
       let aberta = false;
       for (let i = 0; i < Math.max(tentativas, 10) && !aberta; i++) {
         await esperar(1_000);
-        aberta = (await evo.status(inst)) === "conectado";
+        aberta = (await evo.status(inst).catch(() => "desconectado")) === "conectado";
       }
       passos.push(aberta ? "sessão reaberta" : "sessão não reabriu");
-      if (aberta) {
-        r = await evo.logout(inst);
-        passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
-      }
-      if (!r.ok && !aberta) {
+      if (!aberta) {
         // nem reabriu: a Evolution já não fala com este celular
+        fim = "so_no_painel";
         await limparTela(inst, "desconectado");
-        throw new Error(
-          `A Evolution não conseguiu tirar o aparelho do celular${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
-            `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
-        );
+        return;
       }
+      anotar(await evo.logout(inst));
     }
 
-    // logout aceito, ou erro 5xx / sem resposta (o logout costuma ter ido mesmo assim): confere
     if (await saiu()) {
       passos.push("evolution: desconectado");
       await limparTela(inst, "desconectado");
       return;
     }
-    passos.push("evolution continua dizendo conectado");
+    passos.push("evolution continua dizendo conectado: reiniciando a sessão");
+    passos.push((await evo.reiniciar(inst)) ? "reiniciada" : "reiniciar falhou");
+    await evo.desconectar(inst); // se reabriu com o celular ainda vinculado, tenta tirar de novo
+    if (await saiu()) {
+      passos.push("evolution: desconectado depois de reiniciar");
+      await limparTela(inst, "desconectado");
+      return;
+    }
 
-    // travou: apaga a conexão dela por completo (derruba a sessão e tira o aparelho do celular)
     if (propria) {
       const apagou = await evo.apagar(inst).then(
         () => true,
@@ -198,17 +196,16 @@ export async function desconectarWhatsapp(
       );
       if (apagou) {
         passos.push("conexão apagada na Evolution");
+        fim = "conexao_apagada";
         await db.update(clinicaWhatsapp).set({ instanciaChaveCifrada: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
         await limparTela(null, "sem_instancia");
-        fim = "conexao_apagada";
         return;
       }
     }
+    // a Evolution travou de vez: o painel fica desconectado assim mesmo e ignora o "conectado" dela
+    fim = "so_no_painel";
+    passos.push("desconectado só no painel");
     await limparTela(inst, "desconectado");
-    throw new Error(
-      `A Evolution travou e continua dizendo que está conectada${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
-        `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
-    );
   });
   return fim;
 }

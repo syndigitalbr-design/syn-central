@@ -101,6 +101,12 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
   /** Webhook da instância apontando para o motor do n8n (conferido em cada sincronização). */
   webhookOk: boolean("webhook_ok").notNull().default(false),
   webhookUrl: text("webhook_url"),
+  /**
+   * Quando o painel desconectou (23/11/2026). Enquanto estiver preenchido, um "conectado" da
+   * Evolution é tratado como informação velha (ela às vezes trava dizendo "open" depois que o
+   * aparelho já saiu do celular) e a tela continua desconectada. Some ao gerar QR/código novo.
+   */
+  desconectadoEm: timestamp("desconectado_em", { withTimezone: true }),
 });
 
 export const clinicaTelegram = pgTable("clinica_telegram", {

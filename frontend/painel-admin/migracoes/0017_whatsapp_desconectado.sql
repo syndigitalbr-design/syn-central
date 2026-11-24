@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_whatsapp" ADD COLUMN "desconectado_em" timestamp with time zone;

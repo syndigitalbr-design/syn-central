@@ -118,6 +118,13 @@ export async function iniciarPareamento(db: Db, evo: Evolution, clinicaId: strin
       if (modo === "codigo" && !w.numeroEsperado) {
         return { status: "erro", ativo: false, temNumero, erro: "Para conectar por código, cadastre antes o número da empresa (abaixo)." };
       }
+      if (w.desconectadoEm) {
+        // o painel desconectou: a Evolution pode estar travada em "conectado"; reinicia e libera
+        await evo.reiniciar(w.instancia).catch(() => false);
+        const { clinicaWhatsapp } = await import("@/db/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(clinicaWhatsapp).set({ desconectadoEm: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+      }
       const status = await sincronizarWhatsapp(db, evo, clinicaId);
       if (status === "conectado") return { status, ativo: false, temNumero };
       // começa sempre limpo: fecha a tentativa anterior (um código pedido antes deixa a conexão no
