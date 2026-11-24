@@ -6,6 +6,11 @@
 
 ## 23/11/2026
 
+- **painel** — A IA agora responde de verdade no WhatsApp. É só publicar o prompt e escolher o modo IA na aba IA do cliente: a próxima mensagem que chegar já é respondida pela IA, em poucos segundos. Ela espera a pessoa terminar de escrever, não responde quando um humano está atendendo e para sozinha se o limite de gasto acabar.
+- **painel** — Saiu o modo Teste (aquela mensagem fixa). Agora são só dois modos: Desligado e IA. Quem estava no Teste ficou Desligado.
+- **painel** — Na aba IA, tudo aparece ao vivo para quem estiver na tela: o prompt se salva sozinho enquanto alguém escreve, e a conversa de teste é a mesma para todos. Quando o que está escrito é o prompt publicado, a caixa ganha uma borda verde.
+- **banco** — Migration 0016: registro de cada resposta da IA no WhatsApp (para nunca responder duas vezes) e o gasto exato da IA. Clientes no modo Teste passam para Desligado.
+
 - **painel** — Corrigido o desconectar do WhatsApp que tirava a conexão do painel mas deixava o aparelho "Evolution API" no celular. Agora o painel confere a resposta da Evolution e, se a sessão dela tinha caído, reabre e desconecta de novo. Se mesmo assim não der, ele avisa e explica como tirar pelo celular.
 - **painel** — O simulador da aba IA agora funciona direto com a IA (Claude), sem esperar nada no n8n. Basta ter a chave da Anthropic em Configurações e o modelo escolhido. Ele mostra quanto cada resposta custaria.
 - **painel** — O modelo da IA agora é escolhido numa tabela (Haiku, Sonnet ou Opus), com o preço e quanto custam mil respostas, em vez de digitar o nome. O limite de gasto passou a ser em dólar e o campo fica vazio quando não há limite.

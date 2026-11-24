@@ -113,6 +113,13 @@
       "when": 1795475267729,
       "tag": "0015_sem_emoji_teste",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795478885905,
+      "tag": "0016_ia_no_whatsapp",
+      "breakpoints": true
     }
   ]
 }

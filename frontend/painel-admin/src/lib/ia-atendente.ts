@@ -1,0 +1,236 @@
+import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import {
+  clinicaIa,
+  clinicaRegras,
+  clinicas,
+  clinicaWhatsapp,
+  contatos,
+  conversas,
+  custosIa,
+  mensagens,
+  preferencias,
+  respostasIa,
+  type Horarios,
+} from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
+import { registrarAuditoria } from "./auditoria";
+import { custoUsd, modeloDaTabela } from "./ia-modelos";
+import type { Evolution } from "./integracoes/evolution";
+import { mesmoNumero } from "./numero-clinica";
+import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
+
+/**
+ * ATENDENTE DE IA DO PAINEL (23/11/2026): é quem responde no WhatsApp quando o cliente está no
+ * modo IA. O motor do n8n (WF 02) continua recebendo e GRAVANDO cada mensagem no banco; a cada
+ * 3 s o painel olha as mensagens novas de clientes no modo IA e responde com a Claude, usando
+ * EXATAMENTE o mesmo pedido do simulador (prompt publicado + modelo). Assim, o que se vê no
+ * simulador é o que o contato recebe.
+ *
+ * Regras (as mesmas do contrato com o n8n): resposta ligada para o contato, número fora dos
+ * ignorados, dentro do horário, sem alguém da empresa respondendo pelo celular há pouco
+ * (pausa humana), gasto abaixo do limite; nunca em grupo. Cada mensagem vira uma linha em
+ * `respostas_ia` (impede responder duas vezes e guarda o motivo quando não respondeu).
+ */
+export const JANELA_MIN = 10;
+/** Espera o contato parar de digitar (várias mensagens seguidas viram uma resposta só). */
+export const ESPERA_AGRUPAR_MS = 4_000;
+
+export type DepsAtendente = {
+  evo: () => Promise<Evolution>;
+  claude: (apiKey: string) => ClienteIa;
+  chave: (db: Db) => Promise<string | undefined>;
+  agora: () => Date;
+};
+
+const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3
+const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
+
+/** Dentro do horário de atendimento? Sem horário configurado nenhum = sempre aberto. */
+export function dentroDoHorario(horarios: Partial<Horarios>, agora: Date): boolean {
+  const configurado = Object.values(horarios).some((faixas) => (faixas ?? []).length > 0);
+  if (!configurado) return true;
+  const local = new Date(agora.getTime() - FUSO_MS);
+  const dia = DIAS_SEMANA[local.getUTCDay()];
+  const hhmm = `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
+  return (horarios[dia] ?? []).some(([abre, fecha]) => hhmm >= abre && hhmm < fecha);
+}
+
+/** Zera o gasto quando vira o mês (o painel cuida sozinho; não depende do n8n). */
+async function virarMesSePreciso(db: Db, agora: Date) {
+  const mes = new Date(agora.getTime() - FUSO_MS).toISOString().slice(0, 7);
+  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.mes_do_gasto"));
+  if (p?.valor === mes) return;
+  if (p) await db.update(clinicaIa).set({ gastoMesCentavos: 0, gastoMesMicrodolares: 0 });
+  await db
+    .insert(preferencias)
+    .values({ chave: "ia.mes_do_gasto", valor: mes })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: mes, atualizadoEm: new Date() } });
+}
+
+async function cotacao(db: Db): Promise<number> {
+  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.cotacao_dolar"));
+  const v = Number(p?.valor);
+  return Number.isFinite(v) && v > 0 ? v : 5.5;
+}
+
+type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date };
+
+/** Uma rodada: responde o que tiver para responder. Devolve quantas respondeu e pulou. */
+export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ respondidas: number; puladas: number; erros: number }> {
+  const agora = deps.agora();
+  await virarMesSePreciso(db, agora);
+  const desde = new Date(agora.getTime() - JANELA_MIN * 60_000);
+
+  // mensagens de contatos, recentes, de clientes no modo IA, que o atendente ainda não viu
+  const candidatas = await db
+    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm })
+    .from(mensagens)
+    .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, mensagens.clinicaId))
+    .where(
+      and(
+        isNotNull(mensagens.clinicaId),
+        eq(mensagens.direcao, "entrada"),
+        eq(mensagens.origem, "paciente"),
+        gt(mensagens.criadaEm, desde),
+        eq(clinicaIa.modoResposta, "ia"),
+        sql`not exists (select 1 from ${respostasIa} r where r.mensagem_id = ${mensagens.id})`,
+      ),
+    )
+    .orderBy(asc(mensagens.criadaEm));
+
+  const porConversa = new Map<string, Pendente[]>();
+  for (const c of candidatas) {
+    const lista = porConversa.get(c.conversaId) ?? [];
+    lista.push(c as Pendente);
+    porConversa.set(c.conversaId, lista);
+  }
+
+  const total = { respondidas: 0, puladas: 0, erros: 0 };
+  for (const [, pendentes] of porConversa) {
+    const ultima = pendentes.at(-1)!;
+    // o contato ainda pode estar digitando: espera ele parar para responder tudo de uma vez
+    if (agora.getTime() - ultima.criadaEm.getTime() < ESPERA_AGRUPAR_MS) continue;
+    const r = await atenderConversa(db, deps, pendentes, agora);
+    total[r]++;
+  }
+  if (total.respondidas || total.puladas || total.erros) avisarTelaMudou();
+  return total;
+}
+
+async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[], agora: Date): Promise<"respondidas" | "puladas" | "erros"> {
+  const ultima = pendentes.at(-1)!;
+  // "pega" as mensagens (se duas rodadas se cruzarem, só uma responde)
+  const pegas = await db
+    .insert(respostasIa)
+    .values(pendentes.map((p) => ({ mensagemId: p.id, clinicaId: p.clinicaId, conversaId: p.conversaId, status: "processando" as const })))
+    .onConflictDoNothing({ target: respostasIa.mensagemId })
+    .returning({ mensagemId: respostasIa.mensagemId });
+  if (!pegas.some((p) => p.mensagemId === ultima.id)) return "puladas";
+
+  const marcar = async (status: "respondida" | "pulada" | "erro", campos: { motivo?: string; resposta?: string; modelo?: string; custo?: number } = {}) => {
+    await db
+      .update(respostasIa)
+      .set({ status, motivo: campos.motivo ?? null, resposta: campos.resposta ?? null, modelo: campos.modelo ?? null, custoMicrodolares: campos.custo ?? 0 })
+      .where(eq(respostasIa.mensagemId, ultima.id));
+    const outras = pendentes.slice(0, -1).map((p) => p.id);
+    if (outras.length) {
+      await db
+        .update(respostasIa)
+        .set({ status: status === "respondida" ? "agrupada" : status, motivo: campos.motivo ?? null })
+        .where(inArray(respostasIa.mensagemId, outras));
+    }
+  };
+  const pular = async (motivo: string) => {
+    await marcar("pulada", { motivo });
+    return "puladas" as const;
+  };
+
+  const [l] = await db
+    .select({ c: clinicas, ia: clinicaIa, w: clinicaWhatsapp, regras: clinicaRegras, contato: contatos })
+    .from(conversas)
+    .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
+    .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+    .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
+    .leftJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
+    .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+    .where(eq(conversas.id, ultima.conversaId));
+  if (!l) return pular("conversa não encontrada");
+
+  if (l.ia.modoResposta !== "ia") return pular("o cliente não está no modo IA");
+  if (l.c.excluidaEm) return pular("cliente na lixeira");
+  if (l.c.status === "pausada") return pular("cliente pausado");
+  if (!l.w.instancia) return pular("o cliente não tem WhatsApp conectado");
+  if (l.contato.telefone.endsWith("@g.us")) return pular("grupo: a IA não responde em grupo");
+  if (!l.contato.iaLigada) return pular("resposta desligada para este contato");
+  if ((l.regras?.numerosIgnorados ?? []).some((n) => mesmoNumero(n, l.contato.telefone))) return pular("número na lista de ignorados");
+  if (!dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
+  const pausaMin = l.regras?.pausaHumanaMinutos ?? 120;
+  const [humano] = await db
+    .select({ id: mensagens.id })
+    .from(mensagens)
+    .where(and(eq(mensagens.conversaId, ultima.conversaId), eq(mensagens.origem, "humano"), gt(mensagens.criadaEm, new Date(agora.getTime() - pausaMin * 60_000))))
+    .limit(1);
+  if (humano) return pular(`alguém da empresa respondeu pelo celular há menos de ${pausaMin} min (pausa humana)`);
+  if (!l.ia.prompt.trim()) return pular("nenhum prompt publicado");
+  if (!modeloDaTabela(l.ia.modelo)) return pular("modelo da IA não escolhido");
+  if (l.ia.limiteMensalCentavos > 0 && l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos) {
+    await db.update(clinicaIa).set({ modoResposta: "desligado", ligada: false }).where(eq(clinicaIa.clinicaId, l.c.id));
+    await registrarAuditoria(db, { adminId: null, acao: "ia.limite", alvo: l.c.id, depois: { limite: l.ia.limiteMensalCentavos }, sucesso: true });
+    return pular("limite de gasto do mês atingido: a IA foi desligada");
+  }
+  const chave = await deps.chave(db);
+  if (!chave) return pular("falta a chave da Anthropic em Configurações → APIs");
+
+  try {
+    // as últimas 30 mensagens da conversa: contato → "user", IA/equipe → "assistant"
+    const ultimas = (
+      await db
+        .select({ origem: mensagens.origem, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
+        .from(mensagens)
+        .where(eq(mensagens.conversaId, ultima.conversaId))
+        .orderBy(desc(mensagens.criadaEm))
+        .limit(30)
+    ).reverse();
+    const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
+    const nova = falas.pop()!;
+    const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, l.ia.prompt, falas, nova.texto));
+    if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
+    const texto = r.content
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .join("")
+      .trim();
+    if (!texto) return pular("a IA não escreveu nada");
+
+    // "digitando…" proporcional ao tamanho da resposta (entre 1,5 s e 5 s)
+    const atraso = Math.min(5_000, 1_500 + texto.length * 25);
+    const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia, l.contato.telefone, texto, atraso);
+    // se o n8n já gravou esta mesma mensagem (veio pelo webhook antes), corrige a origem para "ia"
+    // (senão contaria como alguém da empresa respondendo e ligaria a pausa humana)
+    await db
+      .insert(mensagens)
+      .values({ clinicaId: l.c.id, conversaId: ultima.conversaId, direcao: "saida", origem: "ia", texto, whatsappId: idWhats })
+      .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } });
+
+    // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
+    const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
+    const gastoMicro = l.ia.gastoMesMicrodolares + micro;
+    const pendenteReais = l.ia.custoPendenteMicroreais + Math.round(micro * (await cotacao(db)));
+    const centavosReais = Math.floor(pendenteReais / 10_000);
+    await db
+      .update(clinicaIa)
+      .set({
+        gastoMesMicrodolares: gastoMicro,
+        gastoMesCentavos: Math.floor(gastoMicro / 10_000),
+        custoPendenteMicroreais: pendenteReais - centavosReais * 10_000,
+      })
+      .where(eq(clinicaIa.clinicaId, l.c.id));
+    if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId: l.c.id, centavos: centavosReais });
+
+    await marcar("respondida", { resposta: texto, modelo: r.model, custo: micro });
+    return "respondidas";
+  } catch (e) {
+    await marcar("erro", { motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300) });
+    return "erros";
+  }
+}

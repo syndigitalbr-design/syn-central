@@ -147,6 +147,17 @@ export function criarEvolution(cfg: Config) {
       }
     },
 
+    /**
+     * Manda texto no WhatsApp. `atrasoMs` mostra "digitando…" para o contato antes de mandar
+     * (regra de segurança contra bloqueio: nunca responder instantâneo). Devolve o id da mensagem.
+     */
+    async enviarTexto(instancia: string, numero: string, texto: string, atrasoMs = 1500): Promise<string | null> {
+      const { status, dados } = await chamar("POST", `/message/sendText/${nome(instancia)}`, { number: numero, text: texto, delay: atrasoMs });
+      if (status >= 400) throw new Error(`A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+      const key = dados.key as { id?: unknown } | undefined;
+      return typeof key?.id === "string" ? key.id : null;
+    },
+
     /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */
     async reabrir(instancia: string): Promise<void> {
       await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(() => undefined);

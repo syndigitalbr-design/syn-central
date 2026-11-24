@@ -193,7 +193,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 
 **Workflows planejados**
 
-- WF 03 — Atendimento | IA (histórico, base de conhecimento, intenção, transferência)
+- ~~WF 03 — Atendimento | IA~~: **quem responde é o painel** (23/11/2026). O n8n não responde clientes no modo IA
 - WF 04 — WhatsApp | Envio de respostas (via HTTP Request na Evolution, com a API Key numa credencial do n8n) — **só com autorização**
 - WF 05 — Atendimento humano (pausar IA, avisar no Telegram, retomar)
 - WF 06 — CRM | Leads e clientes
@@ -280,7 +280,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 5. 🧭 **Nova direção (18/11/2026): a SYN Central é a fonte da verdade e orquestra a Evolution e o n8n.** Área **Controle** (interna, fixa, não pode ser excluída); criar/editar/excluir clínica cria/ajusta/apaga a instância na Evolution (com webhook para o motor) e a pasta + fluxo "Lógica — \<nome\>" no n8n; **motor único** no n8n; Telegram vinculado com um clique quando o bot entra no grupo; lixeira de 30 dias. **Plano aprovado; fases 0 a 3 feitas (19/11/2026): criar clínica já monta instância + webhook + pasta + fluxo; excluir vai para a Lixeira (Controle → Lixeira, 30 dias) e desmonta tudo lá fora. Próximo: rodada de telas (seção 13 do plano), depois fase 4:** [specs/2026-11-18-controle-e-orquestracao.md](specs/2026-11-18-controle-e-orquestracao.md)
 6. ✅ **Conversas no banco (19/11/2026):** aba Conversas (clínica e Controle), só leitura, atualizando sozinha; `n8n_app` criado e **WF 02 gravando no banco** (grupo **SYN \| Teste IA** no Controle). **Modo de resposta por clínica** (Desligado / **Teste** / IA, com "Responder só estes números"). Contrato testado em [specs/contrato-n8n.sql](specs/contrato-n8n.sql)
 7. ⏳ WF 04: resposta no WhatsApp (resposta fixa, sem IA) — **com autorização**
-8. ⏳ IA (OpenAI ou Claude): prompt de recepcionista de clínica de estética, memória, transferência para humano
+8. ✅ **IA respondendo no WhatsApp (23/11/2026)** pelo **próprio painel** (Claude pela API, prompt publicado, modo IA). Liga por cliente na aba IA; desliga geral com `IA_ATENDENTE=desligado` no Easypanel. Detalhes: [specs/contrato-n8n.md → Quem responde](specs/contrato-n8n.md#quem-responde-no-modo-ia-o-painel-23112026). ⏳ Falta: base de conhecimento, transferência para humano com aviso
 9. ⏳ Backup, monitoramento, 2FA
 10. ⏳ Piloto com uma clínica real (chip separado)
 11. 🔄 **Operação (vendas da SYN) vira a central de prospecção e follow-up** (plano aprovado em 23/11/2026, 7 etapas; etapa 1 ✅ banco): [specs/2026-11-23-prospeccao.md](specs/2026-11-23-prospeccao.md)

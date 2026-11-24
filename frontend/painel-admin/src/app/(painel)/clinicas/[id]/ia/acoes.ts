@@ -6,7 +6,7 @@ import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { conferirEdicao } from "@/lib/edicao";
 import { exigirEscrita } from "@/lib/auth/sessao";
-import { alternarIa, definirModo, type ModoResposta, salvarIa, salvarTeste } from "@/lib/ia";
+import { alternarIa, definirModo, MODOS_DO_PAINEL, type ModoResposta, salvarIa } from "@/lib/ia";
 
 export async function acaoSalvarIa(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
@@ -39,33 +39,15 @@ const OK_MODO: Record<ModoResposta, string> = {
 
 export async function acaoDefinirModo(id: string, modo: ModoResposta, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar(OK_MODO[modo] ?? "Modo trocado.", async () => definirModo(await db(), admin.id, id, modo));
-  revalidatePath(`/clinicas/${id}`, "layout");
-  return r;
-}
-
-export async function acaoSalvarTeste(id: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const r = await tentar("Modo teste salvo. Vale a partir da próxima mensagem.", async () => {
-    await conferirEdicao(await db(), admin.id, id, ["ia.teste.salvar"], form);
-    return salvarTeste(await db(), admin.id, id, {
-      mensagem: String(form.get("mensagem") ?? ""),
-      numeros: String(form.get("numeros") ?? ""),
-    });
+  const r = await tentar(OK_MODO[modo] ?? "Modo trocado.", async () => {
+    if (!(MODOS_DO_PAINEL as readonly string[]).includes(modo)) throw new Error("O modo Teste saiu do painel. Use Desligado ou IA.");
+    return definirModo(await db(), admin.id, id, modo);
   });
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
 
 // ── Simulador de prompt (item J): rascunho, publicar, descartar e simular ──
-export async function acaoSalvarRascunho(id: string, texto: string): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const { salvarRascunho } = await import("@/lib/prompt-versoes");
-  const r = await tentar("Rascunho salvo. O WhatsApp continua usando o publicado.", async () => salvarRascunho(await db(), admin.id, id, texto));
-  revalidatePath(`/clinicas/${id}/ia`);
-  return r;
-}
-
 export async function acaoPublicarPrompt(id: string, texto: string): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { publicarPrompt } = await import("@/lib/prompt-versoes");
@@ -83,8 +65,53 @@ export async function acaoDescartarRascunho(id: string): Promise<Resultado> {
 }
 
 /** Simula uma resposta (não envia no WhatsApp, não grava conversa). Gasta IA: só quem pode mudar. */
-export async function acaoSimular(id: string, pedido: import("@/lib/simulador").PedidoSimulacao) {
-  await exigirEscrita();
+/** Rascunho salvo sozinho enquanto alguém digita (sem Auditoria a cada letra); aparece ao vivo para todos. */
+export async function acaoAutosalvarRascunho(id: string, texto: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { autosalvarRascunho } = await import("@/lib/prompt-versoes");
+  return tentar("", async () => autosalvarRascunho(await db(), admin.id, id, texto));
+}
+
+/**
+ * Conversa de teste (gasta tokens de verdade, não vai para o WhatsApp). A conversa é uma só por
+ * cliente, guardada no servidor: todos na tela veem a pergunta, o "pensando" e a resposta.
+ */
+export async function acaoSimular(id: string, pedido: { mensagem: string; prompt: string; versaoPrompt: "rascunho" | "publicado" }) {
+  const admin = await exigirEscrita();
   const { simular } = await import("@/lib/simulador");
-  return simular(await db(), id, pedido);
+  const c = await import("@/lib/conversa-teste");
+  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  const quem = admin.nome.trim().split(/\s+/)[0];
+  const historico = c.historicoDaConversa(id);
+  c.adicionarFala(id, { de: "cliente", texto: pedido.mensagem.trim(), em: new Date().toISOString(), quem });
+  c.marcarPensando(id, quem);
+  avisarTelaMudou();
+  const r = await simular(await db(), id, { ...pedido, historico });
+  c.adicionarFala(
+    id,
+    r.ok
+      ? {
+          de: "ia",
+          texto: r.resposta,
+          em: new Date().toISOString(),
+          aviso: [r.custoUsd !== null ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}` : "", `${r.tokensEntrada + r.tokensSaida} tokens`, pedido.versaoPrompt === "publicado" ? "prompt publicado" : "prompt escrito"]
+              .filter(Boolean)
+              .join(" · "),
+        }
+      : { de: "ia", texto: r.erro, em: new Date().toISOString(), erro: true },
+  );
+  c.marcarPensando(id, null);
+  avisarTelaMudou();
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}
+
+/** Recomeçar a conversa de teste (para todos). */
+export async function acaoRecomecarTeste(id: string): Promise<void> {
+  await exigirEscrita();
+  const { recomecarConversaTeste } = await import("@/lib/conversa-teste");
+  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  recomecarConversaTeste(id);
+  avisarTelaMudou();
+  revalidatePath(`/clinicas/${id}/ia`);
 }

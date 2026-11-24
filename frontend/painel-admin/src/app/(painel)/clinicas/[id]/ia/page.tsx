@@ -2,21 +2,24 @@ import { abertoAgora } from "@/lib/edicao";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { Formulario } from "@/components/formulario";
-import { AreaTexto, Painel } from "@/components/ui";
+import { eq } from "drizzle-orm";
+import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { admins } from "@/db/schema";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { telefone } from "@/lib/formato";
-import { chaveDoModelo, MODOS, type ModoResposta } from "@/lib/ia";
+import { lerConversaTeste } from "@/lib/conversa-teste";
+import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolares, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
+  acaoAutosalvarRascunho,
   acaoDefinirModo,
   acaoDescartarRascunho,
   acaoPublicarPrompt,
+  acaoRecomecarTeste,
   acaoSalvarIa,
-  acaoSalvarRascunho,
-  acaoSalvarTeste,
   acaoSimular,
 } from "./acoes";
 import { Simulador } from "./simulador";
@@ -27,29 +30,34 @@ const porMilRespostas = (id: string) => {
   return c === null ? "" : `≈ US$ ${(c * 1000).toFixed(2).replace(".", ",")} a cada 1.000 respostas`;
 };
 
-const MODO: Record<ModoResposta, { nome: string; explica: string; cor: string }> = {
+const MODO: Record<(typeof MODOS_DO_PAINEL)[number], { nome: string; explica: string; cor: string }> = {
   desligado: {
     nome: "Desligado",
-    explica: "Ninguém responde. As mensagens são gravadas e aparecem em Conversas e no Telegram.",
+    explica: "Ninguém responde. As mensagens são gravadas e aparecem em Conversas.",
     cor: "bg-apagado",
-  },
-  teste: {
-    nome: "Teste",
-    explica: "Responde SÓ a mensagem fixa do bloco “Modo Teste”. Não usa IA, prompt nem modelo, e não custa nada.",
-    cor: "bg-atencao",
   },
   ia: {
     nome: "IA",
-    explica: "A IA responde de verdade, seguindo o Prompt e usando o Modelo dos blocos “Modo IA”. A mensagem de teste não é usada.",
+    explica:
+      "A IA responde sozinha no WhatsApp, em poucos segundos, seguindo o prompt PUBLICADO e usando o modelo escolhido. Respeita pausa humana, horário e contatos com a resposta desligada.",
     cor: "bg-ok",
   },
 };
+
+/** "Breno" quando outra pessoa mexeu no rascunho nos últimos 2 minutos. */
+async function quemEditaAgora(por: string | null, em: Date | null, eu: string) {
+  if (!por || por === eu || !em || Date.now() - em.getTime() > 120_000) return null;
+  const [a] = await (await db()).select({ nome: admins.nome }).from(admins).where(eq(admins.id, por));
+  return a?.nome.trim().split(/\s+/)[0] ?? null;
+}
 
 export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const { ia } = c;
+  const eu = await exigirAdmin();
   const modo = ia.modoResposta;
+  const rascunhoDeOutro = ia.promptRascunho !== null ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id) : null;
   const usoPct = ia.limiteMensalCentavos ? Math.min(100, (ia.gastoMesCentavos / ia.limiteMensalCentavos) * 100) : 0;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
@@ -67,8 +75,13 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         titulo="Modo de resposta"
         descricao="O que acontece quando chega mensagem no WhatsApp deste cliente. Toda troca fica na Auditoria."
       >
-        <div className="grid gap-3 md:grid-cols-3">
-          {MODOS.map((m) => {
+        {modo === "teste" && (
+          <p className="mb-3 rounded-xl border-2 border-atencao bg-atencao/15 p-2 text-sm font-semibold">
+            Este cliente ainda está no antigo modo Teste (saiu do painel). Escolha Desligado ou IA.
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {MODOS_DO_PAINEL.map((m) => {
             const info = MODO[m];
             const atual = m === modo;
             return (
@@ -112,13 +125,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                     confirmar={
                       m === "desligado"
                         ? `Desligar as respostas de ${c.nome}? As mensagens continuam sendo gravadas.`
-                        : m === "teste"
-                          ? `Ligar o modo teste em ${c.nome}? ${
-                              ia.numerosTeste.length
-                                ? `Só ${ia.numerosTeste.length === 1 ? "o número da lista recebe" : "os números da lista recebem"} a mensagem de teste.`
-                                : "ATENÇÃO: a lista de números está vazia, então QUALQUER pessoa que mandar mensagem recebe a resposta de teste."
-                            }`
-                          : `Ligar a IA de ${c.nome}? Ela passa a responder sozinha os pacientes no WhatsApp.`
+                        : `Ligar a IA de ${c.nome}? A partir da próxima mensagem, ela responde sozinha os contatos no WhatsApp com o prompt publicado.`
                     }
                   />
                 )}
@@ -128,50 +135,36 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </div>
       </Painel>
 
-      <Painel
-        titulo="Modo Teste: mensagem fixa"
-        descricao="Só vale quando o modo é Teste. É exatamente o texto que a pessoa recebe; não passa pela IA."
-      >
-        <Formulario acao={acaoSalvarTeste.bind(null, id)} textoBotao="Salvar modo teste" versao={abertoAgora()}>
-          <AreaTexto
-            rotulo="Mensagem de teste"
-            name="mensagem"
-            rows={3}
-            defaultValue={ia.mensagemTeste}
-            ajuda="Vai exatamente como você escrever."
-          />
-          <AreaTexto
-            rotulo="Responder só estes números"
-            name="numeros"
-            rows={4}
-            defaultValue={ia.numerosTeste.map((n) => telefone(n)).join("\n")}
-            placeholder={"(11) 99999-0000\n(21) 98888-7777"}
-            ajuda="Um por linha, com DDD. Com a lista preenchida, mensagens de QUALQUER outro número e as enviadas pelo próprio celular conectado são ignoradas por completo: não respondem, não são gravadas e não vão para o Telegram. Lista vazia = todos são processados. A lista só vale no modo Teste."
-          />
-        </Formulario>
-      </Painel>
-
       <div id="como-a-ia-atende" className="scroll-mt-4">
         <Painel
           titulo="Modo IA: prompt (como a IA responde)"
           faixa="verde"
-          descricao="Só vale quando o modo é IA. O prompt é a ordem que a IA segue: quem ela é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano. Vai para a IA exatamente como está escrito, sem nada acrescentado. Edite à esquerda, teste à direita e publique quando estiver bom."
+          descricao="O prompt é a ordem que a IA segue: quem ela é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
         >
           <Simulador
             publicado={ia.prompt}
             rascunho={ia.promptRascunho}
+            rascunhoDeOutro={rascunhoDeOutro}
             versoes={versoes}
-            salvarRascunho={acaoSalvarRascunho.bind(null, id)}
+            conversa={lerConversaTeste(id)}
+            autosalvar={acaoAutosalvarRascunho.bind(null, id)}
             publicar={acaoPublicarPrompt.bind(null, id)}
             descartar={acaoDescartarRascunho.bind(null, id)}
             simular={acaoSimular.bind(null, id)}
+            recomecar={acaoRecomecarTeste.bind(null, id)}
           />
         </Painel>
       </div>
 
       <div id="modelo-da-ia" className="scroll-mt-4">
         <Painel titulo="Modo IA: modelo e limite" descricao="Qual Claude responde (pela API da Anthropic) e quanto pode gastar por mês, em dólar.">
-          <Formulario acao={acaoSalvarIa.bind(null, id)} textoBotao="Salvar modelo e limite" versao={abertoAgora()} className="space-y-4">
+          <Formulario
+            key={`${ia.modelo}|${ia.limiteMensalCentavos}`}
+            acao={acaoSalvarIa.bind(null, id)}
+            textoBotao="Salvar modelo e limite"
+            versao={abertoAgora()}
+            className="space-y-4"
+          >
             <fieldset>
               <legend className="mb-2 text-sm font-bold">Modelo</legend>
               <div className="overflow-x-auto rounded-xl border-2 border-contorno">

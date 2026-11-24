@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { criarDbTeste } from "@/db/teste";
+import type { Db } from "@/db";
+import { clinicaIa, clinicaRegras, clinicaWhatsapp, contatos, conversas, custosIa, mensagens, respostasIa } from "@/db/schema";
+import { criarClinica } from "./clinicas";
+import { dentroDoHorario, rodarAtendente, type DepsAtendente } from "./ia-atendente";
+import type { Evolution } from "./integracoes/evolution";
+import type { ClienteIa } from "./simulador";
+
+// segunda, 23/11/2026, 15:00 em Brasília
+const AGORA = new Date("2026-11-23T18:00:00Z");
+const segAtras = (s: number) => new Date(AGORA.getTime() - s * 1000);
+
+let db: Db;
+let clinica: string;
+let conversa: string;
+let contato: string;
+
+function deps(opcoes: { texto?: string; stop?: string } = {}) {
+  const create = vi.fn(async (_p: unknown) => ({
+    model: "claude-haiku-5-5",
+    stop_reason: opcoes.stop ?? "end_turn",
+    content: [{ type: "text", text: opcoes.texto ?? "Abrimos sábado das 8h às 12h." }],
+    usage: { input_tokens: 2000, output_tokens: 200 },
+  }));
+  let n = 0;
+  const enviarTexto = vi.fn(async (_i: string, _n: string, _t: string, _a?: number) => `WA-OUT-${++n}`);
+  const d: DepsAtendente = {
+    evo: async () => ({ enviarTexto }) as unknown as Evolution,
+    claude: () => ({ beta: { messages: { create } } }) as unknown as ClienteIa,
+    chave: async () => "sk-ant-teste",
+    agora: () => AGORA,
+  };
+  return { d, create, enviarTexto };
+}
+
+async function chegou(texto: string, segundosAtras = 10, id = `WA-IN-${Math.random()}`) {
+  await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "entrada", origem: "paciente", texto, whatsappId: id, criadaEm: segAtras(segundosAtras) });
+}
+
+const status = async () => (await db.select({ s: respostasIa.status, m: respostasIa.motivo }).from(respostasIa)).map((r) => [r.s, r.m]);
+
+beforeEach(async () => {
+  db = await criarDbTeste();
+  clinica = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
+  await db.update(clinicaWhatsapp).set({ instancia: "syn-bella", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, clinica));
+  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5" }).where(eq(clinicaIa.clinicaId, clinica));
+  const [ct] = await db.insert(contatos).values({ clinicaId: clinica, telefone: "5511999990000", nome: "Maria" }).returning();
+  contato = ct.id;
+  const [cv] = await db.insert(conversas).values({ clinicaId: clinica, contatoId: contato }).returning();
+  conversa = cv.id;
+});
+
+describe("atendente de IA no WhatsApp", () => {
+  it("contato manda mensagem → a IA responde com o prompt PUBLICADO, pelo WhatsApp, e fica em Conversas", async () => {
+    const f = deps();
+    await chegou("Vocês abrem sábado?");
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 1, puladas: 0, erros: 0 });
+    expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", system: "Você é a Bia.", messages: [{ role: "user", content: "Vocês abrem sábado?" }] });
+    expect(f.enviarTexto.mock.calls[0].slice(0, 3)).toEqual(["syn-bella", "5511999990000", "Abrimos sábado das 8h às 12h."]);
+    const saida = await db.select().from(mensagens).where(eq(mensagens.direcao, "saida"));
+    expect(saida).toMatchObject([{ origem: "ia", texto: "Abrimos sábado das 8h às 12h.", whatsappId: "WA-OUT-1" }]);
+    expect(await status()).toEqual([["respondida", null]]);
+    // custo exato: Haiku, 2000 lidos + 200 escritos = US$ 0,0003 = 300 milionésimos
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinica));
+    expect(ia.gastoMesMicrodolares).toBe(300);
+  });
+
+  it("não responde duas vezes a mesma mensagem", async () => {
+    const f = deps();
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 0, puladas: 0, erros: 0 });
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1);
+  });
+
+  it("espera o contato parar de digitar e responde várias mensagens de uma vez", async () => {
+    const f = deps();
+    await chegou("Oi", 12);
+    await chegou("quanto custa a limpeza?", 2);
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 0, puladas: 0, erros: 0 });
+    f.d.agora = () => new Date(AGORA.getTime() + 5_000);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+    expect(f.create.mock.calls[0][0]).toMatchObject({ messages: [{ role: "user", content: "Oi\nquanto custa a limpeza?" }] });
+    expect((await status()).map((s) => s[0]).sort()).toEqual(["agrupada", "respondida"]);
+  });
+
+  it("modo Desligado: nem olha", async () => {
+    const f = deps();
+    await db.update(clinicaIa).set({ modoResposta: "desligado" }).where(eq(clinicaIa.clinicaId, clinica));
+    await chegou("Oi");
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 0, puladas: 0, erros: 0 });
+    expect(f.create).not.toHaveBeenCalled();
+  });
+
+  it("respeita as regras: resposta desligada no contato, pausa humana, número ignorado", async () => {
+    const f = deps();
+    await db.update(contatos).set({ iaLigada: false }).where(eq(contatos.id, contato));
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    expect(await status()).toEqual([["pulada", "resposta desligada para este contato"]]);
+
+    await db.delete(respostasIa);
+    await db.delete(mensagens);
+    await db.update(contatos).set({ iaLigada: true }).where(eq(contatos.id, contato));
+    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "saida", origem: "humano", texto: "Oi, aqui é a Ana", criadaEm: segAtras(60) });
+    await chegou("Oi Ana");
+    await rodarAtendente(db, f.d);
+    expect((await status())[0][1]).toMatch(/pausa humana/);
+
+    await db.delete(respostasIa);
+    await db.delete(mensagens);
+    await db.update(clinicaRegras).set({ numerosIgnorados: ["5511999990000"] }).where(eq(clinicaRegras.clinicaId, clinica));
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    expect((await status())[0][1]).toMatch(/ignorados/);
+    expect(f.enviarTexto).not.toHaveBeenCalled();
+  });
+
+  it("limite do mês atingido: não responde e desliga a IA do cliente", async () => {
+    const f = deps();
+    await db.update(clinicaIa).set({ limiteMensalCentavos: 100, gastoMesCentavos: 100 }).where(eq(clinicaIa.clinicaId, clinica));
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinica));
+    expect(ia.modoResposta).toBe("desligado");
+    expect((await status())[0][1]).toMatch(/limite/);
+  });
+
+  it("se o n8n gravou a resposta antes (veio pelo webhook), ela vira 'ia' e não liga a pausa humana", async () => {
+    const f = deps();
+    // a cópia chega pelo webhook do n8n ENQUANTO o painel ainda está mandando
+    f.enviarTexto.mockImplementation(async () => {
+      await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "saida", origem: "humano", texto: "Abrimos sábado das 8h às 12h.", whatsappId: "WA-OUT-1" });
+      return "WA-OUT-1";
+    });
+    await chegou("Abrem sábado?", 10);
+    await rodarAtendente(db, f.d);
+    const [m] = await db.select().from(mensagens).where(eq(mensagens.whatsappId, "WA-OUT-1"));
+    expect(m.origem).toBe("ia");
+  });
+
+  it("o financeiro (em reais) não perde centavos: acumula até virar 1 centavo", async () => {
+    const f = deps();
+    for (let i = 0; i < 7; i++) {
+      await chegou(`pergunta ${i}`, 10, `WA-IN-${i}`);
+      await rodarAtendente(db, f.d);
+    }
+    // 7 × 300 milionésimos de dólar × 5,5 = 11.550 milionésimos de real → 1 centavo + 1.550 de sobra
+    const linhas = await db.select().from(custosIa).where(eq(custosIa.clinicaId, clinica));
+    expect(linhas.reduce((t, l) => t + l.centavos, 0)).toBe(1);
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinica));
+    expect(ia.custoPendenteMicroreais).toBe(1550);
+  });
+});
+
+describe("horário de atendimento", () => {
+  it("sem horário nenhum = sempre aberto; com horário, só dentro da faixa (horário de Brasília)", () => {
+    expect(dentroDoHorario({}, AGORA)).toBe(true);
+    expect(dentroDoHorario({ seg: [["08:00", "18:00"]] }, AGORA)).toBe(true); // 15:00 de segunda
+    expect(dentroDoHorario({ seg: [["08:00", "12:00"]] }, AGORA)).toBe(false);
+    expect(dentroDoHorario({ ter: [["08:00", "18:00"]] }, AGORA)).toBe(false); // segunda fechada
+  });
+});
+

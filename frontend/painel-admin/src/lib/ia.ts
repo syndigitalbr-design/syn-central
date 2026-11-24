@@ -10,7 +10,10 @@ import { lerDolares, modeloDaTabela } from "./ia-modelos";
 
 /* Modelos: a tabela de escolha fica em ./ia-modelos.ts (Claude pela API da Anthropic). */
 
+/** "teste" continua existindo no banco (contrato com o n8n), mas saiu do painel em 23/11/2026. */
 export const MODOS = ["desligado", "teste", "ia"] as const;
+/** Os modos que aparecem para escolher no painel. */
+export const MODOS_DO_PAINEL = ["desligado", "ia"] as const;
 export type ModoResposta = (typeof MODOS)[number];
 
 export const NOME_MODO: Record<ModoResposta, string> = { desligado: "Desligado", teste: "Teste", ia: "IA" };

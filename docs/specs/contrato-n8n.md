@@ -112,11 +112,28 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   `fromMe`; parar em `ignorar`; modo `teste` responde `mensagem_teste`) e rodar no Console:
   `GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
 
+## Quem responde no modo `ia`: o painel (23/11/2026)
+
+- O **painel** responde sozinho os clientes no modo `ia` (`src/lib/ia-atendente.ts`): a cada 3 s
+  procura mensagens de `paciente` dos últimos 10 min sem resposta, espera 4 s sem mensagem nova
+  (junta várias numa só), chama a Claude com o pedido abaixo e manda pela Evolution
+  (`/message/sendText`). Grava a resposta em `mensagens` (`origem = 'ia'`), o gasto em
+  `clinica_ia` e `custos_ia`, e cada decisão em `respostas_ia` (nunca responde duas vezes).
+- Respeita: `contatos.ia_ligada`, `numeros_ignorados`, horário de atendimento, pausa humana
+  (`pausa_humana_minutos` depois de uma mensagem `humano`), limite do mês (ao estourar, põe o
+  cliente em `desligado` e registra na Auditoria). Não responde grupos.
+- **O n8n NÃO responde clientes no modo `ia`** (senão sai resposta dobrada). O WF 02 continua
+  gravando tudo. Se a cópia da resposta chegar pelo webhook com o mesmo `whatsapp_id`, o painel
+  marca como `ia`.
+- **Modo `teste` saiu do painel**: a migration 0016 passou todo mundo do `teste` para
+  `desligado`. O valor continua valendo no banco (o WF 02 pode manter a lógica, não é mais usada).
+- Desligar o atendente do painel sem deploy: variável `IA_ATENDENTE=desligado` no Easypanel.
+  No PC (`next dev`) ele fica parado, a não ser com `IA_ATENDENTE=ligado`.
+
 ## Pedido para a IA (modo `ia`) — igual ao simulador do painel (23/11/2026)
 
-O simulador da aba IA chama a Claude direto do painel com **este mesmo pedido**
-(`src/lib/simulador.ts` → `montarPedidoIa`). O motor do n8n deve mandar igual, para o WhatsApp
-responder como o simulador mostrou:
+O simulador da aba IA e o atendente do painel usam **este mesmo pedido**
+(`src/lib/simulador.ts` → `montarPedidoIa`). Se um dia o n8n voltar a responder, deve mandar igual:
 
 | Campo | Valor |
 |---|---|

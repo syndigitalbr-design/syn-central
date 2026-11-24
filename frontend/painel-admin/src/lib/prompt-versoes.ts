@@ -34,6 +34,23 @@ export async function salvarRascunho(db: Db, adminId: string | null, clinicaId: 
   avisarTelaMudou();
 }
 
+/**
+ * Salvo sozinho enquanto alguém digita (23/11/2026): grava o rascunho, quem e quando, e avisa
+ * todas as telas (quem está na aba IA vê o texto mudando). Sem Auditoria a cada letra: a
+ * Auditoria registra a publicação.
+ */
+export async function autosalvarRascunho(db: Db, adminId: string | null, clinicaId: string, texto: string) {
+  const ia = await lerIa(db, clinicaId);
+  const t = conferirTexto(texto);
+  const rascunho = t === ia.prompt ? null : t;
+  if (rascunho === ia.promptRascunho) return;
+  await db
+    .update(clinicaIa)
+    .set({ promptRascunho: rascunho, promptRascunhoPor: adminId, promptRascunhoEm: new Date() })
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  avisarTelaMudou();
+}
+
 /** Publica: vira o prompt que o WhatsApp usa, limpa o rascunho e entra no histórico. */
 export async function publicarPrompt(db: Db, adminId: string | null, clinicaId: string, texto: string) {
   const ia = await lerIa(db, clinicaId);

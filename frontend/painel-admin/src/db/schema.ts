@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -130,6 +131,13 @@ export const clinicaIa = pgTable("clinica_ia", {
     .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
   /** Modo teste: se tiver números, SÓ eles são processados (o resto nem é gravado). Só dígitos, com 55. */
   numerosTeste: text("numeros_teste").array().notNull().default([]),
+  /** Gasto exato do mês em milionésimos de dólar (uma resposta do Haiku custa ~300). O em centavos acompanha. */
+  gastoMesMicrodolares: bigint("gasto_mes_microdolares", { mode: "number" }).notNull().default(0),
+  /** Sobra em milionésimos de real que ainda não virou 1 centavo no financeiro (custos_ia). */
+  custoPendenteMicroreais: bigint("custo_pendente_microreais", { mode: "number" }).notNull().default(0),
+  /** Quem mexeu por último no rascunho do prompt e quando (rascunho salvo sozinho, ao vivo). */
+  promptRascunhoPor: uuid("prompt_rascunho_por"),
+  promptRascunhoEm: timestamp("prompt_rascunho_em", { withTimezone: true }),
 });
 
 /** Cada vez que um prompt é publicado (histórico de versões do simulador, item J). */
@@ -247,6 +255,31 @@ export const mensagens = pgTable(
     criadaEm: quando("criada_em"),
   },
   (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm), umDono("mensagens_um_dono", t)],
+);
+
+/**
+ * O que o atendente de IA do painel fez com cada mensagem recebida (23/11/2026). Uma linha por
+ * mensagem: impede responder duas vezes e mostra o motivo quando não respondeu.
+ */
+export const respostasIa = pgTable(
+  "respostas_ia",
+  {
+    id: id(),
+    mensagemId: uuid("mensagem_id")
+      .notNull()
+      .unique()
+      .references(() => mensagens.id, { onDelete: "cascade" }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
+    conversaId: uuid("conversa_id"),
+    /** respondida · pulada (com motivo) · agrupada (respondida junto com a seguinte) · erro · processando */
+    status: text("status", { enum: ["processando", "respondida", "pulada", "agrupada", "erro"] }).notNull(),
+    motivo: text("motivo"),
+    resposta: text("resposta"),
+    modelo: text("modelo"),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
 );
 
 export const eventos = pgTable(

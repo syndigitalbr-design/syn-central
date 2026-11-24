@@ -102,11 +102,28 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | prompt | text | `''` | instruções da IA para essa clínica |
 | modelo | text | `''` | ex.: `claude-haiku-5-5` |
 | limite_mensal_centavos | integer | 0 | em **centavos de dólar** desde 23/11/2026 (US$ 20,00 = 2000); 0 = sem limite |
-| gasto_mes_centavos | integer | 0 | em **centavos de dólar**; o n8n soma a cada resposta e zera todo dia 1º |
-| modo_resposta | text | `desligado` | `desligado` (só grava), `teste` (responde `mensagem_teste`, sem IA), `ia`. `ligada` = (modo `ia`) (0008) |
+| gasto_mes_centavos | integer | 0 | em **centavos de dólar**; o painel soma a cada resposta da IA e zera na virada do mês |
+| modo_resposta | text | `desligado` | `desligado` (só grava), `ia` (o painel responde). `teste` saiu do painel em 23/11 (0016 passou para `desligado`). `ligada` = (modo `ia`) (0008) |
 | mensagem_teste | text | "Olá! Esta é uma resposta de teste…" | vai exatamente como escrita; sem 🤖 desde a 0015 (0008) |
 | numeros_teste | text[] | `{}` | modo teste: se preenchida, **só** estes números são processados (0008) |
 | prompt_rascunho | text | vazio | rascunho do simulador; só vale depois de **Publicar** (o motor usa `prompt`, o publicado) (0011) |
+| prompt_rascunho_por / prompt_rascunho_em | uuid / timestamptz | vazio | quem mexeu no rascunho e quando (salvo sozinho, aparece ao vivo) (0016) |
+| gasto_mes_microdolares | bigint | 0 | gasto do mês exato, em milionésimos de dólar; `gasto_mes_centavos` acompanha. Zera no virar do mês (0016) |
+| custo_pendente_microreais | bigint | 0 | sobra em milionésimos de real que ainda não virou 1 centavo em `custos_ia` (0016) |
+
+### `respostas_ia` — cada mensagem que o atendente do painel olhou (0016)
+| Campo | Tipo | Regras | O que é |
+|---|---|---|---|
+| id | uuid | chave | |
+| mensagem_id | uuid | → `mensagens.id`, **único**, apaga junto | a mensagem do contato (trava: nunca responde duas vezes) |
+| clinica_id, conversa_id | uuid | | |
+| status | text | `processando`, `respondida`, `pulada`, `agrupada`, `erro` | |
+| motivo | text | vazio | por que pulou ou o erro |
+| resposta, modelo | text | vazio | o que a IA mandou e com qual modelo |
+| custo_microdolares | bigint | 0 | |
+| criado_em | timestamptz | automático | |
+
+O n8n **não** acessa esta tabela.
 
 ### `prompt_versoes` — histórico de publicações do prompt (0011)
 | Campo | Tipo | Regras | O que é |
@@ -387,6 +404,7 @@ do banco do PC em 23/11/2026.
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0016_ia_no_whatsapp.sql` | `respostas_ia`; em `clinica_ia`: `gasto_mes_microdolares`, `custo_pendente_microreais`, `prompt_rascunho_por`, `prompt_rascunho_em`; quem estava no modo `teste` vai para `desligado` |
 | `0008_modo_resposta.sql` | `modo_resposta`, `mensagem_teste`, `numeros_teste` em `clinica_ia`; quem estava com a IA ligada fica no modo `ia`. Só acrescenta |
 | `0007_conversas_controle.sql` | Conversas também no Controle: `recurso_id` em `contatos`, `conversas`, `mensagens` (e `clinica_id` deixa de ser obrigatório; exatamente um dos dois); `contatos.ia_ligada` (IA por contato); `mensagens.whatsapp_id` (único), `autor_nome`, `autor_numero`; no máximo **uma conversa aberta por contato** (`conversas_uma_aberta`); `recursos_controle.ia_ligada`. Cria os recursos **"syn-teste (provisória)"** e **"SYN \| Teste IA"** (IDs fixos `…c001` e `…c002`). Só afrouxa/acrescenta, não apaga |
 | `0006_controle_orquestracao.sql` | `recursos_controle`, `etapas_provisao`, `modelo_padrao`, `telegram_grupos`; IDs do n8n e lixeira em `clinicas`; chave e webhook da instância em `clinica_whatsapp`; `mensagens` em `clinica_regras`. **Só acrescenta** |

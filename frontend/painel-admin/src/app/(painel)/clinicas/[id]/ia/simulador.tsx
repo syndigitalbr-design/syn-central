@@ -1,85 +1,105 @@
 "use client";
 
-import { useContext, useRef, useState, useTransition } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { History, RotateCcw, Send } from "lucide-react";
 import { SomenteLeitura, type Resultado } from "@/components/formulario";
 import { TextoWhatsapp } from "@/components/conversas/texto-whatsapp";
 import { PerguntaNaLinha } from "@/components/pergunta-na-linha";
 import { Aviso } from "@/components/ui";
-import type { FalaSimulada, PedidoSimulacao, RespostaSimulacao } from "@/lib/simulador";
+import type { ConversaTeste } from "@/lib/conversa-teste";
+import type { RespostaSimulacao } from "@/lib/simulador";
 
 type Versao = { id: string; texto: string; publicadoEm: string; quem: string | null };
-type Fala = FalaSimulada & { aviso?: string; erro?: boolean };
+
+/** Espera a pessoa parar de digitar por este tempo antes de salvar o rascunho sozinho. */
+const AUTOSALVAR_MS = 800;
 
 /**
- * Simulador de prompt (item J da lista A–L): prompt editável à esquerda, chat de teste à direita.
- * Rascunho × publicado, histórico de versões e "Recomeçar conversa". Nada vai para o WhatsApp
- * nem fica gravado nas conversas (contrato: docs/specs/contrato-simulacao.md).
+ * Prompt + conversa de teste (aba IA, modo IA). AO VIVO para todos (23/11/2026):
+ *  - o rascunho se salva sozinho enquanto alguém digita e aparece para quem está na tela;
+ *  - a conversa de teste é uma só por cliente (no servidor): todos veem a pergunta e a resposta;
+ *  - borda verde neon quando o que está escrito é o prompt publicado (o que o WhatsApp usa).
+ * O teste usa a IA de verdade (gasta tokens) e não vai para o WhatsApp nem para Conversas.
  */
 export function Simulador({
   publicado,
   rascunho,
+  rascunhoDeOutro,
   versoes,
-  salvarRascunho,
+  conversa,
+  autosalvar,
   publicar,
   descartar,
   simular,
+  recomecar,
 }: {
   publicado: string;
   rascunho: string | null;
+  /** "Breno, há 3 s" quando outra pessoa mexeu no rascunho há pouco. */
+  rascunhoDeOutro: string | null;
   versoes: Versao[];
-  salvarRascunho: (texto: string) => Promise<Resultado>;
+  conversa: ConversaTeste;
+  autosalvar: (texto: string) => Promise<Resultado>;
   publicar: (texto: string) => Promise<Resultado>;
   descartar: () => Promise<Resultado>;
-  simular: (p: PedidoSimulacao) => Promise<RespostaSimulacao>;
+  simular: (p: { mensagem: string; prompt: string; versaoPrompt: "rascunho" | "publicado" }) => Promise<RespostaSimulacao>;
+  recomecar: () => Promise<void>;
 }) {
   const somenteLeitura = useContext(SomenteLeitura);
-  const [texto, setTexto] = useState(rascunho ?? publicado);
-  const [salvo, setSalvo] = useState(rascunho ?? publicado);
+  const doServidor = rascunho ?? publicado;
+  const [texto, setTexto] = useState(doServidor);
+  // último texto que veio do servidor: se eu não mexi desde então, acompanho o que os outros digitam
+  const [visto, setVisto] = useState(doServidor);
+  if (doServidor !== visto) {
+    setVisto(doServidor);
+    if (texto === visto) setTexto(doServidor);
+  }
+  const [salvandoSozinho, setSalvandoSozinho] = useState(false);
   const [resultado, setResultado] = useState<Resultado>(null);
   const [salvando, comecarSalvar] = useTransition();
   const [testar, setTestar] = useState<"rascunho" | "publicado">("rascunho");
-  const [falas, setFalas] = useState<Fala[]>([]);
   const [mensagem, setMensagem] = useState("");
-  const [pensando, setPensando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [confirmando, setConfirmando] = useState<"publicar" | "descartar" | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
-  const igualPublicado = texto === publicado;
-  const naoSalvo = texto !== salvo;
-  const estado = igualPublicado ? "Igual ao publicado" : naoSalvo ? "Mudanças não salvas" : "Rascunho salvo (ainda não publicado)";
+  // salva o rascunho sozinho um instante depois que a pessoa para de digitar
+  useEffect(() => {
+    if (somenteLeitura || texto === doServidor) return;
+    const t = setTimeout(async () => {
+      setSalvandoSozinho(true);
+      const r = await autosalvar(texto);
+      setSalvandoSozinho(false);
+      if (r?.erro) setResultado(r);
+    }, AUTOSALVAR_MS);
+    return () => clearTimeout(t);
+  }, [texto, doServidor, autosalvar, somenteLeitura]);
 
-  const fazer = (trabalho: () => Promise<Resultado>, depois?: () => void) =>
+  // rola o chat para o fim quando chega fala nova
+  const quantas = conversa.falas.length;
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "end" });
+  }, [quantas, conversa.pensando]);
+
+  const publicadoNoAr = !!publicado.trim() && texto === publicado;
+  const estado = publicadoNoAr
+    ? "Publicado: é o que a IA usa no WhatsApp"
+    : salvandoSozinho || texto !== doServidor
+      ? "Salvando…"
+      : "Rascunho salvo sozinho · ainda não publicado";
+
+  const fazer = (trabalho: () => Promise<Resultado>) =>
     comecarSalvar(async () => {
-      const r = await trabalho();
-      setResultado(r);
-      if (r?.ok) depois?.();
+      setResultado(await trabalho());
     });
 
   async function enviar() {
     const msg = mensagem.trim();
-    if (!msg || pensando) return;
-    const agora = new Date().toISOString();
-    const historico = falas.filter((f) => !f.erro).map(({ de, texto: t, em }) => ({ de, texto: t, em }));
-    setFalas((f) => [...f, { de: "cliente", texto: msg, em: agora }]);
+    if (!msg || enviando || conversa.pensando) return;
     setMensagem("");
-    setPensando(true);
-    const r = await simular({ prompt: testar === "rascunho" ? texto : publicado, versaoPrompt: testar, historico, mensagem: msg });
-    setPensando(false);
-    setFalas((f) => [
-      ...f,
-      r.ok
-        ? {
-            de: "ia",
-            texto: r.resposta || "(a IA não responderia)",
-            em: new Date().toISOString(),
-            aviso: [r.custoUsd !== null ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}` : "", `${r.tokensEntrada + r.tokensSaida} tokens`]
-              .filter(Boolean)
-              .join(" · "),
-          }
-        : { de: "ia", texto: r.erro, em: new Date().toISOString(), erro: true },
-    ]);
-    requestAnimationFrame(() => fim.current?.scrollIntoView({ block: "end" }));
+    setEnviando(true);
+    await simular({ mensagem: msg, prompt: testar === "rascunho" ? texto : publicado, versaoPrompt: testar });
+    setEnviando(false);
   }
 
   return (
@@ -89,45 +109,45 @@ export function Simulador({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-extrabold">Prompt</p>
           <span
-            className={`rounded-full border-2 border-contorno px-2 text-xs font-bold ${igualPublicado ? "bg-ok/30" : naoSalvo ? "bg-atencao/40" : "bg-secundaria/30"}`}
+            className={`rounded-full border-2 px-2 text-xs font-bold ${
+              publicadoNoAr ? "border-ok bg-ok/20 text-tinta" : "border-contorno bg-superficie-2"
+            }`}
           >
             {estado}
           </span>
         </div>
+        {rascunhoDeOutro && !publicadoNoAr && <p className="text-xs font-semibold text-tinta-suave">✎ Editado agora por {rascunhoDeOutro}</p>}
         <textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={18}
           maxLength={20_000}
-          aria-label="Prompt (rascunho)"
-          className="w-full flex-1 rounded-xl border-2 border-contorno bg-superficie p-3 font-mono text-sm"
-          placeholder="Quem a IA é, o que a empresa oferece, preços, tom de voz e quando chamar um humano."
+          readOnly={somenteLeitura}
+          aria-label="Prompt"
+          className={`w-full flex-1 rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 ${
+            publicadoNoAr
+              ? "border-ok shadow-[0_0_0_1px_var(--ok),0_0_14px_2px_color-mix(in_srgb,var(--ok)_45%,transparent)]"
+              : "border-contorno"
+          }`}
+          placeholder="Quem a IA é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano."
         />
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="botao botao-secundario px-3 py-1.5 text-sm"
-            disabled={salvando || somenteLeitura || !naoSalvo}
-            onClick={() => fazer(() => salvarRascunho(texto), () => setSalvo(texto))}
-          >
-            Salvar rascunho
-          </button>
-          <button
-            type="button"
             className="botao botao-primario px-3 py-1.5 text-sm"
-            disabled={salvando || somenteLeitura || igualPublicado || !texto.trim()}
+            disabled={salvando || somenteLeitura || publicadoNoAr || !texto.trim()}
             onClick={() => setConfirmando("publicar")}
           >
             Publicar
           </button>
-          {!igualPublicado && (
+          {!publicadoNoAr && publicado.trim() && (
             <button
               type="button"
               className="botao botao-secundario px-3 py-1.5 text-sm"
               disabled={salvando || somenteLeitura}
               onClick={() => setConfirmando("descartar")}
             >
-              Descartar rascunho
+              Voltar ao publicado
             </button>
           )}
         </div>
@@ -135,8 +155,8 @@ export function Simulador({
           <PerguntaNaLinha
             pergunta={
               confirmando === "publicar"
-                ? "Publicar este prompt? Ele passa a valer no WhatsApp a partir da próxima mensagem."
-                : "Descartar o rascunho e voltar ao publicado?"
+                ? "Publicar este prompt? A partir da próxima mensagem, a IA responde no WhatsApp seguindo ele (no modo IA)."
+                : "Jogar fora o rascunho e voltar ao prompt publicado?"
             }
             aoCancelar={() => setConfirmando(null)}
             sim={
@@ -147,15 +167,10 @@ export function Simulador({
                 onClick={() => {
                   const qual = confirmando;
                   setConfirmando(null);
-                  if (qual === "publicar") fazer(() => publicar(texto), () => setSalvo(texto));
-                  else
-                    fazer(descartar, () => {
-                      setTexto(publicado);
-                      setSalvo(publicado);
-                    });
+                  fazer(() => (qual === "publicar" ? publicar(texto) : descartar()));
                 }}
               >
-                {confirmando === "publicar" ? "Sim, publicar" : "Sim, descartar"}
+                {confirmando === "publicar" ? "Sim, publicar" : "Sim, voltar"}
               </button>
             }
           />
@@ -168,7 +183,7 @@ export function Simulador({
             <History aria-hidden className="size-4" /> Versões publicadas ({versoes.length})
           </summary>
           {versoes.length === 0 ? (
-            <p className="mt-2 text-tinta-suave">Nenhuma publicação pelo simulador ainda.</p>
+            <p className="mt-2 text-tinta-suave">Nenhuma publicação ainda.</p>
           ) : (
             <ul className="mt-2 divide-y-2 divide-dashed divide-linha">
               {versoes.map((v, i) => (
@@ -177,7 +192,7 @@ export function Simulador({
                   <span className="text-tinta-suave">{v.quem ?? "?"}</span>
                   {i === 0 && <span className="rounded-full bg-ok/30 px-2 text-xs font-bold">no ar</span>}
                   <span className="min-w-0 flex-1 truncate text-tinta-suave">{v.texto.slice(0, 80)}</span>
-                  <button type="button" className="font-bold underline-offset-2 hover:underline" onClick={() => setTexto(v.texto)}>
+                  <button type="button" className="font-bold underline-offset-2 hover:underline disabled:opacity-50" onClick={() => setTexto(v.texto)} disabled={somenteLeitura}>
                     Usar no rascunho
                   </button>
                 </li>
@@ -187,7 +202,7 @@ export function Simulador({
         </details>
       </div>
 
-      {/* direita: chat de simulação */}
+      {/* direita: conversa de teste (a mesma para todos) */}
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-extrabold">Conversa de teste</p>
@@ -203,31 +218,39 @@ export function Simulador({
                 <option value="publicado">o publicado</option>
               </select>
             </label>
-            <button type="button" className="inline-flex items-center gap-1 font-bold hover:underline" onClick={() => setFalas([])} disabled={pensando}>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 font-bold hover:underline disabled:opacity-50"
+              onClick={() => void recomecar()}
+              disabled={!!conversa.pensando || somenteLeitura}
+            >
               <RotateCcw aria-hidden className="size-4" /> Recomeçar conversa
             </button>
           </div>
         </div>
         <div className="flex min-h-80 flex-1 flex-col gap-2 overflow-y-auto rounded-xl border-2 border-contorno bg-superficie-2/40 p-3 lg:max-h-[30rem]" aria-live="polite">
-          {falas.length === 0 && (
+          {conversa.falas.length === 0 && !conversa.pensando && (
             <p className="m-auto max-w-xs text-center text-sm text-tinta-suave">
-              Escreva como se fosse um contato mandando mensagem para a empresa. Nada vai para o WhatsApp e nada fica gravado nas conversas.
+              Escreva como se fosse um contato mandando mensagem para a empresa. Usa a IA de verdade (gasta tokens), mas nada vai
+              para o WhatsApp nem fica em Conversas. Quem estiver nesta tela vê a mesma conversa.
             </p>
           )}
-          {falas.map((f, i) => (
+          {conversa.falas.map((f, i) => (
             <div key={i} className={`flex ${f.de === "cliente" ? "justify-start" : "justify-end"}`}>
               <div
                 className={`max-w-[85%] rounded-2xl border px-3 py-1.5 text-[15px] ${
                   f.erro ? "border-falha bg-falha/10" : f.de === "cliente" ? "border-linha bg-superficie" : "border-linha bg-acao/15"
                 }`}
               >
-                <p className="text-xs font-extrabold">{f.erro ? "Erro" : f.de === "cliente" ? "Contato (teste)" : "IA"}</p>
+                <p className="text-xs font-extrabold">
+                  {f.erro ? "Erro" : f.de === "cliente" ? `Contato (teste${f.quem ? ` · ${f.quem}` : ""})` : "IA"}
+                </p>
                 <TextoWhatsapp texto={f.texto} />
                 {f.aviso && <p className="mt-0.5 text-[11px] text-tinta-suave">{f.aviso}</p>}
               </div>
             </div>
           ))}
-          {pensando && <p className="text-right text-sm text-tinta-suave">IA pensando…</p>}
+          {conversa.pensando && <p className="text-right text-sm text-tinta-suave">IA pensando… (pergunta de {conversa.pensando})</p>}
           <div ref={fim} />
         </div>
         <form
@@ -246,7 +269,12 @@ export function Simulador({
             className="min-w-0 flex-1 rounded-full border-2 border-contorno bg-superficie px-4 py-2"
             disabled={somenteLeitura}
           />
-          <button type="submit" className="botao botao-primario px-4" disabled={pensando || !mensagem.trim() || somenteLeitura} aria-label="Enviar">
+          <button
+            type="submit"
+            className="botao botao-primario px-4"
+            disabled={enviando || !!conversa.pensando || !mensagem.trim() || somenteLeitura}
+            aria-label="Enviar"
+          >
             <Send aria-hidden className="size-4" />
           </button>
         </form>
