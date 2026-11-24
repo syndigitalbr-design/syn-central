@@ -98,7 +98,7 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         </Formulario>
       </Painel>
 
-      {c.whatsapp.instancia && status === "conectado" && (
+      {c.whatsapp.instancia && status === "conectado" && !erro && (
         <Painel
           titulo="Reconectar"
           descricao="Use se o WhatsApp parou de receber ou se for trocar o celular: desconecta e já mostra um QR Code novo para escanear."
@@ -113,7 +113,8 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         </Painel>
       )}
 
-      {c.whatsapp.instancia && (
+      {/* só aparece com tudo conectado (WhatsApp + Evolution respondendo) */}
+      {c.whatsapp.instancia && status === "conectado" && !erro && (
         <Painel
           titulo="Desconectar"
           descricao="Desconecta na hora: o aparelho sai de “Dispositivos conectados” no celular da empresa e some a foto e o número daqui. Ninguém recebe resposta até conectar de novo. Se tiver um QR Code aberto, ele fecha para todos."

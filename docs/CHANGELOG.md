@@ -6,6 +6,8 @@
 
 ## 23/11/2026
 
+- **painel** — Corrigido o WhatsApp que, ao desconectar, saía do celular mas continuava aparecendo como conectado no painel, com foto e o botão Desconectar. Acontecia ao desconectar logo depois de conectar: a Evolution respondia erro mesmo tendo desconectado. Agora o painel confere de novo, e se a Evolution travar ele apaga a conexão dela e volta para "Conectar WhatsApp". O botão Desconectar só aparece quando está tudo conectado.
+- **painel** — Novo botão **Desligar todas as IAs** em Clientes, para emergência. Ele pergunta se você tem certeza e pede para digitar 4 letras que aparecem na hora. Desliga a IA de todos os clientes e do Controle; as mensagens continuam sendo gravadas.
 - **painel** — A IA agora responde de verdade no WhatsApp. É só publicar o prompt e escolher o modo IA na aba IA do cliente: a próxima mensagem que chegar já é respondida pela IA, em poucos segundos. Ela espera a pessoa terminar de escrever, não responde quando um humano está atendendo e para sozinha se o limite de gasto acabar.
 - **painel** — Saiu o modo Teste (aquela mensagem fixa). Agora são só dois modos: Desligado e IA. Quem estava no Teste ficou Desligado.
 - **painel** — Na aba IA, tudo aparece ao vivo para quem estiver na tela: o prompt se salva sozinho enquanto alguém escreve, e a conversa de teste é a mesma para todos. Quando o que está escrito é o prompt publicado, a caixa ganha uma borda verde.

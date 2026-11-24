@@ -10,7 +10,10 @@ import { nomesDasOpcoes } from "@/lib/opcoes";
 import { limparLixeiraDeVezEmQuando } from "@/lib/orquestracao";
 import { reais, telefone } from "@/lib/formato";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
+import { contarIasLigadas } from "@/lib/ia";
+import { acaoDesligarTodasIas } from "./acoes";
 import { CartaoControle } from "./cartao-controle";
+import { DesligarTodasIas } from "./desligar-todas";
 import { FiltrosClinicas } from "./filtros";
 
 const COR_STATUS: Record<string, string> = { ativa: "bg-secundaria", implantacao: "bg-acao", pausada: "bg-apagado" };
@@ -39,9 +42,12 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
         titulo="Clientes"
         descricao={`${todas.length} ${todas.length === 1 ? "cliente" : "clientes"}. Verde é funcionando.`}
         acoes={
-          <Link href="/clinicas/nova" className="botao botao-primario">
-            <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo cliente
-          </Link>
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            <DesligarTodasIas ligadas={await contarIasLigadas(banco)} desligar={acaoDesligarTodasIas} />
+            <Link href="/clinicas/nova" className="botao botao-primario">
+              <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo cliente
+            </Link>
+          </div>
         }
       />
 

@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
-import { clinicaIa } from "@/db/schema";
+import { clinicaIa, recursosControle } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { lerChave } from "./integracoes/chaves";
 import { lerListaNumeros } from "./numeros";
@@ -114,4 +114,35 @@ export async function salvarTeste(db: Db, adminId: string | null, clinicaId: str
     antes: { mensagem: antes.mensagemTeste, numeros: antes.numerosTeste },
     depois: { mensagem, numeros }, sucesso: true,
   });
+}
+
+/**
+ * Botão de emergência (23/11/2026): desliga a IA de TODOS os clientes (modo Desligado) e de todos
+ * os recursos do Controle. As mensagens continuam sendo gravadas. Fica na Auditoria com a lista.
+ */
+export async function desligarTodasIas(db: Db, adminId: string | null) {
+  const clientes = await db
+    .update(clinicaIa)
+    .set({ modoResposta: "desligado", ligada: false })
+    .where(ne(clinicaIa.modoResposta, "desligado"))
+    .returning({ id: clinicaIa.clinicaId });
+  const recursos = await db
+    .update(recursosControle)
+    .set({ iaLigada: false })
+    .where(eq(recursosControle.iaLigada, true))
+    .returning({ id: recursosControle.id });
+  await registrarAuditoria(db, {
+    adminId, acao: "ia.desligar_todas", alvo: null,
+    antes: { clientes: clientes.map((c) => c.id), recursos: recursos.map((r) => r.id) }, depois: { modo: "desligado" }, sucesso: true,
+  });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+  return { clientes: clientes.length, recursos: recursos.length };
+}
+
+/** Quantas IAs estão ligadas agora (clientes fora do Desligado + recursos do Controle). */
+export async function contarIasLigadas(db: Db) {
+  const c = await db.select({ id: clinicaIa.clinicaId }).from(clinicaIa).where(ne(clinicaIa.modoResposta, "desligado"));
+  const r = await db.select({ id: recursosControle.id }).from(recursosControle).where(eq(recursosControle.iaLigada, true));
+  return c.length + r.length;
 }

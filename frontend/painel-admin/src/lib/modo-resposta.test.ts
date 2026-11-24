@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { auditoria, clinicaIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { definirModo, faltaParaModoIa, salvarIa, salvarTeste } from "./ia";
+import { contarIasLigadas, definirModo, desligarTodasIas, faltaParaModoIa, salvarIa, salvarTeste } from "./ia";
 import { salvarChave } from "./integracoes/chaves";
 import { lerListaNumeros } from "./numeros";
 
@@ -54,5 +54,20 @@ describe("modo de resposta", () => {
 describe("lista de números", () => {
   it("aceita vírgula, ponto e vírgula e linhas; ignora vazios", () => {
     expect(lerListaNumeros("11999990000, 11988887777;\n\n")).toEqual({ numeros: ["5511999990000", "5511988887777"], invalidos: [] });
+  });
+});
+
+describe("desligar todas as IAs (emergência)", () => {
+  it("põe todos os clientes em Desligado e registra na Auditoria", async () => {
+    const outro = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
+    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true }).where(eq(clinicaIa.clinicaId, id));
+    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true }).where(eq(clinicaIa.clinicaId, outro));
+    expect(await contarIasLigadas(db)).toBeGreaterThanOrEqual(2);
+    const n = await desligarTodasIas(db, null);
+    expect(n.clientes).toBe(2);
+    expect(await ia()).toMatchObject({ modoResposta: "desligado", ligada: false });
+    expect(await contarIasLigadas(db)).toBe(0);
+    const log = await db.select().from(auditoria).where(eq(auditoria.acao, "ia.desligar_todas"));
+    expect(log).toHaveLength(1);
   });
 });

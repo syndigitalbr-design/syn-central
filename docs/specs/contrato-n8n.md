@@ -127,6 +127,7 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   marca como `ia`.
 - **Modo `teste` saiu do painel**: a migration 0016 passou todo mundo do `teste` para
   `desligado`. O valor continua valendo no banco (o WF 02 pode manter a lógica, não é mais usada).
+- **Emergência:** botão **Desligar todas as IAs** (Clientes, pede 4 letras) põe todos os clientes em `desligado` e `recursos_controle.ia_ligada = false` (Auditoria `ia.desligar_todas`).
 - Desligar o atendente do painel sem deploy: variável `IA_ATENDENTE=desligado` no Easypanel.
   No PC (`next dev`) ele fica parado, a não ser com `IA_ATENDENTE=ligado`.
 

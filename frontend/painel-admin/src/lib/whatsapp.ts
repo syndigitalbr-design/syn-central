@@ -105,14 +105,20 @@ const COMO_TIRAR_PELO_CELULAR =
   "Para garantir, no celular da empresa: WhatsApp → Dispositivos conectados → toque em “Evolution API” (ou “Google Chrome”) → Desconectar.";
 
 /**
- * Desconecta DE VERDADE (revisado em 23/11/2026):
+ * Desconecta DE VERDADE (revisado em 23/11/2026, 2ª vez):
  *  1. fecha o QR/código aberto (para todos);
- *  2. logout na Evolution. Se ela disser que não está conectada (a sessão dela caiu por dentro,
- *     mas o celular continua vinculado), REABRE a sessão salva, espera abrir e faz o logout de
- *     novo: é o único jeito de o aparelho sair de "Dispositivos conectados" no celular;
- *  3. só diz "desconectado" sem ressalva se o logout foi aceito. Se não deu, o painel para de
- *     usar a conexão, mas avisa o motivo e como tirar pelo celular (nunca finge que deu certo);
+ *  2. logout na Evolution.
+ *     - 4xx "não está conectada" (a sessão dela caiu por dentro, mas o celular continua
+ *       vinculado): REABRE a sessão salva e faz o logout de novo;
+ *     - 5xx / sem resposta (caso real: desconectar logo depois de conectar, com a Evolution ainda
+ *       sincronizando): o logout costuma ter funcionado mesmo assim. Confere a situação por alguns
+ *       segundos antes de concluir qualquer coisa;
+ *  3. se a Evolution continua dizendo "conectado" (travou), APAGA a conexão syn-<nome> dela por
+ *     completo: isso derruba a sessão e tira o aparelho do celular. O painel volta para
+ *     "Conectar WhatsApp" (cria uma conexão nova na hora). Conexões vinculadas à mão (ex.:
+ *     syn-teste, do Controle) nunca são apagadas;
  *  4. apaga foto, nome e número da tela. Tudo vai para a Auditoria com a resposta da Evolution.
+ *     Nunca finge que deu certo.
  */
 export async function desconectarWhatsapp(
   db: Db,
@@ -120,33 +126,44 @@ export async function desconectarWhatsapp(
   adminId: string | null,
   clinicaId: string,
   opcoes: { esperar?: (ms: number) => Promise<void>; tentativas?: number } = {},
-) {
+): Promise<"desconectado" | "conexao_apagada" | "sem_conexao"> {
   const esperar = opcoes.esperar ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
+  const tentativas = opcoes.tentativas ?? 8;
+  let fim: "desconectado" | "conexao_apagada" = "desconectado";
   const w = await lerWhatsapp(db, clinicaId);
   const { encerrarPareamento } = await import("./whatsapp-qr");
   encerrarPareamento(clinicaId);
-  if (!w.instancia) return;
+  if (!w.instancia) return "sem_conexao";
   const inst = w.instancia;
+  const propria = inst === `syn-${w.slug}`;
   const passos: string[] = [];
 
-  const limparTela = async () => {
+  const limparTela = async (instancia: string | null, status: StatusBanco) => {
     await db
       .update(clinicaWhatsapp)
       .set({ foto: null, fotoAtualizadaEm: null, numero: null, nomePerfil: null })
       .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
-    await gravar(db, clinicaId, inst, "desconectado");
+    await gravar(db, clinicaId, instancia, status);
     avisarTelaMudou();
+  };
+  /** Espera a Evolution sair de "conectado" (true) ou desiste (false). */
+  const saiu = async () => {
+    for (let i = 0; i < tentativas; i++) {
+      if ((await evo.status(inst).catch(() => "conectado")) !== "conectado") return true;
+      await esperar(1_000);
+    }
+    return false;
   };
 
   await auditado(db, adminId, "whatsapp.desconectar", clinicaId, { instancia: inst, passos }, async () => {
     let r = await evo.logout(inst);
     passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
 
-    if (!r.ok) {
+    if (!r.ok && r.status >= 400 && r.status < 500) {
       // a sessão caiu por dentro: reabre com a sessão salva e tenta o logout de novo
       await evo.reabrir(inst);
       let aberta = false;
-      for (let i = 0; i < (opcoes.tentativas ?? 10) && !aberta; i++) {
+      for (let i = 0; i < Math.max(tentativas, 10) && !aberta; i++) {
         await esperar(1_000);
         aberta = (await evo.status(inst)) === "conectado";
       }
@@ -155,21 +172,45 @@ export async function desconectarWhatsapp(
         r = await evo.logout(inst);
         passos.push(`logout ${r.status}${r.motivo ? ` (${r.motivo})` : ""}`);
       }
+      if (!r.ok && !aberta) {
+        // nem reabriu: a Evolution já não fala com este celular
+        await limparTela(inst, "desconectado");
+        throw new Error(
+          `A Evolution não conseguiu tirar o aparelho do celular${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
+            `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
+        );
+      }
     }
 
-    if (!r.ok) {
-      // a Evolution já não recebe nada desta conexão: o painel para de usar, mas conta a verdade
-      await limparTela();
-      throw new Error(
-        `A Evolution não conseguiu tirar o aparelho do celular${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
-          `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
+    // logout aceito, ou erro 5xx / sem resposta (o logout costuma ter ido mesmo assim): confere
+    if (await saiu()) {
+      passos.push("evolution: desconectado");
+      await limparTela(inst, "desconectado");
+      return;
+    }
+    passos.push("evolution continua dizendo conectado");
+
+    // travou: apaga a conexão dela por completo (derruba a sessão e tira o aparelho do celular)
+    if (propria) {
+      const apagou = await evo.apagar(inst).then(
+        () => true,
+        (e) => (passos.push(`apagar falhou: ${e instanceof Error ? e.message : e}`), false),
       );
+      if (apagou) {
+        passos.push("conexão apagada na Evolution");
+        await db.update(clinicaWhatsapp).set({ instanciaChaveCifrada: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+        await limparTela(null, "sem_instancia");
+        fim = "conexao_apagada";
+        return;
+      }
     }
-    if ((await evo.status(inst)) === "conectado") {
-      throw new Error("A Evolution ainda mostra o WhatsApp conectado. Tente de novo em alguns segundos.");
-    }
-    await limparTela();
+    await limparTela(inst, "desconectado");
+    throw new Error(
+      `A Evolution travou e continua dizendo que está conectada${r.motivo ? ` (respondeu: ${r.motivo})` : ""}. ` +
+        `O painel já parou de usar esta conexão. ${COMO_TIRAR_PELO_CELULAR}`,
+    );
   });
+  return fim;
 }
 
 const FOTO_MAX_BYTES = 400_000;

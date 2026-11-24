@@ -121,3 +121,18 @@ export async function criarFichaCrm(id: string, _: Resultado, _f: FormData): Pro
   revalidatePath("/", "layout");
   redirect(`/operacao/${fichaId}`);
 }
+
+/** Emergência: desliga a IA de todos. Só depois de digitar as 4 letras mostradas na tela. */
+export async function acaoDesligarTodasIas(codigo: string, digitado: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  if (!/^[A-Z]{4}$/.test(codigo) || digitado.trim().toUpperCase() !== codigo) return { erro: "As letras não conferem. Nada foi desligado." };
+  const { desligarTodasIas } = await import("@/lib/ia");
+  const { tentar } = await import("@/lib/acao");
+  let n = { clientes: 0, recursos: 0 };
+  const r = await tentar("", async () => {
+    n = await desligarTodasIas(await db(), admin.id);
+  });
+  revalidatePath("/", "layout");
+  if (r?.erro) return r;
+  return { ok: `Pronto: IA desligada em ${n.clientes} ${n.clientes === 1 ? "cliente" : "clientes"}${n.recursos ? ` e ${n.recursos} do Controle` : ""}. As mensagens continuam sendo gravadas.` };
+}

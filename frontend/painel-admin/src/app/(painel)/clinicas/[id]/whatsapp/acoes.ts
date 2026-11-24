@@ -40,9 +40,15 @@ export async function acaoVincular(id: string, _: Resultado, form: FormData): Pr
 
 export async function acaoDesconectar(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("WhatsApp desconectado e aparelho tirado do celular. Confira: “Evolution API” deve sumir de Dispositivos conectados.", async () =>
-    desconectarWhatsapp(await db(), await evolution(), admin.id, id),
-  );
+  let fim = "";
+  const r = await tentar("", async () => {
+    fim = await desconectarWhatsapp(await db(), await evolution(), admin.id, id);
+  });
+  if (r?.ok !== undefined)
+    r.ok =
+      fim === "conexao_apagada"
+        ? "WhatsApp desconectado. A Evolution tinha travado, então apagamos a conexão dela por completo: o aparelho sai do celular. Para conectar de novo, clique em “Conectar WhatsApp”."
+        : "WhatsApp desconectado e aparelho tirado do celular. Confira: “Evolution API” deve sumir de Dispositivos conectados.";
   atualizar(id);
   return r;
 }
@@ -54,6 +60,8 @@ export async function acaoReconectar(id: string, _: Resultado, _f: FormData): Pr
     const banco = await db();
     const evo = await evolution();
     await desconectarWhatsapp(banco, evo, admin.id, id);
+    // se a Evolution travou e a conexão foi apagada, cria uma nova (se já existe, não faz nada)
+    await conectarWhatsapp(banco, evo, admin.id, id);
     const e = await iniciarPareamento(banco, evo, id, "qr", primeiroNome(admin.nome));
     if (e.erro) throw new Error(e.erro);
   });
