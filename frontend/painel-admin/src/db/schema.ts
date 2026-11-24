@@ -132,6 +132,8 @@ export const clinicaIa = pgTable("clinica_ia", {
    * `mensagem_teste`, sem IA e sem custo) ou "ia" (prompt + modelo). `ligada` = (modo "ia").
    */
   modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
+  /** Quantos segundos a IA espera depois da última mensagem do contato para responder (junta as seguidas). */
+  esperaSegundos: integer("espera_segundos").notNull().default(5),
   mensagemTeste: text("mensagem_teste")
     .notNull()
     .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),

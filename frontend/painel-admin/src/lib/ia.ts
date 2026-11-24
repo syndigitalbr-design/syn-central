@@ -146,3 +146,22 @@ export async function contarIasLigadas(db: Db) {
   const r = await db.select({ id: recursosControle.id }).from(recursosControle).where(eq(recursosControle.iaLigada, true));
   return c.length + r.length;
 }
+
+/**
+ * Quantos segundos a IA espera depois da última mensagem do contato para responder (23/11/2026).
+ * Se o contato mandar mais nesse tempo, a IA responde tudo de uma vez. 0 = responde na hora.
+ */
+export async function salvarEspera(db: Db, adminId: string | null, clinicaId: string, valor: string) {
+  const t = valor.trim().replace(",", ".");
+  const n = Number(t);
+  if (!t || !Number.isInteger(n) || n < 0 || n > 300) throw new Error("Escolha um número inteiro de segundos, de 0 a 300.");
+  const antes = await lerIa(db, clinicaId);
+  if (antes.esperaSegundos === n) return;
+  await db.update(clinicaIa).set({ esperaSegundos: n }).where(eq(clinicaIa.clinicaId, clinicaId));
+  await registrarAuditoria(db, {
+    adminId, acao: "ia.espera", alvo: clinicaId,
+    antes: { segundos: antes.esperaSegundos }, depois: { segundos: n }, sucesso: true,
+  });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+}

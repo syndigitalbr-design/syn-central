@@ -404,6 +404,7 @@ do banco do PC em 23/11/2026.
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0018_ia_espera_e_limpeza.sql` | `clinica_ia.espera_segundos` (padrão 5). **Apaga** do histórico (`mensagens`) as respostas automáticas de teste do n8n e os "SIIIIIUUUUUU", e limpa esses textos de `mensagem_teste` (pedido do Matheus) |
 | `0017_whatsapp_desconectado.sql` | `clinica_whatsapp.desconectado_em`: quando o painel desconectou; enquanto preenchido, um "conectado" da Evolution é tratado como velho. Some ao gerar QR/código novo. Só acrescenta |
 | `0016_ia_no_whatsapp.sql` | `respostas_ia`; em `clinica_ia`: `gasto_mes_microdolares`, `custo_pendente_microreais`, `prompt_rascunho_por`, `prompt_rascunho_em`; quem estava no modo `teste` vai para `desligado` |
 | `0008_modo_resposta.sql` | `modo_resposta`, `mensagem_teste`, `numeros_teste` em `clinica_ia`; quem estava com a IA ligada fica no modo `ia`. Só acrescenta |

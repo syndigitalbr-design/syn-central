@@ -9,6 +9,7 @@ import { evolution } from "@/lib/integracoes/evolution";
 import { sinalWhatsapp } from "@/lib/rotulos";
 import { sincronizarWhatsapp } from "@/lib/whatsapp";
 import { mesmoNumero } from "@/lib/numero-clinica";
+import { lerSituacaoEntrada } from "@/lib/whatsapp-entrada";
 import { acaoConectar, acaoDesconectar, acaoReconectar, acaoTrocarNumero, acaoVincular } from "./acoes";
 import { QrWhatsapp } from "./qr";
 
@@ -28,6 +29,8 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
   // só compara quando o WhatsApp devolveu um número de telefone de verdade (às vezes vem um
   // identificador interno, "@lid", que não é o número: aí não dá para comparar e não avisa)
   const numeroConectado = c.whatsapp.numero && /^55\d{10,11}$/.test(c.whatsapp.numero) ? c.whatsapp.numero : null;
+  const entrada = await lerSituacaoEntrada(await db());
+  const diretoNoPainel = !!c.whatsapp.webhookUrl?.includes("/api/whatsapp/entrada/");
   const numeroErrado = status === "conectado" && !!numeroConectado && !!esperado && !mesmoNumero(numeroConectado, esperado);
 
   return (
@@ -75,6 +78,11 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
               <span className="text-sm text-tinta-suave">
                 Conectado pela conexão <code className="codigo">{c.whatsapp.instancia}</code> da Evolution. A foto e o nome
                 vêm do próprio WhatsApp e se atualizam sozinhos.
+              </span>
+              <span className={`mt-1 block text-sm font-semibold ${diretoNoPainel ? "text-ok" : "text-tinta-suave"}`}>
+                {diretoNoPainel
+                  ? "✓ As mensagens chegam direto no painel: qualquer número que mandar mensagem aparece em Conversas."
+                  : (entrada?.detalhe ?? "As mensagens ainda vão pelo n8n. O painel confere e passa a receber direto em até 10 minutos.")}
               </span>
             </p>
           </div>

@@ -39,7 +39,8 @@ export type Dependencias = {
 export const dependenciasReais: Dependencias = {
   evo: async () => (await import("./integracoes/evolution")).evolution(),
   n8n: async () => (await import("./integracoes/n8n")).n8n(),
-  motor: async (db) => (await import("./integracoes/chaves")).lerChave(db, "N8N_WEBHOOK_WHATSAPP"),
+  // o painel (entrada direta, 23/11/2026) se ele se alcança pela rede interna; senão o n8n
+  motor: async (db) => (await import("./whatsapp-entrada")).destinoDoWebhook(db),
 };
 
 export const nomePasta = (nome: string) => `Cliente — ${nome}`;

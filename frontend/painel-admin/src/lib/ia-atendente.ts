@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   clinicaIa,
@@ -22,10 +22,12 @@ import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
 
 /**
  * ATENDENTE DE IA DO PAINEL (23/11/2026): é quem responde no WhatsApp quando o cliente está no
- * modo IA. O motor do n8n (WF 02) continua recebendo e GRAVANDO cada mensagem no banco; a cada
- * 3 s o painel olha as mensagens novas de clientes no modo IA e responde com a Claude, usando
- * EXATAMENTE o mesmo pedido do simulador (prompt publicado + modelo). Assim, o que se vê no
- * simulador é o que o contato recebe.
+ * modo IA. As mensagens chegam direto no painel (src/lib/whatsapp-entrada.ts) e ficam gravadas;
+ * a cada 2 s o painel olha as mensagens novas de clientes no modo IA e, passados os segundos de
+ * espera escolhidos na aba IA, responde com a Claude, usando EXATAMENTE o mesmo pedido do
+ * simulador (prompt publicado + modelo, nada acrescentado). O que se vê no simulador é o que o
+ * contato recebe. No histórico, só entram as respostas que a própria IA do painel deu (as
+ * respostas automáticas antigas do n8n ficam de fora, para a IA não imitar).
  *
  * Regras (as mesmas do contrato com o n8n): resposta ligada para o contato, número fora dos
  * ignorados, dentro do horário, sem alguém da empresa respondendo pelo celular há pouco
@@ -33,8 +35,11 @@ import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
  * `respostas_ia` (impede responder duas vezes e guarda o motivo quando não respondeu).
  */
 export const JANELA_MIN = 10;
-/** Espera o contato parar de digitar (várias mensagens seguidas viram uma resposta só). */
-export const ESPERA_AGRUPAR_MS = 4_000;
+/** Espera padrão (o cliente escolhe na aba IA): o contato para de digitar e vira uma resposta só. */
+export const ESPERA_PADRAO_S = 5;
+/** Limites da espera escolhida na aba IA. */
+export const ESPERA_MIN_S = 0;
+export const ESPERA_MAX_S = 300;
 
 export type DepsAtendente = {
   evo: () => Promise<Evolution>;
@@ -74,17 +79,17 @@ async function cotacao(db: Db): Promise<number> {
   return Number.isFinite(v) && v > 0 ? v : 5.5;
 }
 
-type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date };
+type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; espera: number };
 
 /** Uma rodada: responde o que tiver para responder. Devolve quantas respondeu e pulou. */
 export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ respondidas: number; puladas: number; erros: number }> {
   const agora = deps.agora();
   await virarMesSePreciso(db, agora);
-  const desde = new Date(agora.getTime() - JANELA_MIN * 60_000);
+  const desde = new Date(agora.getTime() - (JANELA_MIN * 60 + ESPERA_MAX_S) * 1000);
 
   // mensagens de contatos, recentes, de clientes no modo IA, que o atendente ainda não viu
   const candidatas = await db
-    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm })
+    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, espera: clinicaIa.esperaSegundos })
     .from(mensagens)
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, mensagens.clinicaId))
     .where(
@@ -109,8 +114,8 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
   const total = { respondidas: 0, puladas: 0, erros: 0 };
   for (const [, pendentes] of porConversa) {
     const ultima = pendentes.at(-1)!;
-    // o contato ainda pode estar digitando: espera ele parar para responder tudo de uma vez
-    if (agora.getTime() - ultima.criadaEm.getTime() < ESPERA_AGRUPAR_MS) continue;
+    // espera os segundos escolhidos na aba IA (o contato pode mandar mais): responde tudo de uma vez
+    if (agora.getTime() - ultima.criadaEm.getTime() < ultima.espera * 1000) continue;
     const r = await atenderConversa(db, deps, pendentes, agora);
     total[r]++;
   }
@@ -183,15 +188,28 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (!chave) return pular("falta a chave da Anthropic em Configurações → APIs");
 
   try {
-    // as últimas 30 mensagens da conversa: contato → "user", IA/equipe → "assistant"
+    // as últimas 30 mensagens da conversa: contato → "user", IA/equipe → "assistant". Respostas
+    // automáticas que NÃO foram dadas pela IA do painel (a mensagem fixa antiga do n8n) ficam de fora.
+    const daIa = new Set(
+      (
+        await db
+          .select({ r: respostasIa.resposta })
+          .from(respostasIa)
+          .where(and(eq(respostasIa.conversaId, ultima.conversaId), eq(respostasIa.status, "respondida")))
+      ).map((x) => (x.r ?? "").trim()),
+    );
     const ultimas = (
       await db
-        .select({ origem: mensagens.origem, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
+        .select({ origem: mensagens.origem, direcao: mensagens.direcao, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
         .from(mensagens)
-        .where(eq(mensagens.conversaId, ultima.conversaId))
+        // até a mensagem que está sendo respondida (ela é a última, a "nova")
+        .where(and(eq(mensagens.conversaId, ultima.conversaId), lte(mensagens.criadaEm, ultima.criadaEm)))
         .orderBy(desc(mensagens.criadaEm))
-        .limit(30)
-    ).reverse();
+        .limit(40)
+    )
+      .filter((m) => !(m.direcao === "saida" && m.origem === "ia" && !daIa.has(m.texto.trim())))
+      .slice(0, 30)
+      .reverse();
     const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
     const nova = falas.pop()!;
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, l.ia.prompt, falas, nova.texto));
@@ -209,7 +227,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     // (senão contaria como alguém da empresa respondendo e ligaria a pausa humana)
     await db
       .insert(mensagens)
-      .values({ clinicaId: l.c.id, conversaId: ultima.conversaId, direcao: "saida", origem: "ia", texto, whatsappId: idWhats })
+      .values({ clinicaId: l.c.id, conversaId: ultima.conversaId, direcao: "saida", origem: "ia", texto, whatsappId: idWhats, criadaEm: deps.agora() })
       .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } });
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos

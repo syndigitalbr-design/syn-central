@@ -1,16 +1,42 @@
 import type { DepsAtendente } from "./ia-atendente";
 
 /**
- * Liga o atendente de IA: uma rodada a cada 3 s, nunca duas ao mesmo tempo. Começa sozinho
+ * Liga o atendente de IA: uma rodada a cada 2 s, nunca duas ao mesmo tempo. Começa sozinho
  * quando o painel sobe (src/instrumentation.ts), SÓ em produção: no PC (next dev) fica parado, para
  * uma cópia local do banco nunca responder WhatsApp de verdade (ligar no PC: IA_ATENDENTE=ligado).
  * Desligar em produção sem novo deploy: variável de ambiente IA_ATENDENTE=desligado no Easypanel.
  */
-export const INTERVALO_MS = 3_000;
+export const INTERVALO_MS = 2_000;
+/** De quanto em quanto tempo confere se as instâncias mandam as mensagens para o painel. */
+const ENTRADA_MS = 10 * 60_000;
 
-const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout };
+const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __synEntrada?: NodeJS.Timeout };
+
+/**
+ * Entrada direta do WhatsApp (src/lib/whatsapp-entrada.ts): 20 s depois de ligar (o painel já
+ * está ouvindo) e de 10 em 10 min, confere se o painel se alcança pela rede interna e aponta as
+ * instâncias para ele. Só em produção. Desligar: WHATSAPP_ENTRADA=n8n no Easypanel.
+ */
+function iniciarEntrada() {
+  if (global_.__synEntrada || process.env.NODE_ENV !== "production" || process.env.WHATSAPP_ENTRADA === "n8n") return;
+  const rodar = async () => {
+    try {
+      const { db } = await import("@/db");
+      const { evolution } = await import("./integracoes/evolution");
+      const { prepararEntrada } = await import("./whatsapp-entrada");
+      const r = await prepararEntrada(await db(), await evolution());
+      console.log("[entrada whatsapp]", r.detalhe);
+    } catch (e) {
+      console.error("[entrada whatsapp]", e instanceof Error ? e.message : e);
+    }
+  };
+  setTimeout(rodar, 20_000).unref?.();
+  global_.__synEntrada = setInterval(rodar, ENTRADA_MS);
+  global_.__synEntrada.unref?.();
+}
 
 export async function iniciarAtendente() {
+  iniciarEntrada();
   const env = process.env.IA_ATENDENTE;
   if (global_.__synAtendente || env === "desligado") return;
   if (process.env.NODE_ENV !== "production" && env !== "ligado") return;

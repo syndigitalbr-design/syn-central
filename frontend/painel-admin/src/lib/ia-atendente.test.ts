@@ -155,6 +155,42 @@ describe("atendente de IA no WhatsApp", () => {
   });
 });
 
+describe("tempo para responder e histórico limpo", () => {
+  it("espera os segundos escolhidos na aba IA", async () => {
+    const f = deps();
+    await db.update(clinicaIa).set({ esperaSegundos: 30 }).where(eq(clinicaIa.clinicaId, clinica));
+    await chegou("Oi", 10);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(0);
+    f.d.agora = () => new Date(AGORA.getTime() + 21_000);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+  });
+
+  it("0 segundos: responde na hora", async () => {
+    const f = deps();
+    await db.update(clinicaIa).set({ esperaSegundos: 0 }).where(eq(clinicaIa.clinicaId, clinica));
+    await chegou("Oi", 0);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+  });
+
+  it("a resposta fixa antiga do n8n NÃO vai para a IA (ela não imita); a resposta da própria IA vai", async () => {
+    const f = deps();
+    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "entrada", origem: "paciente", texto: "Oi", whatsappId: "A", criadaEm: segAtras(300) });
+    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "saida", origem: "ia", texto: "🤖 Olá! SIIIIIUUUUUU", whatsappId: "B", criadaEm: segAtras(290) });
+    await chegou("Quanto custa?", 10);
+    await rodarAtendente(db, f.d);
+    const pedido = f.create.mock.calls[0][0] as { messages: { role: string; content: string }[] };
+    expect(JSON.stringify(pedido.messages)).not.toContain("SIIII");
+    expect(pedido.messages).toEqual([{ role: "user", content: "Oi\nQuanto custa?" }]);
+
+    // a resposta que a IA do painel deu entra no histórico da próxima vez
+    await chegou("E sábado?", -5); // chega 5 s depois da resposta
+    f.d.agora = () => new Date(AGORA.getTime() + 15_000);
+    await rodarAtendente(db, f.d);
+    const segundo = f.create.mock.calls[1][0] as { messages: { role: string; content: string }[] };
+    expect(segundo.messages.some((m) => m.role === "assistant" && m.content === "Abrimos sábado das 8h às 12h.")).toBe(true);
+  });
+});
+
 describe("horário de atendimento", () => {
   it("sem horário nenhum = sempre aberto; com horário, só dentro da faixa (horário de Brasília)", () => {
     expect(dentroDoHorario({}, AGORA)).toBe(true);

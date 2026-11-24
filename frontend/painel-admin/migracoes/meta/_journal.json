@@ -127,6 +127,13 @@
       "when": 1795481596965,
       "tag": "0017_whatsapp_desconectado",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795482512940,
+      "tag": "0018_ia_espera_e_limpeza",
+      "breakpoints": true
     }
   ]
 }

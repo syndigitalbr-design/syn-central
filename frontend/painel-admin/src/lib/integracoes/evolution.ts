@@ -235,10 +235,11 @@ export async function evolution(): Promise<Evolution> {
   const { db } = await import("@/db");
   const { lerChave } = await import("./chaves");
   const banco = await db();
+  const { destinoDoWebhook } = await import("../whatsapp-entrada");
   const [url, apiKey, webhookUrl] = await Promise.all([
     lerChave(banco, "EVOLUTION_URL"),
     lerChave(banco, "EVOLUTION_API_KEY"),
-    lerChave(banco, "N8N_WEBHOOK_WHATSAPP"),
+    destinoDoWebhook(banco),
   ]);
   if (!url || !apiKey) {
     throw new Error("A Evolution ainda não foi configurada. Cadastre o endereço e a chave em Configurações → APIs.");

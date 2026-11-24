@@ -6,6 +6,10 @@
 
 ## 23/11/2026
 
+- **painel** — As mensagens do WhatsApp agora chegam direto no painel, sem passar pelo n8n. Com isso, qualquer número que mandar mensagem é respondido pela IA, e saiu a mensagem fixa "🤖 Olá… resposta automática de teste" que o n8n mandava junto com a IA.
+- **painel** — Novo campo "Tempo para a IA responder" na aba IA: você escolhe quantos segundos a IA espera depois da última mensagem do contato (de 0 a 300). Se o contato mandar mais mensagens nesse tempo, ela responde tudo de uma vez.
+- **painel** — A IA não lê mais as respostas automáticas antigas nas conversas, só o que ela mesma respondeu. Assim ela segue só o prompt e não imita a mensagem fixa.
+- **banco** — Migration 0018: guarda o tempo para responder de cada cliente e apaga do histórico as respostas automáticas de teste e os "SIIIIIUUUUUU".
 - **painel** — Desconectar o WhatsApp agora sempre deixa o painel desconectado, mesmo quando a Evolution dá erro. Antes, o aparelho saía do celular mas o painel continuava mostrando conectado. Se a Evolution travar, o painel reinicia a conexão dela, depois apaga, e se nada der ele desconecta só no painel e avisa para conferir o celular. Ao gerar um QR Code novo, tudo volta ao normal.
 - **banco** — Migration 0017: guarda quando o painel desconectou o WhatsApp, para não voltar a mostrar conectado por causa de uma informação velha da Evolution.
 - **painel** — Corrigido o WhatsApp que, ao desconectar, saía do celular mas continuava aparecendo como conectado no painel, com foto e o botão Desconectar. Acontecia ao desconectar logo depois de conectar: a Evolution respondia erro mesmo tendo desconectado. Agora o painel confere de novo, e se a Evolution travar ele apaga a conexão dela e volta para "Conectar WhatsApp". O botão Desconectar só aparece quando está tudo conectado.

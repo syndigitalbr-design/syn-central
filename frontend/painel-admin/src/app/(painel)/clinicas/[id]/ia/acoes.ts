@@ -115,3 +115,13 @@ export async function acaoRecomecarTeste(id: string): Promise<void> {
   avisarTelaMudou();
   revalidatePath(`/clinicas/${id}/ia`);
 }
+
+export async function acaoSalvarEspera(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarEspera } = await import("@/lib/ia");
+  const r = await tentar("Tempo salvo. Vale a partir da próxima mensagem.", async () =>
+    salvarEspera(await db(), admin.id, id, String(form.get("segundos") ?? "")),
+  );
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}

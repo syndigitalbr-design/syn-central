@@ -19,6 +19,7 @@ import {
   acaoDescartarRascunho,
   acaoPublicarPrompt,
   acaoRecomecarTeste,
+  acaoSalvarEspera,
   acaoSalvarIa,
   acaoSimular,
 } from "./acoes";
@@ -155,6 +156,40 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           />
         </Painel>
       </div>
+
+      <Painel
+        titulo="Tempo para a IA responder"
+        descricao="Quantos segundos a IA espera depois da última mensagem do contato. Se ele mandar mais mensagens nesse tempo, a IA lê tudo e responde de uma vez (como uma pessoa faria). 0 = responde na hora."
+      >
+        <Formulario
+          key={ia.esperaSegundos}
+          acao={acaoSalvarEspera.bind(null, id)}
+          textoBotao="Salvar tempo"
+          variante="secundario"
+          className="flex flex-wrap items-end gap-3"
+        >
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">Esperar</span>
+            <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
+              <input
+                name="segundos"
+                type="number"
+                min={0}
+                max={300}
+                step={1}
+                inputMode="numeric"
+                defaultValue={ia.esperaSegundos}
+                required
+                className="w-24 bg-transparent px-3 py-2 tabular-nums outline-none"
+              />
+              <span className="pr-3 font-bold text-tinta-suave">segundos</span>
+            </span>
+          </label>
+        </Formulario>
+        <p className="mt-2 text-xs text-tinta-suave">
+          Além disso, o WhatsApp mostra “digitando…” por 1,5 a 5 segundos antes de cada resposta (proteção contra bloqueio).
+        </p>
+      </Painel>
 
       <div id="modelo-da-ia" className="scroll-mt-4">
         <Painel titulo="Modo IA: modelo e limite" descricao="Qual Claude responde (pela API da Anthropic) e quanto pode gastar por mês, em dólar.">

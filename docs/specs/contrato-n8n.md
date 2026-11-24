@@ -112,6 +112,25 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   `fromMe`; parar em `ignorar`; modo `teste` responde `mensagem_teste`) e rodar no Console:
   `GRANT UPDATE (modo_resposta) ON clinica_ia TO n8n_app;`
 
+## Entrada direta: as mensagens chegam no painel, não no n8n (23/11/2026)
+
+- O webhook de cada instância (clientes e Controle) aponta para o **painel**, pela rede interna:
+  `http://agenciadeia_syn-central:3000/api/whatsapp/entrada/<segredo>` (o segredo fica no banco,
+  `preferencias.whatsapp.segredo_entrada`). O painel confere isso ao ligar e de 10 em 10 min
+  (`src/lib/whatsapp-entrada.ts`). Se ele **não** se alcança pelo endereço interno, não mexe em nada
+  e as mensagens continuam indo para o n8n (aviso na aba WhatsApp do cliente).
+- O painel grava como o `@gravar_mensagem` (contato, conversa, mensagem; nunca duplica pelo
+  `whatsapp_id`), grupos do Controle vão para o recurso, `fromMe` entra como `humano`. Número
+  escondido (`@lid`) usa o número de verdade quando vem junto.
+- **O WF 02 deixa de receber mensagens.** A resposta fixa de teste e o filtro de um número só que
+  estavam nele não valem mais. Avisos no Telegram por mensagem (🆘, 🔥) ficam parados até serem
+  refeitos.
+- Voltar para o n8n sem deploy: variável `WHATSAPP_ENTRADA=n8n` no Easypanel (aí reaponte o webhook
+  para o WF 02). Outro endereço interno: `PAINEL_URL_INTERNA`.
+- **Tempo para responder**: `clinica_ia.espera_segundos` (0 a 300, padrão 5), escolhido na aba IA.
+- **Histórico para a IA**: só entram as respostas que a IA do painel deu (`respostas_ia`); respostas
+  automáticas antigas do n8n ficam de fora.
+
 ## Quem responde no modo `ia`: o painel (23/11/2026)
 
 - O **painel** responde sozinho os clientes no modo `ia` (`src/lib/ia-atendente.ts`): a cada 3 s
