@@ -49,6 +49,9 @@ const hhmm = (ms: number) => new Date(ms - FUSO_MS).toISOString().slice(11, 16);
 const duracao = (t: TarefaAgenda) => (t.fim ? t.fim - t.inicio : SLOT_MIN * MIN);
 const diaNum = (dia: string) => Number(dia.slice(8));
 
+export type EventoExterno = { id: string; titulo: string; inicio: number; fim: number | null; link: string | null; meet: string | null };
+const ESTILO_EXTERNO = "border-2 border-dashed border-linha-forte bg-superficie-2 text-tinta";
+
 type Selecao = { dia: string; a: number; b: number }; // minutos desde 0h
 type Arrasto = { id: string; x0: number; y0: number; dyTopo: number; moveu: boolean; dia?: string; min?: number };
 type Formulario = { inicio: number; fim: number | null } | null;
@@ -60,6 +63,7 @@ export function GradeAgenda({
   hoje,
   agora: agoraInicial,
   google = false,
+  externos = [],
   tarefas: iniciais,
   leads,
   acoes,
@@ -71,6 +75,8 @@ export function GradeAgenda({
   agora: number;
   /** agenda integrada ao Google: mostra "Adicionar ao Google Agenda" em cada tarefa */
   google?: boolean;
+  /** eventos criados direto no Google Agenda da SYN (só leitura; clicar abre no Google) */
+  externos?: EventoExterno[];
   tarefas: TarefaAgenda[];
   leads: { id: string; empresa: string }[];
   acoes: Acoes;
@@ -236,6 +242,22 @@ export function GradeAgenda({
                       </button>
                     ))}
                     {doDia.length > 3 && <p className="px-1 text-[11px] text-tinta-suave">+{doDia.length - 3}</p>}
+                    {externos
+                      .filter((g) => dataParaDia(new Date(g.inicio)) === dia)
+                      .slice(0, 2)
+                      .map((g) => (
+                        <a
+                          key={g.id}
+                          data-tarefa
+                          href={g.meet ?? g.link ?? undefined}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Evento do Google Agenda da SYN"
+                          className={`block w-full truncate rounded px-1 text-left text-[11px] font-bold ${ESTILO_EXTERNO}`}
+                        >
+                          {hhmm(g.inicio)} {g.titulo}
+                        </a>
+                      ))}
                   </div>
                 </div>
               );
@@ -301,6 +323,27 @@ export function GradeAgenda({
                             }}
                           />
                         )}
+                        {externos
+                          .filter((g) => dataParaDia(new Date(g.inicio)) === dia)
+                          .map((g) => {
+                            const ini = (g.inicio - base) / MIN;
+                            const fimG = g.fim ?? g.inicio + SLOT_MIN * MIN;
+                            return (
+                              <a
+                                key={g.id}
+                                data-tarefa
+                                href={g.meet ?? g.link ?? undefined}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`Google Agenda: ${g.titulo}`}
+                                className={`absolute inset-x-1 z-[4] overflow-hidden rounded-md px-1.5 py-0.5 text-[11px] leading-tight ${ESTILO_EXTERNO}`}
+                                style={{ top: Math.max(0, ((ini - HORA_INI * 60) / 60) * PX_HORA), height: Math.max(22, ((fimG - g.inicio) / MIN / 60) * PX_HORA - 2) }}
+                              >
+                                <b className="tabular-nums">{hhmm(g.inicio)}</b> {g.titulo}
+                                <span className="block opacity-70">Google</span>
+                              </a>
+                            );
+                          })}
                         {doDia.map((t) => {
                           const ini = (t.inicio - base) / MIN;
                           const top = Math.max(0, ((ini - HORA_INI * 60) / 60) * PX_HORA);

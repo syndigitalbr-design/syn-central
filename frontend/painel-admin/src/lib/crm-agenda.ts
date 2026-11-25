@@ -87,8 +87,13 @@ export async function moverTarefa(db: Db, adminId: string | null, id: string, in
 }
 
 export async function excluirTarefa(db: Db, adminId: string | null, id: string) {
-  const [t] = await db.delete(crmTarefas).where(eq(crmTarefas.id, id)).returning({ titulo: crmTarefas.titulo });
+  const [t] = await db.delete(crmTarefas).where(eq(crmTarefas.id, id)).returning({ titulo: crmTarefas.titulo, eventoId: crmTarefas.googleEventoId });
   if (!t) throw new Error("Essa tarefa não existe mais.");
+  // estava no Google Agenda da SYN: apaga lá também
+  if (t.eventoId) {
+    const { apagarDoGoogle } = await import("./crm-google");
+    await apagarDoGoogle(db, t.eventoId);
+  }
   await registrarAuditoria(db, { adminId, acao: "crm.tarefa.excluir", alvo: t.titulo, sucesso: true });
 }
 

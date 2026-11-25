@@ -119,7 +119,8 @@
 | Webhook do WF 08 (aviso de atualização) | GitHub → syn-central → Settings → Secrets → Actions → `N8N_UPDATE_WEBHOOK` |
 | Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
 | Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
-| Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
+| Google (Agenda e Meet), desde 25/11/2026 | Credencial OAuth (ID do cliente e chave secreta) criada no Google Cloud, projeto **SYN Central**, e colada no painel em Configurações → APIs (grupo "Google (Agenda e Meet)"). Endereço de retorno cadastrado: `https://admin.syngroup.online/api/google/retorno`. APIs que precisam estar ativadas no projeto: **Google Calendar API** e **Google Meet API**. A permissão de cada conta conectada fica cifrada na tabela `google_contas` do banco do painel. Páginas públicas exigidas pelo Google: `/privacidade` e `/termos` |
+| Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel, Google) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
 | Senhas de acesso ao painel | Banco do painel, tabela `admins`, só o resumo scrypt (ninguém consegue ler a senha) |
 | Senha do usuário `n8n_app` (a criar) | Credencial Postgres no n8n + gerenciador de senhas do Matheus |
 

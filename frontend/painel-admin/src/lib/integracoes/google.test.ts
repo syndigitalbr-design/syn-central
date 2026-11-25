@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { criarDbTeste } from "@/db/teste";
+import type { Db } from "@/db";
+import { admins, googleContas } from "@/db/schema";
+import { salvarChave } from "./chaves";
+import {
+  _trocarFetchGoogle,
+  conectarComCodigo,
+  contaGoogle,
+  criarEventoSyn,
+  criarSalaMeet,
+  desconectar,
+  ErroGoogle,
+  urlAutorizacao,
+} from "./google";
+
+let db: Db;
+let adminId: string;
+let pedidos: { url: string; metodo: string; corpo: string }[];
+
+/** Google de mentira: responde token, perfil, foto, agenda e meet. */
+function googleFalso(opcoes: { meetDesligado?: boolean; semRefresh?: boolean } = {}) {
+  pedidos = [];
+  _trocarFetchGoogle(async (entrada, init) => {
+    const url = String(entrada);
+    const corpo = typeof init?.body === "string" ? init.body : init?.body ? String(init.body) : "";
+    pedidos.push({ url, metodo: init?.method ?? "GET", corpo });
+    const json = (j: unknown, status = 200) => new Response(JSON.stringify(j), { status, headers: { "content-type": "application/json" } });
+    if (url.startsWith("https://oauth2.googleapis.com/token")) {
+      if (corpo.includes("grant_type=authorization_code")) {
+        return json({
+          access_token: "acesso-1",
+          expires_in: 3600,
+          ...(opcoes.semRefresh ? {} : { refresh_token: "permanente-1" }),
+          scope: "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/meetings.space.created",
+        });
+      }
+      return json({ access_token: "acesso-2", expires_in: 3600 });
+    }
+    if (url.startsWith("https://openidconnect.googleapis.com")) return json({ email: "ana@gmail.com", name: "Ana", picture: "https://lh3.googleusercontent.com/a/foto=s96-c" });
+    if (url.startsWith("https://lh3.googleusercontent.com")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
+    if (url.startsWith("https://meet.googleapis.com")) {
+      return opcoes.meetDesligado
+        ? json({ error: { message: "Google Meet API has not been used in project 123 before or it is disabled." } }, 403)
+        : json({ meetingUri: "https://meet.google.com/abc-defg-hij", meetingCode: "abc-defg-hij" });
+    }
+    if (url.startsWith("https://www.googleapis.com/calendar")) return json({ id: "evento-1" });
+    if (url.startsWith("https://oauth2.googleapis.com/revoke")) return json({});
+    return json({}, 404);
+  });
+}
+
+beforeEach(async () => {
+  db = await criarDbTeste();
+  const [a] = await db.insert(admins).values({ nome: "Ana", email: "ana@gmail.com", senhaHash: "x", totpSegredoCifrado: "x" }).returning();
+  adminId = a.id;
+  await salvarChave(db, null, "GOOGLE_CLIENT_ID", "id-123.apps.googleusercontent.com");
+  await salvarChave(db, null, "GOOGLE_CLIENT_SECRET", "GOCSPX-segredo");
+});
+afterEach(() => _trocarFetchGoogle((...a) => fetch(...a)));
+
+describe("Google (etapa 9)", () => {
+  it("monta o endereço de autorização com os escopos certos e o retorno cadastrado", async () => {
+    const u = new URL(await urlAutorizacao(db, "syn", "https://admin.syngroup.online", "syn.abc"));
+    expect(u.searchParams.get("redirect_uri")).toBe("https://admin.syngroup.online/api/google/retorno");
+    expect(u.searchParams.get("scope")).toContain("calendar.events");
+    expect(u.searchParams.get("access_type")).toBe("offline");
+    expect(u.searchParams.get("state")).toBe("syn.abc");
+    const p = new URL(await urlAutorizacao(db, "pessoa", "https://admin.syngroup.online", "pessoa.x", "ana@gmail.com"));
+    expect(p.searchParams.get("scope")).toContain("meetings.space.created");
+    expect(p.searchParams.get("login_hint")).toBe("ana@gmail.com");
+  });
+
+  it("conectar a conta pessoal guarda o token cifrado e traz a foto do Google (sem foto no perfil)", async () => {
+    googleFalso();
+    const r = await conectarComCodigo(db, adminId, "pessoa", "codigo", "https://admin.syngroup.online");
+    expect(r).toEqual({ email: "ana@gmail.com", fotoNova: true });
+    const [c] = await db.select().from(googleContas).where(eq(googleContas.dono, adminId));
+    expect(c.refreshTokenCifrado).not.toContain("permanente-1");
+    const [a] = await db.select().from(admins).where(eq(admins.id, adminId));
+    expect(a.fotoUrl).toMatch(/^data:image\/jpeg;base64,/);
+    // quem já tem foto não perde a dela
+    await conectarComCodigo(db, adminId, "pessoa", "codigo", "https://admin.syngroup.online");
+    expect((await conectarComCodigo(db, adminId, "pessoa", "codigo", "https://admin.syngroup.online")).fotoNova).toBe(false);
+  });
+
+  it("Meet no nome da pessoa e evento sempre no Google da SYN", async () => {
+    googleFalso();
+    await conectarComCodigo(db, adminId, "pessoa", "c1", "https://admin.syngroup.online");
+    await conectarComCodigo(db, adminId, "syn", "c2", "https://admin.syngroup.online");
+    expect(await contaGoogle(db, "syn")).toMatchObject({ email: "ana@gmail.com" });
+    expect((await criarSalaMeet(db, adminId)).link).toBe("https://meet.google.com/abc-defg-hij");
+    const id = await criarEventoSyn(db, { titulo: "Reunião Alfa", inicio: new Date("2026-12-01T13:00:00Z"), fim: new Date("2026-12-01T13:30:00Z"), convidados: ["dono@alfa.com"], tarefaId: "t1" });
+    expect(id).toBe("evento-1");
+    const evento = pedidos.find((p) => p.url.includes("/calendar/v3/calendars/primary/events"))!;
+    expect(evento.url).toContain("sendUpdates=all");
+    expect(JSON.parse(evento.corpo)).toMatchObject({ summary: "Reunião Alfa", attendees: [{ email: "dono@alfa.com" }], extendedProperties: { private: { synTarefa: "t1" } } });
+  });
+
+  it("avisa com clareza: API do Meet desligada, Google não conectado, sem permissão permanente", async () => {
+    googleFalso({ meetDesligado: true });
+    await conectarComCodigo(db, adminId, "pessoa", "c1", "https://admin.syngroup.online");
+    await expect(criarSalaMeet(db, adminId)).rejects.toThrow(/Google Meet API/);
+    await expect(criarEventoSyn(db, { titulo: "x", inicio: new Date(), fim: new Date() })).rejects.toThrow(ErroGoogle);
+    googleFalso({ semRefresh: true });
+    await expect(conectarComCodigo(db, adminId, "syn", "c", "https://admin.syngroup.online")).rejects.toThrow(/permissão permanente/);
+  });
+
+  it("desconectar apaga a conexão", async () => {
+    googleFalso();
+    await conectarComCodigo(db, adminId, "syn", "c", "https://admin.syngroup.online");
+    await desconectar(db, adminId, "syn");
+    expect(await contaGoogle(db, "syn")).toBeNull();
+    expect(pedidos.some((p) => p.url.includes("/revoke"))).toBe(true);
+  });
+});

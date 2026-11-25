@@ -627,6 +627,8 @@ export const crmTarefas = pgTable(
     chave: text("chave").unique(),
     /** Id do evento no Google Agenda, quando a integração existir. */
     googleEventoId: text("google_evento_id"),
+    /** O que foi mandado ao Google por último (título|início|fim|feita): se mudar, atualiza lá. */
+    googleSincronizado: text("google_sincronizado"),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("crm_tarefas_inicio_idx").on(t.inicio), index("crm_tarefas_contato_idx").on(t.contatoId)],
@@ -660,6 +662,23 @@ export const crmLeadCadencias = pgTable(
   },
   (t) => [unique("crm_lead_cadencia_unica").on(t.contatoId, t.cadenciaId)],
 );
+
+// ── Google (25/11/2026) ──
+/**
+ * Contas do Google conectadas ao painel. dono = "syn" (o Google da SYN: a agenda de todas as
+ * tarefas e reuniões) ou o id de um acesso (o Google de cada sócio: cria a sala do Meet no nome
+ * dele e traz a foto do perfil). O refresh token fica cifrado (nunca aparece na tela).
+ */
+export const googleContas = pgTable("google_contas", {
+  id: id(),
+  dono: text("dono").notNull().unique(),
+  email: text("email").notNull(),
+  nome: text("nome"),
+  foto: text("foto"),
+  refreshTokenCifrado: text("refresh_token_cifrado").notNull(),
+  escopos: text("escopos").notNull().default(""),
+  conectadoEm: quando("conectado_em"),
+});
 
 // ── Metas da Operação (25/11/2026) ──
 export const PERIODOS_META = ["dia", "semana", "mes"] as const;

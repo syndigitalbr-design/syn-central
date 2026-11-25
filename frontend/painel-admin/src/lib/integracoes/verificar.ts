@@ -170,6 +170,38 @@ export async function verificarGrupo(db: Db, grupo: string, deps: Dependencias =
     }
   }
 
+  if (grupo === "Google (Agenda e Meet)") {
+    const [id, segredo] = await Promise.all([ler("GOOGLE_CLIENT_ID"), ler("GOOGLE_CLIENT_SECRET")]);
+    if (!id) falta("GOOGLE_CLIENT_ID");
+    if (!segredo) falta("GOOGLE_CLIENT_SECRET");
+    if (id && segredo) {
+      // troca um código falso: cliente certo → "invalid_grant" (código ruim); cliente errado → "invalid_client"
+      let erro = "";
+      try {
+        const resp = await buscar("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ code: "teste-da-syn", client_id: id, client_secret: segredo, redirect_uri: "https://admin.syngroup.online/api/google/retorno", grant_type: "authorization_code" }),
+          signal: AbortSignal.timeout(TEMPO_MS),
+          cache: "no-store",
+        });
+        erro = String(((await resp.json().catch(() => ({}))) as { error?: string }).error ?? "");
+      } catch {
+        erro = "sem-resposta";
+      }
+      if (erro === "invalid_grant" || erro === "redirect_uri_mismatch") {
+        r.push({ nome: "GOOGLE_CLIENT_ID", ok: true, detalhe: "O Google reconheceu o app." });
+        r.push({ nome: "GOOGLE_CLIENT_SECRET", ok: true, detalhe: "Chave aceita pelo Google." });
+      } else if (erro === "invalid_client" || erro === "unauthorized_client") {
+        r.push({ nome: "GOOGLE_CLIENT_ID", ok: false, detalhe: "O Google não reconheceu o ID ou a chave secreta." });
+        r.push({ nome: "GOOGLE_CLIENT_SECRET", ok: false, detalhe: "O Google não reconheceu o ID ou a chave secreta." });
+      } else {
+        r.push({ nome: "GOOGLE_CLIENT_ID", ok: null, detalhe: "Não deu para conferir agora." });
+        r.push({ nome: "GOOGLE_CLIENT_SECRET", ok: null, detalhe: "Não deu para conferir agora." });
+      }
+    }
+  }
+
   // guarda o resultado; chave do grupo que ficou vazia perde o resultado antigo
   const doGrupo = CHAVES.filter((c) => c.grupo === grupo).map((c) => c.nome);
   const conferidas = new Set(r.map((x) => x.nome));

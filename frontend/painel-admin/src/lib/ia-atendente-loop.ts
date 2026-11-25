@@ -69,6 +69,8 @@ export async function iniciarAtendente() {
   let rodando = false;
   // follow-up com IA (25/11/2026): olha as conversas paradas no máximo uma vez por minuto
   let ultimoFollowup = 0;
+  // agenda integrada ao Google (25/11/2026): leva o que mudou para o Google da SYN a cada 2 min
+  let ultimaAgenda = 0;
   global_.__synAtendente = setInterval(async () => {
     if (rodando) return;
     rodando = true;
@@ -77,6 +79,11 @@ export async function iniciarAtendente() {
       if (Date.now() - ultimoFollowup >= 60_000) {
         ultimoFollowup = Date.now();
         await rodarFollowups(await db(), deps);
+      }
+      if (Date.now() - ultimaAgenda >= 120_000) {
+        ultimaAgenda = Date.now();
+        const { sincronizarSemErro } = await import("./crm-google");
+        await sincronizarSemErro(await db());
       }
     } catch (e) {
       console.error("[atendente de IA]", e instanceof Error ? e.message : e);

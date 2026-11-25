@@ -29,6 +29,7 @@ import {
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { CampoFoto } from "./foto";
+import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
@@ -49,7 +50,11 @@ type Aba = (typeof ABAS)[number][0];
 
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
   const admin = await exigirAdmin();
-  const { aba: abaUrl } = await searchParams;
+  const sp = await searchParams;
+  const abaUrl = sp.aba;
+  const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  // volta da conexão com o Google (?google=ok|erro&email=…&motivo=…&foto=1)
+  const retornoGoogle = { google: texto(sp.google), motivo: texto(sp.motivo), email: texto(sp.email), foto: texto(sp.foto) };
   const aba: Aba = ABAS.some(([k]) => k === abaUrl) ? (abaUrl as Aba) : "perfil";
   const minhaCor = aba === "perfil" ? ((await coresDaEquipe(await db())).get(admin.id) ?? "#3b82f6") : "#3b82f6";
 
@@ -73,6 +78,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
               <p className="text-sm text-tinta-suave">E-mail de acesso: {admin.email}</p>
             </Formulario>
           </Painel>
+          <CartaoGoogle para="pessoa" adminId={admin.id} retorno={aba === "perfil" ? retornoGoogle : undefined} />
           <Painel
             titulo="Sua cor ao vivo"
             descricao="Quando você está no painel, os outros veem a sua seta do mouse e uma borda no item do menu onde você está, nesta cor."
@@ -112,7 +118,15 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
         </div>
       )}
 
-      {aba === "apis" && <AbaApis />}
+      {aba === "apis" && (
+        <>
+          <div className="mb-4 grid gap-4 lg:grid-cols-2">
+            <CartaoGoogle para="syn" adminId={admin.id} retorno={retornoGoogle} />
+            <CartaoGoogle para="pessoa" adminId={admin.id} />
+          </div>
+          <AbaApis />
+        </>
+      )}
       {aba === "acessos" && <AbaAcessos eu={admin} />}
 
       {aba === "aparencia" && <AbaAparencia />}

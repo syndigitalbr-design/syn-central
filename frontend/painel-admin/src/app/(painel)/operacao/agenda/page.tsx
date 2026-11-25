@@ -34,6 +34,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
     lerModoAgenda(banco),
   ]);
   const google = modo === "google";
+  // eventos criados direto no Google Agenda da SYN (agenda integrada e Google conectado)
+  const externos = google
+    ? await (async () => {
+        const { contaGoogle, eventosDoGoogleSyn } = await import("@/lib/integracoes/google");
+        if (!(await contaGoogle(banco, "syn"))) return [];
+        return eventosDoGoogleSyn(banco, p.inicio, p.fim).catch(() => []);
+      })()
+    : [];
 
   const passo = (n: number) => {
     if (vista === "dia") return somarDias(p.referencia, n);
@@ -91,6 +99,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
         hoje={hoje}
         agora={new Date().getTime()}
         google={google}
+        externos={externos.map((g) => ({ ...g, inicio: g.inicio.getTime(), fim: g.fim?.getTime() ?? null }))}
         leads={leads}
         tarefas={tarefas.map((t) => ({ ...t, inicio: t.inicio.getTime(), fim: t.fim?.getTime() ?? null }))}
         acoes={{ criar: acaoCriarTarefa, mover: acaoMoverTarefa, excluir: acaoExcluirTarefa, concluir: acaoConcluir }}

@@ -32,9 +32,9 @@ Mantém o visual atual e o quadro de arrastar (funciona no celular).
 | # | Etapa | Situação |
 |---|---|---|
 | 8 | **Mineração de leads** (prospecção fria): busca e cadastro em lote, com a origem de cada lead (indicação, marketing, Instagram, Google, cold call…) e o canal do contato (ligação, WhatsApp, e-mail, visita). Cada contato vira uma interação com resultado | ✅ 25/11/2026 |
-| 9 | **Google conectado**: cada sócio conecta o próprio Google uma vez (Configurações → Perfil). A agenda geral fica no Google da SYN (syndigital.br@gmail.com). Credencial OAuth criada pelo Matheus no Google Cloud e colada em Configurações → APIs | espera a credencial |
-| 10 | **Reuniões no Google Meet** (aba própria na Operação): na hora (gera o link) ou agendada (dia e hora). Quem cria é o dono, e o evento sai no Google de quem criou. Convidados recebem o link, e o Google manda o convite e o lembrete por e-mail. Dá para criar para qualquer lead ou cliente | espera a credencial |
-| 11 | **Agenda** (etapa 5) mostra as reuniões do Google junto com as tarefas | depois da 9 |
+| 9 | **Google conectado**: cada sócio conecta o próprio Google uma vez (Configurações → Perfil). A agenda geral fica no Google da SYN (syndigital.br@gmail.com). Credencial OAuth criada pelo Matheus no Google Cloud e colada em Configurações → APIs | ✅ 25/11/2026 (falta colar a credencial no servidor e conectar as contas) |
+| 10 | **Reuniões no Google Meet** (aba própria na Operação): na hora (gera o link) ou agendada (dia e hora). Quem cria é o dono, e o evento sai no Google de quem criou. Convidados recebem o link, e o Google manda o convite e o lembrete por e-mail. Dá para criar para qualquer lead ou cliente | ✅ 25/11/2026: a sala do Meet sai no Google de quem criou; o evento vai SEMPRE para o Google da SYN |
+| 11 | **Agenda** (etapa 5) mostra as reuniões do Google junto com as tarefas | ✅ 25/11/2026: no modo "integrada ao Google", as tarefas vão para o Google da SYN (cria, atualiza, apaga) e os eventos criados direto no Google aparecem em cinza na Agenda |
 | 12 | **Grupo de vencimento** (pedido de 25/11/2026): todo cliente ganha um grupo de aviso de pagamento. N dias antes da próxima mensalidade (N escolhido em Configurações), o grupo recebe o lembrete. Usa o dia de vencimento de cada cliente (Dashboard → Por cliente) e os grupos do Controle | depois do bloco 8 |
 
 **Decisões:**

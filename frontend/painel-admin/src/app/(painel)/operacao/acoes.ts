@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
@@ -16,6 +17,18 @@ import {
   moverEtapa,
   virarClinica,
 } from "@/lib/crm";
+
+/**
+ * Depois de mudar algo da Operação: atualiza as telas e, no modo "agenda integrada ao Google",
+ * leva as tarefas novas/mudadas para o Google da SYN logo depois da resposta (sem atrasar a tela).
+ */
+function atualizarOperacao() {
+  revalidatePath("/operacao", "layout");
+  after(async () => {
+    const { sincronizarSemErro } = await import("@/lib/crm-google");
+    await sincronizarSemErro(await db());
+  });
+}
 
 const campos = (form: FormData): DadosContato => ({
   empresa: String(form.get("empresa") ?? ""),
@@ -47,14 +60,14 @@ export async function acaoNovoContato(_: Resultado, form: FormData): Promise<Res
 export async function acaoSalvarContato(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const r = await tentar("Contato salvo.", async () => atualizarContato(await db(), admin.id, id, campos(form)));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
 export async function acaoMoverEtapa(id: string, etapa: Etapa): Promise<void> {
   const admin = await exigirEscrita();
   await moverEtapa(await db(), admin.id, id, etapa);
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
 }
 
 export async function acaoNota(id: string, _: Resultado, form: FormData): Promise<Resultado> {
@@ -94,7 +107,7 @@ export async function acaoRegistrarInteracao(id: string, _: Resultado, form: For
     });
     etapa = NOMES_ETAPA[x.etapa];
   });
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   if (r?.erro) return r;
   return { ok: `Registrado. O lead está em “${etapa}”.` };
 }
@@ -104,7 +117,7 @@ export async function acaoConcluirTarefa(id: string, _: Resultado, _f: FormData)
   const admin = await exigirEscrita();
   const { concluirTarefa } = await import("@/lib/crm-hoje");
   const r = await tentar("Feito!", async () => concluirTarefa(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -115,7 +128,7 @@ export async function acaoAdiar(ids: string[], dias: number): Promise<Resultado>
   const r = await tentar("", async () => {
     n = await adiarLeads(await db(), admin.id, ids, dias);
   });
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r?.erro ? r : { ok: `${n} ${n === 1 ? "lead adiado" : "leads adiados"} em ${dias} ${dias === 1 ? "dia" : "dias"}.` };
 }
 
@@ -125,7 +138,7 @@ export async function acaoResponsavel(ids: string[], responsavelId: string): Pro
   const r = await tentar("Responsável trocado.", async () =>
     definirResponsavel(await db(), admin.id, ids, /^[0-9a-f-]{36}$/i.test(responsavelId) ? responsavelId : null),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -137,7 +150,7 @@ export async function acaoImportarLeads(_: Resultado, form: FormData): Promise<R
   const { importarLeads } = await import("@/lib/crm-hoje");
   try {
     const r = await importarLeads(await db(), admin.id, await arquivo.text(), String(form.get("canal") ?? "outro"));
-    revalidatePath("/operacao", "layout");
+    atualizarOperacao();
     const partes = [`${r.criados} ${r.criados === 1 ? "lead importado" : "leads importados"}`];
     if (r.duplicados.length) partes.push(`${r.duplicados.length} já existiam e ficaram de fora (${r.duplicados.slice(0, 5).join(", ")}${r.duplicados.length > 5 ? "…" : ""})`);
     if (r.erros.length) partes.push(`${r.erros.length} com problema: ${r.erros.slice(0, 3).join(" ")}`);
@@ -156,7 +169,7 @@ export async function acaoCriarTarefa(d: NovaTarefa): Promise<Resultado> {
   const r = await tentar("Tarefa criada.", async () =>
     criarTarefa(await db(), admin.id, { ...d, inicio: new Date(d.inicio), fim: d.fim ? new Date(d.fim) : null }),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -164,7 +177,7 @@ export async function acaoMoverTarefa(id: string, inicio: string, fim: string | 
   const admin = await exigirEscrita();
   const { moverTarefa } = await import("@/lib/crm-agenda");
   const r = await tentar("Remarcada.", async () => moverTarefa(await db(), admin.id, id, new Date(inicio), fim ? new Date(fim) : null));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -172,7 +185,7 @@ export async function acaoExcluirTarefa(id: string): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { excluirTarefa } = await import("@/lib/crm-agenda");
   const r = await tentar("Tarefa excluída.", async () => excluirTarefa(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -180,7 +193,7 @@ export async function acaoConcluir(id: string): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { concluirTarefa } = await import("@/lib/crm-hoje");
   const r = await tentar("Feito!", async () => concluirTarefa(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -196,7 +209,7 @@ export async function acaoSalvarCadencia(_: Resultado, form: FormData): Promise<
       passos: lerPassos(String(form.get("passos") ?? "[]")),
     }),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -204,7 +217,7 @@ export async function acaoExcluirCadencia(id: string, _: Resultado, _f: FormData
   const admin = await exigirEscrita();
   const { excluirCadencia } = await import("@/lib/crm-cadencias");
   const r = await tentar("Cadência excluída.", async () => excluirCadencia(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -219,7 +232,7 @@ export async function acaoSalvarModelo(_: Resultado, form: FormData): Promise<Re
       texto: String(form.get("texto") ?? ""),
     }),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -227,7 +240,7 @@ export async function acaoExcluirModelo(id: string, _: Resultado, _f: FormData):
   const admin = await exigirEscrita();
   const { excluirModelo } = await import("@/lib/crm-cadencias");
   const r = await tentar("Modelo excluído.", async () => excluirModelo(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -238,7 +251,7 @@ export async function acaoColocarNaCadencia(ids: string[], cadenciaId: string): 
   const r = await tentar("", async () => {
     n = await colocarNaCadencia(await db(), admin.id, ids, cadenciaId);
   });
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   if (r?.erro) return r;
   const fora = ids.length - n;
   return { ok: `${n} ${n === 1 ? "lead entrou" : "leads entraram"} na cadência.${fora ? ` ${fora} já ${fora === 1 ? "estava" : "estavam"} nela.` : ""} As tarefas estão na Agenda.` };
@@ -248,7 +261,7 @@ export async function acaoPausarCadencia(vinculoId: string, _: Resultado, _f: Fo
   const admin = await exigirEscrita();
   const { pausarVinculo } = await import("@/lib/crm-cadencias");
   const r = await tentar("Pausada.", async () => pausarVinculo(await db(), admin.id, vinculoId));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -256,7 +269,7 @@ export async function acaoTirarDaCadencia(vinculoId: string, _: Resultado, _f: F
   const admin = await exigirEscrita();
   const { tirarDaCadencia } = await import("@/lib/crm-cadencias");
   const r = await tentar("Tirado da cadência.", async () => tirarDaCadencia(await db(), admin.id, vinculoId));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -269,7 +282,7 @@ export async function acaoCadastroRapido(linhas: Record<string, string>[], canal
   const { cadastrarLinhas } = await import("@/lib/crm-hoje");
   try {
     const r = await cadastrarLinhas(await db(), admin.id, uteis, canalPadrao, "crm.minerar");
-    revalidatePath("/operacao", "layout");
+    atualizarOperacao();
     const partes = [`${r.criados} ${r.criados === 1 ? "lead cadastrado" : "leads cadastrados"}`];
     if (r.duplicados.length) partes.push(`${r.duplicados.length} já existiam e ficaram de fora (${r.duplicados.slice(0, 5).join(", ")})`);
     if (r.erros.length) partes.push(r.erros.slice(0, 3).join(" "));
@@ -291,7 +304,7 @@ export async function acaoResultadoSessao(contatoId: string, _: Resultado, form:
       quando: String(form.get("quando") ?? ""),
     }),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   return r;
 }
 
@@ -308,7 +321,7 @@ export async function acaoSalvarMeta(_: Resultado, form: FormData): Promise<Resu
       alvo: Number(form.get("alvo")),
     }),
   );
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   revalidatePath("/inicio");
   return r;
 }
@@ -317,7 +330,7 @@ export async function acaoExcluirMeta(id: string, _: Resultado, _f: FormData): P
   const admin = await exigirEscrita();
   const { excluirMeta } = await import("@/lib/crm-metas");
   const r = await tentar("Meta tirada.", async () => excluirMeta(await db(), admin.id, id));
-  revalidatePath("/operacao", "layout");
+  atualizarOperacao();
   revalidatePath("/inicio");
   return r;
 }
@@ -336,5 +349,27 @@ export async function acaoEscreverFollowup(contatoId: string, canal: string, ins
     return { ok: await escreverFollowup(banco, criarClienteIa(chave), contatoId, canal, instrucao) };
   } catch (e) {
     return { erro: e instanceof Error ? e.message.slice(0, 200) : "A IA não respondeu. Tente de novo." };
+  }
+}
+
+// ── Reuniões (Google Meet) ──
+export async function acaoCriarReuniao(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { criarReuniao } = await import("@/lib/crm-google");
+  const agora = form.get("quando_tipo") !== "agendar";
+  const lead = String(form.get("lead") ?? "");
+  try {
+    const r = await criarReuniao(await db(), admin.id, {
+      titulo: String(form.get("titulo") ?? ""),
+      contatoId: /^[0-9a-f-]{36}$/i.test(lead) ? lead : null,
+      quando: agora ? null : String(form.get("quando") ?? ""),
+      duracaoMin: Number(form.get("duracao") ?? 30),
+      convidados: String(form.get("convidados") ?? ""),
+      pauta: String(form.get("pauta") ?? ""),
+    });
+    atualizarOperacao();
+    return { ok: `Reunião criada: ${r.link}${r.noGoogle ? " · Está no Google Agenda da SYN e os convidados receberam o convite." : r.avisoGoogle ? ` · Atenção: ${r.avisoGoogle}` : ""}` };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para criar a reunião." };
   }
 }

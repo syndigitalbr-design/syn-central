@@ -215,3 +215,12 @@ export async function acaoSalvarCor(_: Resultado, form: FormData): Promise<Resul
   revalidatePath("/configuracoes");
   return r;
 }
+
+/** Desconecta o Google da SYN ("syn") ou o seu ("pessoa"). */
+export async function acaoDesconectarGoogle(para: "syn" | "pessoa", _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { desconectar } = await import("@/lib/integracoes/google");
+  const r = await tentar("Google desconectado.", async () => desconectar(await db(), admin.id, para === "syn" ? "syn" : admin.id));
+  revalidatePath("/configuracoes");
+  return r;
+}

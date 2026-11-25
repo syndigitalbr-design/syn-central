@@ -411,6 +411,7 @@ do banco do PC em 23/11/2026.
 | `0028_comportamento_por_cliente.sql` | `clinica_ia.comportamento_ids` (escolha do comportamento da IA por cliente; vazio = o padrão). Só acrescenta |
 | `0029_metas.sql` | Tabela `crm_metas` (pessoa_id vazio = equipe, periodo dia/semana/mes, tipo, alvo). A meta antiga `crm.meta_diaria` vira a meta da equipe "contatos por dia". Só acrescenta |
 | `0030_followup_ia.sql` | Campos de follow-up em `clinica_ia` e tabela `followups_ia` (conversa, cliente, status processando/enviado/pulado/erro, motivo, texto, mensagem enviada, custo; no máximo um "processando" por conversa). Só acrescenta |
+| `0031_google.sql` | Tabela `google_contas` (dono = "syn" ou o id do acesso, e-mail, nome, foto, refresh token **cifrado**, escopos) e `crm_tarefas.google_sincronizado` (o que foi mandado ao Google por último). Só acrescenta |
 | `0025_lancamento_recorrente.sql` | `lancamentos.recorrente` (repete todo mês: entra na previsão). Só acrescenta |
 | `0024_clientes_ordem.sql` | `clinicas.ordem` (posição arrastada em Clientes; vazio = depois, por nome). Só acrescenta |
 | `0023_fotos_contatos.sql` | `contatos.foto` e `foto_atualizada_em` (foto do WhatsApp do contato, buscada de minuto em minuto, validade 24 h). Só acrescenta |
