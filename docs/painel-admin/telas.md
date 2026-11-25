@@ -136,6 +136,8 @@ Atualiza sozinha enquanto a aba está aberta.
    parado aparece com selo **parado**, apagado some. O nome abre o serviço no Easypanel.
    Precisa da chave do Easypanel em Configurações → APIs.
 
+- **Capacidade e custos** (`/servidor/capacidade`, botão no topo do Servidor, 24/11/2026): plano atual (pela memória medida), quantos clientes ainda cabem (memória livre com 15% de folga ÷ memória por cliente), em quantos meses enche (ritmo de clientes novos em 90 dias), clientes que cabem em cada plano Hostinger (KVM 1/2/4/8), custo do servidor por cliente (despesas "servidor" que repetem todo mês) e o peso estimado de cada cliente ao vivo. Conta em `src/lib/capacidade.ts`.
+
 ## /dashboard — Dashboard (dinheiro da SYN)
 
 Abas **Visão geral**, **Lançamentos** e **Por clínica**.
