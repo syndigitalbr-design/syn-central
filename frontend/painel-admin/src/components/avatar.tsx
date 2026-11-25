@@ -9,7 +9,7 @@ export function Avatar({ nome, foto, tamanho = "size-10" }: { nome: string; foto
   return (
     <span
       aria-hidden
-      className={`${tamanho} grid shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo text-lg font-extrabold text-[#211d3a]`}
+      className={`${tamanho} ${/text-(xs|sm|base|lg|[2-9]?xl)/.test(tamanho) ? "" : "text-lg"} grid shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo font-extrabold text-[#211d3a]`}
     >
       {nome.trim().charAt(0).toUpperCase()}
     </span>

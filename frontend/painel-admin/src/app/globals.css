@@ -71,13 +71,14 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --papel: #e5e7eb;
-  --superficie: #f3f4f6;
-  --superficie-2: #e2e0ee;
-  --tinta: #111827;
-  --tinta-suave: #4b5263;
-  --linha: #d1d5db;
-  --linha-forte: #9ca3af;
+  /* revisado em 24/11/2026: cartões brancos sobre fundo lavanda claro (antes tudo cinza) */
+  --papel: #eceaf5;
+  --superficie: #ffffff;
+  --superficie-2: #f1eff9;
+  --tinta: #17142b;
+  --tinta-suave: #4f4b68;
+  --linha: #dcd9ea;
+  --linha-forte: #a8a3c6;
   --contorno: #211d3a;
   --sombra: #211d3a;
   --acao: #f5c542;

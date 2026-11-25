@@ -6,6 +6,7 @@
 
 ## 24/11/2026
 
+- **painel** — Tema claro revisado: cartões brancos sobre um fundo lavanda claro, bordas e textos com mais contraste (antes era tudo cinza). A letra da foto no Início ficou do tamanho certo.
 - **painel** — A aba **Números** de cada cliente voltou a atualizar sozinha. Ela agora conta direto das conversas do painel; antes dependia do n8n, que parou de receber as mensagens. Ganhou a opção **Hoje** e o gasto da IA em detalhe (tokens, quanto falta e quando acaba). O gasto da IA aparece em reais, e a sobra do mês fica em verde quando dá lucro e em vermelho quando dá prejuízo.
 - **painel** — O **Controle** ganhou o botão **← Clientes** para voltar.
 - **painel** — Em **Clientes**, dá para arrastar cada cliente pela alça ⋮⋮ para mudar a ordem, ou usar as setas do teclado. A ordem vale para todos e aparece ao vivo. Tem também a opção "Nome (A–Z)".

@@ -24,7 +24,7 @@
 12. ✅ **Clientes**: arrastar para mudar a ordem.
 13. ✅ **Controle**: botão Voltar.
 14. ✅ **Números**: tabela atualizando ao vivo, aba "Hoje" (diário), tokens gastos e restantes, previsão de quando acaba.
-15. **Tema claro** revisado no site todo.
+15. ✅ **Tema claro** revisado no site todo.
 
 ### Bloco 4 — Controle: grupos do WhatsApp
 16. **Número da SYN** (15991896694) cadastrado por QR Code no Controle, com opção de trocar.
