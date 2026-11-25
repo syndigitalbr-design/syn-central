@@ -15,9 +15,11 @@ import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerChave } from "@/lib/integracoes/chaves";
+import { categoriasDoCliente, lerComportamento } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
   acaoAutosalvarRascunho,
+  acaoComportamentoCliente,
   acaoDefinirModo,
   acaoDescartarRascunho,
   acaoPublicarPrompt,
@@ -65,6 +67,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const rascunhoDeOutro = ia.promptRascunho !== null ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id) : null;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
+  const categorias = await lerComportamento(await db());
+  const emUso = new Set(categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id));
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
   const requisitos: [string, boolean, string][] = [
     ["Modelo escolhido", !!modeloDaTabela(ia.modelo), "#modelo-da-ia"],
@@ -136,6 +140,53 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             );
           })}
         </div>
+      </Painel>
+
+      <Painel
+        titulo="Comportamento da IA"
+        faixa="roxo"
+        descricao="Como a IA deste cliente se comporta (tom de voz, humanização, formato…). Os textos ficam em Configurações → Comportamento da IA; lá dá para criar variações, como “Tom formal” e “Tom descontraído”, e aqui você escolhe qual vale para este cliente. Vai para a IA antes do prompt."
+      >
+        <Formulario
+          key={`${(ia.comportamentoIds ?? ["padrao"]).join(",")}|${categorias.map((x) => x.id + x.ativo).join(",")}`}
+          acao={acaoComportamentoCliente.bind(null, id)}
+          textoBotao="Salvar comportamento"
+          variante="secundario"
+          className="space-y-3 [&:has(input[value=padrao]:checked)_ul]:pointer-events-none [&:has(input[value=padrao]:checked)_ul]:opacity-50"
+        >
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="modo" value="padrao" defaultChecked={ia.comportamentoIds === null} className="size-4 accent-[var(--acao)]" />
+              Padrão da SYN (o que está marcado como padrão em Configurações)
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="modo" value="escolher" defaultChecked={ia.comportamentoIds !== null} className="size-4 accent-[var(--acao)]" />
+              Escolher para este cliente
+            </label>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {categorias.map((cat) => (
+              <li key={cat.id}>
+                <label className="flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
+                  <input type="checkbox" name="ids" value={cat.id} defaultChecked={emUso.has(cat.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
+                  <span className="min-w-0">
+                    <span className="block font-bold">
+                      {cat.nome}
+                      {cat.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
+                    </span>
+                    <span className="line-clamp-2 text-xs text-tinta-suave">{cat.texto.trim() || "Sem texto ainda: não vai para a IA."}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-tinta-suave">
+            Marcar as caixas só vale com “Escolher para este cliente”. No padrão, valem as marcadas como <b>padrão</b>.{" "}
+            <Link href="/configuracoes?aba=comportamento" className="font-bold underline">
+              Editar os textos em Configurações
+            </Link>
+          </p>
+        </Formulario>
       </Painel>
 
       <div id="como-a-ia-atende" className="scroll-mt-4">
@@ -224,7 +275,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             versao={abertoAgora()}
             className="space-y-4"
           >
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend className="mb-2 text-sm font-bold">Modelo</legend>
               <div className="overflow-x-auto rounded-xl border-2 border-contorno">
                 <table className="w-full min-w-[560px] text-left text-sm">

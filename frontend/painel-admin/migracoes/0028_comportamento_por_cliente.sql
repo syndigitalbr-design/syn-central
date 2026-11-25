@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_ia" ADD COLUMN "comportamento_ids" text[];

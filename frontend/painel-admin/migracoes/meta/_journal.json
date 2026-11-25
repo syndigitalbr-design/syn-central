@@ -197,6 +197,13 @@
       "when": 1795620171324,
       "tag": "0027_modelos_quebra_linha",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795621302003,
+      "tag": "0028_comportamento_por_cliente",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { adicionarNaBase, BLOCO_SEM_AGENDA, definirAgenda, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
+import { adicionarCategoria, adicionarNaBase, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
 import { montarPedidoIa } from "./simulador";
 
 let db: Db;
@@ -50,5 +50,29 @@ describe("o que vai para a IA junto com o prompt", () => {
     expect(await montarSistema(db, id, "P")).toBe("P");
     const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, id));
     expect(ia.agendaLigada).toBe(true);
+  });
+
+  it("cada cliente pode escolher o próprio comportamento (ou voltar ao padrão)", async () => {
+    await definirAgenda(db, null, id, true);
+    const [tom] = await lerComportamento(db);
+    await salvarCategoria(db, null, tom.id, { nome: "Tom formal", texto: "Formal.", ativo: true });
+    await adicionarCategoria(db, null, "Tom descontraído");
+    const descontraido = (await lerComportamento(db)).find((c) => c.nome === "Tom descontraído")!;
+    await salvarCategoria(db, null, descontraido.id, { nome: "Tom descontraído", texto: "Leve, com emoji.", ativo: false });
+    // padrão: só a marcada como padrão
+    expect(String(await montarSistema(db, id, "P"))).toContain("Formal.");
+    // escolha do cliente: a descontraída, mesmo não sendo padrão
+    await definirComportamentoCliente(db, null, id, [descontraido.id, "nao-existe"]);
+    const s = (await montarSistema(db, id, "P")) as string[];
+    expect(s.join("|")).toContain("Leve, com emoji.");
+    expect(s.join("|")).not.toContain("Formal.");
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, id));
+    expect(ia.comportamentoIds).toEqual([descontraido.id]);
+    // nenhuma marcada = nenhum comportamento
+    await definirComportamentoCliente(db, null, id, []);
+    expect(await montarSistema(db, id, "P")).toBe("P");
+    // voltar ao padrão
+    await definirComportamentoCliente(db, null, id, null);
+    expect(String(await montarSistema(db, id, "P"))).toContain("Formal.");
   });
 });

@@ -477,8 +477,9 @@ async function AbaComportamento() {
   return (
     <div className="space-y-4">
       <p className="max-w-prose text-sm text-tinta-suave">
-        O que você escrever aqui vale para a IA de <strong>todos os clientes</strong>. Vai para a IA antes do prompt de cada cliente
-        (que continua exatamente como foi escrito). Campo vazio ou desmarcado não vai. Teste na aba IA de qualquer cliente.
+        Aqui ficam os comportamentos da IA (tom de voz, humanização…). Os marcados como <strong>Padrão</strong> valem para todo
+        cliente que não escolheu os próprios. Na aba IA de cada cliente dá para escolher outros (por exemplo, “Tom formal” para um
+        e “Tom descontraído” para outro). Vai para a IA antes do prompt, que continua exatamente como foi escrito. Campo vazio não vai.
       </p>
       <div className="grid gap-4 xl:grid-cols-2">
         {cats.map((c) => (
@@ -494,7 +495,7 @@ async function AbaComportamento() {
                   className="min-w-0 flex-1 rounded-lg border-2 border-contorno bg-superficie px-2 py-1 font-bold"
                 />
                 <label className="flex items-center gap-1.5 text-sm font-bold">
-                  <input type="checkbox" name="ativo" defaultChecked={c.ativo} className="size-4 accent-[var(--acao)]" /> Usar
+                  <input type="checkbox" name="ativo" defaultChecked={c.ativo} className="size-4 accent-[var(--acao)]" /> Padrão
                 </label>
               </div>
               <AreaTexto

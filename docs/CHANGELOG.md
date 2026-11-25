@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — Na aba **IA** de cada cliente agora dá para escolher o **comportamento da IA** (tom de voz, humanização e os outros de Configurações): ou o padrão da SYN, ou só os que você marcar para aquele cliente. Para ter "desse jeito ou daquele jeito", crie variações em Configurações → Comportamento da IA (por exemplo, "Tom formal" e "Tom descontraído") e escolha uma por cliente. Ver em admin.syngroup.online/clinicas → cliente → IA
 - **painel** — A tela de boas-vindas (animação depois do login) foi tirada a pedido do Matheus: o login volta a entrar direto no painel, como antes.
 - **painel** — **Operação, etapa 6 de 12:** nova aba **Cadências**, com sequências prontas de contato (por exemplo: dia 0 DM no Instagram, dia 2 WhatsApp, dia 4 ligação). Para colocar leads numa delas, marque-os na Prospecção, nos Follow-ups ou na ficha do lead, e cada passo vira uma tarefa na Agenda. Se o lead responder, a sequência pausa sozinha. Os **modelos de mensagem** já vêm com o nome do lead preenchido: o botão abre o WhatsApp ou o e-mail com o texto pronto, ou copia o texto. Nada é enviado sozinho. Ver em admin.syngroup.online/operacao/cadencias
 - **painel** — Corrigido: o modelo "Primeiro e-mail" mostrava "\n" no lugar das quebras de linha.

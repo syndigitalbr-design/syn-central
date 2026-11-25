@@ -140,6 +140,11 @@ export const clinicaIa = pgTable("clinica_ia", {
   numerosIa: text("numeros_ia").array().notNull().default([]),
   /** A IA pode falar de agendamento? (24/11/2026) Desligado = ela nunca agenda, mesmo se o prompt mandar. */
   agendaLigada: boolean("agenda_ligada").notNull().default(false),
+  /**
+   * Comportamento da IA deste cliente (25/11/2026): ids das categorias de Configurações → Comportamento
+   * da IA que valem para ele. null = o padrão (as marcadas como "Padrão" lá).
+   */
+  comportamentoIds: text("comportamento_ids").array(),
   mensagemTeste: text("mensagem_teste")
     .notNull()
     .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),

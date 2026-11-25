@@ -137,3 +137,14 @@ export async function acaoSalvarNumerosIa(id: string, _: Resultado, form: FormDa
   if (r?.erro) return r;
   return { ok: n ? `Pronto: a IA responde só ${n === 1 ? "este número" : `estes ${n} números`}.` : "Pronto: a IA responde todo mundo." };
 }
+
+export async function acaoComportamentoCliente(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { definirComportamentoCliente } = await import("@/lib/ia-contexto");
+  const padrao = form.get("modo") !== "escolher";
+  const r = await tentar(padrao ? "Pronto: este cliente usa o comportamento padrão." : "Comportamento salvo. Vale a partir da próxima resposta.", async () =>
+    definirComportamentoCliente(await db(), admin.id, id, padrao ? null : form.getAll("ids").map(String)),
+  );
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}

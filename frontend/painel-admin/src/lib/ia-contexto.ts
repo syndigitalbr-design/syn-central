@@ -61,9 +61,17 @@ export async function removerCategoria(db: Db, adminId: string | null, id: strin
   await gravarComportamento(db, adminId, antes.filter((c) => c.id !== id), antes);
 }
 
-/** Texto do bloco de comportamento (vazio = nada configurado). */
+/**
+ * Categorias que valem para um cliente: `ids` null = o padrão (as marcadas como "Padrão" em
+ * Configurações); com lista = só as escolhidas na aba IA do cliente.
+ */
+export function categoriasDoCliente(cats: Categoria[], ids: string[] | null): Categoria[] {
+  return ids === null ? cats.filter((c) => c.ativo) : cats.filter((c) => ids.includes(c.id));
+}
+
+/** Texto do bloco de comportamento (vazio = nada configurado). Recebe as categorias que valem. */
 export function blocoComportamento(cats: Categoria[]): string {
-  const ativas = cats.filter((c) => c.ativo && c.texto.trim());
+  const ativas = cats.filter((c) => c.texto.trim());
   if (!ativas.length) return "";
   return ["Comportamento (regras da SYN para todos os atendentes):", ...ativas.map((c) => `## ${c.nome}\n${c.texto.trim()}`)].join("\n\n");
 }
@@ -92,9 +100,21 @@ export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
  * lista de blocos e o prompt por último, intacto.
  */
 export async function montarSistema(db: Db, clinicaId: string, prompt: string): Promise<string | string[]> {
-  const [ia] = await db.select({ agenda: clinicaIa.agendaLigada }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  const extras = [blocoComportamento(await lerComportamento(db)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const [ia] = await db
+    .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds })
+    .from(clinicaIa)
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  const extras = [blocoComportamento(categoriasDoCliente(await lerComportamento(db), ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", await blocoBase(db, clinicaId)].filter(Boolean);
   return extras.length ? [...extras, prompt] : prompt;
+}
+
+/** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */
+export async function definirComportamentoCliente(db: Db, adminId: string | null, clinicaId: string, ids: string[] | null) {
+  const existentes = new Set((await lerComportamento(db)).map((c) => c.id));
+  const lista = ids === null ? null : [...new Set(ids)].filter((i) => existentes.has(i));
+  await db.update(clinicaIa).set({ comportamentoIds: lista }).where(eq(clinicaIa.clinicaId, clinicaId));
+  await registrarAuditoria(db, { adminId, acao: "ia.comportamento.cliente", alvo: clinicaId, depois: { ids: lista }, sucesso: true });
+  avisarTelaMudou();
 }
 
 // ── Agenda ──
