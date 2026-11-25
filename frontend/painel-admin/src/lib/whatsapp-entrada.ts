@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
+import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
 
 /**
  * ENTRADA DIRETA DO WHATSAPP NO PAINEL (23/11/2026).
@@ -175,18 +176,18 @@ function quando(ts: unknown): Date {
 }
 
 /** Grava uma mensagem do webhook da Evolution. Devolve o que fez (para os testes e o log). */
-export async function receberEvento(db: Db, corpo: unknown): Promise<string> {
+export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar): Promise<string> {
   const ev = corpo as { event?: string; instance?: string; data?: DadosMensagem | DadosMensagem[] };
   const evento = String(ev?.event ?? "").toLowerCase().replace(/_/g, ".");
   if (evento !== "messages.upsert") return "ignorado: evento";
   const lista = Array.isArray(ev.data) ? ev.data : ev.data ? [ev.data] : [];
   const feitos: string[] = [];
-  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d));
+  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar));
   if (feitos.some((f) => f === "gravada")) avisarTelaMudou();
   return feitos.join(", ") || "ignorado: vazio";
 }
 
-async function gravarUma(db: Db, instancia: string, d: DadosMensagem): Promise<string> {
+async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar): Promise<string> {
   const k = d.key ?? {};
   if (!instancia || !k.id) return "ignorado: sem id";
   const telefone = telefoneDe(d);
@@ -247,5 +248,16 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem): Promise<s
     })
     .onConflictDoNothing({ target: mensagens.whatsappId })
     .returning({ id: mensagens.id });
-  return m ? "gravada" : "repetida";
+  if (!m) return "repetida";
+  try {
+    // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
+    if (deMim && !grupo && dono.clinicaId) {
+      await humanoAssumiu(db, { conversaId: conversa.id, clinicaId: dono.clinicaId, contatoId: contato.id }, enviar);
+    }
+    // "IA 4821" no grupo de alertas: a IA volta naquela conversa
+    if (grupo && dono.recursoId) await codigoNoGrupo(db, dono.recursoId, texto, enviar);
+  } catch (e) {
+    console.error("[entrada whatsapp] pausa humana", e instanceof Error ? e.message : e);
+  }
+  return "gravada";
 }

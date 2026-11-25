@@ -164,7 +164,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   };
 
   const [l] = await db
-    .select({ c: clinicas, ia: clinicaIa, w: clinicaWhatsapp, regras: clinicaRegras, contato: contatos })
+    .select({ c: clinicas, ia: clinicaIa, w: clinicaWhatsapp, regras: clinicaRegras, contato: contatos, cv: conversas })
     .from(conversas)
     .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
@@ -185,13 +185,11 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     return pular("fora da lista de números que a IA responde");
   }
   if (!dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
-  const pausaMin = l.regras?.pausaHumanaMinutos ?? 120;
-  const [humano] = await db
-    .select({ id: mensagens.id })
-    .from(mensagens)
-    .where(and(eq(mensagens.conversaId, ultima.conversaId), eq(mensagens.origem, "humano"), gt(mensagens.criadaEm, new Date(agora.getTime() - pausaMin * 60_000))))
-    .limit(1);
-  if (humano) return pular(`alguém da empresa respondeu pelo celular há menos de ${pausaMin} min (pausa humana)`);
+  // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta em 12 h, com o código no
+  // grupo de alertas ou pelo botão em Conversas)
+  if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) {
+    return pular(`pausa humana: alguém da empresa assumiu a conversa (a IA volta às ${l.cv.iaPausadaAte.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })})`);
+  }
   if (!l.ia.prompt.trim()) return pular("nenhum prompt publicado");
   if (!modeloDaTabela(l.ia.modelo)) return pular("modelo da IA não escolhido");
   if (l.ia.limiteMensalCentavos > 0 && l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos) {

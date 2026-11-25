@@ -128,6 +128,7 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   refeitos.
 - Voltar para o n8n sem deploy: variável `WHATSAPP_ENTRADA=n8n` no Easypanel (aí reaponte o webhook
   para o WF 02). Outro endereço interno: `PAINEL_URL_INTERNA`.
+- **Humano assumiu** (`src/lib/pausa-humana.ts`): mensagem `fromMe` (a empresa pelo celular) pausa a IA na conversa por 12 h (`conversas.ia_pausada_ate`). Se a IA já tinha respondido ali, avisa os grupos do Controle com `config.funcao = "alerta_humano"` (e `config.clinicaId` do cliente ou vazio = todos; `config.instancia` = por qual número manda). Responder `IA <código>` no grupo, ou o botão em Conversas, religa. Substitui a regra antiga de `pausa_humana_minutos`.
 - **Números que a IA responde**: `clinica_ia.numeros_ia` (vazio = todos; senão só esses; os outros são gravados, sem resposta).
 - **Tempo para responder**: `clinica_ia.espera_segundos` (0 a 300, padrão 5), escolhido na aba IA.
 - **Histórico para a IA**: só entram as respostas que a IA do painel deu (`respostas_ia`); respostas

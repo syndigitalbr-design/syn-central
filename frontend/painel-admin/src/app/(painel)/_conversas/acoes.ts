@@ -37,3 +37,13 @@ export async function acaoIaGeral(dono: Dono, ligar: boolean, _: Resultado, _f: 
   atualizar(dono);
   return r;
 }
+
+/** "Voltar ao atendimento com IA": tira a pausa humana desta conversa. */
+export async function acaoVoltarIa(dono: Dono, conversaId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  if (!donoValido(dono) || !UUID.test(conversaId)) return { erro: "Conversa inválida." };
+  const { voltarIa } = await import("@/lib/pausa-humana");
+  const r = await tentar("A IA voltou a atender esta conversa.", async () => voltarIa(await db(), conversaId, admin.id, "painel"));
+  atualizar(dono);
+  return r;
+}

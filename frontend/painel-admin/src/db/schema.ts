@@ -236,6 +236,13 @@ export const conversas = pgTable(
     transferida: boolean("transferida").notNull().default(false),
     iniciadaEm: quando("iniciada_em"),
     encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
+    /**
+     * Humano assumiu (24/11/2026): alguém da empresa respondeu pelo celular, então a IA fica parada
+     * nesta conversa até esta hora (12 h) ou até alguém mandar "IA <código>" no grupo de alertas
+     * ou clicar em "Voltar ao atendimento com IA" em Conversas.
+     */
+    iaPausadaAte: timestamp("ia_pausada_ate", { withTimezone: true }),
+    iaPausaCodigo: text("ia_pausa_codigo"),
   },
   (t) => [
     index("conversas_clinica_idx").on(t.clinicaId, t.iniciadaEm),

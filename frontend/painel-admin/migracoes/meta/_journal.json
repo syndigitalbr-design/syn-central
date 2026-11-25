@@ -148,6 +148,13 @@
       "when": 1795569655695,
       "tag": "0020_ia_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795569826874,
+      "tag": "0021_pausa_humana",
+      "breakpoints": true
     }
   ]
 }

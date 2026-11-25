@@ -1,0 +1,158 @@
+import { randomInt } from "node:crypto";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
+import { registrarAuditoria } from "./auditoria";
+import { telefone as formatarTelefone } from "./formato";
+
+/**
+ * HUMANO ASSUMIU (24/11/2026). Quando alguém da empresa responde um contato pelo celular, a IA
+ * para NA HORA naquela conversa, por 12 h. Se a IA já tinha conversado com esse contato, o grupo
+ * de alertas do cliente (criado no Controle, função "alerta_humano") recebe: cliente, contato,
+ * última mensagem e um código. Para a IA voltar antes das 12 h:
+ *  - alguém responde no grupo "IA 4821" (o código), ou
+ *  - clica em "Voltar ao atendimento com IA" em Conversas, no painel.
+ * (O WhatsApp não oficial não mostra botões de verdade; o código funciona em qualquer celular.)
+ */
+export const PAUSA_HORAS = 12;
+
+/** Manda texto num grupo/contato: (instância, para quem, texto). */
+export type Enviar = (instancia: string, para: string, texto: string) => Promise<unknown>;
+
+type Recurso = typeof recursosControle.$inferSelect;
+const funcao = (r: Recurso) => (r.config as { funcao?: string }).funcao;
+
+/** Grupos de alerta deste cliente (ou de todos, quando o grupo não escolheu um cliente). */
+async function gruposDeAlerta(db: Db, clinicaId: string) {
+  const grupos = await db
+    .select()
+    .from(recursosControle)
+    .where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  return grupos.filter((g) => {
+    const cfg = g.config as { funcao?: string; clinicaId?: string };
+    return cfg.funcao === "alerta_humano" && !!g.whatsappGrupoId && (!cfg.clinicaId || cfg.clinicaId === clinicaId);
+  });
+}
+
+/** Por qual instância o grupo fala: a escolhida no grupo, ou a instância do Controle ligada a ele. */
+async function instanciaDoGrupo(db: Db, g: Recurso): Promise<string | null> {
+  const cfg = g.config as { instancia?: string };
+  if (cfg.instancia) return cfg.instancia;
+  if (!g.recursoInstanciaId) return null;
+  const [i] = await db.select({ i: recursosControle.instancia }).from(recursosControle).where(eq(recursosControle.id, g.recursoInstanciaId));
+  return i?.i ?? null;
+}
+
+/**
+ * Chamado quando chega uma mensagem que a empresa mandou pelo celular (não pela IA). Pausa a IA
+ * na conversa (ou estica a pausa) e avisa o grupo de alertas na primeira vez.
+ */
+export async function humanoAssumiu(
+  db: Db,
+  p: { conversaId: string; clinicaId: string; contatoId: string; agora?: Date },
+  enviar?: Enviar,
+): Promise<{ codigo: string; avisou: number }> {
+  const agora = p.agora ?? new Date();
+  const [cv] = await db.select().from(conversas).where(eq(conversas.id, p.conversaId));
+  if (!cv) return { codigo: "", avisou: 0 };
+  const jaPausada = !!cv.iaPausadaAte && cv.iaPausadaAte > agora;
+  const codigo = jaPausada && cv.iaPausaCodigo ? cv.iaPausaCodigo : String(randomInt(1000, 10_000));
+  await db
+    .update(conversas)
+    .set({ iaPausadaAte: new Date(agora.getTime() + PAUSA_HORAS * 3600_000), iaPausaCodigo: codigo })
+    .where(eq(conversas.id, p.conversaId));
+  avisarTelaMudou();
+  if (jaPausada || !enviar) return { codigo, avisou: 0 };
+
+  // só avisa se a IA já tinha falado com este contato
+  const [falou] = await db
+    .select({ id: respostasIa.id })
+    .from(respostasIa)
+    .where(and(eq(respostasIa.conversaId, p.conversaId), eq(respostasIa.status, "respondida")))
+    .limit(1);
+  if (!falou) return { codigo, avisou: 0 };
+
+  const [info] = await db
+    .select({ cliente: clinicas.nome, nome: contatos.nome, tel: contatos.telefone })
+    .from(contatos)
+    .innerJoin(clinicas, eq(clinicas.id, contatos.clinicaId))
+    .where(eq(contatos.id, p.contatoId));
+  const [ultima] = await db
+    .select({ texto: mensagens.texto })
+    .from(mensagens)
+    .where(and(eq(mensagens.conversaId, p.conversaId), eq(mensagens.origem, "paciente")))
+    .orderBy(desc(mensagens.criadaEm))
+    .limit(1);
+  const tel = info?.tel.includes("@") ? info.tel : formatarTelefone(info?.tel ?? "");
+  const texto = [
+    `🙋 *Atendimento humano* — ${info?.cliente ?? "cliente"}`,
+    `Contato: *${info?.nome ?? tel}*${info?.nome ? ` (${tel})` : ""}`,
+    ultima ? `Última mensagem: "${ultima.texto.slice(0, 300)}"` : null,
+    "",
+    `A IA parou nesta conversa. Ela volta sozinha em ${PAUSA_HORAS} h.`,
+    `👉 Para a IA voltar agora, responda aqui: *IA ${codigo}*`,
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+
+  let avisou = 0;
+  for (const g of await gruposDeAlerta(db, p.clinicaId)) {
+    const inst = await instanciaDoGrupo(db, g);
+    if (!inst) continue;
+    try {
+      await enviar(inst, g.whatsappGrupoId!, texto);
+      avisou++;
+    } catch (e) {
+      console.error("[alerta humano]", g.nome, e instanceof Error ? e.message : e);
+    }
+  }
+  return { codigo, avisou };
+}
+
+/** A IA volta a atender a conversa (botão em Conversas ou código no grupo). */
+export async function voltarIa(db: Db, conversaId: string, adminId: string | null, como: "painel" | "grupo") {
+  const [cv] = await db
+    .update(conversas)
+    .set({ iaPausadaAte: null, iaPausaCodigo: null })
+    .where(eq(conversas.id, conversaId))
+    .returning({ clinicaId: conversas.clinicaId });
+  if (!cv) return false;
+  await registrarAuditoria(db, { adminId, acao: "ia.voltar", alvo: cv.clinicaId, depois: { conversaId, como }, sucesso: true });
+  avisarTelaMudou();
+  return true;
+}
+
+/**
+ * Mensagem num grupo do Controle: se for o grupo de alertas e o texto for "IA 4821", a IA volta
+ * naquela conversa e o grupo recebe a confirmação. Devolve true se tratou.
+ */
+export async function codigoNoGrupo(db: Db, recursoId: string, texto: string, enviar?: Enviar, agora = new Date()): Promise<boolean> {
+  const m = texto.trim().match(/^ia\s*(\d{4})$/i);
+  if (!m) return false;
+  const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
+  if (!g || funcao(g) !== "alerta_humano") return false;
+  const cfg = g.config as { clinicaId?: string };
+  const [cv] = await db
+    .select({ id: conversas.id, nome: contatos.nome, tel: contatos.telefone })
+    .from(conversas)
+    .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+    .where(
+      and(
+        eq(conversas.iaPausaCodigo, m[1]),
+        gt(conversas.iaPausadaAte, agora),
+        cfg.clinicaId ? eq(conversas.clinicaId, cfg.clinicaId) : undefined,
+      ),
+    )
+    .limit(1);
+  const inst = await instanciaDoGrupo(db, g);
+  if (!cv) {
+    if (enviar && inst) await enviar(inst, g.whatsappGrupoId!, `Não achei atendimento pausado com o código ${m[1]} (talvez a IA já tenha voltado).`).catch(() => undefined);
+    return true;
+  }
+  await voltarIa(db, cv.id, null, "grupo");
+  if (enviar && inst) {
+    await enviar(inst, g.whatsappGrupoId!, `✅ A IA voltou a atender *${cv.nome ?? formatarTelefone(cv.tel)}*.`).catch(() => undefined);
+  }
+  return true;
+}

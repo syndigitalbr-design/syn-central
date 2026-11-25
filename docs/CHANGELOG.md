@@ -6,6 +6,8 @@
 
 ## 24/11/2026
 
+- **painel** — Quando alguém da empresa responde um contato pelo celular, a IA para na hora naquela conversa. Se a IA já tinha conversado com esse contato, o grupo de alertas do cliente recebe o nome do contato, a última mensagem e um código. Para a IA voltar, basta responder no grupo "IA" e o código (ex.: IA 4821) ou clicar em "Voltar ao atendimento com IA" na conversa. Sem isso, ela volta sozinha depois de 12 horas.
+- **banco** — Migration 0021: pausa da IA em cada conversa (até quando e o código).
 - **painel** — O gasto da IA na aba IA agora aparece ao vivo e com mais detalhes: valor em dólar e em reais, gasto de hoje, número de respostas, custo de cada resposta, tokens, previsão do mês e quanto falta para o limite, com em quantos dias ele acaba.
 - **banco** — Migration 0020: tokens de cada resposta da IA e qual mensagem ela mandou.
 - **painel** — Novo campo "Números que a IA responde" na aba IA. Com números ali, a IA responde só esses; os outros continuam aparecendo em Conversas, mas sem resposta. Vazio, ela responde todo mundo.

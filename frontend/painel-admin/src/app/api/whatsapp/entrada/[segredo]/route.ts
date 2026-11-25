@@ -16,7 +16,11 @@ export async function POST(req: Request, ctx: RouteContext<"/api/whatsapp/entrad
     return Response.json({ ok: false, motivo: "corpo inválido" }, { status: 400 });
   }
   try {
-    return Response.json({ ok: true, feito: await receberEvento(banco, corpo) });
+    const enviar = async (instancia: string, para: string, texto: string) => {
+      const { evolution } = await import("@/lib/integracoes/evolution");
+      return (await evolution()).enviarTexto(instancia, para, texto, 0);
+    };
+    return Response.json({ ok: true, feito: await receberEvento(banco, corpo, enviar) });
   } catch (e) {
     console.error("[whatsapp entrada]", e instanceof Error ? e.message : e);
     return Response.json({ ok: false }, { status: 500 });

@@ -404,6 +404,7 @@ do banco do PC em 23/11/2026.
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0021_pausa_humana.sql` | `conversas.ia_pausada_ate` e `ia_pausa_codigo`: humano assumiu, IA parada 12 h ou até "IA <código>" no grupo de alertas / botão em Conversas. Só acrescenta |
 | `0020_ia_tokens.sql` | `respostas_ia.tokens_entrada`, `tokens_saida` e `resposta_mensagem_id` (a mensagem que a IA mandou). Só acrescenta |
 | `0019_ia_numeros.sql` | `clinica_ia.numeros_ia`: números que a IA responde (vazio = todos). Só acrescenta |
 | `0018_ia_espera_e_limpeza.sql` | `clinica_ia.espera_segundos` (padrão 5). **Apaga** do histórico (`mensagens`) as respostas automáticas de teste do n8n e os "SIIIIIUUUUUU", e limpa esses textos de `mensagem_teste` (pedido do Matheus) |

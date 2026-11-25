@@ -104,13 +104,14 @@ describe("atendente de IA no WhatsApp", () => {
     await db.delete(respostasIa);
     await db.delete(mensagens);
     await db.update(contatos).set({ iaLigada: true }).where(eq(contatos.id, contato));
-    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "saida", origem: "humano", texto: "Oi, aqui é a Ana", criadaEm: segAtras(60) });
+    await db.update(conversas).set({ iaPausadaAte: new Date(AGORA.getTime() + 3600_000) }).where(eq(conversas.id, conversa));
     await chegou("Oi Ana");
     await rodarAtendente(db, f.d);
     expect((await status())[0][1]).toMatch(/pausa humana/);
 
     await db.delete(respostasIa);
     await db.delete(mensagens);
+    await db.update(conversas).set({ iaPausadaAte: null }).where(eq(conversas.id, conversa));
     await db.update(clinicaRegras).set({ numerosIgnorados: ["5511999990000"] }).where(eq(clinicaRegras.clinicaId, clinica));
     await chegou("Oi");
     await rodarAtendente(db, f.d);

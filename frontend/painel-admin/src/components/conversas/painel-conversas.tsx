@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
-import { acaoIaContato, acaoIaGeral } from "@/app/(painel)/_conversas/acoes";
+import { acaoIaContato, acaoIaGeral, acaoVoltarIa } from "@/app/(painel)/_conversas/acoes";
+import { Formulario } from "../formulario";
 import { db } from "@/db";
-import { clinicaIa } from "@/db/schema";
+import { clinicaIa, conversas } from "@/db/schema";
 import { historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
 import { haQuanto, hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
@@ -85,6 +86,13 @@ export async function PainelConversas({
   const respondendo = modo ? modo !== "desligado" : geral;
   const atual = selecionado ? lista.find((c) => c.id === selecionado) : undefined;
   const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
+  // humano assumiu: a IA está parada nesta conversa até esta hora
+  const [aberta] = atual
+    ? await banco
+        .select({ id: conversas.id, ate: conversas.iaPausadaAte, codigo: conversas.iaPausaCodigo })
+        .from(conversas)
+        .where(and(eq(conversas.contatoId, atual.id), eq(conversas.status, "aberta")))
+    : [];
   const agora = new Date();
 
   // altura fixa: a coluna ocupa o pai (lg:h-full) e cada lado rola sozinho; no celular continua como antes
@@ -201,6 +209,21 @@ export async function PainelConversas({
                     acao={acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)}
                   />
                 </header>
+                {aberta?.ate && aberta.ate > agora && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha bg-atencao/20 px-3 py-2 text-sm">
+                    <p className="min-w-0 flex-1 basis-60">
+                      <strong>🙋 Humano assumiu:</strong> a IA está parada nesta conversa. Volta sozinha às{" "}
+                      {aberta.ate.toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" })}
+                      {aberta.codigo ? ` ou com “IA ${aberta.codigo}” no grupo de alertas` : ""}.
+                    </p>
+                    <Formulario
+                      acao={acaoVoltarIa.bind(null, dono, aberta.id)}
+                      textoBotao="Voltar ao atendimento com IA"
+                      textoEnviando="Voltando…"
+                      className="shrink-0"
+                    />
+                  </div>
+                )}
                 {!respondendo && atual.iaLigada && (
                   <p className="border-b-2 border-dashed border-linha bg-superficie-2 px-3 py-1.5 text-xs">
                     As respostas de {nomeDono} estão desligadas, então ninguém recebe resposta automática (nem este contato).
