@@ -24,8 +24,6 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
   }
   const jar = await cookies();
   jar.set(COOKIE_SESSAO, r.token, opcoesCookie());
-  // animação de boas-vindas na primeira tela (a tela apaga este aviso depois de mostrar)
-  jar.set("syn_bem_vindo", r.ultimaVez ? r.ultimaVez.toISOString() : "primeira", { path: "/", maxAge: 120, sameSite: "lax" });
   redirect("/inicio");
 }
 
