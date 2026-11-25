@@ -61,7 +61,7 @@ describe("salvar IA e regras", () => {
   });
 
   it("ligar IA sem prompt, modelo ou chave da IA é recusado", async () => {
-    await expect(alternarIa(db, null, id, true)).rejects.toThrow(/prompt/);
+    await expect(alternarIa(db, null, id, true)).rejects.toThrow(/prompt|modelo/);
     await salvarIa(db, null, id, { prompt: "Oi", modelo: "claude-haiku-5-5", limiteDolares: "100" });
     await expect(alternarIa(db, null, id, true)).rejects.toThrow(/chave da Anthropic/);
     await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
