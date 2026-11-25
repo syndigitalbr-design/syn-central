@@ -35,7 +35,7 @@ export function BotaoTema({ claro = false, sempreComTexto = false }: { claro?: b
       }}
       title="Trocar tema"
       className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold transition-colors ${
-        claro ? "text-white/85 hover:bg-white/15 hover:text-white" : "text-tinta-suave hover:bg-superficie-2 hover:text-tinta"
+        claro ? "text-lateral-suave hover:bg-lateral-realce hover:text-lateral-tinta" : "text-tinta-suave hover:bg-superficie-2 hover:text-tinta"
       }`}
     >
       <Icone aria-hidden className="size-4" />

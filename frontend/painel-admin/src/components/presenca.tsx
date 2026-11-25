@@ -71,7 +71,7 @@ export function QuemOnline() {
   if (!estado || estado.online.length === 0) return null;
   const n = estado.online.length;
   return (
-    <div className="flex items-center gap-2 px-1 text-sm text-white/85" title={estado.online.map((p) => p.nome).join(", ")}>
+    <div className="flex items-center gap-2 px-1 text-sm text-lateral-suave" title={estado.online.map((p) => p.nome).join(", ")}>
       <span className="flex -space-x-2">
         {estado.online.slice(0, 4).map((p) => (
           <Avatar key={p.id} nome={p.nome} foto={p.fotoUrl} tamanho="size-7 text-sm" />

@@ -11,7 +11,7 @@ export function MarcaSyn({ comNome = true, claro = false }: { comNome?: boolean;
         <span className="size-2.5 rounded-full bg-[#ff6b6b]" />
       </span>
       {comNome && (
-        <span className={`font-titulo text-2xl font-extrabold leading-none ${claro ? "text-white" : "text-tinta"}`}>
+        <span className={`font-titulo text-2xl font-extrabold leading-none ${claro ? "text-lateral-tinta" : "text-tinta"}`}>
           SYN Central
         </span>
       )}

@@ -59,7 +59,7 @@ export function GavetaCelular({ topo, children }: { topo: ReactNode; children: R
               type="button"
               onClick={() => setAberta(false)}
               aria-label="Fechar menu"
-              className="grid size-9 place-items-center self-end rounded-full text-white/85 hover:bg-white/10"
+              className="grid size-9 place-items-center self-end rounded-full text-lateral-suave hover:bg-lateral-realce"
             >
               <X aria-hidden className="size-5" strokeWidth={2.5} />
             </button>

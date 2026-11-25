@@ -31,8 +31,8 @@ export function Navegacao({ vertical = false }: { vertical?: boolean }) {
             aria-current={ativo ? "page" : undefined}
             className={`group flex shrink-0 items-center gap-2.5 rounded-full border-2 py-1 pr-3.5 pl-1 text-[15px] font-bold transition-all ${
               ativo
-                ? "border-contorno bg-white/15 text-white shadow-[3px_3px_0_var(--sombra)]"
-                : "border-transparent text-white/85 hover:translate-x-0.5 hover:bg-white/10 hover:text-white"
+                ? "border-contorno bg-lateral-ativo text-lateral-tinta shadow-[3px_3px_0_var(--sombra)]"
+                : "border-transparent text-lateral-suave hover:translate-x-0.5 hover:bg-lateral-realce hover:text-lateral-tinta"
             }`}
           >
             <span

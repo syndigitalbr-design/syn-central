@@ -32,7 +32,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
     <div className="mt-auto flex flex-col items-stretch gap-1">
       <BotaoTema claro sempreComTexto />
       <form action={sairDoPainel}>
-        <button className="inline-flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold text-white/85 transition-colors hover:bg-falha hover:text-white">
+        <button className="inline-flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold text-lateral-suave transition-colors hover:bg-falha hover:text-white">
           <LogOut aria-hidden className="size-4" strokeWidth={2.5} />
           Sair
         </button>
@@ -46,7 +46,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
-          <a href="/configuracoes" className="flex items-center gap-2 text-white">
+          <a href="/configuracoes" className="flex items-center gap-2 text-lateral-tinta">
             <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-9" />
             <span className="truncate font-titulo text-lg font-extrabold">
               Olá, {primeiroNome}! <span className="aceno inline-block">👋</span>

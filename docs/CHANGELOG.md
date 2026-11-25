@@ -6,6 +6,8 @@
 
 ## 24/11/2026
 
+- **painel** — No tema claro, o menu lateral (seu nome, Início, Clientes, Servidor…) ficou claro também, num lilás diferente do fundo e dos cartões, com texto escuro. Quem usa cores personalizadas em Configurações → Aparência ganha um tom clarinho da própria cor no menu.
+- **painel** — As ações novas aparecem com nome em português na Auditoria (ex.: "Desligou TODAS as IAs", "Adicionou à base de dados", "Criou grupo do WhatsApp").
 - **painel** — **Dashboard → Visão geral** ficou completo:
   - Novo cartão **IA**: quanto a IA custou no período.
   - O lucro aparece em verde e o prejuízo em vermelho.

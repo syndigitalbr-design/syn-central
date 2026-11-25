@@ -27,6 +27,10 @@
   --color-serie-2: var(--serie-2);
   --color-serie-3: var(--serie-3);
   --color-lateral: var(--lateral);
+  --color-lateral-tinta: var(--lateral-tinta);
+  --color-lateral-suave: var(--lateral-suave);
+  --color-lateral-realce: var(--lateral-realce);
+  --color-lateral-ativo: var(--lateral-ativo);
   --color-ok: var(--ok);
   --color-atencao: var(--atencao);
   --color-falha: var(--falha);
@@ -56,6 +60,10 @@
   --acao-escura: #ffd45c;
   --acao-texto: #211d3a;
   --lateral: #211d3a;
+  --lateral-tinta: #ffffff;
+  --lateral-suave: rgb(255 255 255 / 0.85);
+  --lateral-realce: rgb(255 255 255 / 0.1);
+  --lateral-ativo: rgb(255 255 255 / 0.15);
   --secundaria: #35d6b0;
   --ok: #35d6b0;
   --atencao: #ff9f43;
@@ -84,7 +92,12 @@
   --acao: #f5c542;
   --acao-escura: #ffd45c;
   --acao-texto: #211d3a;
-  --lateral: #211d3a;
+  /* menu lateral claro (24/11/2026): lilás, diferente do fundo e dos cartões */
+  --lateral: #dcd5f4;
+  --lateral-tinta: #17142b;
+  --lateral-suave: #3f3a5c;
+  --lateral-realce: rgb(33 29 58 / 0.08);
+  --lateral-ativo: #ffffff;
   --secundaria: #35d6b0;
   --ok: #138a6d;
   --atencao: #c2620c;

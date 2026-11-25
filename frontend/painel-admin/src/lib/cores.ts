@@ -53,7 +53,6 @@ export function misturar(a: string, b: string, t: number) {
 
 /** CSS que troca as variáveis de cor do painel. */
 export function cssDasCores(c: CoresPainel): string {
-  const escuro = luminancia(c.principal) < 0.35;
   const tinta = textoSobre(c.principal);
   const suave = misturar(tinta, c.principal, 0.35);
   const contorno = misturar(c.fundo, "#000000", 0.6);
@@ -90,7 +89,8 @@ export function cssDasCores(c: CoresPainel): string {
     `--acao-escura:${misturar(c.destaque, "#ffffff", 0.15)}`,
     `--acao-texto:${textoSobre(c.destaque)}`,
     `--secundaria:${c.secundaria}`,
-    `--lateral:${escuro ? c.principal : misturar(c.principal, "#000000", 0.6)}`,
+    // menu lateral claro (24/11/2026): um tom bem clarinho da cor principal, com texto escuro
+    `--lateral:${misturar(c.principal, "#ffffff", 0.8)}`,
   ].join(";");
   return `:root{${corpo}}:root[data-theme="light"]{${claro}}`;
 }
