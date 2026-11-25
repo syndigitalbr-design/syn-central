@@ -1,16 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { horaBrasilia, saudacaoDaHora } from "@/lib/hora";
+import { useEmojiDoCeu } from "./faixa";
 
 const FUSO = "America/Sao_Paulo";
 
-/** Hora (0–23) em Brasília. */
-export const horaBrasilia = (d: Date) => Number(d.toLocaleString("pt-BR", { timeZone: FUSO, hour: "2-digit", hour12: false })) % 24;
-
-/** 0h–11h59 bom dia · 12h–18h59 boa tarde · 19h–23h59 boa noite (horário de Brasília). */
-export function saudacaoDaHora(hora: number) {
-  return hora < 12 ? "Bom dia" : hora < 19 ? "Boa tarde" : "Boa noite";
-}
 const EMOJI: Record<string, string> = { "Bom dia": "☀️", "Boa tarde": "🌤️", "Boa noite": "🌙" };
 
 /** "Agora" que anda sozinho a cada segundo (começa com a hora do servidor, sem piscar). */
@@ -27,6 +22,7 @@ function useAgora(inicio: string) {
 export function Saudacao({ nome, inicio }: { nome: string; inicio: string }) {
   const agora = useAgora(inicio);
   const s = saudacaoDaHora(horaBrasilia(agora));
+  const doCeu = useEmojiDoCeu();
   const data = agora.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
   return (
     <>
@@ -35,7 +31,7 @@ export function Saudacao({ nome, inicio }: { nome: string; inicio: string }) {
       <h1 className="font-titulo text-[clamp(1.9rem,7vw,3.75rem)] leading-tight font-extrabold">
         {s},{" "}
         <span className="whitespace-nowrap">
-          {nome}! <span aria-hidden>{EMOJI[s]}</span>
+          {nome}! <span aria-hidden>{doCeu ?? EMOJI[s]}</span>
         </span>
       </h1>
     </>

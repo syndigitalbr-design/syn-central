@@ -309,3 +309,39 @@ h3 {
   border-radius: 12px;
   position: relative;
 }
+
+/* Faixa de boas-vindas com clima (25/11/2026) */
+.faixa-escura h1,
+.faixa-escura h1 + p,
+.faixa-escura > div > div > p {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+.faixa-escura {
+  --tinta: #f5f3ff;
+  --tinta-suave: #d6d2ee;
+  color: var(--tinta);
+}
+.faixa-escura .bg-superficie\/75 {
+  color: #17142b;
+  --tinta: #17142b;
+  --tinta-suave: #4f4b68;
+}
+.estrela { opacity: 0.7; animation: syn-piscar 3s ease-in-out infinite; }
+.sol {
+  background: radial-gradient(circle, rgb(255 236 150 / 0.95) 0%, rgb(255 205 80 / 0.55) 40%, transparent 70%);
+  animation: syn-pulsar 6s ease-in-out infinite;
+}
+.nuvem { filter: blur(6px); animation: syn-nuvem 50s linear infinite alternate; }
+.gota { top: -24px; animation: syn-chover 0.8s linear infinite; }
+.neve { top: -8px; animation: syn-nevar 6s linear infinite; }
+.relampago { opacity: 0; animation: syn-relampago 7s infinite; }
+@keyframes syn-piscar { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes syn-pulsar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes syn-nuvem { from { transform: translateX(-40px); } to { transform: translateX(60px); } }
+@keyframes syn-chover { to { transform: translate(-30px, 260px); } }
+@keyframes syn-nevar { to { transform: translate(20px, 260px); } }
+@keyframes syn-relampago { 0%, 92%, 96%, 100% { opacity: 0; } 93%, 95% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .estrela, .sol, .nuvem, .gota, .neve, .relampago { animation: none; }
+  .gota, .neve, .relampago { display: none; }
+}

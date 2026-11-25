@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horaBrasilia, saudacaoDaHora } from "@/app/(painel)/inicio/saudacao";
+import { horaBrasilia, saudacaoDaHora } from "./hora";
 
 describe("saudação do Início (horário de Brasília)", () => {
   it("meia-noite já é bom dia; meio-dia é boa tarde; 19h é boa noite", () => {

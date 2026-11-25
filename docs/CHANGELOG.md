@@ -6,6 +6,12 @@
 
 ## 25/11/2026
 
+- **painel** — **Clima no Início**: no canto direito da faixa de boas-vindas aparecem a temperatura em °C, como está o tempo (céu limpo, nublado, chuva…) e a cidade.
+  - Clicando, dá para usar a sua localização ou buscar qualquer cidade. A cidade escolhida fica guardada no navegador; o padrão é Sorocaba.
+  - O fundo da faixa muda com o clima: brilho de sol de dia, céu estrelado à noite, cinza com nuvens quando está nublado, gotas caindo na chuva (mais fortes na chuva forte) e relâmpago na tempestade.
+  - Sem dado de clima, o degradê muda com a hora: madrugada, manhã, tarde, pôr do sol e noite.
+  - O emoji da saudação segue o céu (☀️ 🌙 ☁️ 🌧️ ⛈️).
+  - O clima vem do Open-Meteo, um serviço gratuito e sem chave, consultado pelo próprio navegador.
 - **painel** — **Lançamentos:**
   - O que repete todo mês ganha o selo 🔁 "todo mês", e o novo filtro "Todo mês" mostra só esses.
   - Agora dá para **editar** um lançamento já feito: valor, descrição, data, "repete todo mês" e as datas. As mensalidades automáticas continuam sendo marcadas em Por cliente.
