@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowUpRight, Building2, Check, Headset, MessageCircle } from "lucide-react";
+import { ArrowUpRight, Bot, Building2, Check, Headset, MessageCircle } from "lucide-react";
+import { Avatar } from "@/components/avatar";
+import { QuadroGastoIa } from "@/components/gasto-ia";
+import { resumoGastoIa, usd } from "@/lib/gasto-ia";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
@@ -15,6 +18,7 @@ function saudacao(agora: Date) {
   const hora = Number(agora.toLocaleString("pt-BR", { timeZone: FUSO, hour: "2-digit", hour12: false }));
   return hora < 5 ? "Boa noite" : hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
 }
+const EMOJI_HORA = (s: string) => (s === "Bom dia" ? "☀️" : s === "Boa tarde" ? "🌤️" : "🌙");
 
 /** No servidor dá para saber se a Cloudflare Access está na frente; no PC, não (null). */
 async function acessoProtegido(): Promise<boolean | null> {
@@ -39,10 +43,11 @@ export default async function Inicio() {
   const admin = await exigirAdmin();
   const agora = new Date();
   const [banco, protegido] = await Promise.all([db(), acessoProtegido()]);
-  const [numeros, pendencias, conversasHref] = await Promise.all([
+  const [numeros, pendencias, conversasHref, gasto] = await Promise.all([
     numerosDoDia(banco, agora),
     alertas(banco, { agora, acessoProtegido: protegido }),
     enderecoConversas(banco),
+    resumoGastoIa(banco, { agora }),
   ]);
 
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
@@ -83,11 +88,25 @@ export default async function Inicio() {
     <div className="mx-auto max-w-5xl space-y-5">
       <AtualizarSozinho segundos={30} />
 
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className="text-2xl font-extrabold">
-          {saudacao(agora)}, {primeiroNome}!
-        </h1>
-        <p className="text-sm text-tinta-suave first-letter:uppercase">{data}</p>
+      {/* boas-vindas grande e acolhedora (24/11/2026) */}
+      <header className="relative overflow-hidden rounded-painel border-2 border-contorno bg-[linear-gradient(120deg,color-mix(in_srgb,var(--acao)_30%,var(--superficie))_0%,var(--superficie)_55%,color-mix(in_srgb,var(--secundaria)_30%,var(--superficie))_100%)] px-5 py-7 shadow-[4px_4px_0_var(--sombra)] sm:px-8 sm:py-10">
+        <div className="flex flex-wrap items-center gap-5">
+          <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-20 sm:size-24 text-3xl" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-tinta-suave first-letter:uppercase sm:text-base">{data}</p>
+            <h1 className="font-titulo text-4xl leading-tight font-extrabold sm:text-6xl">
+              {saudacao(agora)}, {primeiroNome}! <span aria-hidden>{EMOJI_HORA(saudacao(agora))}</span>
+            </h1>
+            <p className="mt-2 text-base text-tinta-suave sm:text-lg">
+              {esperando
+                ? `${numeros.humanosEsperando === 1 ? "Tem 1 pessoa esperando" : `Tem ${numeros.humanosEsperando} pessoas esperando`} um humano. Bora lá?`
+                : pendencias.length
+                  ? `Tudo rodando. ${pendencias.length === 1 ? "Só 1 coisa" : `${pendencias.length} coisas`} para olhar quando der.`
+                  : "Tudo rodando e em dia. Bom trabalho! 🎉"}{" "}
+              {gasto.respostasHoje > 0 && `A IA já respondeu ${gasto.respostasHoje.toLocaleString("pt-BR")} ${gasto.respostasHoje === 1 ? "vez" : "vezes"} hoje (${usd(gasto.hojeMicro)}).`}
+            </p>
+          </div>
+        </div>
       </header>
 
       {/* três números grandes do dia */}
@@ -107,6 +126,16 @@ export default async function Inicio() {
           </Link>
         ))}
       </div>
+
+      {/* IA: o que gastou e quanto falta, de bater o olho */}
+      <Painel
+        faixa="verde"
+        titulo="IA neste mês"
+        descricao="Todos os clientes juntos, ao vivo. O limite é a soma dos limites de cada cliente (se algum não tem limite, aparece “sem limite”)."
+        acoes={<Bot aria-hidden className="size-6 text-tinta-suave" />}
+      >
+        <QuadroGastoIa g={gasto} />
+      </Painel>
 
       {/* precisa de você */}
       <Painel
