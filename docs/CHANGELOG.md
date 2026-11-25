@@ -6,6 +6,11 @@
 
 ## 24/11/2026
 
+- **painel** — A aba **Números** de cada cliente voltou a atualizar sozinha. Ela agora conta direto das conversas do painel; antes dependia do n8n, que parou de receber as mensagens. Ganhou a opção **Hoje** e o gasto da IA em detalhe (tokens, quanto falta e quando acaba). O gasto da IA aparece em reais, e a sobra do mês fica em verde quando dá lucro e em vermelho quando dá prejuízo.
+- **painel** — O **Controle** ganhou o botão **← Clientes** para voltar.
+- **painel** — Em **Clientes**, dá para arrastar cada cliente pela alça ⋮⋮ para mudar a ordem, ou usar as setas do teclado. A ordem vale para todos e aparece ao vivo. Tem também a opção "Nome (A–Z)".
+- **banco** — Migration 0024: posição de cada cliente na lista.
+- **painel** — O **Início** ficou mais acolhedor: saudação grande com a sua foto e um resumo do dia. Ganhou também o cartão **IA neste mês**: quanto a IA de todos os clientes já gastou, quanto falta para o limite e a previsão.
 - **painel** — Em Conversas, cada contato aparece com a foto de perfil do WhatsApp dele (quando tem e deixa visível). O painel busca a foto sozinho e atualiza uma vez por dia.
 - **painel** — Em Conversas, cada resposta da IA mostra embaixo do nome quantos tokens gastou e quanto custou. O topo da conversa mostra o total daquela conversa, e o topo da aba mostra o total do cliente.
 - **banco** — Migration 0023: foto de perfil dos contatos.

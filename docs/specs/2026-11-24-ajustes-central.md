@@ -20,10 +20,10 @@
 10. ✅ Tokens gastos em cada resposta da IA (embaixo do nome "IA"), total da conversa no topo e total do cliente na aba.
 
 ### Bloco 3 — Telas rápidas
-11. **Início**: saudação grande e mais acolhedora e um cartão "IA": tokens e US$ gastos no mês, quanto falta para o limite e previsão.
-12. **Clientes**: arrastar para mudar a ordem.
-13. **Controle**: botão Voltar.
-14. **Números**: tabela atualizando ao vivo, aba "Hoje" (diário), tokens gastos e restantes, previsão de quando acaba.
+11. ✅ **Início**: saudação grande e mais acolhedora e um cartão "IA": tokens e US$ gastos no mês, quanto falta para o limite e previsão.
+12. ✅ **Clientes**: arrastar para mudar a ordem.
+13. ✅ **Controle**: botão Voltar.
+14. ✅ **Números**: tabela atualizando ao vivo, aba "Hoje" (diário), tokens gastos e restantes, previsão de quando acaba.
 15. **Tema claro** revisado no site todo.
 
 ### Bloco 4 — Controle: grupos do WhatsApp

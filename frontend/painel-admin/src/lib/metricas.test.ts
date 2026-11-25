@@ -38,12 +38,13 @@ beforeEach(async () => {
 });
 
 describe("metricasClinica", () => {
-  it("conta por tipo dentro do período e só do cliente pedido", async () => {
-    expect(await metricasClinica(db, a, d("01"), d("15"))).toEqual({
-      recebidas: 2, respondidas: 1, leads: 1, agendamentos: 0, transferencias: 0,
-    });
+  it("conta direto das conversas, dentro do período e só do cliente pedido", async () => {
+    // Maria (cliente A) mandou "Oi" no dia 10; no dia 20 alguém da empresa respondeu pelo celular
+    await db.insert(mensagens).values({ clinicaId: a, conversaId: conversaA, direcao: "saida", origem: "humano", texto: "Oi, aqui é a Ana", criadaEm: d("20") });
+    const m = await metricasClinica(db, a, d("01"), d("15"));
+    expect(m).toMatchObject({ recebidas: 1, transferencias: 0 });
     expect((await metricasClinica(db, a, d("01"), d("30"))).transferencias).toBe(1);
-    expect((await metricasClinica(db, b, d("01"), d("30"))).recebidas).toBe(1);
+    expect((await metricasClinica(db, b, d("01"), d("30"))).recebidas).toBe(0);
   });
 });
 

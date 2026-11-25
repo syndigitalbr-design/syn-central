@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { auditoria, clinicas, custosIa, eventos, lancamentos } from "@/db/schema";
+import { auditoria, clinicas, contatos, conversas, custosIa, eventos, lancamentos, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import {
   apagarLancamento,
@@ -121,12 +121,13 @@ describe("resumos do Dashboard", () => {
     expect(ca).toMatchObject({ mensalidade: 50000, custoIa: 2000, lucro: 48000 });
   });
 
-  it("atendimento geral soma eventos de todos os clientes no período", async () => {
-    await db.insert(eventos).values([
-      { clinicaId: a, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-10T12:00:00Z") },
-      { clinicaId: b, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-11T12:00:00Z") },
-      { clinicaId: b, tipo: "agendamento", criadoEm: new Date("2026-11-11T12:00:00Z") },
-    ]);
+  it("atendimento geral soma as mensagens de todos os clientes no período", async () => {
+    for (const [cli, tel, dia] of [[a, "5511900000001", "10"], [b, "5511900000002", "11"]] as const) {
+      const [ct] = await db.insert(contatos).values({ clinicaId: cli, telefone: tel }).returning();
+      const [cv] = await db.insert(conversas).values({ clinicaId: cli, contatoId: ct.id }).returning();
+      await db.insert(mensagens).values({ clinicaId: cli, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "oi", criadaEm: new Date(`2026-11-${dia}T12:00:00Z`) });
+    }
+    await db.insert(eventos).values({ clinicaId: b, tipo: "agendamento", criadoEm: new Date("2026-11-11T12:00:00Z") });
     expect(await atendimentoGeral(db, "2026-11")).toMatchObject({ recebidas: 2, agendamentos: 1 });
   });
 });
