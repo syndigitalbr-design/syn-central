@@ -4,6 +4,16 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 25/11/2026
+
+- **painel** — **Operação, etapa 2 de 11:**
+  - Novas abas no topo. Por enquanto só o **Pipeline** funciona; as outras aparecem apagadas até ficarem prontas.
+  - Os números do topo agora incluem atrasados e sem próximo passo.
+  - Novos filtros: responsável, origem e temperatura.
+  - No quadro, as colunas têm largura fixa e rolam para o lado, com o total em R$/mês no topo de cada uma. Cada cartão mostra a temperatura (bolinha) e o aviso "Sem contato" ou "Atrasado".
+  - Nova **vista em tabela**, com próximo passo e há quantos dias está sem contato.
+  - O menu **Operação** ganhou um número vermelho com quantos leads estão atrasados.
+
 ## 24/11/2026
 
 - **painel** — No Início, o relógio virou um quadro próprio no canto direito da faixa de boas-vindas: hora grande, segundos pequenos e "Brasília" embaixo. A letra dentro do círculo da foto também ficou maior.

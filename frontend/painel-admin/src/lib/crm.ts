@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { lerReais } from "./dinheiro";
 import type { Db } from "@/db";
@@ -197,7 +197,9 @@ export async function adicionarNota(db: Db, adminId: string | null, id: string, 
   await registrarAuditoria(db, { adminId, acao: "crm.nota", alvo: id, sucesso: true });
 }
 
-export async function listarContatos(db: Db, filtro: { busca?: string; etapa?: string } = {}) {
+export type FiltroLeads = { busca?: string; etapa?: string; responsavel?: string; canal?: string; temperatura?: string };
+
+export async function listarContatos(db: Db, filtro: FiltroLeads = {}) {
   const busca = filtro.busca?.trim();
   return db
     .select()
@@ -214,6 +216,16 @@ export async function listarContatos(db: Db, filtro: { busca?: string; etapa?: s
           : undefined,
         filtro.etapa && (ETAPAS_CRM as readonly string[]).includes(filtro.etapa)
           ? eq(crmContatos.etapa, filtro.etapa as Etapa)
+          : undefined,
+        // filtros da Operação (etapa 2): responsável ("ninguem" = sem responsável), canal e temperatura
+        filtro.responsavel === "ninguem"
+          ? isNull(crmContatos.responsavelId)
+          : filtro.responsavel && /^[0-9a-f-]{36}$/i.test(filtro.responsavel)
+            ? eq(crmContatos.responsavelId, filtro.responsavel)
+            : undefined,
+        filtro.canal && (CANAIS_CRM as readonly string[]).includes(filtro.canal) ? eq(crmContatos.canalOrigem, filtro.canal as Canal) : undefined,
+        filtro.temperatura && (TEMPERATURAS_CRM as readonly string[]).includes(filtro.temperatura)
+          ? eq(crmContatos.temperatura, filtro.temperatura as Temperatura)
           : undefined,
       ),
     )

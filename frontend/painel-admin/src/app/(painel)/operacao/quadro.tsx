@@ -32,7 +32,12 @@ export type CartaoContato = {
   clinicaId: string | null;
   /** "ativa", "em implantação"… ou "apagada"; null = não virou clínica. */
   situacaoClinica: string | null;
+  /** Etapa 2 (24/11/2026): temperatura e se está atrasado (sem contato há dias ou follow-up vencido). */
+  temperatura?: "frio" | "morno" | "quente";
+  atrasado?: boolean;
 };
+
+const COR_TEMPERATURA = { frio: "bg-[#7fd1ff]", morno: "bg-acao", quente: "bg-falha" } as const;
 
 const COR_ETAPA: Record<Etapa, string> = {
   lead_frio: "bg-[#9d8cf0]",
@@ -128,7 +133,8 @@ export function QuadroOperacao({
       <p className="mb-2 text-sm text-tinta-suave">
         Arraste os cartões entre as etapas. No celular, segure o cartão um instante antes de arrastar.
       </p>
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 xl:grid xl:grid-cols-5 xl:overflow-visible">
+      {/* colunas de 260 px lado a lado, rolando para o lado (etapa 2) */}
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
         {etapas.map((etapa) => (
           <Coluna
             key={etapa}
@@ -171,7 +177,7 @@ function Coluna({
     <section
       ref={setNodeRef}
       aria-label={nome}
-      className={`w-[80vw] shrink-0 snap-start rounded-painel border-2 bg-superficie/60 transition-colors sm:w-64 xl:w-auto ${
+      className={`w-[80vw] shrink-0 snap-start rounded-painel border-2 bg-superficie/60 transition-colors sm:w-[260px] ${
         isOver ? "border-acao bg-acao/10" : "border-contorno"
       }`}
     >
@@ -180,7 +186,14 @@ function Coluna({
           <span className={`size-3 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`} aria-hidden />
           {nome}
         </span>
-        <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">{cartoes.length}</span>
+        <span className="text-right leading-tight">
+          <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">{cartoes.length}</span>
+          {cartoes.some((c) => c.valorMensalCentavos > 0) && (
+            <span className="block text-[11px] font-bold text-tinta-suave tabular-nums">
+              {reais(cartoes.reduce((t, c) => t + c.valorMensalCentavos, 0))}/mês
+            </span>
+          )}
+        </span>
       </header>
       <ul className="max-h-[60dvh] min-h-24 space-y-2 overflow-y-auto p-2">
         {cartoes.length === 0 && (
@@ -212,7 +225,7 @@ function CartaoArrastavel({ c, hoje, escondido }: { c: CartaoContato; hoje: stri
 }
 
 function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string; levantado?: boolean }) {
-  const atrasado = c.proximoContato && c.proximoContato < hoje && c.etapa !== "fechado" && c.etapa !== "perdido";
+  const atrasado = c.atrasado ?? (c.proximoContato && c.proximoContato < hoje && c.etapa !== "fechado" && c.etapa !== "perdido");
   return (
     <div
       className={`rounded-xl border-2 border-contorno bg-superficie transition-transform ${
@@ -222,8 +235,11 @@ function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string
       <div className="flex items-start gap-1 px-2 pt-2 pb-2">
         <GripVertical aria-hidden className="mt-0.5 size-4 shrink-0 text-tinta-suave" />
         <div className="min-w-0 flex-1">
-          <Link href={`/operacao/${c.id}`} className="block truncate font-bold hover:underline" draggable={false}>
-            {c.empresa}
+          <Link href={`/operacao/${c.id}`} className="flex items-center gap-1.5 truncate font-bold hover:underline" draggable={false}>
+            {c.temperatura && (
+              <span title={`Temperatura: ${c.temperatura}`} className={`size-2.5 shrink-0 rounded-full border border-contorno ${COR_TEMPERATURA[c.temperatura]}`} />
+            )}
+            <span className="truncate">{c.empresa}</span>
           </Link>
           <p className="truncate text-xs text-tinta-suave">
             {[c.responsavel, c.cidade].filter(Boolean).join(", ") || "Sem responsável"}
@@ -232,11 +248,13 @@ function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string
             {c.valorMensalCentavos > 0 && (
               <span className="rounded-full bg-secundaria/25 px-1.5 font-bold">{reais(c.valorMensalCentavos)}</span>
             )}
-            {c.proximoContato && (
+            {c.proximoContato ? (
               <span className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/25 text-falha" : "bg-acao/25"}`}>
                 {atrasado ? "Atrasado: " : ""}
                 {c.proximoContato.split("-").reverse().slice(0, 2).join("/")}
               </span>
+            ) : (
+              atrasado && <span className="rounded-full bg-falha/25 px-1.5 font-bold text-falha">Sem contato</span>
             )}
             {c.clinicaId && (
               <Link

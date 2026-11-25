@@ -16,7 +16,7 @@ const itens = [
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 
-export function Navegacao({ vertical = false }: { vertical?: boolean }) {
+export function Navegacao({ vertical = false, selos = {} }: { vertical?: boolean; selos?: Record<string, number> }) {
   const caminho = usePathname();
   // onde os sócios estão agora (24/11/2026): borda na cor deles + a foto no item do menu
   const equipe = useEquipe();
@@ -49,6 +49,14 @@ export function Navegacao({ vertical = false }: { vertical?: boolean }) {
               <Icone aria-hidden className="size-4" strokeWidth={2.5} />
             </span>
             {texto}
+            {(selos[href] ?? 0) > 0 && (
+              <span
+                className="grid min-w-5 place-items-center rounded-full border-2 border-contorno bg-falha px-1 text-[11px] font-extrabold text-white tabular-nums"
+                title={`${selos[href]} atrasado${selos[href] === 1 ? "" : "s"}`}
+              >
+                {selos[href]}
+              </span>
+            )}
             {aqui.length > 0 && (
               <span className="ml-auto flex -space-x-1.5" aria-label={`${aqui.map((p) => p.nome).join(" e ")} aqui`}>
                 {aqui.map((p) =>

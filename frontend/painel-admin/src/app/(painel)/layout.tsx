@@ -13,6 +13,10 @@ import { sairDoPainel } from "../entrar/acoes";
 export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   const admin = await exigirAdmin();
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
+  // selo vermelho no menu: leads atrasados na Operação (etapa 2, 24/11/2026)
+  const { resumoCrm } = await import("@/lib/crm");
+  const { db } = await import("@/db");
+  const selos = { "/operacao": await resumoCrm(await db()).then((r) => r.atrasados).catch(() => 0) };
 
   const ola = (
     <a
@@ -58,7 +62,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       >
         {ola}
         <QuemOnline />
-        <Navegacao vertical />
+        <Navegacao vertical selos={selos} />
         {rodape}
       </GavetaCelular>
 
@@ -68,7 +72,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         <aside className="relative hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
           {ola}
           <QuemOnline />
-          <Navegacao vertical />
+          <Navegacao vertical selos={selos} />
           {rodape}
         </aside>
 
