@@ -321,3 +321,20 @@ export async function acaoExcluirMeta(id: string, _: Resultado, _f: FormData): P
   revalidatePath("/inicio");
   return r;
 }
+
+// ── Follow-up com IA dos leads da SYN ──
+/** A IA escreve a mensagem; volta em `ok` (nada é enviado). */
+export async function acaoEscreverFollowup(contatoId: string, canal: string, instrucao: string): Promise<Resultado> {
+  await exigirEscrita();
+  const { escreverFollowup } = await import("@/lib/crm-ia-followup");
+  const { lerChave } = await import("@/lib/integracoes/chaves");
+  const { criarClienteIa } = await import("@/lib/simulador");
+  const banco = await db();
+  const chave = await lerChave(banco, "ANTHROPIC_API_KEY");
+  if (!chave) return { erro: "Falta a chave da Anthropic em Configurações → APIs." };
+  try {
+    return { ok: await escreverFollowup(banco, criarClienteIa(chave), contatoId, canal, instrucao) };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message.slice(0, 200) : "A IA não respondeu. Tente de novo." };
+  }
+}

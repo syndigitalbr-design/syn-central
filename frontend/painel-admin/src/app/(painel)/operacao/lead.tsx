@@ -5,7 +5,8 @@ import { RESULTADOS_INTERACAO, TIPOS_INTERACAO } from "@/db/schema";
 import { NOMES_CANAL, NOMES_ETAPA, NOMES_TEMPERATURA, type Etapa } from "@/lib/crm";
 import { NOMES_RESULTADO, NOMES_TIPO } from "@/lib/crm-interacoes";
 import { reais } from "@/lib/formato";
-import { acaoColocarNaCadencia, acaoRegistrarInteracao } from "./acoes";
+import { acaoColocarNaCadencia, acaoEscreverFollowup, acaoRegistrarInteracao } from "./acoes";
+import { FollowupIa } from "./followup-ia";
 import { ColocarNaCadencia, MensagemPronta } from "./mensagens";
 
 /** Telefone só com dígitos e 55 na frente, para o link do WhatsApp. */
@@ -183,6 +184,7 @@ export function GavetaLead({
             Próximo passo: {lead.proximoFollowupEm ? quando(lead.proximoFollowupEm) : "nenhum marcado"}
           </p>
           <ColocarNaCadencia ids={[lead.id]} cadencias={cadencias} colocar={acaoColocarNaCadencia} />
+          <FollowupIa contatoId={lead.id} tel={tel} email={lead.email} escrever={acaoEscreverFollowup} canalInicial={tel ? "whatsapp" : lead.email ? "email" : "dm_instagram"} />
           {modelos.length > 0 && (
             <details className="rounded-xl border-2 border-linha p-3">
               <summary className="cursor-pointer font-extrabold">Mensagens prontas ({modelos.length})</summary>

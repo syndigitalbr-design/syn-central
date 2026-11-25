@@ -56,6 +56,7 @@ export async function iniciarAtendente() {
   if (process.env.NODE_ENV !== "production" && env !== "ligado") return;
   const { db } = await import("@/db");
   const { rodarAtendente } = await import("./ia-atendente");
+  const { rodarFollowups } = await import("./ia-followup");
   const { evolution } = await import("./integracoes/evolution");
   const { lerChave } = await import("./integracoes/chaves");
   const { criarClienteIa } = await import("./simulador");
@@ -66,11 +67,17 @@ export async function iniciarAtendente() {
     agora: () => new Date(),
   };
   let rodando = false;
+  // follow-up com IA (25/11/2026): olha as conversas paradas no máximo uma vez por minuto
+  let ultimoFollowup = 0;
   global_.__synAtendente = setInterval(async () => {
     if (rodando) return;
     rodando = true;
     try {
       await rodarAtendente(await db(), deps);
+      if (Date.now() - ultimoFollowup >= 60_000) {
+        ultimoFollowup = Date.now();
+        await rodarFollowups(await db(), deps);
+      }
     } catch (e) {
       console.error("[atendente de IA]", e instanceof Error ? e.message : e);
     } finally {

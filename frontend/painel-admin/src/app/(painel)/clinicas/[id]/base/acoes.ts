@@ -37,3 +37,20 @@ export async function acaoRemoverItem(id: string, itemId: string, _: Resultado, 
   atualizar(id);
   return r;
 }
+
+/** Follow-up com IA do cliente (ligado, horas, máximo, instrução). */
+export async function acaoSalvarFollowup(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarFollowup } = await import("@/lib/ia-followup");
+  const ligado = form.get("ligado") === "on";
+  const r = await tentar(ligado ? "Follow-up ligado. Vale a partir de agora." : "Follow-up salvo (desligado).", async () =>
+    salvarFollowup(await db(), admin.id, id, {
+      ligado,
+      horas: Number(form.get("horas")),
+      maximo: Number(form.get("maximo")),
+      instrucao: String(form.get("instrucao") ?? ""),
+    }),
+  );
+  revalidatePath(`/clinicas/${id}/base`);
+  return r;
+}

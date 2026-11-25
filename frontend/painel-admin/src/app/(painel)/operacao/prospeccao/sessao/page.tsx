@@ -9,7 +9,8 @@ import { listarModelos, preencherModelo } from "@/lib/crm-cadencias";
 import { NOMES_RESULTADO, NOMES_TIPO, RESULTADOS_POR_CANAL } from "@/lib/crm-interacoes";
 import { CANAIS_SESSAO, feitosHojeNaSessao, proximoDaSessao } from "@/lib/crm-mineracao";
 import { AbasOperacao } from "../../abas";
-import { acaoResultadoSessao } from "../../acoes";
+import { acaoEscreverFollowup, acaoResultadoSessao } from "../../acoes";
+import { FollowupIa } from "../../followup-ia";
 import { paraWhatsapp } from "../../lead";
 import { MensagemPronta } from "../../mensagens";
 import { ResultadoSessao } from "./resultado";
@@ -119,6 +120,9 @@ export default async function Sessao({ searchParams }: { searchParams: Promise<R
               </Link>
             </div>
             {lead.observacoes && <p className="mt-3 rounded-lg bg-superficie-2 p-2 text-sm whitespace-pre-line">{lead.observacoes}</p>}
+            <div className="mt-3">
+              <FollowupIa key={lead.id} contatoId={lead.id} tel={tel} email={lead.email} escrever={acaoEscreverFollowup} canalInicial={tel ? "whatsapp" : insta ? "dm_instagram" : "email"} />
+            </div>
             {prontos.length > 0 && (
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm font-bold">Mensagens prontas ({prontos.length})</summary>

@@ -138,6 +138,15 @@ export const clinicaIa = pgTable("clinica_ia", {
   esperaSegundos: integer("espera_segundos").notNull().default(5),
   /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
   numerosIa: text("numeros_ia").array().notNull().default([]),
+  /**
+   * Follow-up com IA (25/11/2026, aba Base de dados): quando o contato para de responder, a IA
+   * retoma a conversa depois de `followupHoras`, no máximo `followupMax` vezes seguidas.
+   */
+  followupLigado: boolean("followup_ligado").notNull().default(false),
+  followupHoras: integer("followup_horas").notNull().default(24),
+  followupMax: integer("followup_max").notNull().default(1),
+  /** Como a IA deve fazer o follow-up (vazio = só retomar a conversa com educação). */
+  followupInstrucao: text("followup_instrucao").notNull().default(""),
   /** A IA pode falar de agendamento? (24/11/2026) Desligado = ela nunca agenda, mesmo se o prompt mandar. */
   agendaLigada: boolean("agenda_ligada").notNull().default(false),
   /**
@@ -314,6 +323,31 @@ export const respostasIa = pgTable(
     criadoEm: quando("criado_em"),
   },
   (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
+);
+
+/** Cada follow-up que a IA mandou (ou tentou) quando o contato parou de responder (25/11/2026). */
+export const followupsIa = pgTable(
+  "followups_ia",
+  {
+    id: id(),
+    conversaId: uuid("conversa_id")
+      .notNull()
+      .references(() => conversas.id, { onDelete: "cascade" }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
+    /** processando · enviado · pulado (com motivo) · erro */
+    status: text("status", { enum: ["processando", "enviado", "pulado", "erro"] }).notNull(),
+    motivo: text("motivo"),
+    texto: text("texto"),
+    /** A mensagem que a IA mandou. */
+    mensagemId: uuid("mensagem_id").references(() => mensagens.id, { onDelete: "set null" }),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [
+    index("followups_ia_conversa_idx").on(t.conversaId, t.criadoEm),
+    // trava: no máximo um follow-up sendo escrito por conversa
+    uniqueIndex("followups_ia_um_processando").on(t.conversaId).where(sql`status = 'processando'`),
+  ],
 );
 
 /**

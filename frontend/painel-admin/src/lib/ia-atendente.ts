@@ -8,6 +8,7 @@ import {
   contatos,
   conversas,
   custosIa,
+  followupsIa,
   mensagens,
   preferencias,
   respostasIa,
@@ -78,6 +79,31 @@ async function cotacao(db: Db): Promise<number> {
   const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.cotacao_dolar"));
   const v = Number(p?.valor);
   return Number.isFinite(v) && v > 0 ? v : 5.5;
+}
+
+/**
+ * Soma o custo de uma chamada da IA no gasto do cliente: exato em milionésimos de dólar no mês e,
+ * no financeiro (custos_ia), em reais sem perder centavos. Usado pelo atendente e pelo follow-up.
+ */
+export async function contarCusto(db: Db, clinicaId: string, micro: number) {
+  if (micro <= 0) return;
+  const [ia] = await db
+    .select({ gasto: clinicaIa.gastoMesMicrodolares, pendente: clinicaIa.custoPendenteMicroreais })
+    .from(clinicaIa)
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  if (!ia) return;
+  const gastoMicro = ia.gasto + micro;
+  const pendenteReais = ia.pendente + Math.round(micro * (await cotacao(db)));
+  const centavosReais = Math.floor(pendenteReais / 10_000);
+  await db
+    .update(clinicaIa)
+    .set({
+      gastoMesMicrodolares: gastoMicro,
+      gastoMesCentavos: Math.floor(gastoMicro / 10_000),
+      custoPendenteMicroreais: pendenteReais - centavosReais * 10_000,
+    })
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId, centavos: centavosReais });
 }
 
 type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; espera: number };
@@ -211,6 +237,13 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
           .where(and(eq(respostasIa.conversaId, ultima.conversaId), eq(respostasIa.status, "respondida")))
       ).map((x) => (x.r ?? "").trim()),
     );
+    // os follow-ups da IA (25/11/2026) também são falas dela
+    for (const f of await db
+      .select({ t: followupsIa.texto })
+      .from(followupsIa)
+      .where(and(eq(followupsIa.conversaId, ultima.conversaId), eq(followupsIa.status, "enviado")))) {
+      if (f.t) daIa.add(f.t.trim());
+    }
     const ultimas = (
       await db
         .select({ origem: mensagens.origem, direcao: mensagens.direcao, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
@@ -247,18 +280,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
-    const gastoMicro = l.ia.gastoMesMicrodolares + micro;
-    const pendenteReais = l.ia.custoPendenteMicroreais + Math.round(micro * (await cotacao(db)));
-    const centavosReais = Math.floor(pendenteReais / 10_000);
-    await db
-      .update(clinicaIa)
-      .set({
-        gastoMesMicrodolares: gastoMicro,
-        gastoMesCentavos: Math.floor(gastoMicro / 10_000),
-        custoPendenteMicroreais: pendenteReais - centavosReais * 10_000,
-      })
-      .where(eq(clinicaIa.clinicaId, l.c.id));
-    if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId: l.c.id, centavos: centavosReais });
+    await contarCusto(db, l.c.id, micro);
 
     await marcar("respondida", {
       resposta: texto,
