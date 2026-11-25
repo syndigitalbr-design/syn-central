@@ -1,0 +1,212 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicas, clinicaWhatsapp, recursosControle } from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
+import { registrarAuditoria } from "./auditoria";
+import type { Evolution } from "./integracoes/evolution";
+import { lerListaNumeros } from "./numeros";
+
+/**
+ * WhatsApp do Controle (24/11/2026):
+ *  - NÚMERO DA SYN: a instância do Controle marcada como principal (config.principal). É por ela
+ *    que a SYN cria e fala nos grupos. Conecta e troca de número pelo QR Code.
+ *  - GRUPOS: criados pelo painel (pelo número da SYN ou pelo de um cliente) ou ligados a um
+ *    grupo que já existe. Cada grupo tem uma FUNÇÃO; "alerta_humano" recebe o aviso de
+ *    "humano assumiu" (src/lib/pausa-humana.ts). As outras funções ganham fluxo no n8n depois.
+ */
+
+export const FUNCOES_GRUPO = {
+  alerta_humano: { nome: "Alertas de atendimento humano", explica: "Recebe o aviso quando alguém da empresa assume uma conversa, com o código para a IA voltar." },
+  avisos: { nome: "Avisos da SYN", explica: "Recados da SYN para o cliente (fluxo no n8n depois)." },
+  relatorios: { nome: "Relatórios", explica: "Resumos e números (fluxo no n8n depois)." },
+  outro: { nome: "Outro", explica: "Função definida depois." },
+} as const;
+export type FuncaoGrupo = keyof typeof FUNCOES_GRUPO;
+const ehFuncao = (f: string): f is FuncaoGrupo => f in FUNCOES_GRUPO;
+
+const NOME_INSTANCIA_SYN = "syn-central";
+type Recurso = typeof recursosControle.$inferSelect;
+const cfg = (r: Recurso) => r.config as { principal?: boolean; provisoria?: boolean; funcao?: string; clinicaId?: string; instancia?: string };
+
+const slugDe = (nome: string) =>
+  `${nome
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40) || "grupo"}-${randomBytes(2).toString("hex")}`;
+
+// ── Número da SYN ──
+
+/** A instância principal do Controle (ou a provisória, enquanto não houver principal). */
+export async function numeroDaSyn(db: Db): Promise<Recurso | null> {
+  const lista = await db
+    .select()
+    .from(recursosControle)
+    .where(and(eq(recursosControle.tipo, "instancia"), isNull(recursosControle.excluidoEm)))
+    .orderBy(asc(recursosControle.criadoEm));
+  return lista.find((r) => cfg(r).principal) ?? lista.find((r) => cfg(r).provisoria) ?? lista[0] ?? null;
+}
+
+export type EstadoNumeroSyn = {
+  existe: boolean;
+  instancia: string | null;
+  status: "conectado" | "desconectado" | "conectando" | "inexistente" | "sem_resposta";
+  numero: string | null;
+  nomePerfil: string | null;
+  qr: string | null;
+};
+
+export async function estadoNumeroSyn(db: Db, evo: Evolution | null): Promise<EstadoNumeroSyn> {
+  const r = await numeroDaSyn(db);
+  if (!r?.instancia) return { existe: false, instancia: null, status: "inexistente", numero: null, nomePerfil: null, qr: null };
+  if (!evo) return { existe: true, instancia: r.instancia, status: "sem_resposta", numero: null, nomePerfil: null, qr: null };
+  try {
+    const status = await evo.status(r.instancia);
+    const perfil = status === "conectado" ? await evo.perfil(r.instancia).catch(() => null) : null;
+    return { existe: true, instancia: r.instancia, status, numero: perfil?.numero ?? null, nomePerfil: perfil?.nome ?? null, qr: null };
+  } catch {
+    return { existe: true, instancia: r.instancia, status: "sem_resposta", numero: null, nomePerfil: null, qr: null };
+  }
+}
+
+/**
+ * Gera o QR Code para conectar o número da SYN. Sem instância ainda: cria a "syn-central" (já com
+ * as mensagens indo para o painel) e a marca como principal. `trocar` = desconecta o número atual
+ * antes (para escanear com outro celular).
+ */
+export async function qrNumeroSyn(db: Db, evo: Evolution, adminId: string | null, trocar = false): Promise<string | null> {
+  let r = await numeroDaSyn(db);
+  if (!r?.instancia) {
+    if ((await evo.status(NOME_INSTANCIA_SYN)) === "inexistente") await evo.criarInstancia(NOME_INSTANCIA_SYN);
+    [r] = await db
+      .insert(recursosControle)
+      .values({ tipo: "instancia", nome: "Número da SYN", slug: "numero-da-syn", instancia: NOME_INSTANCIA_SYN, config: { principal: true } })
+      .returning();
+  } else if (!cfg(r).principal) {
+    await db.update(recursosControle).set({ config: { ...cfg(r), principal: true } }).where(eq(recursosControle.id, r.id));
+  }
+  const inst = r.instancia!;
+  if (trocar) {
+    await evo.logout(inst);
+    await registrarAuditoria(db, { adminId, acao: "controle.numero.trocar", depois: { instancia: inst }, sucesso: true });
+  } else if ((await evo.status(inst)) === "conectado") {
+    return null;
+  }
+  await evo.desconectar(inst);
+  const q = await evo.qrCode(inst);
+  avisarTelaMudou();
+  if (!q) return null;
+  return q.base64.startsWith("data:") ? q.base64 : `data:image/png;base64,${q.base64}`;
+}
+
+// ── Grupos ──
+
+/** Por quais números dá para criar/ligar grupo: o da SYN e os clientes com WhatsApp conectado. */
+export async function origensDeGrupo(db: Db) {
+  const syn = await numeroDaSyn(db);
+  const deClientes = await db
+    .select({ id: clinicas.id, nome: clinicas.nome, instancia: clinicaWhatsapp.instancia })
+    .from(clinicas)
+    .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
+    .where(and(isNull(clinicas.excluidaEm), eq(clinicaWhatsapp.status, "conectado")))
+    .orderBy(asc(clinicas.nome));
+  return [
+    ...(syn?.instancia ? [{ valor: "syn", nome: "Número da SYN", instancia: syn.instancia }] : []),
+    ...deClientes.filter((c) => c.instancia).map((c) => ({ valor: c.id, nome: `Número de ${c.nome}`, instancia: c.instancia! })),
+  ];
+}
+
+async function resolverOrigem(db: Db, origem: string) {
+  const o = (await origensDeGrupo(db)).find((x) => x.valor === origem);
+  if (!o) throw new Error("Escolha um número conectado (o da SYN ou o de um cliente).");
+  const syn = origem === "syn" ? await numeroDaSyn(db) : null;
+  return { instancia: o.instancia, recursoInstanciaId: syn?.id ?? null };
+}
+
+export type DadosGrupo = { nome: string; origem: string; funcao: string; clinicaId?: string };
+
+function conferir(d: DadosGrupo) {
+  const nome = d.nome.trim();
+  if (!nome) throw new Error("Dê um nome para o grupo.");
+  if (nome.length > 100) throw new Error("Nome muito longo (máx. 100 letras).");
+  if (!ehFuncao(d.funcao)) throw new Error("Escolha a função do grupo.");
+  if (d.funcao === "alerta_humano" && !d.clinicaId) throw new Error("Grupo de alertas: escolha de qual cliente.");
+  return nome;
+}
+
+async function gravarGrupo(db: Db, adminId: string | null, d: DadosGrupo, jid: string, origem: { instancia: string; recursoInstanciaId: string | null }, criado: boolean) {
+  const nome = conferir(d);
+  const [existe] = await db.select({ id: recursosControle.id }).from(recursosControle).where(and(eq(recursosControle.whatsappGrupoId, jid), isNull(recursosControle.excluidoEm)));
+  if (existe) throw new Error("Esse grupo já está ligado ao painel.");
+  const [r] = await db
+    .insert(recursosControle)
+    .values({
+      tipo: "grupo_whatsapp",
+      nome,
+      slug: slugDe(nome),
+      whatsappGrupoId: jid,
+      recursoInstanciaId: origem.recursoInstanciaId,
+      config: { funcao: d.funcao, ...(d.clinicaId ? { clinicaId: d.clinicaId } : {}), instancia: origem.instancia },
+    })
+    .returning({ id: recursosControle.id });
+  await registrarAuditoria(db, {
+    adminId,
+    acao: criado ? "controle.grupo.criar" : "controle.grupo.ligar",
+    alvo: r.id,
+    depois: { nome, jid, funcao: d.funcao, clinicaId: d.clinicaId ?? null, instancia: origem.instancia },
+    sucesso: true,
+  });
+  avisarTelaMudou();
+  return r.id;
+}
+
+/** Cria o grupo no WhatsApp e já liga ao painel. Participantes: números, um por linha. */
+export async function criarGrupoWhatsapp(db: Db, evo: Evolution, adminId: string | null, d: DadosGrupo & { participantes: string }) {
+  conferir(d);
+  const { numeros, invalidos } = lerListaNumeros(d.participantes);
+  if (invalidos.length) throw new Error(`Não entendi ${invalidos.length === 1 ? "este número" : "estes números"}: ${invalidos.join(", ")}.`);
+  if (!numeros.length) throw new Error("Coloque pelo menos um participante (o WhatsApp não cria grupo vazio).");
+  const origem = await resolverOrigem(db, d.origem);
+  const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), numeros);
+  return gravarGrupo(db, adminId, d, jid, origem, true);
+}
+
+/** Liga ao painel um grupo que já existe no WhatsApp (o número escolhido participa dele). */
+export async function ligarGrupoExistente(db: Db, adminId: string | null, d: DadosGrupo & { jid: string }) {
+  if (!/^[\d-]+@g\.us$/.test(d.jid)) throw new Error("Escolha um grupo da lista.");
+  const origem = await resolverOrigem(db, d.origem);
+  return gravarGrupo(db, adminId, d, d.jid, origem, false);
+}
+
+/** Muda a função ou o cliente de um grupo. */
+export async function editarGrupo(db: Db, adminId: string | null, id: string, d: { funcao: string; clinicaId?: string }) {
+  if (!ehFuncao(d.funcao)) throw new Error("Escolha a função do grupo.");
+  if (d.funcao === "alerta_humano" && !d.clinicaId) throw new Error("Grupo de alertas: escolha de qual cliente.");
+  const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+  if (!r || r.tipo !== "grupo_whatsapp") throw new Error("Grupo não encontrado.");
+  const novo = { ...cfg(r), funcao: d.funcao, clinicaId: d.clinicaId || undefined };
+  await db.update(recursosControle).set({ config: novo }).where(eq(recursosControle.id, id));
+  await registrarAuditoria(db, { adminId, acao: "controle.grupo.editar", alvo: id, antes: r.config, depois: novo, sucesso: true });
+  avisarTelaMudou();
+}
+
+/** Tira o grupo do painel (o grupo continua existindo no WhatsApp). */
+export async function desligarGrupo(db: Db, adminId: string | null, id: string) {
+  const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+  if (!r || r.tipo !== "grupo_whatsapp") throw new Error("Grupo não encontrado.");
+  await db.update(recursosControle).set({ excluidoEm: new Date() }).where(eq(recursosControle.id, id));
+  await registrarAuditoria(db, { adminId, acao: "controle.grupo.desligar", alvo: id, depois: { nome: r.nome }, sucesso: true });
+  avisarTelaMudou();
+}
+
+export async function listarGruposDoPainel(db: Db) {
+  const grupos = await db
+    .select()
+    .from(recursosControle)
+    .where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)))
+    .orderBy(asc(recursosControle.nome));
+  return grupos.map((g) => ({ ...g, funcao: (cfg(g).funcao ?? "outro") as FuncaoGrupo, clinicaId: cfg(g).clinicaId ?? null, instancia: cfg(g).instancia ?? null }));
+}

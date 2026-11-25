@@ -5,6 +5,8 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 
 const ABAS: [string, string][] = [
   ["", "Conversas"],
+  ["grupos", "Grupos"],
+  ["numero", "Número da SYN"],
   ["recursos", "Recursos"],
   ["lixeira", "Lixeira"],
 ];

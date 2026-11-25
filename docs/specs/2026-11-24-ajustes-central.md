@@ -27,9 +27,9 @@
 15. ✅ **Tema claro** revisado no site todo.
 
 ### Bloco 4 — Controle: grupos do WhatsApp
-16. **Número da SYN** (15991896694) cadastrado por QR Code no Controle, com opção de trocar.
-17. **Criar grupo do WhatsApp** pelo painel: escolher se cria pelo número de um cliente ou pelo número da SYN, nome e participantes. O grupo já fica integrado.
-18. Tipos de grupo prontos para usar depois: **alertas de atendimento humano** (item 5) e outros que vamos definir. Os fluxos do n8n de cada um entram depois.
+16. ✅ **Número da SYN** (15991896694) cadastrado por QR Code no Controle, com opção de trocar.
+17. ✅ **Criar grupo do WhatsApp** pelo painel: escolher se cria pelo número de um cliente ou pelo número da SYN, nome e participantes. O grupo já fica integrado.
+18. ✅ Tipos de grupo prontos para usar depois: **alertas de atendimento humano** (item 5) e outros que vamos definir. Os fluxos do n8n de cada um entram depois.
 
 ### Bloco 5 — Dinheiro
 19. **Dashboard → Visão geral** com tudo, lista de lançamentos item a item (como na aba Lançamentos), por mês e por ano, e a previsão de gasto mensal.

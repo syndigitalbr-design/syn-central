@@ -6,6 +6,11 @@
 
 ## 24/11/2026
 
+- **painel** — Nova aba **Número da SYN** no Controle. Mostra o WhatsApp da SYN conectado (hoje o 15 99189-6694), com o botão **Trocar número**: o painel desconecta o atual e mostra um QR Code para escanear com o celular novo. Se ainda não houver número, é ali que se cadastra pelo QR Code.
+- **painel** — Nova aba **Grupos** no Controle:
+  - **Criar grupo**: o painel cria o grupo no WhatsApp pelo número da SYN ou pelo número de um cliente, e ele já fica ligado ao painel.
+  - **Ligar um grupo que já existe**: o painel mostra os grupos de um número para você escolher.
+  - Cada grupo tem uma **função**. A função "Alertas de atendimento humano", com o cliente escolhido, recebe o aviso quando alguém da empresa assume a conversa. As funções "Avisos da SYN", "Relatórios" e "Outro" ficam prontas para os fluxos do n8n que vêm depois.
 - **painel** — Tema claro revisado: cartões brancos sobre um fundo lavanda claro, bordas e textos com mais contraste (antes era tudo cinza). A letra da foto no Início ficou do tamanho certo.
 - **painel** — A aba **Números** de cada cliente voltou a atualizar sozinha. Ela agora conta direto das conversas do painel; antes dependia do n8n, que parou de receber as mensagens. Ganhou a opção **Hoje** e o gasto da IA em detalhe (tokens, quanto falta e quando acaba). O gasto da IA aparece em reais, e a sobra do mês fica em verde quando dá lucro e em vermelho quando dá prejuízo.
 - **painel** — O **Controle** ganhou o botão **← Clientes** para voltar.

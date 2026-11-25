@@ -132,6 +132,30 @@ export function criarEvolution(cfg: Config) {
       };
     },
 
+    /** Cria um grupo no WhatsApp pelo número desta instância. Devolve o id do grupo (…@g.us). */
+    async criarGrupo(instancia: string, nomeGrupo: string, participantes: string[], descricao?: string): Promise<string> {
+      const { status, dados } = await chamar("POST", `/group/create/${nome(instancia)}`, {
+        subject: nomeGrupo,
+        participants: participantes,
+        ...(descricao ? { description: descricao } : {}),
+      });
+      if (status >= 400) throw new Error(`O WhatsApp não criou o grupo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+      const id = (dados.id ?? (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
+      if (typeof id !== "string" || !id.endsWith("@g.us")) throw new Error("O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.");
+      return id;
+    },
+
+    /** Grupos de que este número participa (para ligar um grupo que já existe). */
+    async listarGrupos(instancia: string): Promise<{ id: string; nome: string; membros: number | null }[]> {
+      const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`);
+      if (status >= 400) throw new Error(`O WhatsApp não listou os grupos (erro ${status}).`);
+      const lista = (Array.isArray(dados) ? dados : []) as Record<string, unknown>[];
+      return lista
+        .filter((g) => typeof g.id === "string" && (g.id as string).endsWith("@g.us"))
+        .map((g) => ({ id: g.id as string, nome: typeof g.subject === "string" ? g.subject : "(sem nome)", membros: typeof g.size === "number" ? g.size : null }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    },
+
     /** Endereço da foto de perfil de um contato (null = sem foto ou escondida pela privacidade). */
     async fotoDoContato(instancia: string, numero: string): Promise<string | null> {
       const { status, dados } = await chamar("POST", `/chat/fetchProfilePictureUrl/${nome(instancia)}`, { number: numero });
