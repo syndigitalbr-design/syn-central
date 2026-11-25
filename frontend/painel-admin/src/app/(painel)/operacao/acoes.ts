@@ -373,3 +373,64 @@ export async function acaoCriarReuniao(_: Resultado, form: FormData): Promise<Re
     return { erro: e instanceof Error ? e.message : "Não deu para criar a reunião." };
   }
 }
+
+// ── Apagar lead e cancelar reunião ──
+export async function acaoApagarLeads(ids: string[]): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { apagarLeads } = await import("@/lib/crm-google");
+  let n = 0;
+  const r = await tentar("", async () => {
+    n = await apagarLeads(await db(), admin.id, ids);
+  });
+  atualizarOperacao();
+  return r?.erro ? r : { ok: `${n} ${n === 1 ? "lead apagado" : "leads apagados"}.` };
+}
+
+/** Apaga um lead pela ficha e volta para a Operação. */
+export async function acaoApagarLead(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { apagarLeads } = await import("@/lib/crm-google");
+  try {
+    await apagarLeads(await db(), admin.id, [id]);
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para apagar." };
+  }
+  atualizarOperacao();
+  redirect("/operacao");
+}
+
+export async function acaoCancelarReuniao(tarefaId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { cancelarReuniao } = await import("@/lib/crm-google");
+  try {
+    const r = await cancelarReuniao(await db(), admin.id, tarefaId);
+    atualizarOperacao();
+    return r.avisoGoogle ? { erro: `Tirada do painel, mas ${r.avisoGoogle}` } : { ok: "Reunião cancelada. Os convidados receberam o aviso do Google." };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para cancelar." };
+  }
+}
+
+/** Chama sócios para entrar na reunião: aparece um aviso grande na tela deles (vale 15 min). */
+export async function acaoChamarParaReuniao(tarefaId: string, ids: string[]): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { randomUUID } = await import("node:crypto");
+  const { eq } = await import("drizzle-orm");
+  const { crmTarefas } = await import("@/db/schema");
+  const { chamarParaReuniao } = await import("@/lib/ao-vivo");
+  const para = [...new Set(ids)].filter((i) => /^[0-9a-f-]{36}$/i.test(i) && i !== admin.id);
+  if (!para.length) return { erro: "Escolha quem chamar." };
+  const [t] = await (await db()).select().from(crmTarefas).where(eq(crmTarefas.id, tarefaId));
+  if (!t?.localOuLink || !/^https?:\/\//.test(t.localOuLink)) return { erro: "Essa reunião não tem link." };
+  chamarParaReuniao({
+    id: randomUUID(),
+    deId: admin.id,
+    deNome: admin.nome.trim().split(/\s+/)[0],
+    para,
+    titulo: t.titulo,
+    link: t.localOuLink,
+    quando: new Date().toISOString(),
+  });
+  return { ok: para.length === 1 ? "Chamado enviado." : `Chamado enviado para ${para.length} pessoas.` };
+}
+

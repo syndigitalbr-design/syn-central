@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { ETAPAS_CRM } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_ETAPA, obterContato } from "@/lib/crm";
-import { acaoMoverEtapa, acaoSalvarContato, acaoVirarClinica } from "../acoes";
+import { acaoApagarLead, acaoMoverEtapa, acaoSalvarContato, acaoVirarClinica } from "../acoes";
 import { CamposContato } from "../campos";
 import { LinhaDoTempo, paraWhatsapp, RegistrarContato } from "../lead";
 import { linhaDoTempo } from "@/lib/crm-interacoes";
@@ -84,6 +84,10 @@ export default async function FichaContato({ params }: PageProps<"/operacao/[id]
                 </p>
               </Formulario>
             )}
+          </Painel>
+
+          <Painel titulo="Apagar lead" descricao="Tira o lead da Operação de vez (com a linha do tempo, tarefas e cadências).">
+            <Formulario acao={acaoApagarLead.bind(null, c.id)} textoBotao="Apagar lead" textoEnviando="Apagando…" variante="perigo" className="" confirmar={`Apagar "${c.empresa}" de vez? Somem também a linha do tempo, as tarefas e as cadências dele (e os eventos no Google Agenda). Não dá para desfazer. Se só não deu certo, prefira mover para "Perdido".`} />
           </Painel>
 
           <Painel titulo="Registrar contato" faixa="roxo" descricao="Ligação, WhatsApp, e-mail, reunião… com o resultado e o próximo passo.">

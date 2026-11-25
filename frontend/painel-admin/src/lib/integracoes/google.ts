@@ -237,8 +237,9 @@ export async function atualizarEventoSyn(db: Db, eventoId: string, e: EventoSyn)
   await chamar(db, "syn", "PATCH", `${AGENDA}/${encodeURIComponent(eventoId)}`, corpoEvento(e));
 }
 
+/** Apaga o evento do Google da SYN. Os convidados recebem o aviso de cancelamento. */
 export async function apagarEventoSyn(db: Db, eventoId: string) {
-  await chamar(db, "syn", "DELETE", `${AGENDA}/${encodeURIComponent(eventoId)}`);
+  await chamar(db, "syn", "DELETE", `${AGENDA}/${encodeURIComponent(eventoId)}?sendUpdates=all`);
 }
 
 export type EventoGoogle = { id: string; titulo: string; inicio: Date; fim: Date | null; link: string | null; meet: string | null };

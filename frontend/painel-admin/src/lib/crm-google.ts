@@ -179,3 +179,41 @@ export async function listarReunioes(db: Db, agora = new Date()) {
   ]);
   return { proximas, passadas };
 }
+
+/**
+ * Cancela a reunião: apaga do Google Agenda da SYN (os convidados recebem o aviso de cancelamento)
+ * e tira da agenda do painel. A sala do Meet fica sem uso.
+ */
+export async function cancelarReuniao(db: Db, adminId: string | null, tarefaId: string) {
+  const [t] = await db.select().from(crmTarefas).where(eq(crmTarefas.id, tarefaId));
+  if (!t) throw new Error("Essa reunião não existe mais.");
+  let avisoGoogle: string | null = null;
+  if (t.googleEventoId) {
+    try {
+      await apagarEventoSyn(db, t.googleEventoId);
+    } catch (e) {
+      avisoGoogle = e instanceof Error ? e.message : "Não deu para apagar no Google.";
+    }
+  }
+  await db.delete(crmTarefas).where(eq(crmTarefas.id, tarefaId));
+  await registrarAuditoria(db, { adminId, acao: "crm.reuniao.cancelar", alvo: t.titulo, sucesso: true });
+  return { titulo: t.titulo, avisoGoogle };
+}
+
+/**
+ * Apaga leads de vez (com a linha do tempo, tarefas e cadências deles). Tarefas que estavam no
+ * Google Agenda da SYN são apagadas de lá também. Quem já virou cliente não perde o cliente.
+ */
+export async function apagarLeads(db: Db, adminId: string | null, ids: string[]) {
+  if (!ids.length) throw new Error("Escolha pelo menos um lead.");
+  const leads = await db.select({ id: crmContatos.id, empresa: crmContatos.empresa }).from(crmContatos).where(inArray(crmContatos.id, ids));
+  if (!leads.length) throw new Error("Esses leads não existem mais.");
+  const eventos = await db
+    .select({ id: crmTarefas.googleEventoId })
+    .from(crmTarefas)
+    .where(inArray(crmTarefas.contatoId, leads.map((l) => l.id)));
+  for (const e of eventos) await apagarDoGoogle(db, e.id);
+  await db.delete(crmContatos).where(inArray(crmContatos.id, leads.map((l) => l.id)));
+  for (const l of leads) await registrarAuditoria(db, { adminId, acao: "crm.excluir", alvo: l.empresa, sucesso: true });
+  return leads.length;
+}

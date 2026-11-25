@@ -69,6 +69,11 @@ export function ProvedorAoVivo({ children }: { children: ReactNode }) {
         atualizarTela();
       });
       fonte.addEventListener("tela", atualizarTela);
+      // chamado para reunião (src/components/chamado-reuniao.tsx): só para quem foi chamado
+      fonte.addEventListener("chamado", (e) => {
+        const dados = JSON.parse((e as MessageEvent).data) as { para: string[] };
+        if (eu && dados.para.includes(eu)) window.dispatchEvent(new CustomEvent("syn:chamado", { detail: dados }));
+      });
       fonte.addEventListener("presenca", () => window.dispatchEvent(new Event("syn:presenca")));
       // onde cada sócio está e o ponteiro do mouse (src/components/equipe-ao-vivo.tsx)
       fonte.addEventListener("campo", (e) => {

@@ -30,7 +30,12 @@ export type EventoAoVivo =
   /** Onde cada sócio está e o ponteiro do mouse (24/11/2026). */
   | { evento: "cursores"; dados: import("./cursores").Posicao[] }
   /** O que o sócio está digitando num campo (25/11/2026). */
-  | { evento: "campo"; dados: import("./cursores").CampoAoVivo };
+  | { evento: "campo"; dados: import("./cursores").CampoAoVivo }
+  /** Um sócio chamou outro para entrar numa reunião (aviso grande na tela de quem foi chamado). */
+  | { evento: "chamado"; dados: Chamado };
+
+/** Chamado para reunião (25/11/2026). */
+export type Chamado = { id: string; deId: string; deNome: string; para: string[]; titulo: string; link: string; quando: string };
 
 type Ouvinte = (e: EventoAoVivo) => void;
 const global_ = globalThis as unknown as { __synAoVivo?: Set<Ouvinte> };
@@ -58,6 +63,32 @@ export const avisarTelaMudou = () => transmitir({ evento: "tela", dados: {} });
 export const avisarPresencaMudou = () => transmitir({ evento: "presenca", dados: {} });
 export const transmitirCursores = (dados: import("./cursores").Posicao[]) => transmitir({ evento: "cursores", dados });
 export const transmitirCampoAoVivo = (dados: import("./cursores").CampoAoVivo) => transmitir({ evento: "campo", dados });
+
+// ── Chamar sócio para a reunião (25/11/2026) ──
+/**
+ * O chamado vale 15 minutos: quem estiver com o painel aberto vê na hora; quem abrir o painel
+ * nesse tempo vê ao entrar. Quem clicar em "Entrar" ou "Agora não" não vê de novo.
+ */
+const VALIDADE_CHAMADO_MS = 15 * 60_000;
+const global2 = globalThis as unknown as { __synChamados?: Map<string, { c: Chamado; expira: number; vistos: Set<string> }> };
+const chamados = (global2.__synChamados ??= new Map());
+
+export function chamarParaReuniao(c: Chamado) {
+  const agora = Date.now();
+  for (const [id, x] of chamados) if (x.expira < agora) chamados.delete(id);
+  chamados.set(c.id, { c, expira: agora + VALIDADE_CHAMADO_MS, vistos: new Set() });
+  transmitir({ evento: "chamado", dados: c });
+}
+
+/** Chamados ainda valendo para esta pessoa (para mostrar quando ela abre o painel). */
+export function chamadosPendentes(adminId: string): Chamado[] {
+  const agora = Date.now();
+  return [...chamados.values()].filter((x) => x.expira >= agora && x.c.para.includes(adminId) && !x.vistos.has(adminId)).map((x) => x.c);
+}
+
+export function marcarChamadoVisto(id: string, adminId: string) {
+  chamados.get(id)?.vistos.add(adminId);
+}
 
 const MODO_NOME = { desligado: "Desligado", teste: "Teste", ia: "IA" };
 

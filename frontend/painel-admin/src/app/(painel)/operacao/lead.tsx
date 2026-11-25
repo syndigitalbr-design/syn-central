@@ -5,7 +5,7 @@ import { RESULTADOS_INTERACAO, TIPOS_INTERACAO } from "@/db/schema";
 import { NOMES_CANAL, NOMES_ETAPA, NOMES_TEMPERATURA, type Etapa } from "@/lib/crm";
 import { NOMES_RESULTADO, NOMES_TIPO } from "@/lib/crm-interacoes";
 import { reais } from "@/lib/formato";
-import { acaoColocarNaCadencia, acaoEscreverFollowup, acaoRegistrarInteracao } from "./acoes";
+import { acaoApagarLead, acaoColocarNaCadencia, acaoEscreverFollowup, acaoRegistrarInteracao } from "./acoes";
 import { FollowupIa } from "./followup-ia";
 import { ColocarNaCadencia, MensagemPronta } from "./mensagens";
 
@@ -208,6 +208,16 @@ export function GavetaLead({
           <section>
             <h3 className="mb-2 font-extrabold">Linha do tempo</h3>
             <LinhaDoTempo linhas={linhas} />
+          </section>
+          <section className="border-t-2 border-dashed border-linha pt-4">
+            <Formulario
+              acao={acaoApagarLead.bind(null, lead.id)}
+              textoBotao="Apagar lead"
+              textoEnviando="Apagando…"
+              variante="perigo"
+              className=""
+              confirmar={`Apagar "${lead.empresa}" de vez? Somem também a linha do tempo, as tarefas e as cadências dele (e os eventos no Google Agenda). Não dá para desfazer. Se só não deu certo, prefira mover para "Perdido".`}
+            />
           </section>
         </div>
       </aside>

@@ -1,6 +1,8 @@
 import { EquipeAoVivo } from "@/components/equipe-ao-vivo";
 import { LogOut } from "lucide-react";
 import { ProvedorAoVivo } from "@/components/ao-vivo";
+import { ChamadoReuniao } from "@/components/chamado-reuniao";
+import { acaoChamadoVisto } from "./acoes-chamado";
 import { ProvedorSomenteLeitura } from "@/components/formulario";
 import { Avatar } from "@/components/avatar";
 import { GavetaCelular } from "@/components/gaveta";
@@ -49,6 +51,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
     <ProvedorPresenca>
       <ProvedorAoVivo>
       <EquipeAoVivo>
+      <ChamadoReuniao marcarVisto={acaoChamadoVisto} />
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={

@@ -76,11 +76,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
         </div>
         <h2 className="font-titulo text-lg font-extrabold first-letter:uppercase">{titulo}</h2>
         <div className="ml-auto flex flex-wrap gap-1">
-          {google && (
-            <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="pilula text-sm">
-              Google Agenda ↗
-            </a>
-          )}
+          <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="pilula text-sm">
+            Google Agenda ↗
+          </a>
           <a href="https://meet.google.com/new" target="_blank" rel="noreferrer" className="pilula text-sm">
             Google Meet ↗
           </a>

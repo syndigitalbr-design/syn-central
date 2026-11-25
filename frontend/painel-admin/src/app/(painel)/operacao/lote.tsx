@@ -18,6 +18,7 @@ export function ListaEmLote({
   responsavel,
   cadencias = [],
   colocar,
+  apagar,
 }: {
   itens: Item[];
   equipe: { id: string; nome: string }[];
@@ -25,6 +26,8 @@ export function ListaEmLote({
   responsavel: (ids: string[], id: string) => Promise<Resultado>;
   cadencias?: { id: string; nome: string }[];
   colocar?: (ids: string[], cadenciaId: string) => Promise<Resultado>;
+  /** apagar leads de vez (pede confirmação) */
+  apagar?: (ids: string[]) => Promise<Resultado>;
 }) {
   const somenteLeitura = useContext(SomenteLeitura);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -75,6 +78,19 @@ export function ListaEmLote({
                 </option>
               ))}
             </select>
+            {apagar && (
+              <button
+                type="button"
+                disabled={indo}
+                className="rounded-full border-2 border-falha px-2.5 py-1 text-xs font-bold text-falha hover:bg-falha/10"
+                onClick={() => {
+                  const n = marcados.size;
+                  if (confirm(`Apagar ${n} ${n === 1 ? "lead" : "leads"} de vez? Somem também a linha do tempo, as tarefas e as cadências. Não dá para desfazer.`)) fazer(() => apagar([...marcados]));
+                }}
+              >
+                Apagar
+              </button>
+            )}
             {colocar && (
               <ColocarNaCadencia
                 ids={[...marcados]}

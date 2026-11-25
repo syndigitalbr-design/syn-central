@@ -8,7 +8,7 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_CANAL, NOMES_ETAPA } from "@/lib/crm";
 import { leadsDaProspeccao } from "@/lib/crm-hoje";
 import { AbasOperacao } from "../abas";
-import { acaoAdiar, acaoCadastroRapido, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
+import { acaoAdiar, acaoApagarLeads, acaoCadastroRapido, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
 import { CadastroRapido, OndeProcurar } from "./minerar";
 import { listarCadencias } from "@/lib/crm-cadencias";
@@ -71,6 +71,7 @@ export default async function Prospeccao() {
               responsavel={acaoResponsavel}
               cadencias={cadencias}
               colocar={acaoColocarNaCadencia}
+              apagar={acaoApagarLeads}
               itens={leads.map((l) => ({
                 id: l.id,
                 conteudo: (

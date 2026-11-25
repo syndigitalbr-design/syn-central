@@ -5,7 +5,9 @@ import type { Db } from "@/db";
 import { admins, crmContatos, crmTarefas } from "@/db/schema";
 import { criarContato } from "./crm";
 import { criarTarefa, excluirTarefa, moverTarefa, salvarModoAgenda } from "./crm-agenda";
-import { criarReuniao, listarReunioes, sincronizarAgendaGoogle } from "./crm-google";
+import { apagarLeads, cancelarReuniao, criarReuniao, listarReunioes, sincronizarAgendaGoogle } from "./crm-google";
+import { registrarInteracao } from "./crm-interacoes";
+import { chamadosPendentes, chamarParaReuniao, marcarChamadoVisto } from "./ao-vivo";
 import { salvarChave } from "./integracoes/chaves";
 import { _trocarFetchGoogle, conectarComCodigo } from "./integracoes/google";
 
@@ -90,5 +92,38 @@ describe("Operação + Google (etapas 10 e 11)", () => {
 
     await excluirTarefa(db, null, id);
     expect(pedidos.some((p) => p.metodo === "DELETE" && p.url.includes(t.googleEventoId!))).toBe(true);
+  });
+
+  it("cancelar reunião: sai do painel e do Google (com aviso aos convidados)", async () => {
+    await conectarComCodigo(db, adminId, "pessoa", "c", base);
+    await conectarComCodigo(db, adminId, "syn", "c", base);
+    const r = await criarReuniao(db, adminId, { titulo: "Demo", quando: "2030-01-10T14:00", duracaoMin: 30, convidados: "a@b.com" });
+    const c = await cancelarReuniao(db, adminId, r.tarefaId);
+    expect(c.avisoGoogle).toBeNull();
+    expect(pedidos.some((p) => p.metodo === "DELETE" && p.url.includes("sendUpdates=all"))).toBe(true);
+    expect(await db.select().from(crmTarefas).where(eq(crmTarefas.id, r.tarefaId))).toHaveLength(0);
+  });
+
+  it("apagar leads: some o lead, a linha do tempo e as tarefas (e o evento no Google)", async () => {
+    await conectarComCodigo(db, adminId, "syn", "c", base);
+    await salvarModoAgenda(db, null, "google");
+    const a = await criarContato(db, null, { empresa: "Alfa" });
+    const b = await criarContato(db, null, { empresa: "Beta" });
+    await registrarInteracao(db, null, a, { tipo: "ligacao", resultado: "nao_atendeu", proximoPasso: "2030-01-01T09:00" });
+    await sincronizarAgendaGoogle(db, new Date("2029-12-31T12:00:00Z"));
+    expect(await apagarLeads(db, adminId, [a])).toBe(1);
+    expect(await db.select().from(crmContatos).where(eq(crmContatos.id, a))).toHaveLength(0);
+    expect(await db.select().from(crmTarefas).where(eq(crmTarefas.contatoId, a))).toHaveLength(0);
+    expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(true);
+    expect(await db.select().from(crmContatos).where(eq(crmContatos.id, b))).toHaveLength(1);
+    await expect(apagarLeads(db, adminId, [a])).rejects.toThrow(/não existem/);
+  });
+
+  it("chamar sócio: só quem foi chamado vê, e some depois de visto", () => {
+    chamarParaReuniao({ id: "ch1", deId: "m", deNome: "Matheus", para: ["breno"], titulo: "Demo", link: "https://meet.google.com/x", quando: new Date().toISOString() });
+    expect(chamadosPendentes("breno").map((c) => c.id)).toContain("ch1");
+    expect(chamadosPendentes("outro").map((c) => c.id)).not.toContain("ch1");
+    marcarChamadoVisto("ch1", "breno");
+    expect(chamadosPendentes("breno").map((c) => c.id)).not.toContain("ch1");
   });
 });

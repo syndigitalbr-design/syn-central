@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { assinar, type EventoAoVivo } from "@/lib/ao-vivo";
+import { assinar, chamadosPendentes, type EventoAoVivo } from "@/lib/ao-vivo";
 import { marcarPresenca, removerPresenca } from "@/lib/auth/presenca";
 import { sessaoAtual } from "@/lib/auth/servico";
 import { adminAtualSemRenovar, COOKIE_SESSAO } from "@/lib/auth/sessao";
@@ -60,6 +60,8 @@ export async function GET(req: Request) {
       // "retry": se cair, o navegador tenta de novo em 2 s
       enviar(`retry: 2000\nevent: ola\ndata: ${JSON.stringify({ versao: VERSAO, eu: eu.id })}\n\n`);
       const cancelar = assinar(enviarEvento);
+      // chamados para reunião que chegaram enquanto a tela estava fechada (valem 15 min)
+      for (const c of chamadosPendentes(eu.id)) enviarEvento({ evento: "chamado", dados: c });
       const vida = setInterval(async () => {
         const valido = await sessaoAtual(await db(), token, new Date(), env().SESSION_IDLE_MINUTES, false).catch(
           () => undefined, // banco fora do ar por um instante: não derruba ninguém

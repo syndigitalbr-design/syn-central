@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { asc, notInArray } from "drizzle-orm";
+import { admins } from "@/db/schema";
+import { adminOnline } from "@/lib/auth/presenca";
+import { ChamarSocio } from "./chamar";
 import { CalendarCheck, Video } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { Cabecalho, Painel } from "@/components/ui";
@@ -9,7 +12,7 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { listarReunioes } from "@/lib/crm-google";
 import { contaGoogle } from "@/lib/integracoes/google";
 import { AbasOperacao } from "../abas";
-import { acaoCriarReuniao } from "../acoes";
+import { acaoCancelarReuniao, acaoChamarParaReuniao, acaoCriarReuniao } from "../acoes";
 import { MensagemPronta } from "../mensagens";
 
 const campo = "w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
@@ -24,12 +27,15 @@ export default async function Reunioes() {
   const admin = await exigirAdmin();
   const banco = await db();
   const agora = new Date();
-  const [meuGoogle, googleSyn, leads, lista] = await Promise.all([
+  const [meuGoogle, googleSyn, leads, lista, pessoas] = await Promise.all([
     contaGoogle(banco, admin.id),
     contaGoogle(banco, "syn"),
     banco.select({ id: crmContatos.id, empresa: crmContatos.empresa }).from(crmContatos).where(notInArray(crmContatos.etapa, ["perdido"])).orderBy(asc(crmContatos.empresa)),
     listarReunioes(banco, agora),
+    banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
   ]);
+  // para o "Chamar sócio": a equipe menos eu, com quem está com o painel aberto agora
+  const equipe = pessoas.filter((p) => p.id !== admin.id).map((p) => ({ id: p.id, nome: p.nome.trim().split(/\s+/)[0], online: adminOnline(p.id) }));
 
   return (
     <>
@@ -134,14 +140,32 @@ export default async function Reunioes() {
                           Entrar ↗
                         </a>
                         <MensagemPronta canal="" texto={link} pequeno />
+                        <ChamarSocio tarefaId={t.id} equipe={equipe} chamar={acaoChamarParaReuniao} />
                       </>
                     )}
+                    <Formulario
+                      acao={acaoCancelarReuniao.bind(null, t.id)}
+                      textoBotao="Cancelar reunião"
+                      textoEnviando="Cancelando…"
+                      variante="discreto"
+                      className="[&_button]:px-2.5 [&_button]:py-1 [&_button]:text-xs"
+                      confirmar={`Cancelar a reunião "${t.titulo}"? Ela sai da agenda do painel e do Google Agenda da SYN, e os convidados recebem o aviso de cancelamento.`}
+                    />
                   </li>
                 );
               })}
             </ul>
           )}
         </Painel>
+
+        <div className="flex flex-wrap gap-2">
+          <a href="https://meet.google.com" target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1.5 text-sm">
+            Abrir o Google Meet ↗
+          </a>
+          <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1.5 text-sm">
+            Abrir o Google Agenda ↗
+          </a>
+        </div>
 
         {lista.passadas.length > 0 && (
           <details className="cartao p-4">

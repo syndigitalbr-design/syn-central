@@ -7,7 +7,7 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_ETAPA } from "@/lib/crm";
 import { followupsAgrupados, NOMES_GRUPO, type GrupoFollowup } from "@/lib/crm-hoje";
 import { AbasOperacao } from "../abas";
-import { acaoAdiar, acaoColocarNaCadencia, acaoResponsavel } from "../acoes";
+import { acaoAdiar, acaoApagarLeads, acaoColocarNaCadencia, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
 import { listarCadencias } from "@/lib/crm-cadencias";
 
@@ -41,6 +41,7 @@ export default async function Followups() {
               responsavel={acaoResponsavel}
               cadencias={cadencias}
               colocar={acaoColocarNaCadencia}
+              apagar={acaoApagarLeads}
               itens={grupos[g].map((l) => ({
                 id: l.id,
                 conteudo: (
