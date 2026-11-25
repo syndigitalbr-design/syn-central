@@ -35,6 +35,7 @@ Mantém o visual atual e o quadro de arrastar (funciona no celular).
 | 9 | **Google conectado**: cada sócio conecta o próprio Google uma vez (Configurações → Perfil). A agenda geral fica no Google da SYN (syndigital.br@gmail.com). Credencial OAuth criada pelo Matheus no Google Cloud e colada em Configurações → APIs | espera a credencial |
 | 10 | **Reuniões no Google Meet** (aba própria na Operação): na hora (gera o link) ou agendada (dia e hora). Quem cria é o dono, e o evento sai no Google de quem criou. Convidados recebem o link, e o Google manda o convite e o lembrete por e-mail. Dá para criar para qualquer lead ou cliente | espera a credencial |
 | 11 | **Agenda** (etapa 5) mostra as reuniões do Google junto com as tarefas | depois da 9 |
+| 12 | **Grupo de vencimento** (pedido de 25/11/2026): todo cliente ganha um grupo de aviso de pagamento. N dias antes da próxima mensalidade (N escolhido em Configurações), o grupo recebe o lembrete. Usa o dia de vencimento de cada cliente (Dashboard → Por cliente) e os grupos do Controle | depois do bloco 8 |
 
 **Decisões:**
 - O Google fica direto no painel, não no n8n: são menos peças, e o próprio Google Agenda manda os lembretes por e-mail.
