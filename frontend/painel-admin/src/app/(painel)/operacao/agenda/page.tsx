@@ -63,7 +63,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
           </Link>
         </div>
         <h2 className="font-titulo text-lg font-extrabold first-letter:uppercase">{titulo}</h2>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex flex-wrap gap-1">
+          <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="pilula text-sm">
+            Google Agenda ↗
+          </a>
+          <a href="https://meet.google.com/new" target="_blank" rel="noreferrer" className="pilula text-sm">
+            Google Meet ↗
+          </a>
           {VISTAS.map(([v, nome]) => (
             <Link key={v} href={url(p.referencia, v)} aria-current={v === vista ? "page" : undefined} className="pilula text-sm">
               {nome}

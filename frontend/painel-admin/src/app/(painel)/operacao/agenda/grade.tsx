@@ -353,6 +353,23 @@ export function GradeAgenda({
   );
 }
 
+/**
+ * Link que abre o Google Agenda com o evento já preenchido (título, horário, lead e local).
+ * Não precisa da conexão com o Google: a pessoa só confere e clica em Salvar lá.
+ */
+function linkGoogleAgenda(t: TarefaAgenda) {
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const fim = t.fim ?? t.inicio + 30 * MIN;
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: t.titulo,
+    dates: `${fmt(t.inicio)}/${fmt(fim)}`,
+    details: [t.empresa ? `Lead: ${t.empresa}` : "", "Criado pela Operação da SYN Central"].filter(Boolean).join("\n"),
+    ...(t.localOuLink ? { location: t.localOuLink } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
 // ── janelas ──
 function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -459,8 +476,13 @@ function JanelaNova({
           </label>
         </div>
         <label className="block text-sm font-bold">
-          Local ou link (opcional)
-          <input name="local" maxLength={500} className={campo} placeholder="Endereço ou link da reunião" />
+          <span className="flex flex-wrap items-baseline justify-between gap-2">
+            Local ou link (opcional)
+            <a href="https://meet.google.com/new" target="_blank" rel="noreferrer" className="text-xs font-bold underline">
+              Criar sala no Google Meet ↗
+            </a>
+          </span>
+          <input name="local" maxLength={500} className={campo} placeholder="Endereço ou link da reunião (cole aqui o link do Meet)" />
         </label>
         {r?.erro && <Aviso tipo="erro">{r.erro}</Aviso>}
         <div className="flex justify-end gap-2">
@@ -516,6 +538,16 @@ function JanelaTarefa({
           </Link>
         </p>
       )}
+      <p className="flex flex-wrap gap-2 text-sm">
+          <a href={linkGoogleAgenda(t)} target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1 text-xs">
+            Adicionar ao Google Agenda ↗
+          </a>
+          {link && /meet\.google\.com/.test(link) && (
+            <a href={link} target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1 text-xs">
+              Entrar no Meet ↗
+            </a>
+          )}
+      </p>
       {t.localOuLink && (
         <p className="text-sm break-all">
           Local:{" "}
