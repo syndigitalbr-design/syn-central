@@ -158,8 +158,9 @@ export function QuadroOperacao({
           Arraste os cartões entre as etapas. No celular, segure o cartão um
           instante antes de arrastar.
         </p>
-        {/* colunas em grade: quebram linha quando não cabem (nada de rolar para o lado) */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] items-start gap-3 pb-2">
+        {/* grade fixa: 3 por linha no computador (as 9 etapas ficam 3×3), 2 no tablet, 1 no celular;
+            colunas da mesma linha com a mesma altura; nada de rolar para o lado */}
+        <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2 lg:grid-cols-3">
           {etapas.map((etapa) => (
             <Coluna
               key={etapa}
@@ -208,14 +209,14 @@ function Coluna({
     <section
       ref={setNodeRef}
       aria-label={nome}
-      className={`min-w-0 rounded-painel border-2 bg-superficie/60 transition-colors ${
+      className={`flex min-w-0 flex-col rounded-painel border-2 bg-superficie/60 transition-colors ${
         isOver ? "border-acao bg-acao/10" : "border-contorno"
       }`}
     >
       <header className="flex items-center justify-between gap-2 border-b-2 border-contorno px-3 py-2">
-        <span className="flex items-center gap-2 font-titulo font-extrabold">
+        <span className="flex min-w-0 items-center gap-2 font-titulo leading-tight font-extrabold">
           <span
-            className={`size-3 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`}
+            className={`size-3 shrink-0 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`}
             aria-hidden
           />
           {nome}
@@ -232,7 +233,7 @@ function Coluna({
           )}
         </span>
       </header>
-      <ul className="max-h-[60dvh] min-h-24 space-y-2 overflow-y-auto p-2">
+      <ul className="max-h-[60dvh] min-h-24 flex-1 space-y-2 overflow-y-auto p-2">
         {cartoes.length === 0 && (
           <li className="rounded-xl border-2 border-dashed border-linha px-1 py-4 text-center text-sm text-tinta-suave">
             {isOver ? "Solte aqui" : "Vazio"}
@@ -307,18 +308,18 @@ function Cartao({
           <Link
             href={hrefLead(base, c.id)}
             scroll={false}
-            className="flex items-center gap-1.5 truncate font-bold hover:underline"
+            className="flex items-start gap-1.5 leading-snug font-bold break-words hover:underline"
             draggable={false}
           >
             {c.temperatura && (
               <span
                 title={`Temperatura: ${c.temperatura}`}
-                className={`size-2.5 shrink-0 rounded-full border border-contorno ${COR_TEMPERATURA[c.temperatura]}`}
+                className={`mt-1.5 size-2.5 shrink-0 rounded-full border border-contorno ${COR_TEMPERATURA[c.temperatura]}`}
               />
             )}
-            <span className="truncate">{c.empresa}</span>
+            <span className="min-w-0 break-words">{c.empresa}</span>
           </Link>
-          <p className="truncate text-xs text-tinta-suave">
+          <p className="line-clamp-2 text-xs break-words text-tinta-suave">
             {[c.responsavel, c.cidade].filter(Boolean).join(", ") ||
               "Sem responsável"}
           </p>
