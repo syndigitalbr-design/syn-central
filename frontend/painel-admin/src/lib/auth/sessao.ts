@@ -7,11 +7,16 @@ import { sessaoAtual, type AdminLogado } from "./servico";
 
 export const COOKIE_SESSAO = "syn_sessao";
 
-/** Cookie que o JavaScript do navegador não lê e que não vai para outros sites. */
+/**
+ * Cookie que o JavaScript do navegador não lê. SameSite "lax" (25/11/2026; antes "strict"): vai
+ * junto quando a pessoa VOLTA de outro site para o painel por um link/redirecionamento (ex.: a volta
+ * do Google em /api/google/retorno), mas nunca em envios (POST) vindos de outros sites. Tudo que
+ * muda dados no painel é POST (as ações do Next conferem a origem), então continua protegido.
+ */
 export function opcoesCookie(maxAgeSegundos?: number) {
   return {
     httpOnly: true,
-    sameSite: "strict" as const,
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
     ...(maxAgeSegundos ? { maxAge: maxAgeSegundos } : {}),

@@ -220,7 +220,7 @@ Código: `src/lib/auditoria-lista.ts` (+ testes).
 
 ## /configuracoes — Configurações
 
-**Google (25/11/2026):** na aba **APIs**, no topo, o cartão **Google da SYN (agenda)** (onde a agenda sempre cai) e o **Seu Google (Meet e foto)**; no grupo **Google (Agenda e Meet)**, os campos **ID do cliente OAuth** e **Chave secreta do cliente OAuth** (com **Pegar a chave**; o selo confere de verdade no Google). Na aba **Perfil**, o cartão **Seu Google**. Botões: **Conectar** (abre a tela do Google; volta com "Conectado: e-mail" ou o motivo do erro), **Trocar conta**, **Desconectar** (pede confirmação e cancela a permissão no Google). Ao conectar o seu Google, se o seu perfil não tem foto, a foto do Google entra sozinha.
+**Google (25/11/2026):** na aba **APIs**, no topo, o cartão **Google da SYN (agenda)** (onde a agenda sempre cai) e o **Seu Google (Meet e foto)**; no grupo **Google (Agenda e Meet)**, os campos **ID do cliente OAuth** e **Chave secreta do cliente OAuth** (com **Pegar a chave**; o selo confere de verdade no Google). Na aba **Perfil**, o cartão **Seu Google**. Botões: **Conectar** (abre a tela do Google; volta com "Conectado: e-mail" ou o motivo do erro), **Trocar conta**, **Desconectar** (pede confirmação e cancela a permissão no Google). Ao conectar o seu Google, se o seu perfil não tem foto, a foto do Google entra sozinha. O cookie do login é SameSite=Lax (desde 25/11/2026) para a volta do Google chegar logada; o **Conectar** regrava o cookie de quem entrou antes disso.
 
 | Aba | O que tem | Botões |
 |---|---|---|
