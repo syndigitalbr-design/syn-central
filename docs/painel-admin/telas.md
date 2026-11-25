@@ -174,7 +174,7 @@ Abas **Visão geral**, **Lançamentos** e **Por clínica**.
 Endereços antigos `/crm/...` continuam funcionando (levam para `/operacao/...`).
 
 Abas no topo: **Hoje**, **Pipeline**, **Prospecção**, **Follow-ups** (Agenda, Reuniões, Cadências e
-Relatórios aparecem apagadas até ficarem prontas).
+Relatórios aparecem apagadas até ficarem prontas). A Agenda já está pronta.
 
 | Aba | O que tem |
 |---|---|
@@ -182,7 +182,9 @@ Relatórios aparecem apagadas até ficarem prontas).
 | **Follow-ups** (`/operacao/followups`) | Leads ativos em grupos: Atrasados, Hoje, Amanhã, Esta semana, Depois, Sem próximo passo. Caixinhas para marcar vários (ou **Marcar todos**) e **Adiar 1/3/7 dias** ou trocar o **Responsável** de uma vez |
 | **Prospecção** (`/operacao/prospeccao`) | **Importar planilha** (.csv, separado por vírgula ou ponto e vírgula; colunas empresa, contato, telefone, whatsapp, email, instagram, site, cidade, nicho, origem; até 2.000 linhas). Quem já existe (mesmos últimos 9 dígitos do telefone, mesmo e-mail ou mesmo nome) fica de fora e é listado no aviso. Embaixo, a lista de leads frios e em primeiro contato, com as mesmas ações em lote |
 
-Código: `src/lib/crm-hoje.ts` (+ testes), `operacao/lote.tsx` (lista com caixinhas).
+| **Agenda** (`/operacao/agenda?ver=dia\|semana\|mes&data=AAAA-MM-DD`) | Tarefas da Operação (follow-up, ligação, reunião, tarefa) com uma cor por tipo, das 6h às 23h, linha vermelha na hora atual. **‹ Hoje ›** navega; **Dia / Semana / Mês** troca a vista (semana de segunda a domingo). **Criar:** arraste numa área vazia (de 30 em 30 min; no celular, toque no horário; no mês, clique no dia, começa às 9h) → janela com título, tipo, lead (opcional), dia, início, fim e local/link. **Remarcar:** arraste o bloco (também para outro dia; no mês a hora fica a mesma). Clicar no bloco abre: lead, local, **Remarcar para** (dia e hora), **Excluir** (pergunta antes) e **✓ Feito**. Remarcar um follow-up também muda o próximo contato do lead |
+
+Código: `src/lib/crm-hoje.ts` e `src/lib/crm-agenda.ts` (+ testes), `src/lib/agenda-datas.ts` (datas em Brasília, usado no servidor e na tela), `operacao/lote.tsx` (lista com caixinhas), `operacao/agenda/grade.tsx` (grade de arrastar).
 
 - Colunas por etapa: Novo, Conversando, Proposta, Fechado, Perdido. Busca por nome.
 - **Arrastar:** pegue o cartão e solte na coluna da etapa. Mouse: clicar e arrastar. Celular:

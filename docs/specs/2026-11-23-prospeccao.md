@@ -24,7 +24,7 @@ Mantém o visual atual e o quadro de arrastar (funciona no celular).
 | 2 | Layout (chips, abas, filtros) + Pipeline (colunas de 260 px, total em R$, vista em tabela) + selo de atrasados no menu | ✅ 25/11/2026 |
 | 3 | Drawer do lead + registrar interação com próximo passo obrigatório + atalhos N, /, R | ✅ 25/11/2026 |
 | 4 | Hoje (fila do dia, botões de 1 clique, meta diária) + Follow-ups (grupos e ações em lote) + Prospecção (tabela, CSV com duplicados, lote) | ✅ 25/11/2026 |
-| 5 | Agenda (dia, semana, mês; criar arrastando) | a fazer |
+| 5 | Agenda (dia, semana, mês; criar arrastando) | ✅ 25/11/2026 |
 | 6 | Cadências + modelos de mensagem | a fazer |
 | 7 | Relatórios | a fazer |
 

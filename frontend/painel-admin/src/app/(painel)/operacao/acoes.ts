@@ -146,3 +146,40 @@ export async function acaoImportarLeads(_: Resultado, form: FormData): Promise<R
     return { erro: e instanceof Error ? e.message : "Não deu para importar." };
   }
 }
+
+// ── Agenda (etapa 5) ──
+export type NovaTarefa = { tipo: string; titulo: string; inicio: string; fim: string | null; contatoId: string | null; localOuLink: string | null };
+
+export async function acaoCriarTarefa(d: NovaTarefa): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { criarTarefa } = await import("@/lib/crm-agenda");
+  const r = await tentar("Tarefa criada.", async () =>
+    criarTarefa(await db(), admin.id, { ...d, inicio: new Date(d.inicio), fim: d.fim ? new Date(d.fim) : null }),
+  );
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoMoverTarefa(id: string, inicio: string, fim: string | null): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { moverTarefa } = await import("@/lib/crm-agenda");
+  const r = await tentar("Remarcada.", async () => moverTarefa(await db(), admin.id, id, new Date(inicio), fim ? new Date(fim) : null));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoExcluirTarefa(id: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { excluirTarefa } = await import("@/lib/crm-agenda");
+  const r = await tentar("Tarefa excluída.", async () => excluirTarefa(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoConcluir(id: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { concluirTarefa } = await import("@/lib/crm-hoje");
+  const r = await tentar("Feito!", async () => concluirTarefa(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
