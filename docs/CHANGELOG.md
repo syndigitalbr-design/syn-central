@@ -6,6 +6,12 @@
 
 ## 24/11/2026
 
+- **painel** — Nova tela **Servidor → Capacidade e custos**, que se atualiza sozinha a cada 10 segundos:
+  - O plano de agora (KVM 1), a memória usada e quantos clientes ainda cabem com folga.
+  - Em quantos meses o servidor enche, no ritmo de clientes novos dos últimos 90 dias.
+  - Quantos clientes cabem em cada plano da Hostinger (KVM 1, 2, 4 e 8).
+  - Quanto o servidor custa por cliente.
+  - Quanto cada cliente pesa agora: mensagens e respostas da IA na última hora, sua parte do trabalho, memória e processador. Esse peso é estimado, porque o servidor não mede cliente por cliente.
 - **painel** — No tema claro, o menu lateral (seu nome, Início, Clientes, Servidor…) ficou claro também, num lilás diferente do fundo e dos cartões, com texto escuro. Quem usa cores personalizadas em Configurações → Aparência ganha um tom clarinho da própria cor no menu.
 - **painel** — As ações novas aparecem com nome em português na Auditoria (ex.: "Desligou TODAS as IAs", "Adicionou à base de dados", "Criou grupo do WhatsApp").
 - **painel** — **Dashboard → Visão geral** ficou completo:
