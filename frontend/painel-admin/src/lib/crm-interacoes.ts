@@ -21,6 +21,7 @@ export const NOMES_TIPO: Record<(typeof TIPOS_INTERACAO)[number], string> = {
   email: "E-mail",
   dm_instagram: "DM no Instagram",
   msg_linkedin: "Mensagem no LinkedIn",
+  visita: "Visita",
   reuniao: "Reunião",
   nota: "Anotação",
 };

@@ -88,6 +88,7 @@ export const ACOES: Record<string, Acao> = {
   "crm.adiar": { rotulo: "Adiou follow-ups", frase: "adiou o próximo contato de leads", tipo: "alterou" },
   "crm.responsavel": { rotulo: "Trocou responsável de leads", frase: "trocou o responsável de leads", tipo: "alterou" },
   "crm.importar": { rotulo: "Importou leads de planilha", frase: "importou leads de uma planilha", tipo: "criou" },
+  "crm.minerar": { rotulo: "Cadastrou leads (mineração)", frase: "cadastrou leads no cadastro rápido da mineração", tipo: "criou" },
   "crm.virar_clinica": { rotulo: "Transformou em cliente", frase: "transformou {alvo} em cliente", tipo: "criou" },
   "acesso.criar": { rotulo: "Criou acesso", frase: "criou um acesso para {alvo}", tipo: "criou" },
   "acesso.senha": { rotulo: "Trocou senha de acesso", frase: "trocou a senha de {alvo}", tipo: "alterou" },

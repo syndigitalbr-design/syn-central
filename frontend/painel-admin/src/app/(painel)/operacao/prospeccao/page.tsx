@@ -8,8 +8,9 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_CANAL, NOMES_ETAPA } from "@/lib/crm";
 import { leadsDaProspeccao } from "@/lib/crm-hoje";
 import { AbasOperacao } from "../abas";
-import { acaoAdiar, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
+import { acaoAdiar, acaoCadastroRapido, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
+import { CadastroRapido, OndeProcurar } from "./minerar";
 import { listarCadencias } from "@/lib/crm-cadencias";
 
 /** Operação → Prospecção (etapa 4): importar leads de planilha e trabalhar a lista fria em lote. */
@@ -28,6 +29,12 @@ export default async function Prospeccao() {
       <Cabecalho titulo="Operação" descricao="Prospecção: a lista de leads frios. Importe de uma planilha e trabalhe vários de uma vez." />
       <AbasOperacao atual="/operacao/prospeccao" />
       <div className="space-y-4">
+        <Painel faixa="amarelo" titulo="Minerar leads" descricao="Ache leads pelo nicho e pela cidade, cadastre vários de uma vez e trabalhe um por vez na sessão de prospecção.">
+          <OndeProcurar />
+        </Painel>
+        <Painel titulo="Cadastro rápido" descricao="Uma linha por lead. Cidade, nicho e origem de cima valem para as linhas que ficarem em branco.">
+          <CadastroRapido canais={CANAIS_CRM.map((c) => [c, NOMES_CANAL[c]])} cadastrar={acaoCadastroRapido} />
+        </Painel>
         <Painel
           faixa="verde"
           titulo="Importar planilha"

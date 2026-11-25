@@ -186,6 +186,21 @@ export async function importarLeads(db: Db, adminId: string | null, texto: strin
   const linhas = lerCsv(texto);
   if (!linhas.length) throw new Error("A planilha está vazia ou sem a linha de títulos (empresa, telefone…).");
   if (linhas.length > 2000) throw new Error("Planilha grande demais (máx. 2.000 linhas por vez).");
+  return cadastrarLinhas(db, adminId, linhas, canalPadrao, "crm.importar", 2);
+}
+
+/**
+ * Cadastra várias linhas de lead de uma vez (planilha ou cadastro rápido da Mineração, etapa 8),
+ * pulando quem já existe. `primeira` = número da 1ª linha nas mensagens de erro.
+ */
+export async function cadastrarLinhas(
+  db: Db,
+  adminId: string | null,
+  linhas: Record<string, string>[],
+  canalPadrao: string,
+  acao: "crm.importar" | "crm.minerar" = "crm.importar",
+  primeira = 1,
+): Promise<ResultadoImportacao> {
   const existentes = await db.select({ empresa: crmContatos.empresa, telefone: crmContatos.telefone, whatsapp: crmContatos.whatsapp, email: crmContatos.email }).from(crmContatos);
   const fones = new Set(existentes.flatMap((e) => [e.telefone, e.whatsapp]).filter(Boolean).map((t) => soDigitos(t!).slice(-9)));
   const emails = new Set(existentes.map((e) => e.email?.toLowerCase()).filter(Boolean));
@@ -197,7 +212,7 @@ export async function importarLeads(db: Db, adminId: string | null, texto: strin
     const whatsapp = pegar(l, "whatsapp", "zap");
     const email = pegar(l, "email", "e-mail");
     if (!empresa) {
-      r.erros.push(`Linha ${i + 2}: sem nome da empresa.`);
+      r.erros.push(`Linha ${i + primeira}: sem nome da empresa.`);
       continue;
     }
     const fone9 = soDigitos(whatsapp || telefone).slice(-9);
@@ -217,7 +232,8 @@ export async function importarLeads(db: Db, adminId: string | null, texto: strin
         instagram: pegar(l, "instagram"),
         site: pegar(l, "site", "website"),
         origem: pegar(l, "origem", "fonte"),
-        canalOrigem: canalPadrao,
+        // origem da própria linha (cadastro rápido) ou a escolhida para todas
+        canalOrigem: pegar(l, "canal") || canalPadrao,
         etapa: "lead_frio",
       });
       r.criados++;
@@ -225,10 +241,10 @@ export async function importarLeads(db: Db, adminId: string | null, texto: strin
       if (email) emails.add(email.toLowerCase());
       nomes.add(empresa.trim().toLowerCase());
     } catch (e) {
-      r.erros.push(`Linha ${i + 2} (${empresa}): ${e instanceof Error ? e.message.slice(0, 120) : "erro"}`);
+      r.erros.push(`Linha ${i + primeira} (${empresa}): ${e instanceof Error ? e.message.slice(0, 120) : "erro"}`);
     }
   }
-  await registrarAuditoria(db, { adminId, acao: "crm.importar", depois: { criados: r.criados, duplicados: r.duplicados.length, erros: r.erros.length }, sucesso: true });
+  await registrarAuditoria(db, { adminId, acao, depois: { criados: r.criados, duplicados: r.duplicados.length, erros: r.erros.length }, sucesso: true });
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();
   return r;

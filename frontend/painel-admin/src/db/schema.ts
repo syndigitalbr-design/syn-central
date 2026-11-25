@@ -479,10 +479,12 @@ export const ETAPAS_CRM = [
   "perdido",
 ] as const;
 /** Por onde o lead chegou / é trabalhado. */
-export const CANAIS_CRM = ["instagram", "linkedin", "whatsapp", "cold_call", "cold_email", "indicacao", "outro"] as const;
+/** Origem do lead (texto livre no banco; a lista só vale no painel). Google e Marketing desde 25/11/2026. */
+export const CANAIS_CRM = ["instagram", "linkedin", "whatsapp", "google", "marketing", "cold_call", "cold_email", "indicacao", "outro"] as const;
 export const TEMPERATURAS_CRM = ["frio", "morno", "quente"] as const;
 /** Tipo de interação (também é o "canal" dos passos de cadência e dos modelos de mensagem). */
-export const TIPOS_INTERACAO = ["dm_instagram", "msg_linkedin", "whatsapp", "ligacao", "email", "reuniao", "nota"] as const;
+/** O que foi feito com o lead. "visita" (presencial) desde 25/11/2026. */
+export const TIPOS_INTERACAO = ["dm_instagram", "msg_linkedin", "whatsapp", "ligacao", "email", "visita", "reuniao", "nota"] as const;
 export const RESULTADOS_INTERACAO = [
   "sem_resposta",
   "respondeu",

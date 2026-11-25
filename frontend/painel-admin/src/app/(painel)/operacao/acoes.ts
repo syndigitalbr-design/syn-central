@@ -259,3 +259,38 @@ export async function acaoTirarDaCadencia(vinculoId: string, _: Resultado, _f: F
   revalidatePath("/operacao", "layout");
   return r;
 }
+
+// ── Mineração (etapa 8) ──
+export async function acaoCadastroRapido(linhas: Record<string, string>[], canalPadrao: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const uteis = linhas.filter((l) => Object.values(l).some((v) => v?.trim()));
+  if (!uteis.length) return { erro: "Preencha pelo menos uma linha (o nome da empresa)." };
+  if (uteis.length > 200) return { erro: "No máximo 200 linhas por vez (para mais, use a planilha)." };
+  const { cadastrarLinhas } = await import("@/lib/crm-hoje");
+  try {
+    const r = await cadastrarLinhas(await db(), admin.id, uteis, canalPadrao, "crm.minerar");
+    revalidatePath("/operacao", "layout");
+    const partes = [`${r.criados} ${r.criados === 1 ? "lead cadastrado" : "leads cadastrados"}`];
+    if (r.duplicados.length) partes.push(`${r.duplicados.length} já existiam e ficaram de fora (${r.duplicados.slice(0, 5).join(", ")})`);
+    if (r.erros.length) partes.push(r.erros.slice(0, 3).join(" "));
+    return r.criados ? { ok: `${partes.join(". ")}.` } : { erro: partes.join(". ") };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para cadastrar." };
+  }
+}
+
+export async function acaoResultadoSessao(contatoId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { registrarNaSessao } = await import("@/lib/crm-mineracao");
+  const resultado = String(form.get("resultado") ?? "");
+  const r = await tentar("Registrado! Próximo lead.", async () =>
+    registrarNaSessao(await db(), admin.id, contatoId, {
+      tipo: String(form.get("tipo") ?? ""),
+      resultado,
+      observacao: String(form.get("observacao") ?? ""),
+      quando: String(form.get("quando") ?? ""),
+    }),
+  );
+  revalidatePath("/operacao", "layout");
+  return r;
+}

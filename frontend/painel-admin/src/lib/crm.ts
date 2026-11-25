@@ -25,6 +25,8 @@ export const NOMES_CANAL: Record<Canal, string> = {
   instagram: "Instagram",
   linkedin: "LinkedIn",
   whatsapp: "WhatsApp",
+  google: "Google",
+  marketing: "Marketing",
   cold_call: "Cold call",
   cold_email: "Cold e-mail",
   indicacao: "Indicação",
