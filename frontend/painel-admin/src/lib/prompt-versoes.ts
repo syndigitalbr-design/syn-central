@@ -57,7 +57,7 @@ export async function autosalvarRascunho(db: Db, adminId: string | null, clinica
 export async function publicarPrompt(db: Db, adminId: string | null, clinicaId: string, texto: string) {
   const ia = await lerIa(db, clinicaId);
   const t = conferirTexto(texto);
-  if (!t.trim()) throw new Error("O prompt está vazio. Escreva antes de publicar.");
+  // pode publicar vazio (24/11/2026): a IA responde "crua", sem instruções do cliente
   await db.transaction(async (tx) => {
     await tx.update(clinicaIa).set({ prompt: t, promptRascunho: null, promptRascunhoPor: null, promptRascunhoEm: null }).where(eq(clinicaIa.clinicaId, clinicaId));
     await tx.insert(promptVersoes).values({ clinicaId, texto: t, publicadoPor: adminId });

@@ -39,6 +39,15 @@ export const criarClienteIa = (apiKey: string): ClienteIa => new Anthropic({ api
  * - mensagens = as últimas falas (contato → "user", IA → "assistant") + a mensagem nova;
  * - começa sempre por uma fala do contato e junta falas seguidas do mesmo lado.
  */
+function montarSystem(sistema: string | string[]) {
+  if (typeof sistema === "string") return sistema.trim() ? { system: sistema } : {};
+  const blocos = sistema.filter((t) => t.trim());
+  if (!blocos.length) return {};
+  return {
+    system: blocos.map((text, i) => ({ type: "text" as const, text, ...(i === blocos.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}) })),
+  };
+}
+
 export function montarPedidoIa(modelo: string, sistema: string | string[], historico: FalaSimulada[], mensagem: string) {
   const falas = [...historico.slice(-HISTORICO_MAX), { de: "cliente" as const, texto: mensagem, em: "" }]
     .map((f) => ({ role: f.de === "cliente" ? ("user" as const) : ("assistant" as const), content: f.texto.trim().slice(0, 4000) }))
@@ -53,11 +62,9 @@ export function montarPedidoIa(modelo: string, sistema: string | string[], histo
   return {
     model: modelo,
     max_tokens: MAX_TOKENS,
-    // blocos: o último leva a marca de cache (as próximas respostas leem o mesmo texto mais barato)
-    system:
-      typeof sistema === "string"
-        ? sistema
-        : sistema.map((text, i) => ({ type: "text" as const, text, ...(i === sistema.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}) })),
+    // blocos: o último leva a marca de cache (as próximas respostas leem o mesmo texto mais barato).
+    // Prompt vazio (IA "crua") e nada mais: vai sem `system`.
+    ...montarSystem(sistema),
     messages,
     // conversa de atendimento: esforço baixo já responde bem e sai mais barato e rápido
     output_config: { effort: "low" as const },
@@ -75,7 +82,6 @@ export async function simular(
   criar: (apiKey: string) => ClienteIa = criarClienteIa,
 ): Promise<RespostaSimulacao> {
   if (!p.mensagem.trim()) return { ok: false, erro: "Escreva uma mensagem." };
-  if (!p.prompt.trim()) return { ok: false, erro: "O prompt está vazio. Escreva à esquerda antes de testar." };
   const [ia] = await db.select({ modelo: clinicaIa.modelo }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   if (!ia) return { ok: false, erro: "Cliente não encontrado." };
   if (!modeloDaTabela(ia.modelo)) return { ok: false, erro: "Escolha o modelo da IA (abaixo, em “Modo IA: modelo e limite”) e salve." };

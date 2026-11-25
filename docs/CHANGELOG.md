@@ -6,6 +6,9 @@
 
 ## 24/11/2026
 
+- **painel** — Em Clientes, depois de usar **Desligar todas as IAs**, aparece o botão **Ligar de novo as N desligadas**. Ele religa só as IAs que o botão desligou; as que já estavam desligadas antes continuam desligadas. Pede as mesmas 4 letras para confirmar.
+- **painel** — Agora dá para publicar o prompt **vazio**: a IA responde "crua", sem instruções do cliente. O prompt também deixou de ser obrigatório para ligar o modo IA.
+- **painel** — O prompt publicado tem uma borda só, a verde. Ao clicar para escrever, essa mesma borda fica mais forte, em vez de aparecer outra por cima.
 - **painel** — Nova aba **Número da SYN** no Controle. Mostra o WhatsApp da SYN conectado (hoje o 15 99189-6694), com o botão **Trocar número**: o painel desconecta o atual e mostra um QR Code para escanear com o celular novo. Se ainda não houver número, é ali que se cadastra pelo QR Code.
 - **painel** — Nova aba **Grupos** no Controle:
   - **Criar grupo**: o painel cria o grupo no WhatsApp pelo número da SYN ou pelo número de um cliente, e ele já fica ligado ao painel.

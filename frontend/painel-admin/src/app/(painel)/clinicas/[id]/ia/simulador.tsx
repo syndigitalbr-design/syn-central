@@ -100,8 +100,12 @@ export function Simulador({
     fim.current?.scrollIntoView({ block: "end" });
   }, [quantas, conversa.pensando]);
 
-  const publicadoNoAr = !!publicado.trim() && texto === publicado;
-  const estado = publicadoNoAr
+  // publicado vazio também vale (24/11/2026): a IA responde "crua", sem instruções do cliente
+  const jaPublicou = !!publicado.trim() || versoes.length > 0;
+  const publicadoNoAr = jaPublicou && texto === publicado;
+  const estado = publicadoNoAr && !publicado.trim()
+    ? "Publicado VAZIO: a IA responde sem instruções"
+    : publicadoNoAr
     ? "Publicado: é o que a IA usa no WhatsApp"
     : !texto.trim()
       ? "Vazio: o publicado continua valendo"
@@ -171,9 +175,11 @@ export function Simulador({
           maxLength={20_000}
           readOnly={somenteLeitura}
           aria-label="Prompt"
-          className={`w-full flex-1 rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 focus:outline-none focus-visible:outline-none ${
+          // uma borda só: a neon; ao clicar, ela fica mais forte (sem o contorno do navegador por cima)
+          style={{ outline: "none" }}
+          className={`w-full flex-1 rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 ${
             publicadoNoAr
-              ? "border-ok shadow-[0_0_0_1px_var(--ok),0_0_14px_2px_color-mix(in_srgb,var(--ok)_45%,transparent)] focus:shadow-[0_0_0_2px_var(--ok),0_0_26px_6px_color-mix(in_srgb,var(--ok)_60%,transparent)]"
+              ? "border-ok shadow-[0_0_0_1px_var(--ok),0_0_14px_2px_color-mix(in_srgb,var(--ok)_45%,transparent)] focus:shadow-[0_0_0_3px_var(--ok),0_0_34px_10px_color-mix(in_srgb,var(--ok)_70%,transparent)]"
               : "border-contorno focus:border-acao focus:shadow-[0_0_0_2px_var(--acao)]"
           }`}
           placeholder="Quem a IA é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano."
@@ -183,13 +189,13 @@ export function Simulador({
             type="button"
             className="botao botao-primario px-3 py-1.5 text-sm"
             disabled={
-              salvando || somenteLeitura || publicadoNoAr || !texto.trim()
+              salvando || somenteLeitura || publicadoNoAr
             }
             onClick={() => setConfirmando("publicar")}
           >
             Publicar
           </button>
-          {!publicadoNoAr && publicado.trim() && (
+          {!publicadoNoAr && jaPublicou && (
             <button
               type="button"
               className="botao botao-secundario px-3 py-1.5 text-sm"
@@ -204,7 +210,9 @@ export function Simulador({
           <PerguntaNaLinha
             pergunta={
               confirmando === "publicar"
-                ? "Publicar este prompt? A partir da próxima mensagem, a IA responde no WhatsApp seguindo ele (no modo IA)."
+                ? texto.trim()
+                  ? "Publicar este prompt? A partir da próxima mensagem, a IA responde no WhatsApp seguindo ele (no modo IA)."
+                  : "Publicar o prompt VAZIO? A IA passa a responder “crua”, sem nenhuma instrução do cliente (só o comportamento de Configurações, a agenda e a base de dados, se houver)."
                 : "Jogar fora o rascunho e voltar ao prompt publicado?"
             }
             aoCancelar={() => setConfirmando(null)}

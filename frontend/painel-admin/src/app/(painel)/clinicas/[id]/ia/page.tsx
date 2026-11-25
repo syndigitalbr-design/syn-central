@@ -67,7 +67,6 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
   const requisitos: [string, boolean, string][] = [
-    ["Prompt publicado", !!ia.prompt.trim(), "#como-a-ia-atende"],
     ["Modelo escolhido", !!modeloDaTabela(ia.modelo), "#modelo-da-ia"],
     [chave === "OPENAI_API_KEY" ? "Chave da OpenAI" : "Chave da Anthropic", temChave, "/configuracoes?aba=apis"],
   ];

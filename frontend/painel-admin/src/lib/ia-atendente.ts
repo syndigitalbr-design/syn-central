@@ -191,7 +191,6 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) {
     return pular(`pausa humana: alguém da empresa assumiu a conversa (a IA volta às ${l.cv.iaPausadaAte.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })})`);
   }
-  if (!l.ia.prompt.trim()) return pular("nenhum prompt publicado");
   if (!modeloDaTabela(l.ia.modelo)) return pular("modelo da IA não escolhido");
   if (l.ia.limiteMensalCentavos > 0 && l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos) {
     await db.update(clinicaIa).set({ modoResposta: "desligado", ligada: false }).where(eq(clinicaIa.clinicaId, l.c.id));

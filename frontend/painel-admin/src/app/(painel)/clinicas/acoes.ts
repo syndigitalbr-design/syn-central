@@ -146,3 +146,18 @@ export async function acaoSalvarOrdem(ids: string[]): Promise<Resultado> {
   revalidatePath("/clinicas");
   return r;
 }
+
+/** Religa SÓ as IAs que o botão de emergência desligou. Mesma confirmação de 4 letras. */
+export async function acaoReligarDesligadas(codigo: string, digitado: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  if (!/^[A-Z]{4}$/.test(codigo) || digitado.trim().toUpperCase() !== codigo) return { erro: "As letras não conferem. Nada foi ligado." };
+  const { religarDesligadas } = await import("@/lib/ia");
+  const { tentar } = await import("@/lib/acao");
+  let n = { clientes: 0, recursos: 0 };
+  const r = await tentar("", async () => {
+    n = await religarDesligadas(await db(), admin.id);
+  });
+  revalidatePath("/", "layout");
+  if (r?.erro) return r;
+  return { ok: `Pronto: IA ligada de novo em ${n.clientes} ${n.clientes === 1 ? "cliente" : "clientes"}${n.recursos ? ` e ${n.recursos} do Controle` : ""} (só as que o botão tinha desligado).` };
+}

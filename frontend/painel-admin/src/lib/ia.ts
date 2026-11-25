@@ -1,7 +1,7 @@
-import { eq, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
-import { clinicaIa, recursosControle } from "@/db/schema";
+import { clinicaIa, preferencias, recursosControle } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { lerChave } from "./integracoes/chaves";
 import { lerListaNumeros } from "./numeros";
@@ -59,7 +59,6 @@ export const chaveDoModelo = (modelo: string) =>
 /** O que falta para poder usar o modo IA (vazio = pode). */
 export async function faltaParaModoIa(db: Db, ia: { prompt: string; modelo: string }): Promise<string[]> {
   const falta: string[] = [];
-  if (!ia.prompt.trim()) falta.push("o prompt");
   if (!ia.modelo.trim()) falta.push("o modelo");
   else if (!(await lerChave(db, chaveDoModelo(ia.modelo)))) {
     falta.push(chaveDoModelo(ia.modelo) === "OPENAI_API_KEY" ? "a chave da OpenAI" : "a chave da Anthropic");
@@ -134,6 +133,58 @@ export async function desligarTodasIas(db: Db, adminId: string | null) {
   await registrarAuditoria(db, {
     adminId, acao: "ia.desligar_todas", alvo: null,
     antes: { clientes: clientes.map((c) => c.id), recursos: recursos.map((r) => r.id) }, depois: { modo: "desligado" }, sucesso: true,
+  });
+  // guarda QUAIS foram desligadas: "Ligar de novo" religa só essas (24/11/2026)
+  const anterior = await desligadasNaEmergencia(db);
+  const lista: Desligadas = {
+    clientes: [...new Set([...(anterior?.clientes ?? []), ...clientes.map((c) => c.id)])],
+    recursos: [...new Set([...(anterior?.recursos ?? []), ...recursos.map((r) => r.id)])],
+    em: new Date().toISOString(),
+  };
+  await db
+    .insert(preferencias)
+    .values({ chave: CHAVE_DESLIGADAS, valor: lista, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: lista, atualizadoEm: new Date(), atualizadoPor: adminId } });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+  return { clientes: clientes.length, recursos: recursos.length };
+}
+
+const CHAVE_DESLIGADAS = "ia.desligadas_emergencia";
+export type Desligadas = { clientes: string[]; recursos: string[]; em: string };
+
+/** As IAs que o botão de emergência desligou e ainda não foram religadas por ele (null = nenhuma). */
+export async function desligadasNaEmergencia(db: Db): Promise<Desligadas | null> {
+  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE_DESLIGADAS));
+  const v = p?.valor as Desligadas | undefined;
+  return v && v.clientes.length + v.recursos.length > 0 ? v : null;
+}
+
+/**
+ * "Ligar de novo": religa SÓ as IAs que o botão de emergência desligou (as que estavam desligadas
+ * antes continuam desligadas). Cliente que foi excluído no meio do caminho fica de fora.
+ */
+export async function religarDesligadas(db: Db, adminId: string | null) {
+  const d = await desligadasNaEmergencia(db);
+  if (!d) return { clientes: 0, recursos: 0 };
+  const clientes = d.clientes.length
+    ? await db
+        .update(clinicaIa)
+        .set({ modoResposta: "ia", ligada: true })
+        .where(and(inArray(clinicaIa.clinicaId, d.clientes), eq(clinicaIa.modoResposta, "desligado")))
+        .returning({ id: clinicaIa.clinicaId })
+    : [];
+  const recursos = d.recursos.length
+    ? await db
+        .update(recursosControle)
+        .set({ iaLigada: true })
+        .where(and(inArray(recursosControle.id, d.recursos), isNull(recursosControle.excluidoEm)))
+        .returning({ id: recursosControle.id })
+    : [];
+  await db.delete(preferencias).where(eq(preferencias.chave, CHAVE_DESLIGADAS));
+  await registrarAuditoria(db, {
+    adminId, acao: "ia.religar_todas", alvo: null,
+    depois: { clientes: clientes.map((c) => c.id), recursos: recursos.map((r) => r.id) }, sucesso: true,
   });
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();

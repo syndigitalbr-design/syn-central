@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { auditoria, clinicaIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { contarIasLigadas, definirModo, desligarTodasIas, faltaParaModoIa, salvarIa, salvarTeste } from "./ia";
+import { contarIasLigadas, definirModo, desligadasNaEmergencia, desligarTodasIas, faltaParaModoIa, religarDesligadas, salvarIa, salvarTeste } from "./ia";
 import { salvarChave } from "./integracoes/chaves";
 import { lerListaNumeros } from "./numeros";
 
@@ -25,7 +25,8 @@ describe("modo de resposta", () => {
   });
 
   it("IA exige prompt, modelo da tabela e a chave da Anthropic", async () => {
-    expect(await faltaParaModoIa(db, { prompt: "", modelo: "" })).toEqual(["o prompt", "o modelo"]);
+    // prompt vazio pode (24/11/2026): a IA responde "crua"
+    expect(await faltaParaModoIa(db, { prompt: "", modelo: "" })).toEqual(["o modelo"]);
     await expect(salvarIa(db, null, id, { prompt: "x", modelo: "gpt-5-mini", limiteDolares: "" })).rejects.toThrow(/modelos da tabela/);
     await salvarIa(db, null, id, { prompt: "Você é a recepcionista.", modelo: "claude-haiku-5-5", limiteDolares: "" });
     await expect(definirModo(db, null, id, "ia")).rejects.toThrow("Para usar a IA, falta a chave da Anthropic.");
@@ -69,5 +70,20 @@ describe("desligar todas as IAs (emergência)", () => {
     expect(await contarIasLigadas(db)).toBe(0);
     const log = await db.select().from(auditoria).where(eq(auditoria.acao, "ia.desligar_todas"));
     expect(log).toHaveLength(1);
+  });
+});
+
+describe("ligar de novo depois da emergência", () => {
+  it("religa SÓ as que o botão desligou; as que já estavam desligadas continuam desligadas", async () => {
+    const ligada = await criarClinica(db, null, { nome: "Ligada", nicho: "estetica" });
+    const jaDesligada = await criarClinica(db, null, { nome: "Já desligada", nicho: "estetica" });
+    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true }).where(eq(clinicaIa.clinicaId, ligada));
+    await desligarTodasIas(db, null);
+    expect((await desligadasNaEmergencia(db))?.clientes).toEqual([ligada]);
+    expect(await religarDesligadas(db, null)).toMatchObject({ clientes: 1 });
+    const modo = async (c: string) => (await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, c)))[0].modoResposta;
+    expect(await modo(ligada)).toBe("ia");
+    expect(await modo(jaDesligada)).toBe("desligado");
+    expect(await desligadasNaEmergencia(db)).toBeNull();
   });
 });

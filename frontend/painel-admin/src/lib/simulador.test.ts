@@ -50,7 +50,8 @@ describe("rascunho × publicado", () => {
     expect((await ia()).promptRascunho).toBeNull();
     await publicarPrompt(db, null, id, "Versão 2");
     expect((await listarVersoes(db, id)).map((v) => v.texto)).toEqual(["Versão 2", "Você é a Bia."]);
-    await expect(publicarPrompt(db, null, id, "   ")).rejects.toThrow(/vazio/);
+    // pode publicar vazio (24/11/2026): a IA fica "crua"
+    await publicarPrompt(db, null, id, "");
   });
 });
 
@@ -99,8 +100,11 @@ describe("simulador (Claude direto pelo painel)", () => {
     expect(await simular(semChave.db, semChave.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/chave da Anthropic/) });
     const semModelo = await preparar({ modelo: "" });
     expect(await simular(semModelo.db, semModelo.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/Escolha o modelo/) });
-    expect(await simular(semModelo.db, semModelo.id, { ...p, prompt: " " }, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/prompt está vazio/) });
     expect(f.create).not.toHaveBeenCalled();
+    // prompt vazio (IA "crua"): vai sem system
+    const crua = await preparar();
+    await simular(crua.db, crua.id, { ...p, prompt: "" }, f.criar);
+    expect(f.create.mock.calls[0][0]).not.toHaveProperty("system");
   });
 
   it("recusa e erros da Anthropic viram frases em português", async () => {

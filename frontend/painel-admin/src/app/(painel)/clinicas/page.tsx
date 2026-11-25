@@ -14,8 +14,8 @@ import { nomesDasOpcoes } from "@/lib/opcoes";
 import { limparLixeiraDeVezEmQuando } from "@/lib/orquestracao";
 import { reais, telefone } from "@/lib/formato";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
-import { contarIasLigadas } from "@/lib/ia";
-import { acaoDesligarTodasIas, acaoSalvarOrdem } from "./acoes";
+import { contarIasLigadas, desligadasNaEmergencia } from "@/lib/ia";
+import { acaoDesligarTodasIas, acaoReligarDesligadas, acaoSalvarOrdem } from "./acoes";
 import { CartaoControle } from "./cartao-controle";
 import { DesligarTodasIas } from "./desligar-todas";
 import { ListaArrastavel } from "./arrastar";
@@ -56,7 +56,9 @@ export default async function Clinicas({
           <div className="flex flex-wrap items-start justify-end gap-2">
             <DesligarTodasIas
               ligadas={await contarIasLigadas(banco)}
+              desligadas={await desligadasNaEmergencia(banco).then((d) => (d ? d.clientes.length + d.recursos.length : 0))}
               desligar={acaoDesligarTodasIas}
+              religar={acaoReligarDesligadas}
             />
             <Link href="/clinicas/nova" className="botao botao-primario">
               <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo
