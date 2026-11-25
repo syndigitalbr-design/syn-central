@@ -23,8 +23,10 @@ function iniciarEntrada() {
     try {
       const { db } = await import("@/db");
       const { evolution } = await import("./integracoes/evolution");
-      const { prepararEntrada } = await import("./whatsapp-entrada");
-      const r = await prepararEntrada(await db(), await evolution());
+      const { prepararEntrada, WF02_PADRAO } = await import("./whatsapp-entrada");
+      const { n8n } = await import("./integracoes/n8n");
+      const desligarMotor = async () => (await n8n()).desativarFluxo(process.env.N8N_WF02_ID || WF02_PADRAO);
+      const r = await prepararEntrada(await db(), await evolution(), fetch, desligarMotor);
       console.log("[entrada whatsapp]", r.detalhe);
     } catch (e) {
       console.error("[entrada whatsapp]", e instanceof Error ? e.message : e);

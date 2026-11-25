@@ -4,7 +4,9 @@ import { chamarServico } from "./http";
  * Conversa com a API pública do n8n (/api/v1, cabeçalho X-N8N-API-KEY).
  * Fase 0 (18/11/2026): leituras, para descobrir o projeto e se a API tem pastas.
  * Fase 2 (19/11/2026): criar/renomear/apagar a pasta "Clínica — <nome>" e o fluxo "Lógica — <nome>".
- * O painel nunca mexe no motor (WF 02): só nos fluxos e pastas que ele mesmo criou.
+ * O painel não edita o motor (WF 02). Única exceção, autorizada pelo Matheus em 24/11/2026: com
+ * as mensagens chegando direto no painel, ele DESLIGA o WF 02 (que mandava a resposta fixa de
+ * teste só para um número). Desligar não apaga: dá para religar no n8n.
  */
 
 type Cfg = { url: string; chave: string; fetch?: typeof fetch; timeoutMs?: number };
@@ -199,6 +201,15 @@ export function criarN8n(cfg: Cfg) {
         settings,
       });
       if (status >= 400) throw new Error(`O n8n recusou renomear o fluxo (erro ${status}).`);
+    },
+
+    /** Desliga (despublica) o fluxo. Devolve true se estava ligado e foi desligado agora. */
+    async desativarFluxo(id: string): Promise<boolean> {
+      const atual = await this.fluxo(id);
+      if (!atual || atual.bruto.active !== true) return false;
+      const { status } = await chamar(`/workflows/${encodeURIComponent(id)}/deactivate`, "POST");
+      if (status >= 400) throw new Error(`O n8n recusou desligar o fluxo (erro ${status}).`);
+      return true;
     },
 
     /** Apaga o fluxo. false = já não existia. */

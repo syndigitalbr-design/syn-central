@@ -122,6 +122,7 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
 - O painel grava como o `@gravar_mensagem` (contato, conversa, mensagem; nunca duplica pelo
   `whatsapp_id`), grupos do Controle vão para o recurso, `fromMe` entra como `humano`. Número
   escondido (`@lid`) usa o número de verdade quando vem junto.
+- **O painel desliga o WF 02** (`N8N_WF02_ID`, padrão `gDV39ZxVv7vEtUUi`) quando todas as instâncias já apontam para ele (autorizado pelo Matheus em 24/11/2026). Desligar não apaga: dá para religar no n8n.
 - **O WF 02 deixa de receber mensagens.** A resposta fixa de teste e o filtro de um número só que
   estavam nele não valem mais. Avisos no Telegram por mensagem (🆘, 🔥) ficam parados até serem
   refeitos.

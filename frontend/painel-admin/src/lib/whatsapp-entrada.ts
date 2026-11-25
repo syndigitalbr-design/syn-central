@@ -22,6 +22,8 @@ const CHAVE_SEGREDO = "whatsapp.segredo_entrada";
 const CHAVE_SITUACAO = "whatsapp.entrada";
 /** Endereço do painel dentro do servidor (Easypanel: projeto agenciadeia, app syn-central). */
 const BASE_PADRAO = "http://agenciadeia_syn-central:3000";
+/** ID do WF 02 ("motor" antigo das mensagens) no n8n. Outro ID: variável N8N_WF02_ID. */
+export const WF02_PADRAO = "gDV39ZxVv7vEtUUi";
 
 export const baseInterna = () => (process.env.PAINEL_URL_INTERNA || BASE_PADRAO).replace(/\/+$/, "");
 
@@ -65,12 +67,15 @@ export async function destinoDoWebhook(db: Db): Promise<string | undefined> {
 
 /**
  * Confere se o painel se alcança pelo endereço interno e, se sim, aponta o webhook de TODAS as
- * instâncias (clientes e Controle) para ele. Roda quando o painel liga e de 10 em 10 min.
+ * instâncias (clientes e Controle) para ele e desliga o WF 02 do n8n. Roda quando o painel liga e
+ * de 10 em 10 min.
  */
 export async function prepararEntrada(
   db: Db,
   evo: Evolution,
   buscar: typeof fetch = fetch,
+  /** Desliga o WF 02 no n8n (true = estava ligado e foi desligado agora). */
+  desligarMotor?: () => Promise<boolean>,
 ): Promise<SituacaoEntrada & { instancias: string[] }> {
   const em = new Date().toISOString();
   try {
@@ -100,6 +105,15 @@ export async function prepararEntrada(
       await db.update(clinicaWhatsapp).set({ webhookOk: true, webhookUrl: url }).where(eq(clinicaWhatsapp.instancia, i));
     } catch (e) {
       erros.push(`${i}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  // o WF 02 do n8n respondia uma mensagem fixa (só para um número): desliga, já que o painel
+  // recebe tudo agora (autorizado pelo Matheus em 24/11/2026). Só quando TODAS foram apontadas.
+  if (!erros.length && desligarMotor) {
+    try {
+      if (await desligarMotor()) console.log("[entrada whatsapp] WF 02 do n8n desligado");
+    } catch (e) {
+      erros.push(`WF 02 do n8n: ${e instanceof Error ? e.message : e}`);
     }
   }
   const s = {

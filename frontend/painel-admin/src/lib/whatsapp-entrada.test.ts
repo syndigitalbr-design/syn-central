@@ -115,6 +115,16 @@ describe("apontar as instâncias para o painel", () => {
     expect(evo.definirWebhook).not.toHaveBeenCalled();
   });
 
+  it("desliga o WF 02 do n8n só quando tudo foi apontado para o painel", async () => {
+    const desligar = vi.fn(async () => true);
+    await prepararEntrada(db, evoFalsa(), (async () => {
+      throw new Error("sem rede");
+    }) as unknown as typeof fetch, desligar);
+    expect(desligar).not.toHaveBeenCalled();
+    await prepararEntrada(db, evoFalsa(), (async () => new Response("{}")) as unknown as typeof fetch, desligar);
+    expect(desligar).toHaveBeenCalledTimes(1);
+  });
+
   it("painel se alcança: aponta o webhook de cada instância para o painel", async () => {
     const evo = evoFalsa();
     const r = await prepararEntrada(db, evo, (async () => new Response("{}")) as unknown as typeof fetch);
