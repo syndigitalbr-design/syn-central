@@ -28,6 +28,18 @@ Mantém o visual atual e o quadro de arrastar (funciona no celular).
 | 6 | Cadências + modelos de mensagem | a fazer |
 | 7 | Relatórios | a fazer |
 
+## Bloco 8 de 24/11/2026: o que entra a mais (pedido do Matheus)
+| # | Etapa | Situação |
+|---|---|---|
+| 8 | **Mineração de leads** (prospecção fria): busca e cadastro em lote, com a origem de cada lead (indicação, marketing, Instagram, Google, cold call…) e o canal do contato (ligação, WhatsApp, e-mail, visita). Cada contato vira uma interação com resultado | a fazer |
+| 9 | **Google conectado**: cada sócio conecta o próprio Google uma vez (Configurações → Perfil). A agenda geral fica no Google da SYN (syndigital.br@gmail.com). Credencial OAuth criada pelo Matheus no Google Cloud e colada em Configurações → APIs | espera a credencial |
+| 10 | **Reuniões no Google Meet** (aba própria na Operação): na hora (gera o link) ou agendada (dia e hora). Quem cria é o dono, e o evento sai no Google de quem criou. Convidados recebem o link, e o Google manda o convite e o lembrete por e-mail. Dá para criar para qualquer lead ou cliente | espera a credencial |
+| 11 | **Agenda** (etapa 5) mostra as reuniões do Google junto com as tarefas | depois da 9 |
+
+**Decisões:**
+- O Google fica direto no painel, não no n8n: são menos peças, e o próprio Google Agenda manda os lembretes por e-mail.
+- Quem pede para entrar numa reunião é aceito pelo dono dentro do próprio Meet. Esse é o padrão do Google para reuniões de contas pessoais.
+
 ## Etapa 1 (feita)
 - Etapas novas; leads antigos migrados (`novo` → `lead_frio`, as outras iguais).
 - `proximo_contato` (data) virou `proximo_followup_em` (data e hora, 09:00) e continua sincronizado.
