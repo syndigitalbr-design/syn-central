@@ -485,6 +485,7 @@ export const TEMPERATURAS_CRM = ["frio", "morno", "quente"] as const;
 /** Tipo de interação (também é o "canal" dos passos de cadência e dos modelos de mensagem). */
 /** O que foi feito com o lead. "visita" (presencial) desde 25/11/2026. */
 export const TIPOS_INTERACAO = ["dm_instagram", "msg_linkedin", "whatsapp", "ligacao", "email", "visita", "reuniao", "nota"] as const;
+/** Como foi o contato (texto livre no banco; a lista só vale no painel). Os 5 últimos desde 25/11/2026. */
 export const RESULTADOS_INTERACAO = [
   "sem_resposta",
   "respondeu",
@@ -493,7 +494,14 @@ export const RESULTADOS_INTERACAO = [
   "caixa_postal",
   "nao_atendeu",
   "agendou",
+  "atendeu",
+  "falou_recepcao",
+  "pediu_retorno",
+  "visualizou",
+  "numero_invalido",
 ] as const;
+/** Resultados que contam como "o lead respondeu" (pausam a cadência e entram na taxa de resposta). */
+export const RESULTADOS_RESPOSTA = ["respondeu", "interessado", "agendou", "pediu_retorno"] as const;
 export const TIPOS_TAREFA = ["followup", "ligacao", "reuniao", "tarefa"] as const;
 
 export const crmContatos = pgTable(
@@ -617,6 +625,25 @@ export const crmLeadCadencias = pgTable(
     iniciadaEm: quando("iniciada_em"),
   },
   (t) => [unique("crm_lead_cadencia_unica").on(t.contatoId, t.cadenciaId)],
+);
+
+// ── Metas da Operação (25/11/2026) ──
+export const PERIODOS_META = ["dia", "semana", "mes"] as const;
+export const TIPOS_META = ["contatos", "ligacoes", "atendidas", "whatsapp", "dm", "emails", "visitas", "respostas", "reunioes", "leads_novos", "fechados"] as const;
+
+/** Meta: quem (pessoa_id vazio = a equipe toda), período, o quê e quanto. O andamento é contado na hora. */
+export const crmMetas = pgTable(
+  "crm_metas",
+  {
+    id: id(),
+    pessoaId: uuid("pessoa_id").references(() => admins.id, { onDelete: "cascade" }),
+    periodo: text("periodo", { enum: PERIODOS_META }).notNull(),
+    tipo: text("tipo", { enum: TIPOS_META }).notNull(),
+    alvo: integer("alvo").notNull(),
+    criadoEm: quando("criado_em"),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [index("crm_metas_pessoa_idx").on(t.pessoaId)],
 );
 
 /** Modelos de mensagem por canal, com {{nome}} {{empresa}} {{segmento}}. */

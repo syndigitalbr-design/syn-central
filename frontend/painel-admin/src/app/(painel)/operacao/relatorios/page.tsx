@@ -3,7 +3,7 @@ import { Cabecalho, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_ETAPA } from "@/lib/crm";
-import { NOMES_TIPO } from "@/lib/crm-interacoes";
+import { NOMES_RESULTADO, NOMES_TIPO } from "@/lib/crm-interacoes";
 import { periodoPronto, relatorio } from "@/lib/crm-relatorios";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { reais } from "@/lib/formato";
@@ -41,6 +41,10 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
     ["Leads novos", String(t.novos), null],
     ["Fechados", String(t.fechados), t.valorFechadoCentavos ? `${reais(t.valorFechadoCentavos)}/mês` : null],
     ["Perdidos", String(t.perdidos), null],
+    ["Ligações", String(t.ligacoes), t.ligacoes ? `${t.atendidas} ${t.atendidas === 1 ? "atendida" : "atendidas"} (${pct(t.atendidas, t.ligacoes)})` : null],
+    ["WhatsApp", String(t.whatsapp), t.whatsapp ? `${t.whatsRespondidos} ${t.whatsRespondidos === 1 ? "respondeu" : "responderam"} (${pct(t.whatsRespondidos, t.whatsapp)})` : null],
+    ["Sem resposta", String(t.semResposta), "inclui visualizou e não respondeu"],
+    ["Números indisponíveis", String(t.numerosInvalidos), "telefone errado ou fora de serviço"],
   ];
 
   return (
@@ -92,7 +96,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
       </p>
 
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {tiles.map(([nome, valor, sub]) => (
             <div key={nome} className="cartao p-3">
               <p className="text-xs font-bold text-tinta-suave uppercase">{nome}</p>
@@ -125,6 +129,47 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                 <span>{diaCurto(p.de)}</span>
                 <span>{diaCurto(p.ate)}</span>
               </div>
+            </div>
+          )}
+        </Painel>
+
+        <Painel titulo="Resultado de cada contato" descricao="Cada linha é um jeito de contato; cada coluna, o que aconteceu. Ex.: quantas ligações não foram atendidas, quantos WhatsApp foram visualizados e não respondidos.">
+          {r.porCanal.length === 0 ? (
+            <p className="text-tinta-suave">Sem contatos no período.</p>
+          ) : (
+            <div className="-mx-1 overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-tinta-suave">
+                    <th className="px-1 py-1 uppercase">Canal</th>
+                    {r.resultadosUsados.map((res) => (
+                      <th key={res} className="px-1 py-1 text-right font-bold">
+                        {res === "sem_resultado" ? "Sem resultado anotado" : NOMES_RESULTADO[res]}
+                      </th>
+                    ))}
+                    <th className="px-1 py-1 text-right uppercase">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y-2 divide-dashed divide-linha tabular-nums">
+                  {r.porCanal.map((c) => (
+                    <tr key={c.tipo}>
+                      <td className="px-1 py-1.5 font-bold">{NOMES_TIPO[c.tipo]}</td>
+                      {r.resultadosUsados.map((res) => (
+                        <td key={res} className="px-1 py-1.5 text-right">
+                          {c.resultados[res] ? (
+                            <>
+                              {c.resultados[res]} <span className="text-xs text-tinta-suave">{pct(c.resultados[res], c.contatos)}</span>
+                            </>
+                          ) : (
+                            <span className="text-tinta-suave">–</span>
+                          )}
+                        </td>
+                      ))}
+                      <td className="px-1 py-1.5 text-right font-bold">{c.contatos}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </Painel>
@@ -167,6 +212,8 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                     <th className="py-1">Pessoa</th>
                     <th className="py-1 text-right">Contatos</th>
                     <th className="py-1 text-right">Respostas</th>
+                    <th className="py-1 text-right">Ligações</th>
+                    <th className="py-1 text-right">Atendidas</th>
                     <th className="py-1 text-right">Reuniões</th>
                     <th className="py-1 text-right">Fechados</th>
                   </tr>
@@ -181,6 +228,8 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                       </td>
                       <td className="py-1.5 text-right">{x.contatos}</td>
                       <td className="py-1.5 text-right">{x.respostas}</td>
+                      <td className="py-1.5 text-right">{x.ligacoes}</td>
+                      <td className="py-1.5 text-right">{x.atendidas}</td>
                       <td className="py-1.5 text-right">{x.reunioes}</td>
                       <td className="py-1.5 text-right">{x.fechados}</td>
                     </tr>

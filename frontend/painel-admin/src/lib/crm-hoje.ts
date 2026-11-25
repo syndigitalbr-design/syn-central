@@ -1,6 +1,6 @@
 import { and, asc, count, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import type { Db } from "@/db";
-import { crmContatos, crmInteracoes, crmTarefas } from "@/db/schema";
+import { crmContatos, crmInteracoes, crmMetas, crmTarefas } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { criarContato, ehAtiva, ETAPAS_ATIVAS, lerConfigCrm, type Etapa } from "./crm";
 
@@ -18,7 +18,7 @@ export function inicioDoDia(agora: Date, deslocamento = 0): Date {
 // ── Hoje ──
 export async function filaDeHoje(db: Db, agora = new Date()) {
   const fimHoje = inicioDoDia(agora, 1);
-  const [tarefas, semProximo, [feitos], config] = await Promise.all([
+  const [tarefas, semProximo, [feitos], config, [metaEquipe]] = await Promise.all([
     db
       .select({
         id: crmTarefas.id,
@@ -48,6 +48,10 @@ export async function filaDeHoje(db: Db, agora = new Date()) {
       .from(crmInteracoes)
       .where(and(ne(crmInteracoes.tipo, "nota"), gte(crmInteracoes.data, inicioDoDia(agora)))),
     lerConfigCrm(db),
+    db
+      .select({ alvo: crmMetas.alvo })
+      .from(crmMetas)
+      .where(and(isNull(crmMetas.pessoaId), eq(crmMetas.periodo, "dia"), eq(crmMetas.tipo, "contatos"))),
   ]);
   // tarefa de lead que já não está ativo (fechou/perdeu) não entra na fila
   const ativas = tarefas.filter((t) => !t.etapa || ehAtiva(t.etapa as Etapa));
@@ -56,7 +60,8 @@ export async function filaDeHoje(db: Db, agora = new Date()) {
     hoje: ativas.filter((t) => t.inicio >= inicioDoDia(agora)),
     semProximo,
     feitosHoje: Number(feitos?.n ?? 0),
-    meta: config.metaDiaria,
+    // a meta da equipe "contatos por dia" (aba Metas) vence a configuração antiga
+    meta: metaEquipe?.alvo ?? config.metaDiaria,
   };
 }
 

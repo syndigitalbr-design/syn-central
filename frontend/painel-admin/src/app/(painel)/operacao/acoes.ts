@@ -294,3 +294,30 @@ export async function acaoResultadoSessao(contatoId: string, _: Resultado, form:
   revalidatePath("/operacao", "layout");
   return r;
 }
+
+// ── Metas ──
+export async function acaoSalvarMeta(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarMeta } = await import("@/lib/crm-metas");
+  const pessoa = String(form.get("pessoa") ?? "");
+  const r = await tentar("Meta salva.", async () =>
+    salvarMeta(await db(), admin.id, {
+      pessoaId: /^[0-9a-f-]{36}$/i.test(pessoa) ? pessoa : null,
+      periodo: String(form.get("periodo") ?? ""),
+      tipo: String(form.get("tipo") ?? ""),
+      alvo: Number(form.get("alvo")),
+    }),
+  );
+  revalidatePath("/operacao", "layout");
+  revalidatePath("/inicio");
+  return r;
+}
+
+export async function acaoExcluirMeta(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { excluirMeta } = await import("@/lib/crm-metas");
+  const r = await tentar("Meta tirada.", async () => excluirMeta(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  revalidatePath("/inicio");
+  return r;
+}

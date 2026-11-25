@@ -6,7 +6,7 @@ import { CANAIS_CRM } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_CANAL, NOMES_ETAPA } from "@/lib/crm";
 import { listarModelos, preencherModelo } from "@/lib/crm-cadencias";
-import { NOMES_TIPO } from "@/lib/crm-interacoes";
+import { NOMES_RESULTADO, NOMES_TIPO, RESULTADOS_POR_CANAL } from "@/lib/crm-interacoes";
 import { CANAIS_SESSAO, feitosHojeNaSessao, proximoDaSessao } from "@/lib/crm-mineracao";
 import { AbasOperacao } from "../../abas";
 import { acaoResultadoSessao } from "../../acoes";
@@ -16,6 +16,7 @@ import { ResultadoSessao } from "./resultado";
 
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
 const CANAIS: [string, string][] = CANAIS_SESSAO.map((c) => [c, NOMES_TIPO[c]]);
+const RESULTADOS = Object.fromEntries(Object.entries(RESULTADOS_POR_CANAL).map(([c, rs]) => [c, rs.map((r) => [r, NOMES_RESULTADO[r]] as [string, string])]));
 
 /**
  * Operação → Prospecção → Sessão de prospecção (etapa 8): um lead frio por vez. Contata, clica
@@ -138,8 +139,8 @@ export default async function Sessao({ searchParams }: { searchParams: Promise<R
               </details>
             )}
           </Painel>
-          <Painel titulo="Como foi?" descricao="O resultado vai para a linha do tempo do lead e já marca o próximo passo (amanhã às 9h, a reunião no dia escolhido, ou Perdido se não tem interesse).">
-            <ResultadoSessao key={lead.id} acao={acaoResultadoSessao.bind(null, lead.id)} canais={CANAIS} canalInicial={canalInicial} />
+          <Painel titulo="Como foi?" descricao="O resultado vai para a linha do tempo do lead e já marca o próximo passo: amanhã às 9h, o retorno ou a reunião no dia escolhido, ou Perdido se não tem interesse.">
+            <ResultadoSessao key={lead.id} acao={acaoResultadoSessao.bind(null, lead.id)} canais={CANAIS} canalInicial={canalInicial} resultados={RESULTADOS} />
             <div className="mt-3 border-t-2 border-dashed border-linha pt-3">
               <Link href={url({ pular: [...pular, lead.id].join(",") })} className="text-sm font-bold underline">
                 Pular este lead (fica para depois) →

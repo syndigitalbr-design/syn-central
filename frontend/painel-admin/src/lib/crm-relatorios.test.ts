@@ -46,4 +46,19 @@ describe("Operação etapa 7 (Relatórios)", () => {
     await moverEtapa(db, m.id, a, "negociacao");
     expect((await relatorio(db, p)).totais.fechados).toBe(0);
   });
+
+  it("controle por resultado: ligações atendidas, WhatsApp respondidos, números indisponíveis", async () => {
+    const db = await criarDbTeste();
+    const l = await criarContato(db, null, { empresa: "Gama" });
+    const passo = "2030-01-01T09:00";
+    for (const resultado of ["nao_atendeu", "numero_invalido", "atendeu", "falou_recepcao"] as const) {
+      await registrarInteracao(db, null, l, { tipo: "ligacao", resultado, proximoPasso: passo });
+    }
+    await registrarInteracao(db, null, l, { tipo: "whatsapp", resultado: "visualizou", proximoPasso: passo });
+    await registrarInteracao(db, null, l, { tipo: "whatsapp", resultado: "pediu_retorno", proximoPasso: passo });
+    const r = await relatorio(db, periodoPronto("semana", dataParaDia(new Date())));
+    expect(r.totais).toMatchObject({ ligacoes: 4, atendidas: 2, whatsapp: 2, whatsRespondidos: 1, numerosInvalidos: 1, semResposta: 1, respostas: 1 });
+    expect(r.porCanal.find((c) => c.tipo === "ligacao")!.resultados).toEqual({ nao_atendeu: 1, numero_invalido: 1, atendeu: 1, falou_recepcao: 1 });
+    expect(r.resultadosUsados).toContain("visualizou");
+  });
 });

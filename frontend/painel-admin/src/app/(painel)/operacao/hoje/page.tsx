@@ -65,7 +65,7 @@ export default async function Hoje() {
       <Cabecalho titulo="Operação" descricao="Hoje: o que fazer agora, do mais atrasado para o mais novo." />
       <AbasOperacao atual="/operacao/hoje" />
       <div className="space-y-4">
-        <Painel faixa="amarelo" titulo="Meta do dia" descricao="Contatos feitos hoje (ligações, WhatsApp, e-mail, DMs, reuniões). A meta muda em Configurações.">
+        <Painel faixa="amarelo" titulo="Meta do dia" descricao="Contatos feitos hoje (ligações, WhatsApp, e-mail, DMs, reuniões). A meta muda em Operação → Metas.">
           <p className="font-titulo text-3xl font-extrabold tabular-nums">
             {f.feitosHoje} <span className="text-base font-normal text-tinta-suave">de {f.meta}</span>
           </p>

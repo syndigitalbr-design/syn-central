@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
-import { admins, crmContatos, crmInteracoes, crmTarefas, RESULTADOS_INTERACAO, TIPOS_INTERACAO } from "@/db/schema";
+import { admins, crmContatos, crmInteracoes, crmTarefas, RESULTADOS_INTERACAO, RESULTADOS_RESPOSTA, TIPOS_INTERACAO } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { type Etapa, ehAtiva, lerDataHora, NOMES_ETAPA } from "./crm";
 
@@ -33,6 +33,21 @@ export const NOMES_RESULTADO: Record<(typeof RESULTADOS_INTERACAO)[number], stri
   interessado: "Interessado",
   nao_interessado: "Não tem interesse",
   agendou: "Agendou reunião",
+  atendeu: "Atendeu (conversou)",
+  falou_recepcao: "Falou com recepção/secretária",
+  pediu_retorno: "Pediu para retornar depois",
+  visualizou: "Visualizou e não respondeu",
+  numero_invalido: "Número indisponível/errado",
+};
+
+/** Resultados que fazem sentido para cada jeito de contato (os botões da sessão e do registrar). */
+export const RESULTADOS_POR_CANAL: Record<string, (typeof RESULTADOS_INTERACAO)[number][]> = {
+  ligacao: ["nao_atendeu", "caixa_postal", "numero_invalido", "atendeu", "falou_recepcao", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
+  whatsapp: ["sem_resposta", "visualizou", "numero_invalido", "respondeu", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
+  dm_instagram: ["sem_resposta", "visualizou", "respondeu", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
+  msg_linkedin: ["sem_resposta", "visualizou", "respondeu", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
+  email: ["sem_resposta", "numero_invalido", "respondeu", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
+  visita: ["falou_recepcao", "atendeu", "pediu_retorno", "interessado", "agendou", "nao_interessado"],
 };
 
 const esquema = z.object({
@@ -56,7 +71,7 @@ export async function registrarInteracao(db: Db, adminId: string | null, contato
   let etapa: Etapa = lead.etapa;
   // "não tem interesse" não perde o lead sozinho: mover para "Perdido" é decisão de quem atende
   if (d.resultado === "agendou") etapa = "reuniao";
-  else if ((d.resultado === "respondeu" || d.resultado === "interessado") && COMECO.includes(etapa)) etapa = "respondeu";
+  else if ((d.resultado === "respondeu" || d.resultado === "interessado" || d.resultado === "pediu_retorno") && COMECO.includes(etapa)) etapa = "respondeu";
   else if (etapa === "lead_frio" && d.tipo !== "nota") etapa = "primeiro_contato";
 
   // próximo passo: obrigatório para lead ativo (anotação solta não precisa)
@@ -110,7 +125,7 @@ export async function registrarInteracao(db: Db, adminId: string | null, contato
     sucesso: true,
   });
   // regra automática (etapa 6): o lead respondeu → as cadências dele pausam
-  if (d.resultado === "respondeu" || d.resultado === "interessado" || d.resultado === "agendou") {
+  if (d.resultado && (RESULTADOS_RESPOSTA as readonly string[]).includes(d.resultado)) {
     const { pausarCadenciasDoLead } = await import("./crm-cadencias");
     await pausarCadenciasDoLead(db, adminId, contatoId);
   }

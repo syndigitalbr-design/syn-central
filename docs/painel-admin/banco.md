@@ -408,6 +408,7 @@ do banco do PC em 23/11/2026.
 | `0026_lancamento_datas.sql` | `lancamentos.inicio_em`, `expira_em`, `dia_vencimento` (serviço contratado). Só acrescenta |
 | `0027_modelos_quebra_linha.sql` | Só dados: nos modelos de mensagem da 0014, troca o texto `\n` (barra + n) pela quebra de linha de verdade. Não muda tabelas |
 | `0028_comportamento_por_cliente.sql` | `clinica_ia.comportamento_ids` (escolha do comportamento da IA por cliente; vazio = o padrão). Só acrescenta |
+| `0029_metas.sql` | Tabela `crm_metas` (pessoa_id vazio = equipe, periodo dia/semana/mes, tipo, alvo). A meta antiga `crm.meta_diaria` vira a meta da equipe "contatos por dia". Só acrescenta |
 | `0025_lancamento_recorrente.sql` | `lancamentos.recorrente` (repete todo mês: entra na previsão). Só acrescenta |
 | `0024_clientes_ordem.sql` | `clinicas.ordem` (posição arrastada em Clientes; vazio = depois, por nome). Só acrescenta |
 | `0023_fotos_contatos.sql` | `contatos.foto` e `foto_atualizada_em` (foto do WhatsApp do contato, buscada de minuto em minuto, validade 24 h). Só acrescenta |

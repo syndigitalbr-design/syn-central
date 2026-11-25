@@ -1,6 +1,6 @@
 import { and, asc, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db";
-import { admins, crmContatos, crmInteracoes, ETAPAS_CRM, TIPOS_INTERACAO } from "@/db/schema";
+import { admins, crmContatos, crmInteracoes, ETAPAS_CRM, RESULTADOS_INTERACAO, RESULTADOS_RESPOSTA, TIPOS_INTERACAO } from "@/db/schema";
 import { NOMES_ETAPA } from "./crm";
 import { dataParaDia, somarDias } from "./agenda-datas";
 
@@ -8,12 +8,15 @@ import { dataParaDia, somarDias } from "./agenda-datas";
  * OPERAÇÃO, ETAPA 7 (25/11/2026): RELATÓRIOS da prospecção/vendas da SYN num período, no geral
  * ou de uma pessoa. Conta a partir da linha do tempo dos leads (crm_interacoes):
  *  - contato feito = qualquer registro que não seja anotação (ligação, WhatsApp, e-mail, DM, reunião);
- *  - resposta = resultado "respondeu", "interessado" ou "agendou";
+ *  - resposta = resultado "respondeu", "interessado", "agendou" ou "pediu para retornar";
+ *  - ligação atendida = ligação com resultado que não seja "não atendeu", "caixa postal" ou "número indisponível";
  *  - reunião marcada = resultado "agendou";
  *  - fechado/perdido = a anotação automática "Mudou para “Fechado”/“Perdido”" (data em que mudou).
  */
 type Tipo = (typeof TIPOS_INTERACAO)[number];
-const RESPOSTAS = new Set(["respondeu", "interessado", "agendou"]);
+const RESPOSTAS = new Set<string>(RESULTADOS_RESPOSTA);
+/** Ligação que não chegou a ninguém. */
+const NAO_ATENDIDA = new Set(["nao_atendeu", "caixa_postal", "numero_invalido"]);
 const MUDOU = (etapa: "fechado" | "perdido") => `Mudou para “${NOMES_ETAPA[etapa]}”.`;
 
 export type Periodo = { de: string; ate: string }; // dias "AAAA-MM-DD" (Brasília), ate incluído
@@ -61,9 +64,22 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
   const porCanal = TIPOS_INTERACAO.filter((t) => t !== "nota")
     .map((tipo) => {
       const doCanal = contatos.filter((l) => l.tipo === tipo);
-      return { tipo: tipo as Tipo, contatos: doCanal.length, respostas: doCanal.filter((l) => l.resultado && RESPOSTAS.has(l.resultado)).length };
+      // quantos de cada resultado (sem resultado anotado = "sem_resultado")
+      const resultados: Record<string, number> = {};
+      for (const l of doCanal) resultados[l.resultado ?? "sem_resultado"] = (resultados[l.resultado ?? "sem_resultado"] ?? 0) + 1;
+      return {
+        tipo: tipo as Tipo,
+        contatos: doCanal.length,
+        respostas: doCanal.filter((l) => l.resultado && RESPOSTAS.has(l.resultado)).length,
+        resultados,
+      };
     })
     .filter((c) => c.contatos > 0);
+  // resultados que apareceram no período, na ordem da lista
+  const resultadosUsados = [...RESULTADOS_INTERACAO, "sem_resultado" as const].filter((r) => porCanal.some((c) => c.resultados[r]));
+  const ligacoes = contatos.filter((l) => l.tipo === "ligacao");
+  const atendidas = ligacoes.filter((l) => !l.resultado || !NAO_ATENDIDA.has(l.resultado));
+  const whats = contatos.filter((l) => l.tipo === "whatsapp");
 
   const porPessoa = equipe
     .map((a) => {
@@ -74,6 +90,9 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
         nome: a.nome,
         contatos: c.length,
         respostas: c.filter((l) => l.resultado && RESPOSTAS.has(l.resultado)).length,
+        ligacoes: c.filter((l) => l.tipo === "ligacao").length,
+        atendidas: c.filter((l) => l.tipo === "ligacao" && (!l.resultado || !NAO_ATENDIDA.has(l.resultado))).length,
+        whatsapp: c.filter((l) => l.tipo === "whatsapp").length,
         reunioes: c.filter((l) => l.resultado === "agendou").length,
         fechados: new Set(meus.filter((l) => l.tipo === "nota" && l.conteudo === MUDOU("fechado") && porId.get(l.contatoId)?.etapa === "fechado").map((l) => l.contatoId)).size,
       };
@@ -105,7 +124,14 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
       fechados: fechados.length,
       perdidos: perdidos.length,
       valorFechadoCentavos: fechados.reduce((t, id) => t + (porId.get(id)?.valor ?? 0), 0),
+      ligacoes: ligacoes.length,
+      atendidas: atendidas.length,
+      whatsapp: whats.length,
+      whatsRespondidos: whats.filter((l) => l.resultado && RESPOSTAS.has(l.resultado)).length,
+      numerosInvalidos: contatos.filter((l) => l.resultado === "numero_invalido").length,
+      semResposta: contatos.filter((l) => l.resultado === "sem_resposta" || l.resultado === "visualizou").length,
     },
+    resultadosUsados,
     porCanal,
     porPessoa,
     porDia,

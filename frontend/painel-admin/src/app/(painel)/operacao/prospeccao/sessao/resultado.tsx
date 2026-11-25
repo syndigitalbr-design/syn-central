@@ -4,24 +4,38 @@ import { useActionState, useContext, useEffect, useRef, useState } from "react";
 import { SomenteLeitura, type AcaoFormulario } from "@/components/formulario";
 import { Aviso } from "@/components/ui";
 
-const RESULTADOS: [string, string, string][] = [
-  ["nao_atendeu", "Não atendeu", "bg-superficie"],
-  ["sem_resposta", "Sem resposta", "bg-superficie"],
-  ["caixa_postal", "Caixa postal", "bg-superficie"],
-  ["respondeu", "Respondeu", "bg-secundaria/40"],
-  ["interessado", "Interessado", "bg-secundaria/40"],
-  ["agendou", "Agendou reunião", "bg-acao"],
-  ["nao_interessado", "Não tem interesse", "bg-falha/20"],
-];
+/** Cor do botão: cinza = não rolou, verde = respondeu, amarelo = reunião, vermelho = perdido/número ruim. */
+const COR: Record<string, string> = {
+  respondeu: "bg-secundaria/40",
+  interessado: "bg-secundaria/40",
+  pediu_retorno: "bg-secundaria/25",
+  atendeu: "bg-secundaria/25",
+  agendou: "bg-acao text-[#211d3a]",
+  nao_interessado: "bg-falha/20",
+  numero_invalido: "bg-falha/20",
+};
 
 /**
  * Resultado do contato na sessão de prospecção: escolhe o canal, clica no resultado e pronto
  * (atalhos 1 a 7). "Agendou" pede o dia e a hora antes.
  */
-export function ResultadoSessao({ acao, canais, canalInicial }: { acao: AcaoFormulario; canais: [string, string][]; canalInicial: string }) {
+export function ResultadoSessao({
+  acao,
+  canais,
+  canalInicial,
+  resultados,
+}: {
+  acao: AcaoFormulario;
+  canais: [string, string][];
+  canalInicial: string;
+  /** canal → [valor, nome] dos resultados que fazem sentido nele */
+  resultados: Record<string, [string, string][]>;
+}) {
   const somenteLeitura = useContext(SomenteLeitura);
   const [r, enviar, indo] = useActionState(acao, null);
-  const [agendar, setAgendar] = useState(false);
+  const [canal, setCanal] = useState(canalInicial);
+  const [agendar, setAgendar] = useState<"" | "agendou" | "pediu_retorno">("");
+  const RESULTADOS = resultados[canal] ?? [];
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -29,9 +43,10 @@ export function ResultadoSessao({ acao, canais, canalInicial }: { acao: AcaoForm
       const alvo = e.target as HTMLElement;
       if (alvo.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
       const i = Number(e.key) - 1;
-      if (i >= 0 && i < RESULTADOS.length) {
+      const botoes = form.current?.querySelectorAll<HTMLButtonElement>("button[name=resultado]");
+      if (botoes && i >= 0 && i < botoes.length) {
         e.preventDefault();
-        form.current?.querySelector<HTMLButtonElement>(`button[value="${RESULTADOS[i][0]}"]`)?.click();
+        botoes[i].click();
       }
     };
     window.addEventListener("keydown", tecla);
@@ -46,7 +61,17 @@ export function ResultadoSessao({ acao, canais, canalInicial }: { acao: AcaoForm
         <div className="flex flex-wrap gap-1.5">
           {canais.map(([v, n]) => (
             <label key={v} className="cursor-pointer rounded-full border-2 border-linha px-3 py-1 text-sm font-bold has-[:checked]:border-contorno has-[:checked]:bg-acao has-[:checked]:text-acao-texto">
-              <input type="radio" name="tipo" value={v} defaultChecked={v === canalInicial} className="sr-only" />
+              <input
+                type="radio"
+                name="tipo"
+                value={v}
+                checked={v === canal}
+                onChange={() => {
+                  setCanal(v);
+                  setAgendar("");
+                }}
+                className="sr-only"
+              />
               {n}
             </label>
           ))}
@@ -58,14 +83,14 @@ export function ResultadoSessao({ acao, canais, canalInicial }: { acao: AcaoForm
       </label>
       {agendar && (
         <label className="block text-sm font-bold">
-          Dia e hora da reunião
-          <input type="datetime-local" name="quando" required className="w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm" />
+          {agendar === "agendou" ? "Dia e hora da reunião" : "Quando retornar (vazio = amanhã às 9h)"}
+          <input type="datetime-local" name="quando" required={agendar === "agendou"} className="w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm" />
         </label>
       )}
       <div>
-        <p className="mb-1.5 text-sm font-bold">Resultado (atalhos 1 a 7)</p>
+        <p className="mb-1.5 text-sm font-bold">Resultado (atalhos 1 a {Math.min(9, RESULTADOS.length)})</p>
         <div className="flex flex-wrap gap-2">
-          {RESULTADOS.map(([v, nome, cor], i) => (
+          {RESULTADOS.map(([v, nome], i) => (
             <button
               key={v}
               type="submit"
@@ -73,16 +98,16 @@ export function ResultadoSessao({ acao, canais, canalInicial }: { acao: AcaoForm
               value={v}
               disabled={indo}
               onClick={(e) => {
-                // "agendou": primeiro mostra o campo de data; o segundo clique envia
-                if (v === "agendou" && !agendar) {
+                // "agendou" e "pediu retorno": primeiro mostra o campo de data; o segundo clique envia
+                if ((v === "agendou" || v === "pediu_retorno") && agendar !== v) {
                   e.preventDefault();
-                  setAgendar(true);
+                  setAgendar(v);
                 }
               }}
-              className={`rounded-xl border-2 border-contorno px-3 py-2 text-sm font-bold text-tinta shadow-[2px_2px_0_var(--sombra)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 ${cor} ${v === "agendou" ? "text-[#211d3a]" : ""}`}
+              className={`rounded-xl border-2 border-contorno px-3 py-2 text-sm font-bold text-tinta shadow-[2px_2px_0_var(--sombra)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 ${COR[v] ?? "bg-superficie"}`}
             >
-              <span className="mr-1.5 text-xs opacity-60">{i + 1}</span>
-              {v === "agendou" && agendar ? "Confirmar reunião" : nome}
+              {i < 9 && <span className="mr-1.5 text-xs opacity-60">{i + 1}</span>}
+              {agendar === v ? (v === "agendou" ? "Confirmar reunião" : "Confirmar retorno") : nome}
             </button>
           ))}
         </div>

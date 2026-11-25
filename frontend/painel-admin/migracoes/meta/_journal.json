@@ -204,6 +204,13 @@
       "when": 1795621302003,
       "tag": "0028_comportamento_por_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795636310656,
+      "tag": "0029_metas",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,8 @@ import { registrarInteracao } from "./crm-interacoes";
  * a pessoa faz o contato (ligação, WhatsApp, DM, e-mail, visita…) e clica no resultado. O resultado
  * vira uma interação na linha do tempo e já marca o próximo passo; o lead some da fila e vem o próximo.
  *  - não atendeu / sem resposta / caixa postal → tenta de novo amanhã às 9h;
- *  - respondeu / interessado → retorno amanhã às 9h (sobe para "Respondeu");
+ *  - respondeu / interessado / pediu retorno → retorno amanhã às 9h ou no dia pedido (sobe para "Respondeu");
+ *  - atendeu / falou com a recepção / visualizou / número indisponível → tenta de novo amanhã às 9h;
  *  - agendou → reunião no dia e hora escolhidos (sobe para "Reunião marcada");
  *  - não tem interesse → vai para "Perdido" com o motivo "Sem interesse".
  */
@@ -70,6 +71,7 @@ export async function registrarNaSessao(
     return { etapa: "perdido" as const };
   }
   let quando = amanha9h(agora);
+  if (resultado === "pediu_retorno" && d.quando && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.quando)) quando = d.quando;
   if (resultado === "agendou") {
     if (!d.quando || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.quando)) throw new Error("Escolha o dia e a hora da reunião.");
     quando = d.quando;

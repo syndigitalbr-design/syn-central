@@ -14,6 +14,7 @@ import { FaixaSaude, FaixaSaudeCarregando } from "./saude";
 import { Relogio, Saudacao } from "./saudacao";
 import { horaBrasilia } from "@/lib/hora";
 import { FaixaBoasVindas } from "./faixa";
+import { NOMES_META, NOMES_PERIODO_META, resumoMetas } from "@/lib/crm-metas";
 
 
 
@@ -40,11 +41,12 @@ export default async function Inicio() {
   const admin = await exigirAdmin();
   const agora = new Date();
   const [banco, protegido] = await Promise.all([db(), acessoProtegido()]);
-  const [numeros, pendencias, conversasHref, gasto] = await Promise.all([
+  const [numeros, pendencias, conversasHref, gasto, metas] = await Promise.all([
     numerosDoDia(banco, agora),
     alertas(banco, { agora, acessoProtegido: protegido }),
     enderecoConversas(banco),
     resumoGastoIa(banco, { agora }),
+    resumoMetas(banco, agora).catch(() => []),
   ]);
 
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
@@ -117,6 +119,40 @@ export default async function Inicio() {
           </Link>
         ))}
       </div>
+
+      {/* metas da equipe (hoje e semana): o completo fica em Operação → Metas */}
+      {metas.length > 0 && (
+        <Painel
+          faixa="amarelo"
+          titulo="Metas da equipe"
+          acoes={
+            <Link href="/operacao/metas" className="text-sm font-bold underline">
+              Ver tudo
+            </Link>
+          }
+        >
+          <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            {metas.map((m) => {
+              const bateu = m.feito >= m.alvo;
+              return (
+                <li key={m.id}>
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-bold">
+                      {NOMES_META[m.tipo]} <span className="font-normal text-tinta-suave">{NOMES_PERIODO_META[m.periodo]}</span>
+                    </span>
+                    <span className="tabular-nums">
+                      <b>{m.feito}</b> / {m.alvo} {bateu && <span className="font-bold text-ok">✓</span>}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2.5 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2">
+                    <div className={`h-full ${bateu ? "bg-ok" : "bg-acao"}`} style={{ width: `${Math.min(100, Math.round((m.feito / m.alvo) * 100))}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Painel>
+      )}
 
       {/* IA: o que gastou e quanto falta, de bater o olho */}
       <Painel

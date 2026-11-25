@@ -1,0 +1,180 @@
+import Link from "next/link";
+import { Formulario } from "@/components/formulario";
+import { Avatar } from "@/components/avatar";
+import { Cabecalho, Painel } from "@/components/ui";
+import { db } from "@/db";
+import { PERIODOS_META, TIPOS_META } from "@/db/schema";
+import { exigirAdmin } from "@/lib/auth/sessao";
+import { NOMES_META, NOMES_PERIODO_META, painelMetas, type LinhaMeta } from "@/lib/crm-metas";
+import { AbasOperacao } from "../abas";
+import { acaoExcluirMeta, acaoSalvarMeta } from "../acoes";
+
+const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
+
+/** Barra de uma meta: feito / alvo, verde quando bate. */
+function BarraMeta({ m, apagar }: { m: LinhaMeta; apagar?: boolean }) {
+  const pct = Math.min(100, Math.round((m.feito / m.alvo) * 100));
+  const bateu = m.feito >= m.alvo;
+  return (
+    <li className="space-y-1">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="font-bold">
+          {NOMES_META[m.tipo]} <span className="font-normal text-tinta-suave">{NOMES_PERIODO_META[m.periodo]}</span>
+        </span>
+        <span className="tabular-nums">
+          <b>{m.feito}</b> / {m.alvo} {bateu && <span className="font-bold text-ok">✓</span>}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="progressbar" aria-valuenow={m.feito} aria-valuemax={m.alvo} aria-label={NOMES_META[m.tipo]}>
+          <div className={`h-full ${bateu ? "bg-ok" : "bg-acao"}`} style={{ width: `${pct}%` }} />
+        </div>
+        {apagar && (
+          <Formulario acao={acaoExcluirMeta.bind(null, m.id)} textoBotao="Tirar" textoEnviando="…" variante="discreto" className="[&_button]:px-2 [&_button]:py-0.5 [&_button]:text-xs" confirmar={`Tirar a meta "${NOMES_META[m.tipo]} ${NOMES_PERIODO_META[m.periodo]}"?`} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Operação → Metas: metas da equipe e de cada pessoa (dia, semana, mês) com o andamento contado
+ * sozinho, e a divisão de trabalho (o que cada um fez hoje e na semana, leads e tarefas de cada um).
+ */
+export default async function Metas() {
+  await exigirAdmin();
+  const p = await painelMetas(await db());
+  const resumo: [string, (x: (typeof p.pessoas)[number]["hoje"]) => number][] = [
+    ["Contatos", (x) => x.contatos],
+    ["Ligações", (x) => x.ligacoes],
+    ["Atendidas", (x) => x.atendidas],
+    ["WhatsApp", (x) => x.whatsapp],
+    ["DMs", (x) => x.dm],
+    ["Respostas", (x) => x.respostas],
+    ["Reuniões", (x) => x.reunioes],
+    ["Fechados", (x) => x.fechados],
+  ];
+
+  return (
+    <>
+      <Cabecalho titulo="Operação" descricao="Metas: quanto a equipe e cada pessoa precisa fazer, e quanto já fez. Conta sozinho pelo que é registrado nos leads." />
+      <AbasOperacao atual="/operacao/metas" />
+      <div className="space-y-4">
+        <Painel faixa="amarelo" titulo="Metas da equipe" descricao="Somando todo mundo.">
+          {p.equipe.metas.length === 0 ? (
+            <p className="text-sm text-tinta-suave">Nenhuma meta da equipe ainda. Crie embaixo (ex.: 30 contatos por dia, 5 reuniões por semana).</p>
+          ) : (
+            <ul className="grid gap-x-6 gap-y-3 md:grid-cols-2">
+              {p.equipe.metas.map((m) => (
+                <BarraMeta key={m.id} m={m} apagar />
+              ))}
+            </ul>
+          )}
+        </Painel>
+
+        <Painel titulo="Quem fez o quê" descricao="Hoje e nesta semana, por pessoa. Clique no nome para ver o relatório completo dela.">
+          <div className="-mx-1 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-tinta-suave uppercase">
+                  <th className="px-1 py-1">Pessoa</th>
+                  {resumo.map(([n]) => (
+                    <th key={n} className="px-1 py-1 text-right">
+                      {n}
+                    </th>
+                  ))}
+                  <th className="px-1 py-1 text-right">Leads</th>
+                  <th className="px-1 py-1 text-right">Tarefas hoje</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y-2 divide-dashed divide-linha tabular-nums">
+                {p.pessoas.map((a) => (
+                  <tr key={a.id}>
+                    <td className="px-1 py-2">
+                      <Link href={`/operacao/relatorios?periodo=semana&pessoa=${a.id}`} className="flex items-center gap-2 font-bold hover:underline">
+                        <Avatar nome={a.nome} foto={a.fotoUrl} tamanho="size-7 text-xs" />
+                        {a.nome.trim().split(/\s+/)[0]}
+                      </Link>
+                    </td>
+                    {resumo.map(([n, f]) => (
+                      <td key={n} className="px-1 py-2 text-right">
+                        <b>{f(a.hoje)}</b> <span className="text-xs text-tinta-suave">/ {f(a.semana)} sem.</span>
+                      </td>
+                    ))}
+                    <td className="px-1 py-2 text-right">{a.leadsAtivos}</td>
+                    <td className="px-1 py-2 text-right">
+                      {a.tarefasHoje}
+                      {a.atrasadas > 0 && <span className="ml-1 rounded-full bg-falha/20 px-1.5 text-xs font-bold text-falha">{a.atrasadas} atrasadas</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {p.semDono > 0 && (
+            <p className="mt-2 text-sm text-tinta-suave">
+              {p.semDono} {p.semDono === 1 ? "lead ativo está" : "leads ativos estão"} sem responsável.{" "}
+              <Link href="/operacao/followups" className="font-bold underline">
+                Dividir em Follow-ups
+              </Link>
+            </p>
+          )}
+        </Painel>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {p.pessoas
+            .filter((a) => a.metas.length)
+            .map((a) => (
+              <Painel key={a.id} titulo={`Metas de ${a.nome.trim().split(/\s+/)[0]}`}>
+                <ul className="space-y-3">
+                  {a.metas.map((m) => (
+                    <BarraMeta key={m.id} m={m} apagar />
+                  ))}
+                </ul>
+              </Painel>
+            ))}
+        </div>
+
+        <Painel faixa="verde" titulo="Nova meta" descricao="Se já existir uma meta igual (mesma pessoa, período e tipo), o número é trocado.">
+          <Formulario acao={acaoSalvarMeta} textoBotao="Salvar meta" className="flex flex-wrap items-end gap-3">
+            <label className="text-sm font-bold">
+              De quem
+              <select name="pessoa" defaultValue="" className={`${campo} block`}>
+                <option value="">Equipe toda</option>
+                {p.pessoas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold">
+              O quê
+              <select name="tipo" defaultValue="contatos" className={`${campo} block`}>
+                {TIPOS_META.map((t) => (
+                  <option key={t} value={t}>
+                    {NOMES_META[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold">
+              Quanto
+              <input name="alvo" type="number" min={1} max={100000} required defaultValue={10} className={`${campo} block w-28`} />
+            </label>
+            <label className="text-sm font-bold">
+              Período
+              <select name="periodo" defaultValue="dia" className={`${campo} block`}>
+                {PERIODOS_META.map((x) => (
+                  <option key={x} value={x}>
+                    {NOMES_PERIODO_META[x]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Formulario>
+        </Painel>
+      </div>
+    </>
+  );
+}
