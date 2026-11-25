@@ -158,8 +158,8 @@ export function QuadroOperacao({
           Arraste os cartões entre as etapas. No celular, segure o cartão um
           instante antes de arrastar.
         </p>
-        {/* colunas de 260 px lado a lado, rolando para o lado (etapa 2) */}
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+        {/* colunas em grade: quebram linha quando não cabem (nada de rolar para o lado) */}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] items-start gap-3 pb-2">
           {etapas.map((etapa) => (
             <Coluna
               key={etapa}
@@ -208,7 +208,7 @@ function Coluna({
     <section
       ref={setNodeRef}
       aria-label={nome}
-      className={`w-[80vw] shrink-0 snap-start rounded-painel border-2 bg-superficie/60 transition-colors sm:w-[260px] ${
+      className={`min-w-0 rounded-painel border-2 bg-superficie/60 transition-colors ${
         isOver ? "border-acao bg-acao/10" : "border-contorno"
       }`}
     >

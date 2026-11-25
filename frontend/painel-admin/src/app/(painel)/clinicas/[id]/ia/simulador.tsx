@@ -177,7 +177,8 @@ export function Simulador({
           aria-label="Prompt"
           // uma borda só: a neon; ao clicar, ela fica mais forte (sem o contorno do navegador por cima)
           style={{ outline: "none" }}
-          className={`w-full flex-1 rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 ${
+          // altura fixa e rolagem só dentro do campo (a página não rola junto)
+          className={`h-[30rem] max-h-[70vh] min-h-48 w-full resize-y overflow-y-auto overscroll-contain rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 ${
             publicadoNoAr
               ? "border-ok shadow-[0_0_0_1px_var(--ok),0_0_14px_2px_color-mix(in_srgb,var(--ok)_45%,transparent)] focus:shadow-[0_0_0_3px_var(--ok),0_0_34px_10px_color-mix(in_srgb,var(--ok)_70%,transparent)]"
               : "border-contorno focus:border-acao focus:shadow-[0_0_0_2px_var(--acao)]"

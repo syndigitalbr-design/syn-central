@@ -14,13 +14,14 @@ export function Abas({
 }) {
   const caminho = usePathname();
   return (
-    <nav aria-label={rotulo} className="mb-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
-      <ul className="flex min-w-max gap-1.5">
+    <nav aria-label={rotulo} className="mb-3">
+      {/* quebra linha quando não cabe (nada de arrastar para o lado) */}
+      <ul className="flex flex-wrap gap-1">
         {itens.map(([sufixo, texto]) => {
           const href = sufixo ? `${base}/${sufixo}` : base;
           return (
             <li key={href}>
-              <Link href={href} aria-current={caminho === href ? "page" : undefined} className="pilula">
+              <Link href={href} aria-current={caminho === href ? "page" : undefined} className="pilula px-3 text-[15px]">
                 {texto}
               </Link>
             </li>

@@ -14,7 +14,7 @@ const ABAS: [string, string | null][] = [
 
 export function AbasOperacao({ atual }: { atual: string }) {
   return (
-    <nav aria-label="Partes da Operação" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+    <nav aria-label="Partes da Operação" className="mb-3 flex flex-wrap gap-1.5">
       {ABAS.map(([nome, href]) =>
         href ? (
           <Link key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula shrink-0">

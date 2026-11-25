@@ -93,7 +93,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
       <AbasOperacao atual="/operacao" />
 
       {/* números finos */}
-      <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <div className="mb-3 flex flex-wrap gap-2">
         {numeros.map(([rotulo, valor, cor]) => (
           <div key={rotulo} className="flex shrink-0 items-center gap-2 rounded-full border-2 border-contorno bg-superficie py-1 pr-3 pl-1 text-sm shadow-[2px_2px_0_var(--sombra)]">
             <span className={`rounded-full border-2 border-contorno px-2 font-titulo font-extrabold text-[#211d3a] ${cor}`}>{valor}</span>
