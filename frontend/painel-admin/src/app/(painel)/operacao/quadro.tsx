@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { createContext, use, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -21,6 +21,11 @@ import { acaoMoverEtapa } from "./acoes";
 
 export type Etapa = (typeof import("@/db/schema").ETAPAS_CRM)[number];
 
+/** Endereço da Operação com os filtros: o cartão abre a ficha ao lado (?lead=<id>). */
+const BaseLead = createContext("/operacao");
+const hrefLead = (base: string, id: string) =>
+  `${base}${base.includes("?") ? "&" : "?"}lead=${id}`;
+
 export type CartaoContato = {
   id: string;
   empresa: string;
@@ -37,7 +42,11 @@ export type CartaoContato = {
   atrasado?: boolean;
 };
 
-const COR_TEMPERATURA = { frio: "bg-[#7fd1ff]", morno: "bg-acao", quente: "bg-falha" } as const;
+const COR_TEMPERATURA = {
+  frio: "bg-[#7fd1ff]",
+  morno: "bg-acao",
+  quente: "bg-falha",
+} as const;
 
 const COR_ETAPA: Record<Etapa, string> = {
   lead_frio: "bg-[#9d8cf0]",
@@ -61,7 +70,10 @@ export function QuadroOperacao({
   etapas,
   nomes,
   hoje,
+  baseLead = "/operacao",
 }: {
+  /** Endereço da Operação com os filtros, para abrir a ficha ao lado (?lead=<id>). */
+  baseLead?: string;
   contatos: CartaoContato[];
   etapas: readonly Etapa[];
   nomes: Record<Etapa, string>;
@@ -75,7 +87,9 @@ export function QuadroOperacao({
 
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), // clique simples continua abrindo a ficha
-    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), // deslizar continua rolando
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 220, tolerance: 8 },
+    }), // deslizar continua rolando
     useSensor(KeyboardSensor),
   );
 
@@ -107,57 +121,73 @@ export function QuadroOperacao({
   };
 
   return (
-    <DndContext
-      sensors={sensores}
-      onDragStart={aoComecar}
-      onDragEnd={aoSoltar}
-      onDragCancel={() => setArrastando(null)}
-      accessibility={{
-        screenReaderInstructions: {
-          draggable: "Para mover, aperte espaço, use as setas para escolher a etapa e aperte espaço de novo. Esc cancela.",
-        },
-        announcements: {
-          onDragStart: ({ active }) => `Pegou ${nomeDo(contatos, active.id)}.`,
-          onDragOver: ({ over }) => (over ? `Sobre ${nomes[over.id as Etapa]}.` : "Fora das etapas."),
-          onDragEnd: ({ active, over }) =>
-            over ? `${nomeDo(contatos, active.id)} foi para ${nomes[over.id as Etapa]}.` : "Não mudou de etapa.",
-          onDragCancel: () => "Cancelado. Não mudou de etapa.",
-        },
-      }}
-    >
-      {erro && (
-        <p role="alert" className="mb-3 rounded-xl border-2 border-contorno bg-falha/20 px-3 py-2 text-sm font-bold">
-          {erro}
-        </p>
-      )}
-      <p className="mb-2 text-sm text-tinta-suave">
-        Arraste os cartões entre as etapas. No celular, segure o cartão um instante antes de arrastar.
-      </p>
-      {/* colunas de 260 px lado a lado, rolando para o lado (etapa 2) */}
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-        {etapas.map((etapa) => (
-          <Coluna
-            key={etapa}
-            etapa={etapa}
-            nome={nomes[etapa]}
-            cartoes={contatos.filter((c) => etapaDe(c) === etapa)}
-            hoje={hoje}
-            idArrastando={arrastando?.id ?? null}
-          />
-        ))}
-      </div>
-      <DragOverlay dropAnimation={{ duration: 180 }}>
-        {arrastando && (
-          <div className="rotate-2 cursor-grabbing">
-            <Cartao c={{ ...arrastando, etapa: etapaDe(arrastando) }} hoje={hoje} levantado />
-          </div>
+    <BaseLead value={baseLead}>
+      <DndContext
+        sensors={sensores}
+        onDragStart={aoComecar}
+        onDragEnd={aoSoltar}
+        onDragCancel={() => setArrastando(null)}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              "Para mover, aperte espaço, use as setas para escolher a etapa e aperte espaço de novo. Esc cancela.",
+          },
+          announcements: {
+            onDragStart: ({ active }) =>
+              `Pegou ${nomeDo(contatos, active.id)}.`,
+            onDragOver: ({ over }) =>
+              over ? `Sobre ${nomes[over.id as Etapa]}.` : "Fora das etapas.",
+            onDragEnd: ({ active, over }) =>
+              over
+                ? `${nomeDo(contatos, active.id)} foi para ${nomes[over.id as Etapa]}.`
+                : "Não mudou de etapa.",
+            onDragCancel: () => "Cancelado. Não mudou de etapa.",
+          },
+        }}
+      >
+        {erro && (
+          <p
+            role="alert"
+            className="mb-3 rounded-xl border-2 border-contorno bg-falha/20 px-3 py-2 text-sm font-bold"
+          >
+            {erro}
+          </p>
         )}
-      </DragOverlay>
-    </DndContext>
+        <p className="mb-2 text-sm text-tinta-suave">
+          Arraste os cartões entre as etapas. No celular, segure o cartão um
+          instante antes de arrastar.
+        </p>
+        {/* colunas de 260 px lado a lado, rolando para o lado (etapa 2) */}
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+          {etapas.map((etapa) => (
+            <Coluna
+              key={etapa}
+              etapa={etapa}
+              nome={nomes[etapa]}
+              cartoes={contatos.filter((c) => etapaDe(c) === etapa)}
+              hoje={hoje}
+              idArrastando={arrastando?.id ?? null}
+            />
+          ))}
+        </div>
+        <DragOverlay dropAnimation={{ duration: 180 }}>
+          {arrastando && (
+            <div className="rotate-2 cursor-grabbing">
+              <Cartao
+                c={{ ...arrastando, etapa: etapaDe(arrastando) }}
+                hoje={hoje}
+                levantado
+              />
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+    </BaseLead>
   );
 }
 
-const nomeDo = (contatos: CartaoContato[], id: string | number) => contatos.find((c) => c.id === id)?.empresa ?? "o cartão";
+const nomeDo = (contatos: CartaoContato[], id: string | number) =>
+  contatos.find((c) => c.id === id)?.empresa ?? "o cartão";
 
 function Coluna({
   etapa,
@@ -183,14 +213,20 @@ function Coluna({
     >
       <header className="flex items-center justify-between gap-2 border-b-2 border-contorno px-3 py-2">
         <span className="flex items-center gap-2 font-titulo font-extrabold">
-          <span className={`size-3 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`} aria-hidden />
+          <span
+            className={`size-3 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`}
+            aria-hidden
+          />
           {nome}
         </span>
         <span className="text-right leading-tight">
-          <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">{cartoes.length}</span>
+          <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">
+            {cartoes.length}
+          </span>
           {cartoes.some((c) => c.valorMensalCentavos > 0) && (
             <span className="block text-[11px] font-bold text-tinta-suave tabular-nums">
-              {reais(cartoes.reduce((t, c) => t + c.valorMensalCentavos, 0))}/mês
+              {reais(cartoes.reduce((t, c) => t + c.valorMensalCentavos, 0))}
+              /mês
             </span>
           )}
         </span>
@@ -202,14 +238,27 @@ function Coluna({
           </li>
         )}
         {cartoes.map((c) => (
-          <CartaoArrastavel key={c.id} c={c} hoje={hoje} escondido={c.id === idArrastando} />
+          <CartaoArrastavel
+            key={c.id}
+            c={c}
+            hoje={hoje}
+            escondido={c.id === idArrastando}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-function CartaoArrastavel({ c, hoje, escondido }: { c: CartaoContato; hoje: string; escondido: boolean }) {
+function CartaoArrastavel({
+  c,
+  hoje,
+  escondido,
+}: {
+  c: CartaoContato;
+  hoje: string;
+  escondido: boolean;
+}) {
   const { attributes, listeners, setNodeRef } = useDraggable({ id: c.id });
   return (
     <li
@@ -224,37 +273,73 @@ function CartaoArrastavel({ c, hoje, escondido }: { c: CartaoContato; hoje: stri
   );
 }
 
-function Cartao({ c, hoje, levantado = false }: { c: CartaoContato; hoje: string; levantado?: boolean }) {
-  const atrasado = c.atrasado ?? (c.proximoContato && c.proximoContato < hoje && c.etapa !== "fechado" && c.etapa !== "perdido");
+function Cartao({
+  c,
+  hoje,
+  levantado = false,
+}: {
+  c: CartaoContato;
+  hoje: string;
+  levantado?: boolean;
+}) {
+  const base = use(BaseLead);
+  const atrasado =
+    c.atrasado ??
+    (c.proximoContato &&
+      c.proximoContato < hoje &&
+      c.etapa !== "fechado" &&
+      c.etapa !== "perdido");
   return (
     <div
       className={`rounded-xl border-2 border-contorno bg-superficie transition-transform ${
-        levantado ? "shadow-[6px_6px_0_var(--sombra)]" : "shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
+        levantado
+          ? "shadow-[6px_6px_0_var(--sombra)]"
+          : "shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
       }`}
     >
       <div className="flex items-start gap-1 px-2 pt-2 pb-2">
-        <GripVertical aria-hidden className="mt-0.5 size-4 shrink-0 text-tinta-suave" />
+        <GripVertical
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0 text-tinta-suave"
+        />
         <div className="min-w-0 flex-1">
-          <Link href={`/operacao/${c.id}`} className="flex items-center gap-1.5 truncate font-bold hover:underline" draggable={false}>
+          <Link
+            href={hrefLead(base, c.id)}
+            scroll={false}
+            className="flex items-center gap-1.5 truncate font-bold hover:underline"
+            draggable={false}
+          >
             {c.temperatura && (
-              <span title={`Temperatura: ${c.temperatura}`} className={`size-2.5 shrink-0 rounded-full border border-contorno ${COR_TEMPERATURA[c.temperatura]}`} />
+              <span
+                title={`Temperatura: ${c.temperatura}`}
+                className={`size-2.5 shrink-0 rounded-full border border-contorno ${COR_TEMPERATURA[c.temperatura]}`}
+              />
             )}
             <span className="truncate">{c.empresa}</span>
           </Link>
           <p className="truncate text-xs text-tinta-suave">
-            {[c.responsavel, c.cidade].filter(Boolean).join(", ") || "Sem responsável"}
+            {[c.responsavel, c.cidade].filter(Boolean).join(", ") ||
+              "Sem responsável"}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             {c.valorMensalCentavos > 0 && (
-              <span className="rounded-full bg-secundaria/25 px-1.5 font-bold">{reais(c.valorMensalCentavos)}</span>
+              <span className="rounded-full bg-secundaria/25 px-1.5 font-bold">
+                {reais(c.valorMensalCentavos)}
+              </span>
             )}
             {c.proximoContato ? (
-              <span className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/25 text-falha" : "bg-acao/25"}`}>
+              <span
+                className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/25 text-falha" : "bg-acao/25"}`}
+              >
                 {atrasado ? "Atrasado: " : ""}
                 {c.proximoContato.split("-").reverse().slice(0, 2).join("/")}
               </span>
             ) : (
-              atrasado && <span className="rounded-full bg-falha/25 px-1.5 font-bold text-falha">Sem contato</span>
+              atrasado && (
+                <span className="rounded-full bg-falha/25 px-1.5 font-bold text-falha">
+                  Sem contato
+                </span>
+              )
             )}
             {c.clinicaId && (
               <Link

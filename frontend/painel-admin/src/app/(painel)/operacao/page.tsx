@@ -21,6 +21,9 @@ import { nomeStatus } from "@/lib/rotulos";
 import { reais } from "@/lib/formato";
 import { hojeBrasilia } from "@/lib/periodo";
 import { QuadroOperacao } from "./quadro";
+import { AtalhosOperacao } from "./atalhos";
+import { GavetaLead } from "./lead";
+import { linhaDoTempo } from "@/lib/crm-interacoes";
 
 /** Abas da Operação (plano em docs/specs/2026-11-23-prospeccao.md); as que ainda não existem aparecem como "em breve". */
 const ABAS = [
@@ -43,6 +46,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const sp = await searchParams;
   const filtro = { busca: texto(sp.busca), responsavel: texto(sp.responsavel), canal: texto(sp.canal), temperatura: texto(sp.temperatura) };
   const tabela = sp.ver === "tabela";
+  const leadAberto = texto(sp.lead);
   const banco = await db();
   const hoje = hojeBrasilia(new Date());
   const agora = new Date();
@@ -55,6 +59,9 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   ]);
   const nomeEquipe = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
   const temFiltro = Object.values(filtro).some(Boolean);
+  // ficha aberta ao lado (?lead=<id>): busca a linha do tempo dela
+  const aberto = leadAberto ? contatos.find((c) => c.id === leadAberto) : undefined;
+  const linhas = aberto ? await linhaDoTempo(banco, aberto.id) : [];
   const link = (extra: Record<string, string>) => {
     const p = new URLSearchParams(Object.entries({ ...filtro, ...(tabela ? { ver: "tabela" } : {}), ...extra }).filter(([, v]) => v));
     return `/operacao${p.size ? `?${p}` : ""}`;
@@ -72,9 +79,11 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
 
   return (
     <>
+      <AtalhosOperacao fechar={aberto ? link({ lead: "" }) : null} />
+      {aberto && <GavetaLead lead={aberto} linhas={linhas} fechar={link({ lead: "" })} />}
       <Cabecalho
         titulo="Operação"
-        descricao="Prospecção e vendas da SYN: do primeiro contato ao fechamento."
+        descricao="Prospecção e vendas da SYN. Atalhos: N novo lead · / buscar · R registrar contato · Esc fechar."
         acoes={
           <Link href="/operacao/novo" className="botao botao-primario">
             <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo lead
@@ -182,7 +191,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
                 return (
                   <tr key={c.id} className="item-lista">
                     <td className="px-3 py-2">
-                      <Link href={`/operacao/${c.id}`} className="font-bold hover:underline">
+                      <Link href={link({ lead: c.id })} scroll={false} className="font-bold hover:underline">
                         {c.empresa}
                       </Link>
                       {c.cidade && <span className="block text-xs text-tinta-suave">{c.cidade}</span>}
@@ -206,6 +215,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
       ) : (
         <QuadroOperacao
           etapas={ETAPAS_CRM}
+          baseLead={link({ lead: "" })}
           nomes={NOMES_ETAPA}
           hoje={hoje}
           contatos={contatos.map((c) => ({

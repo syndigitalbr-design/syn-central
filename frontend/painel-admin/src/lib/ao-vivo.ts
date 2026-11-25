@@ -70,6 +70,10 @@ async function nomeDoAlvo(db: Db, e: EntradaAuditoria): Promise<string | null> {
     const valor = typeof dados.valorCentavos === "number" ? ` (${reais(dados.valorCentavos)})` : "";
     return `“${String(dados.descricao ?? "")}”${valor}`;
   }
+  if (e.acao === "crm.interacao" && e.alvo) {
+    const [c] = await db.select({ nome: crmContatos.empresa }).from(crmContatos).where(eq(crmContatos.id, e.alvo));
+    return c?.nome ?? null;
+  }
   if (e.acao === "crm.etapa" && e.alvo) {
     const { NOMES_ETAPA } = await import("./crm");
     const [c] = await db.select({ nome: crmContatos.empresa }).from(crmContatos).where(eq(crmContatos.id, e.alvo));

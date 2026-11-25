@@ -6,6 +6,11 @@
 
 ## 25/11/2026
 
+- **painel** — **Operação, etapa 3 de 12:**
+  - Clicar num lead abre a **ficha ao lado**, sem sair do quadro, com WhatsApp, Ligar e E-mail, o próximo passo e a linha do tempo.
+  - Novo **Registrar contato**: o que foi feito (ligação, WhatsApp, e-mail, DM, reunião, anotação), o resultado e o próximo passo. O próximo passo é obrigatório: lead ativo nunca fica sem ele.
+  - Regras automáticas: o primeiro contato move para "Primeiro contato feito"; "respondeu" move para "Respondeu"; "agendou" move para "Reunião marcada" e cria a reunião. O próximo passo vira tarefa na agenda.
+  - **Atalhos:** N para novo lead, / para buscar, R para registrar contato e Esc para fechar a ficha.
 - **painel** — Novo **ícone da SYN** na aba do navegador e no atalho do celular, recortado do logo para ficar legível pequeno. Ele também aparece na tela de entrar.
 - **painel** — A faixa de clima do Início ficou em **tons escuros** em todos os tempos (sol âmbar, nublado grafite, chuva cinza-escuro, noite azul-marinho), com o texto claro e bem contrastado. O relógio e o clima viraram quadros de "vidro" escuro, sem branco.
 - **painel** — **Animação de boas-vindas** depois do login (cerca de 3,5 segundos): a sua foto aparece no meio, vai para o lado, a frase é digitada letra por letra e então aparece o Início.

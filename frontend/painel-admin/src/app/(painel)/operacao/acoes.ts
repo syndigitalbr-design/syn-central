@@ -77,3 +77,24 @@ export async function acaoVirarClinica(id: string, _: Resultado, _f: FormData): 
   revalidatePath("/", "layout");
   redirect(`/clinicas/${clinicaId}`);
 }
+
+/** Registrar contato com o lead (etapa 3): interação + resultado + próximo passo. */
+export async function acaoRegistrarInteracao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { registrarInteracao } = await import("@/lib/crm-interacoes");
+  const { NOMES_ETAPA } = await import("@/lib/crm");
+  let etapa = "";
+  const r = await tentar("", async () => {
+    const x = await registrarInteracao(await db(), admin.id, id, {
+      tipo: String(form.get("tipo") ?? "") as never,
+      resultado: String(form.get("resultado") ?? "") as never,
+      conteudo: String(form.get("conteudo") ?? ""),
+      proximoPasso: String(form.get("proximoPasso") ?? ""),
+      proximoTipo: String(form.get("proximoTipo") ?? "followup") as never,
+    });
+    etapa = NOMES_ETAPA[x.etapa];
+  });
+  revalidatePath("/operacao", "layout");
+  if (r?.erro) return r;
+  return { ok: `Registrado. O lead está em “${etapa}”.` };
+}
