@@ -11,14 +11,9 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { alertas, enderecoConversas, numerosDoDia, type Urgencia } from "@/lib/inicio";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { FaixaSaude, FaixaSaudeCarregando } from "./saude";
+import { Saudacao } from "./saudacao";
 
-const FUSO = "America/Sao_Paulo";
 
-function saudacao(agora: Date) {
-  const hora = Number(agora.toLocaleString("pt-BR", { timeZone: FUSO, hour: "2-digit", hour12: false }));
-  return hora < 5 ? "Boa noite" : hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-}
-const EMOJI_HORA = (s: string) => (s === "Bom dia" ? "☀️" : s === "Boa tarde" ? "🌤️" : "🌙");
 
 /** No servidor dá para saber se a Cloudflare Access está na frente; no PC, não (null). */
 async function acessoProtegido(): Promise<boolean | null> {
@@ -51,7 +46,6 @@ export default async function Inicio() {
   ]);
 
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
-  const data = agora.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
   const esperando = numeros.humanosEsperando > 0;
   // o pedido de humano mais urgente (se houver) é para onde o cartão leva
   const primeiroPedido = pendencias.find((p) => p.id.startsWith("humano-"));
@@ -93,10 +87,7 @@ export default async function Inicio() {
         <div className="flex flex-wrap items-center gap-5">
           <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-20 sm:size-24 text-3xl" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-tinta-suave first-letter:uppercase sm:text-base">{data}</p>
-            <h1 className="font-titulo text-4xl leading-tight font-extrabold sm:text-6xl">
-              {saudacao(agora)}, {primeiroNome}! <span aria-hidden>{EMOJI_HORA(saudacao(agora))}</span>
-            </h1>
+            <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
             <p className="mt-2 text-base text-tinta-suave sm:text-lg">
               {esperando
                 ? `${numeros.humanosEsperando === 1 ? "Tem 1 pessoa esperando" : `Tem ${numeros.humanosEsperando} pessoas esperando`} um humano. Bora lá?`

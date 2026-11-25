@@ -6,6 +6,7 @@
 
 ## 24/11/2026
 
+- **painel** — A saudação do Início segue o horário de Brasília: de 0h às 11h59 é "Bom dia", de 12h às 18h59 "Boa tarde" e das 19h em diante "Boa noite". Ela troca sozinha, sem recarregar. Ao lado da data aparece o relógio ao vivo.
 - **painel** — Nova tela **Servidor → Capacidade e custos**, que se atualiza sozinha a cada 10 segundos:
   - O plano de agora (KVM 1), a memória usada e quantos clientes ainda cabem com folga.
   - Em quantos meses o servidor enche, no ritmo de clientes novos dos últimos 90 dias.
