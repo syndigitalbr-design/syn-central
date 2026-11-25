@@ -183,3 +183,79 @@ export async function acaoConcluir(id: string): Promise<Resultado> {
   revalidatePath("/operacao", "layout");
   return r;
 }
+
+// ── Cadências e modelos (etapa 6) ──
+export async function acaoSalvarCadencia(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { lerPassos, salvarCadencia } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Cadência salva.", async () =>
+    salvarCadencia(await db(), admin.id, {
+      id: String(form.get("id") ?? "") || null,
+      nome: String(form.get("nome") ?? ""),
+      ativa: form.get("ativa") === "on",
+      passos: lerPassos(String(form.get("passos") ?? "[]")),
+    }),
+  );
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoExcluirCadencia(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { excluirCadencia } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Cadência excluída.", async () => excluirCadencia(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoSalvarModelo(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarModelo } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Modelo salvo.", async () =>
+    salvarModelo(await db(), admin.id, {
+      id: String(form.get("id") ?? "") || null,
+      canal: String(form.get("canal") ?? ""),
+      nome: String(form.get("nome") ?? ""),
+      texto: String(form.get("texto") ?? ""),
+    }),
+  );
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoExcluirModelo(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { excluirModelo } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Modelo excluído.", async () => excluirModelo(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoColocarNaCadencia(ids: string[], cadenciaId: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { colocarNaCadencia } = await import("@/lib/crm-cadencias");
+  let n = 0;
+  const r = await tentar("", async () => {
+    n = await colocarNaCadencia(await db(), admin.id, ids, cadenciaId);
+  });
+  revalidatePath("/operacao", "layout");
+  if (r?.erro) return r;
+  const fora = ids.length - n;
+  return { ok: `${n} ${n === 1 ? "lead entrou" : "leads entraram"} na cadência.${fora ? ` ${fora} já ${fora === 1 ? "estava" : "estavam"} nela.` : ""} As tarefas estão na Agenda.` };
+}
+
+export async function acaoPausarCadencia(vinculoId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { pausarVinculo } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Pausada.", async () => pausarVinculo(await db(), admin.id, vinculoId));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoTirarDaCadencia(vinculoId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { tirarDaCadencia } = await import("@/lib/crm-cadencias");
+  const r = await tentar("Tirado da cadência.", async () => tirarDaCadencia(await db(), admin.id, vinculoId));
+  revalidatePath("/operacao", "layout");
+  return r;
+}

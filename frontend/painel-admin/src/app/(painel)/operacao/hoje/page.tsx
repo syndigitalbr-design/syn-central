@@ -6,6 +6,9 @@ import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_ETAPA, type Etapa } from "@/lib/crm";
 import { filaDeHoje } from "@/lib/crm-hoje";
+import { textosDasTarefas } from "@/lib/crm-cadencias";
+import { NOMES_TIPO } from "@/lib/crm-interacoes";
+import { MensagemPronta } from "../mensagens";
 import { AbasOperacao } from "../abas";
 import { acaoAdiar, acaoConcluirTarefa } from "../acoes";
 import { paraWhatsapp } from "../lead";
@@ -17,12 +20,15 @@ const NOME_TIPO = { followup: "Follow-up", ligacao: "Ligação", reuniao: "Reuni
 /** Operação → Hoje (etapa 4): a fila do dia, com botões de 1 clique, e a meta de contatos. */
 export default async function Hoje() {
   await exigirAdmin();
-  const f = await filaDeHoje(await db());
+  const banco = await db();
+  const f = await filaDeHoje(banco);
+  const textos = await textosDasTarefas(banco, [...f.atrasadas, ...f.hoje].map((t) => t.chave));
   const pct = Math.min(100, Math.round((f.feitosHoje / Math.max(1, f.meta)) * 100));
   type Tarefa = (typeof f.hoje)[number];
 
   const linha = (t: Tarefa, atrasada: boolean) => {
     const tel = t.whatsapp || t.telefone;
+    const pronto = t.chave ? textos.get(t.chave) : undefined;
     return (
       <li key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 bg-superficie px-3 py-2 ${atrasada ? "border-falha" : "border-linha"}`}>
         <div className="min-w-0 flex-1 basis-56">
@@ -36,12 +42,13 @@ export default async function Hoje() {
             )}
           </p>
           <p className={`text-xs ${atrasada ? "font-bold text-falha" : "text-tinta-suave"}`}>
-            {NOME_TIPO[t.tipo]} · {hora(t.inicio)}
+            {pronto ? `${NOMES_TIPO[pronto.canal]} (cadência)` : NOME_TIPO[t.tipo]} · {hora(t.inicio)}
             {t.etapa ? ` · ${NOMES_ETAPA[t.etapa as Etapa]}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {tel && (
+          {pronto && <MensagemPronta canal={pronto.canal} texto={pronto.texto} tel={tel} email={t.email} pequeno />}
+          {tel && !pronto && (
             <a href={`https://wa.me/${paraWhatsapp(tel)}`} target="_blank" rel="noreferrer" className="botao botao-secundario px-2.5 py-1 text-xs">
               <MessageCircle aria-hidden className="size-3.5" /> WhatsApp
             </a>

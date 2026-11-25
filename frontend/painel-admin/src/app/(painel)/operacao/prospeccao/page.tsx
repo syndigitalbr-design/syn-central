@@ -8,16 +8,18 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_CANAL, NOMES_ETAPA } from "@/lib/crm";
 import { leadsDaProspeccao } from "@/lib/crm-hoje";
 import { AbasOperacao } from "../abas";
-import { acaoAdiar, acaoImportarLeads, acaoResponsavel } from "../acoes";
+import { acaoAdiar, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
+import { listarCadencias } from "@/lib/crm-cadencias";
 
 /** Operação → Prospecção (etapa 4): importar leads de planilha e trabalhar a lista fria em lote. */
 export default async function Prospeccao() {
   await exigirAdmin();
   const banco = await db();
-  const [leads, equipe] = await Promise.all([
+  const [leads, equipe, cadencias] = await Promise.all([
     leadsDaProspeccao(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
+    listarCadencias(banco).then((cs) => cs.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome }))),
   ]);
   const nome = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
 
@@ -60,6 +62,8 @@ export default async function Prospeccao() {
               equipe={equipe}
               adiar={acaoAdiar}
               responsavel={acaoResponsavel}
+              cadencias={cadencias}
+              colocar={acaoColocarNaCadencia}
               itens={leads.map((l) => ({
                 id: l.id,
                 conteudo: (

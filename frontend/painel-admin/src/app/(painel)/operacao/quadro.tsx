@@ -123,6 +123,7 @@ export function QuadroOperacao({
   return (
     <BaseLead value={baseLead}>
       <DndContext
+        id="quadro-operacao"
         sensors={sensores}
         onDragStart={aoComecar}
         onDragEnd={aoSoltar}

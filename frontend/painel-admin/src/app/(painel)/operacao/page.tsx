@@ -25,6 +25,7 @@ import { AbasOperacao } from "./abas";
 import { AtalhosOperacao } from "./atalhos";
 import { GavetaLead } from "./lead";
 import { linhaDoTempo } from "@/lib/crm-interacoes";
+import { listarCadencias, listarModelos, preencherModelo } from "@/lib/crm-cadencias";
 
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
@@ -51,7 +52,15 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const temFiltro = Object.values(filtro).some(Boolean);
   // ficha aberta ao lado (?lead=<id>): busca a linha do tempo dela
   const aberto = leadAberto ? contatos.find((c) => c.id === leadAberto) : undefined;
-  const linhas = aberto ? await linhaDoTempo(banco, aberto.id) : [];
+  const [linhas, modelos, cadencias] = aberto
+    ? await Promise.all([linhaDoTempo(banco, aberto.id), listarModelos(banco), listarCadencias(banco)])
+    : [[], [], []];
+  const extrasGaveta = aberto
+    ? {
+        modelos: modelos.map((m) => ({ id: m.id, canal: m.canal, nome: m.nome, texto: preencherModelo(m.texto, aberto) })),
+        cadencias: cadencias.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome })),
+      }
+    : { modelos: [], cadencias: [] };
   const link = (extra: Record<string, string>) => {
     const p = new URLSearchParams(Object.entries({ ...filtro, ...(tabela ? { ver: "tabela" } : {}), ...extra }).filter(([, v]) => v));
     return `/operacao${p.size ? `?${p}` : ""}`;
@@ -70,7 +79,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   return (
     <>
       <AtalhosOperacao fechar={aberto ? link({ lead: "" }) : null} />
-      {aberto && <GavetaLead lead={aberto} linhas={linhas} fechar={link({ lead: "" })} />}
+      {aberto && <GavetaLead lead={aberto} linhas={linhas} fechar={link({ lead: "" })} {...extrasGaveta} />}
       <Cabecalho
         titulo="Operação"
         descricao="Prospecção e vendas da SYN. Atalhos: N novo lead · / buscar · R registrar contato · Esc fechar."

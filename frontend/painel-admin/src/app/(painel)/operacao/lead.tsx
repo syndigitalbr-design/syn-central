@@ -5,7 +5,8 @@ import { RESULTADOS_INTERACAO, TIPOS_INTERACAO } from "@/db/schema";
 import { NOMES_CANAL, NOMES_ETAPA, NOMES_TEMPERATURA, type Etapa } from "@/lib/crm";
 import { NOMES_RESULTADO, NOMES_TIPO } from "@/lib/crm-interacoes";
 import { reais } from "@/lib/formato";
-import { acaoRegistrarInteracao } from "./acoes";
+import { acaoColocarNaCadencia, acaoRegistrarInteracao } from "./acoes";
+import { ColocarNaCadencia, MensagemPronta } from "./mensagens";
 
 /** Telefone só com dígitos e 55 na frente, para o link do WhatsApp. */
 export function paraWhatsapp(tel: string) {
@@ -118,7 +119,19 @@ type Lead = {
 };
 
 /** Ficha do lead aberta ao lado do quadro (sem sair da tela). Esc fecha. */
-export function GavetaLead({ lead, linhas, fechar }: { lead: Lead; linhas: Linha[]; fechar: string }) {
+export function GavetaLead({
+  lead,
+  linhas,
+  fechar,
+  modelos = [],
+  cadencias = [],
+}: {
+  lead: Lead;
+  linhas: Linha[];
+  fechar: string;
+  modelos?: { id: string; canal: (typeof TIPOS_INTERACAO)[number]; nome: string; texto: string }[];
+  cadencias?: { id: string; nome: string }[];
+}) {
   const tel = lead.whatsapp || lead.telefone;
   const atalho = "inline-flex items-center gap-1.5 rounded-full border-2 border-contorno px-3 py-1 text-sm font-bold shadow-[2px_2px_0_var(--sombra)]";
   return (
@@ -169,6 +182,23 @@ export function GavetaLead({ lead, linhas, fechar }: { lead: Lead; linhas: Linha
           <p className={`text-sm font-bold ${lead.proximoFollowupEm && lead.proximoFollowupEm < new Date() ? "text-falha" : ""}`}>
             Próximo passo: {lead.proximoFollowupEm ? quando(lead.proximoFollowupEm) : "nenhum marcado"}
           </p>
+          <ColocarNaCadencia ids={[lead.id]} cadencias={cadencias} colocar={acaoColocarNaCadencia} />
+          {modelos.length > 0 && (
+            <details className="rounded-xl border-2 border-linha p-3">
+              <summary className="cursor-pointer font-extrabold">Mensagens prontas ({modelos.length})</summary>
+              <ul className="mt-2 space-y-3">
+                {modelos.map((m) => (
+                  <li key={m.id}>
+                    <p className="text-xs font-bold">
+                      {NOMES_TIPO[m.canal]} · {m.nome}
+                    </p>
+                    <p className="my-1 rounded-lg bg-superficie-2 p-2 text-sm whitespace-pre-line">{m.texto}</p>
+                    <MensagemPronta canal={m.canal} texto={m.texto} tel={tel} email={lead.email} pequeno />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <section>
             <h3 className="mb-2 font-extrabold">Registrar contato</h3>
             <RegistrarContato id={lead.id} />

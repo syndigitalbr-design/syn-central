@@ -3,6 +3,7 @@
 import { useContext, useState, useTransition, type ReactNode } from "react";
 import { SomenteLeitura, type Resultado } from "@/components/formulario";
 import { Aviso } from "@/components/ui";
+import { ColocarNaCadencia } from "./mensagens";
 
 type Item = { id: string; conteudo: ReactNode };
 
@@ -15,11 +16,15 @@ export function ListaEmLote({
   equipe,
   adiar,
   responsavel,
+  cadencias = [],
+  colocar,
 }: {
   itens: Item[];
   equipe: { id: string; nome: string }[];
   adiar: (ids: string[], dias: number) => Promise<Resultado>;
   responsavel: (ids: string[], id: string) => Promise<Resultado>;
+  cadencias?: { id: string; nome: string }[];
+  colocar?: (ids: string[], cadenciaId: string) => Promise<Resultado>;
 }) {
   const somenteLeitura = useContext(SomenteLeitura);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -70,6 +75,18 @@ export function ListaEmLote({
                 </option>
               ))}
             </select>
+            {colocar && (
+              <ColocarNaCadencia
+                ids={[...marcados]}
+                cadencias={cadencias}
+                colocar={colocar}
+                pequeno
+                aoTerminar={(x) => {
+                  setR(x);
+                  if (x?.ok) setMarcados(new Set());
+                }}
+              />
+            )}
           </>
         )}
       </div>

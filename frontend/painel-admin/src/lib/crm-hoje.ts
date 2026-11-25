@@ -25,8 +25,10 @@ export async function filaDeHoje(db: Db, agora = new Date()) {
         tipo: crmTarefas.tipo,
         titulo: crmTarefas.titulo,
         inicio: crmTarefas.inicio,
+        chave: crmTarefas.chave,
         contatoId: crmTarefas.contatoId,
         empresa: crmContatos.empresa,
+        email: crmContatos.email,
         telefone: crmContatos.telefone,
         whatsapp: crmContatos.whatsapp,
         etapa: crmContatos.etapa,
@@ -63,8 +65,11 @@ export async function concluirTarefa(db: Db, adminId: string | null, id: string)
     .update(crmTarefas)
     .set({ concluida: true, concluidaEm: new Date() })
     .where(eq(crmTarefas.id, id))
-    .returning({ contatoId: crmTarefas.contatoId });
+    .returning({ contatoId: crmTarefas.contatoId, chave: crmTarefas.chave });
   if (!t) throw new Error("Tarefa não encontrada.");
+  // tarefa de cadência: o lead avança para o passo seguinte
+  const { avancarPasso } = await import("./crm-cadencias");
+  await avancarPasso(db, t.chave);
   await registrarAuditoria(db, { adminId, acao: "crm.tarefa.concluir", alvo: t.contatoId, depois: { tarefa: id }, sucesso: true });
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();

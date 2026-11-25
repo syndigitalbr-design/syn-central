@@ -7,8 +7,9 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_ETAPA } from "@/lib/crm";
 import { followupsAgrupados, NOMES_GRUPO, type GrupoFollowup } from "@/lib/crm-hoje";
 import { AbasOperacao } from "../abas";
-import { acaoAdiar, acaoResponsavel } from "../acoes";
+import { acaoAdiar, acaoColocarNaCadencia, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
+import { listarCadencias } from "@/lib/crm-cadencias";
 
 const ORDEM: GrupoFollowup[] = ["atrasados", "hoje", "amanha", "semana", "depois", "sem_proximo"];
 const FAIXA: Partial<Record<GrupoFollowup, "amarelo" | "roxo" | "verde">> = { atrasados: "roxo", hoje: "amarelo", amanha: "verde" };
@@ -18,9 +19,10 @@ const quando = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_P
 export default async function Followups() {
   await exigirAdmin();
   const banco = await db();
-  const [grupos, equipe] = await Promise.all([
+  const [grupos, equipe, cadencias] = await Promise.all([
     followupsAgrupados(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
+    listarCadencias(banco).then((cs) => cs.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome }))),
   ]);
   const nome = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
   const vazios = ORDEM.every((g) => grupos[g].length === 0);
@@ -37,6 +39,8 @@ export default async function Followups() {
               equipe={equipe}
               adiar={acaoAdiar}
               responsavel={acaoResponsavel}
+              cadencias={cadencias}
+              colocar={acaoColocarNaCadencia}
               itens={grupos[g].map((l) => ({
                 id: l.id,
                 conteudo: (

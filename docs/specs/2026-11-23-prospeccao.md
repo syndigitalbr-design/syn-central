@@ -25,7 +25,7 @@ Mantém o visual atual e o quadro de arrastar (funciona no celular).
 | 3 | Drawer do lead + registrar interação com próximo passo obrigatório + atalhos N, /, R | ✅ 25/11/2026 |
 | 4 | Hoje (fila do dia, botões de 1 clique, meta diária) + Follow-ups (grupos e ações em lote) + Prospecção (tabela, CSV com duplicados, lote) | ✅ 25/11/2026 |
 | 5 | Agenda (dia, semana, mês; criar arrastando) | ✅ 25/11/2026 |
-| 6 | Cadências + modelos de mensagem | a fazer |
+| 6 | Cadências + modelos de mensagem | ✅ 25/11/2026 |
 | 7 | Relatórios | a fazer |
 
 ## Bloco 8 de 24/11/2026: o que entra a mais (pedido do Matheus)

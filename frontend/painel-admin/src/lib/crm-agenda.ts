@@ -2,7 +2,7 @@ import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db";
 import { crmContatos, crmTarefas, TIPOS_TAREFA } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
-import type { TipoTarefa } from "./agenda-datas";
+import { dataParaDia, type TipoTarefa } from "./agenda-datas";
 
 /**
  * OPERAÇÃO, ETAPA 5 (25/11/2026): Agenda da Operação (dia, semana, mês). Mostra as tarefas
@@ -73,7 +73,7 @@ export async function moverTarefa(db: Db, adminId: string | null, id: string, in
   if (antes.contatoId && !antes.concluida) {
     const [lead] = await db.select({ p: crmContatos.proximoFollowupEm }).from(crmContatos).where(eq(crmContatos.id, antes.contatoId));
     if (lead?.p && lead.p.getTime() === antes.inicio.getTime()) {
-      await db.update(crmContatos).set({ proximoFollowupEm: inicio, atualizadoEm: new Date() }).where(eq(crmContatos.id, antes.contatoId));
+      await db.update(crmContatos).set({ proximoFollowupEm: inicio, proximoContato: dataParaDia(inicio), atualizadoEm: new Date() }).where(eq(crmContatos.id, antes.contatoId));
     }
   }
   await registrarAuditoria(db, {

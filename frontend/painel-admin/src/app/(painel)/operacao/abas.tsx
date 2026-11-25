@@ -8,7 +8,7 @@ const ABAS: [string, string | null][] = [
   ["Follow-ups", "/operacao/followups"],
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", null],
-  ["Cadências", null],
+  ["Cadências", "/operacao/cadencias"],
   ["Relatórios", null],
 ];
 

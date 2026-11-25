@@ -190,6 +190,13 @@
       "when": 1795613867535,
       "tag": "0026_lancamento_datas",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795620171324,
+      "tag": "0027_modelos_quebra_linha",
+      "breakpoints": true
     }
   ]
 }

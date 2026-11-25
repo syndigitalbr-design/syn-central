@@ -174,7 +174,7 @@ Abas **Visão geral**, **Lançamentos** e **Por clínica**.
 Endereços antigos `/crm/...` continuam funcionando (levam para `/operacao/...`).
 
 Abas no topo: **Hoje**, **Pipeline**, **Prospecção**, **Follow-ups** (Agenda, Reuniões, Cadências e
-Relatórios aparecem apagadas até ficarem prontas). A Agenda já está pronta.
+Relatórios aparecem apagadas até ficarem prontas). Agenda e Cadências já estão prontas.
 
 | Aba | O que tem |
 |---|---|
@@ -184,7 +184,11 @@ Relatórios aparecem apagadas até ficarem prontas). A Agenda já está pronta.
 
 | **Agenda** (`/operacao/agenda?ver=dia\|semana\|mes&data=AAAA-MM-DD`) | Tarefas da Operação (follow-up, ligação, reunião, tarefa) com uma cor por tipo, das 6h às 23h, linha vermelha na hora atual. **‹ Hoje ›** navega; **Dia / Semana / Mês** troca a vista (semana de segunda a domingo). **Criar:** arraste numa área vazia (de 30 em 30 min; no celular, toque no horário; no mês, clique no dia, começa às 9h) → janela com título, tipo, lead (opcional), dia, início, fim e local/link. **Remarcar:** arraste o bloco (também para outro dia; no mês a hora fica a mesma). Clicar no bloco abre: lead, local, **Remarcar para** (dia e hora), **Excluir** (pergunta antes) e **✓ Feito**. Remarcar um follow-up também muda o próximo contato do lead |
 
-Código: `src/lib/crm-hoje.ts` e `src/lib/crm-agenda.ts` (+ testes), `src/lib/agenda-datas.ts` (datas em Brasília, usado no servidor e na tela), `operacao/lote.tsx` (lista com caixinhas), `operacao/agenda/grade.tsx` (grade de arrastar).
+| **Cadências** (`/operacao/cadencias`) | **Cadências**: sequências de contato (ex.: dia 0 DM, dia 2 WhatsApp, dia 4 ligação). Cada uma mostra os passos e quantos leads estão nela; **Editar** (nome, Ligada, passos com dia 0–90, canal e o que fazer; subir/descer/tirar; até 20) e **Excluir** (pergunta antes). **+ Nova cadência**. **Leads em cadência**: passo atual (ex.: 2/5) e situação (Em andamento, Pausada, Terminou), com **Pausar** e **Tirar**. **Modelos de mensagem**: um ou mais por canal, com `{{nome}}` (primeiro nome do contato, ou a empresa), `{{empresa}}`, `{{segmento}}` e `{{cidade}}`; editar, excluir, criar |
+
+**Como a cadência funciona:** colocar um lead (Prospecção ou Follow-ups: marque e escolha em **Colocar na cadência…**; ou na ficha do lead) cria uma tarefa por passo na Agenda, às 9h do dia (passo de hoje que já passou das 9h fica para agora). **✓ Feito** na tarefa avança o passo. Se o lead **responder** (resultado "respondeu", "interessado" ou "agendou" em Registrar contato), as cadências dele **pausam sozinhas** e as tarefas futuras somem. Na aba **Hoje**, a tarefa de cadência mostra o canal e os botões **WhatsApp com texto** / **E-mail com texto** / **Copiar texto**, já com o modelo do canal preenchido. Na ficha do lead, **Mensagens prontas** mostra todos os modelos preenchidos. Nada é enviado sozinho.
+
+Código: `src/lib/crm-hoje.ts`, `src/lib/crm-agenda.ts` e `src/lib/crm-cadencias.ts` (+ testes), `operacao/mensagens.tsx` (botões de mensagem pronta e "Colocar na cadência"), `operacao/cadencias/editor.tsx`, `src/lib/agenda-datas.ts` (datas em Brasília, usado no servidor e na tela), `operacao/lote.tsx` (lista com caixinhas), `operacao/agenda/grade.tsx` (grade de arrastar).
 
 - Colunas por etapa: Novo, Conversando, Proposta, Fechado, Perdido. Busca por nome.
 - **Arrastar:** pegue o cartão e solte na coluna da etapa. Mouse: clicar e arrastar. Celular:

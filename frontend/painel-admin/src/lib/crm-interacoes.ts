@@ -108,6 +108,11 @@ export async function registrarInteracao(db: Db, adminId: string | null, contato
     depois: { tipo: d.tipo, resultado: d.resultado ?? null, etapa, proximo: proximo?.toISOString() ?? null },
     sucesso: true,
   });
+  // regra automática (etapa 6): o lead respondeu → as cadências dele pausam
+  if (d.resultado === "respondeu" || d.resultado === "interessado" || d.resultado === "agendou") {
+    const { pausarCadenciasDoLead } = await import("./crm-cadencias");
+    await pausarCadenciasDoLead(db, adminId, contatoId);
+  }
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();
   return { etapa };
