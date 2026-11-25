@@ -136,6 +136,8 @@ export const clinicaIa = pgTable("clinica_ia", {
   esperaSegundos: integer("espera_segundos").notNull().default(5),
   /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
   numerosIa: text("numeros_ia").array().notNull().default([]),
+  /** A IA pode falar de agendamento? (24/11/2026) Desligado = ela nunca agenda, mesmo se o prompt mandar. */
+  agendaLigada: boolean("agenda_ligada").notNull().default(false),
   mensagemTeste: text("mensagem_teste")
     .notNull()
     .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
@@ -302,6 +304,31 @@ export const respostasIa = pgTable(
     criadoEm: quando("criado_em"),
   },
   (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
+);
+
+/**
+ * Base de dados de cada cliente (24/11/2026): cardápio, tabela de preços, catálogo… Texto digitado
+ * ou arquivo (PDF/imagem) que a IA transcreveu ao anexar. Vai para a IA junto com o prompt.
+ */
+export const baseConhecimento = pgTable(
+  "base_conhecimento",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    nome: text("nome").notNull(),
+    /** texto = digitado no painel · arquivo = PDF/imagem/texto anexado (o texto é a transcrição) */
+    origem: text("origem", { enum: ["texto", "arquivo"] }).notNull(),
+    arquivoTipo: text("arquivo_tipo"),
+    arquivoBytes: integer("arquivo_bytes"),
+    texto: text("texto").notNull(),
+    ativo: boolean("ativo").notNull().default(true),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+    criadoEm: quando("criado_em"),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [index("base_conhecimento_clinica_idx").on(t.clinicaId)],
 );
 
 export const eventos = pgTable(

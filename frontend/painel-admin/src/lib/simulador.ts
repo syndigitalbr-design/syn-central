@@ -34,11 +34,12 @@ export const criarClienteIa = (apiKey: string): ClienteIa => new Anthropic({ api
 
 /**
  * Monta o pedido para a IA (o mesmo formato para o simulador e para o motor do n8n):
- * - `system` = o prompt, exatamente como foi escrito;
+ * - `system` = o prompt, exatamente como foi escrito (sozinho), ou blocos antes dele (comportamento,
+ *   agenda, base de dados — ver ia-contexto.ts) com o prompt intacto por último;
  * - mensagens = as últimas falas (contato → "user", IA → "assistant") + a mensagem nova;
  * - começa sempre por uma fala do contato e junta falas seguidas do mesmo lado.
  */
-export function montarPedidoIa(modelo: string, prompt: string, historico: FalaSimulada[], mensagem: string) {
+export function montarPedidoIa(modelo: string, sistema: string | string[], historico: FalaSimulada[], mensagem: string) {
   const falas = [...historico.slice(-HISTORICO_MAX), { de: "cliente" as const, texto: mensagem, em: "" }]
     .map((f) => ({ role: f.de === "cliente" ? ("user" as const) : ("assistant" as const), content: f.texto.trim().slice(0, 4000) }))
     .filter((f) => f.content);
@@ -52,7 +53,11 @@ export function montarPedidoIa(modelo: string, prompt: string, historico: FalaSi
   return {
     model: modelo,
     max_tokens: MAX_TOKENS,
-    system: prompt,
+    // blocos: o último leva a marca de cache (as próximas respostas leem o mesmo texto mais barato)
+    system:
+      typeof sistema === "string"
+        ? sistema
+        : sistema.map((text, i) => ({ type: "text" as const, text, ...(i === sistema.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}) })),
     messages,
     // conversa de atendimento: esforço baixo já responde bem e sai mais barato e rápido
     output_config: { effort: "low" as const },
@@ -78,7 +83,9 @@ export async function simular(
   if (!chave) return { ok: false, erro: "Falta a chave da Anthropic: Configurações → APIs → “Chave da Anthropic (Claude)”." };
 
   try {
-    const r = await criar(chave).beta.messages.create(montarPedidoIa(ia.modelo, p.prompt, p.historico, p.mensagem));
+    const { montarSistema } = await import("./ia-contexto");
+    const sistema = await montarSistema(db, clinicaId, p.prompt);
+    const r = await criar(chave).beta.messages.create(montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem));
     if (r.stop_reason === "refusal") {
       return { ok: false, erro: "A IA se recusou a responder essa mensagem (filtro de segurança da Anthropic). Reformule o teste ou o prompt." };
     }

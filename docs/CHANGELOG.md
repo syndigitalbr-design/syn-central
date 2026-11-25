@@ -6,6 +6,11 @@
 
 ## 24/11/2026
 
+- **painel** — Nova aba **Agenda** em cada cliente: "A IA pode agendar?". Desmarcado (o padrão), a IA nunca marca, remarca nem confirma horário, mesmo se o prompt mandar, e avisa que alguém da equipe vai cuidar disso.
+- **painel** — Nova aba **Base de dados** em cada cliente: dá para escrever ou anexar PDF, foto ou texto (cardápio, tabela de preços, catálogo, nomes da equipe). A IA lê o arquivo uma vez ao anexar, guarda o texto (que dá para corrigir) e usa para responder.
+- **painel** — Nova aba **Comportamento da IA** em Configurações: categorias como tom de voz e humanização, cada uma com um texto seu. Vale para a IA de todos os clientes.
+- **painel** — O prompt de cada cliente continua indo para a IA exatamente como foi escrito, sempre por último. O comportamento, a regra da agenda e a base de dados vão antes dele, em partes separadas. O teste da aba IA usa a mesma montagem.
+- **banco** — Migration 0022: opção de agenda por cliente e a tabela da base de dados.
 - **painel** — Quando alguém da empresa responde um contato pelo celular, a IA para na hora naquela conversa. Se a IA já tinha conversado com esse contato, o grupo de alertas do cliente recebe o nome do contato, a última mensagem e um código. Para a IA voltar, basta responder no grupo "IA" e o código (ex.: IA 4821) ou clicar em "Voltar ao atendimento com IA" na conversa. Sem isso, ela volta sozinha depois de 12 horas.
 - **banco** — Migration 0021: pausa da IA em cada conversa (até quando e o código).
 - **painel** — O gasto da IA na aba IA agora aparece ao vivo e com mais detalhes: valor em dólar e em reais, gasto de hoje, número de respostas, custo de cada resposta, tokens, previsão do mês e quanto falta para o limite, com em quantos dias ele acaba.

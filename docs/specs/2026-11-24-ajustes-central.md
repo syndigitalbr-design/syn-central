@@ -11,9 +11,9 @@
 3. ✅ **Números que a IA responde** (aba IA). Lista vazia = responde todo mundo. Com números na lista, responde só eles e ignora os outros.
 4. ✅ **Gasto da IA no mês ao vivo** (aba IA). Valor em US$ e R$, tokens, número de respostas, custo médio por resposta e previsão do mês.
 5. ✅ **Humano assumiu, a IA para na hora.** (Feito com código "IA 4821" no grupo, em vez do link. O "digitando" do próprio celular da empresa não chega para o painel, então a IA para na primeira mensagem do humano.) Quando alguém da empresa responde pelo celular, a IA para naquela conversa. Ao mesmo tempo, o grupo de alertas do cliente recebe: cliente, última mensagem e um link grande "Voltar ao atendimento com IA". A IA volta com esse clique ou sozinha depois de 12 h.
-6. **Agenda por cliente** (nova aba). "A IA pode agendar?" Desmarcado, a IA nunca agenda e nunca dispara nada.
-7. **Base de dados por cliente** (nova aba). Anexar cardápio, catálogo de preços, PDF ou texto. A IA consulta esse material para responder.
-8. **Comportamento da IA** (Configurações). Categorias como tom e humanização, cada uma com um texto escrito pelo Matheus. Vale para todos os clientes.
+6. ✅ **Agenda por cliente** (nova aba). "A IA pode agendar?" Desmarcado, a IA nunca agenda e nunca dispara nada.
+7. ✅ **Base de dados por cliente** (nova aba). Anexar cardápio, catálogo de preços, PDF ou texto. A IA consulta esse material para responder.
+8. ✅ **Comportamento da IA** (Configurações). Categorias como tom e humanização, cada uma com um texto escrito pelo Matheus. Vale para todos os clientes.
 
 ### Bloco 2 — Conversas
 9. Foto de perfil do contato, puxada do WhatsApp.

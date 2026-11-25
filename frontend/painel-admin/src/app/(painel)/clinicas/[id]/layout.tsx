@@ -13,6 +13,8 @@ const ABAS: [string, string][] = [
   ["whatsapp", "WhatsApp"],
   ["telegram", "Telegram"],
   ["ia", "IA"],
+  ["agenda", "Agenda"],
+  ["base", "Base de dados"],
   ["regras", "Regras"],
   ["conversas", "Conversas"],
   ["numeros", "Números"],

@@ -18,6 +18,7 @@ import { registrarAuditoria } from "./auditoria";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
+import { montarSistema } from "./ia-contexto";
 import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
 
 /**
@@ -225,7 +226,8 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       .reverse();
     const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
     const nova = falas.pop()!;
-    const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, l.ia.prompt, falas, nova.texto));
+    const sistema = await montarSistema(db, l.c.id, l.ia.prompt);
+    const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto));
     if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
     const texto = r.content
       .flatMap((b) => (b.type === "text" ? [b.text] : []))

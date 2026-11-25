@@ -32,6 +32,9 @@ import { CampoFoto } from "./foto";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
+import { lerComportamento } from "@/lib/ia-contexto";
+import { AreaTexto } from "@/components/ui";
+import { acaoAdicionarCategoria, acaoRemoverCategoria, acaoSalvarCategoria } from "./acoes";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -39,6 +42,7 @@ const ABAS = [
   ["acessos", "Acessos"],
   ["aparencia", "Aparência"],
   ["listas", "Nichos e categorias"],
+  ["comportamento", "Comportamento da IA"],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
@@ -93,6 +97,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
 
       {aba === "aparencia" && <AbaAparencia />}
       {aba === "listas" && <AbaListas />}
+      {aba === "comportamento" && <AbaComportamento />}
     </>
   );
 }
@@ -438,6 +443,65 @@ async function AbaListas() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Comportamento da IA (24/11/2026): categorias (tom de voz, humanização…) com um texto escrito
+ * pelos sócios. Vale para a IA de TODOS os clientes; vai antes do prompt de cada um, que continua
+ * exatamente como foi escrito.
+ */
+async function AbaComportamento() {
+  const cats = await lerComportamento(await db());
+  return (
+    <div className="space-y-4">
+      <p className="max-w-prose text-sm text-tinta-suave">
+        O que você escrever aqui vale para a IA de <strong>todos os clientes</strong>. Vai para a IA antes do prompt de cada cliente
+        (que continua exatamente como foi escrito). Campo vazio ou desmarcado não vai. Teste na aba IA de qualquer cliente.
+      </p>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {cats.map((c) => (
+          <Painel key={c.id} titulo={c.nome} faixa={c.ativo && c.texto.trim() ? "verde" : undefined}>
+            <Formulario key={`${c.nome}|${c.texto}|${c.ativo}`} acao={acaoSalvarCategoria.bind(null, c.id)} textoBotao="Salvar" className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  name="nome"
+                  defaultValue={c.nome}
+                  required
+                  maxLength={60}
+                  aria-label="Nome da categoria"
+                  className="min-w-0 flex-1 rounded-lg border-2 border-contorno bg-superficie px-2 py-1 font-bold"
+                />
+                <label className="flex items-center gap-1.5 text-sm font-bold">
+                  <input type="checkbox" name="ativo" defaultChecked={c.ativo} className="size-4 accent-[var(--acao)]" /> Usar
+                </label>
+              </div>
+              <AreaTexto
+                rotulo="Como a IA deve se comportar"
+                name="texto"
+                rows={5}
+                defaultValue={c.texto}
+                placeholder="ex.: Fale como uma pessoa da recepção: frases curtas, sem parecer robô, sem listas longas."
+              />
+            </Formulario>
+            <div className="mt-2">
+              <Formulario
+                acao={acaoRemoverCategoria.bind(null, c.id)}
+                textoBotao="Remover categoria"
+                textoEnviando="Removendo…"
+                variante="discreto"
+                confirmar={`Remover a categoria “${c.nome}”? O texto dela deixa de ir para a IA.`}
+              />
+            </div>
+          </Painel>
+        ))}
+      </div>
+      <Painel titulo="Nova categoria">
+        <Formulario acao={acaoAdicionarCategoria} textoBotao="Adicionar" className="flex flex-wrap items-end gap-3">
+          <Campo rotulo="Nome" name="nome" required maxLength={60} placeholder="ex.: Emojis" className="min-w-0 flex-1" />
+        </Formulario>
+      </Painel>
     </div>
   );
 }

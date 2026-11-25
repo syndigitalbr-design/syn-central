@@ -175,3 +175,34 @@ export async function acaoMoverOpcao(id: string, direcao: -1 | 1, _: Resultado, 
   revalidatePath("/", "layout");
   return r?.erro ? r : null;
 }
+
+// ── Comportamento da IA (vale para todos os clientes) ──
+export async function acaoSalvarCategoria(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarCategoria } = await import("@/lib/ia-contexto");
+  const r = await tentar("Salvo. Vale para a IA de todos os clientes a partir da próxima mensagem.", async () =>
+    salvarCategoria(await db(), admin.id, id, {
+      nome: String(form.get("nome") ?? ""),
+      texto: String(form.get("texto") ?? ""),
+      ativo: form.get("ativo") === "on",
+    }),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoAdicionarCategoria(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { adicionarCategoria } = await import("@/lib/ia-contexto");
+  const r = await tentar("Categoria criada. Escreva o texto dela e salve.", async () => adicionarCategoria(await db(), admin.id, String(form.get("nome") ?? "")));
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoRemoverCategoria(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { removerCategoria } = await import("@/lib/ia-contexto");
+  const r = await tentar("Categoria removida.", async () => removerCategoria(await db(), admin.id, id));
+  revalidatePath("/configuracoes");
+  return r;
+}

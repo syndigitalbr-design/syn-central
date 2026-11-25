@@ -1,0 +1,39 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { Resultado } from "@/components/formulario";
+import { db } from "@/db";
+import { tentar } from "@/lib/acao";
+import { exigirEscrita } from "@/lib/auth/sessao";
+import { adicionarNaBase, editarItemBase, removerDaBase } from "@/lib/ia-contexto";
+
+const atualizar = (id: string) => revalidatePath(`/clinicas/${id}/base`);
+
+export async function acaoAdicionarTexto(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Entrou na base de dados. A IA já usa na próxima mensagem.", async () =>
+    adicionarNaBase(await db(), admin.id, id, { nome: String(form.get("nome") ?? ""), texto: String(form.get("texto") ?? ""), origem: "texto" }),
+  );
+  atualizar(id);
+  return r;
+}
+
+export async function acaoEditarItem(id: string, itemId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Salvo. A IA já usa na próxima mensagem.", async () =>
+    editarItemBase(await db(), admin.id, id, itemId, {
+      nome: String(form.get("nome") ?? ""),
+      texto: String(form.get("texto") ?? ""),
+      ativo: form.get("ativo") === "on",
+    }),
+  );
+  atualizar(id);
+  return r;
+}
+
+export async function acaoRemoverItem(id: string, itemId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Removido da base de dados.", async () => removerDaBase(await db(), admin.id, id, itemId));
+  atualizar(id);
+  return r;
+}

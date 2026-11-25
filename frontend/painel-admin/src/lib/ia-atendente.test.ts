@@ -45,7 +45,7 @@ beforeEach(async () => {
   db = await criarDbTeste();
   clinica = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
   await db.update(clinicaWhatsapp).set({ instancia: "syn-bella", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, clinica));
-  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5" }).where(eq(clinicaIa.clinicaId, clinica));
+  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", agendaLigada: true }).where(eq(clinicaIa.clinicaId, clinica));
   const [ct] = await db.insert(contatos).values({ clinicaId: clinica, telefone: "5511999990000", nome: "Maria" }).returning();
   contato = ct.id;
   const [cv] = await db.insert(conversas).values({ clinicaId: clinica, contatoId: contato }).returning();

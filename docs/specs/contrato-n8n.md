@@ -162,7 +162,7 @@ O simulador da aba IA e o atendente do painel usam **este mesmo pedido**
 |---|---|
 | Endpoint | `POST https://api.anthropic.com/v1/messages` (cabeçalhos `x-api-key` = chave da Anthropic numa credencial do n8n, `anthropic-version: 2023-06-01`, `anthropic-beta: server-side-fallback-2026-07-01`, `content-type: application/json`) |
 | `model` | `clinica_ia.modelo` (um da tabela: `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`) |
-| `system` | `clinica_ia.prompt` **exatamente como está** (o publicado; nada acrescentado) |
+| `system` | sem nada configurado: `clinica_ia.prompt` **exatamente como está**. Com comportamento (Configurações), agenda desligada ou base de dados: lista de blocos de texto, nessa ordem, e **o prompt intacto por último** (`src/lib/ia-contexto.ts` → `montarSistema`; o último bloco leva `cache_control`) |
 | `messages` | as últimas 30 mensagens da conversa, da mais antiga para a mais nova: `paciente` → `"user"`, `ia`/`humano` → `"assistant"`; começa por `"user"`; falas seguidas do mesmo lado juntas com quebra de linha; por último a mensagem nova (`"user"`) |
 | `max_tokens` | `2048` |
 | `output_config` | `{ "effort": "low" }` |
