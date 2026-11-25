@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — **Operação, etapa 4 de 12:** três abas novas na Operação. **Hoje** mostra o que fazer agora (atrasados em vermelho) com botões de um clique (WhatsApp, Adiar 1 dia, Feito) e a meta de contatos do dia. **Follow-ups** junta os leads por data do próximo contato. **Prospecção** importa leads de uma planilha (.csv) sem repetir quem já existe. Nas duas últimas dá para marcar vários e adiar ou trocar o responsável de uma vez. Ver em admin.syngroup.online/operacao/hoje
 - **painel** — A animação de boas-vindas foi refeita, maior e mais bonita: fundo com manchas de cor em movimento e partículas subindo, a sua foto **grande** entrando com um "pop" e um anel de brilho girando, a foto indo para o lado e a frase aparecendo **letra por letra** (cada letra sobe e entra em foco). No fim, tudo se afasta e o Início aparece.
 - **painel** — Corrigido: ao sair e entrar com outra conta no mesmo navegador, a conta anterior continuava aparecendo como se estivesse junto (borda, seta e "está aqui com você"). Agora a seta e a borda só aparecem para quem está online de verdade e somem na hora do logout.
 - **painel** — **Operação, etapa 3 de 12:**

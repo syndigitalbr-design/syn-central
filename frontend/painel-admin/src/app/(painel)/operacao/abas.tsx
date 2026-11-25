@@ -1,0 +1,31 @@
+import Link from "next/link";
+
+/** Abas da Operação (plano em docs/specs/2026-11-23-prospeccao.md); as que ainda não existem aparecem apagadas. */
+const ABAS: [string, string | null][] = [
+  ["Hoje", "/operacao/hoje"],
+  ["Pipeline", "/operacao"],
+  ["Prospecção", "/operacao/prospeccao"],
+  ["Follow-ups", "/operacao/followups"],
+  ["Agenda", null],
+  ["Reuniões", null],
+  ["Cadências", null],
+  ["Relatórios", null],
+];
+
+export function AbasOperacao({ atual }: { atual: string }) {
+  return (
+    <nav aria-label="Partes da Operação" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      {ABAS.map(([nome, href]) =>
+        href ? (
+          <Link key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula shrink-0">
+            {nome}
+          </Link>
+        ) : (
+          <span key={nome} className="pilula shrink-0 cursor-not-allowed opacity-50" title="Chega nas próximas etapas da Operação">
+            {nome}
+          </span>
+        ),
+      )}
+    </nav>
+  );
+}

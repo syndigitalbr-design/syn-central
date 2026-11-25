@@ -98,3 +98,51 @@ export async function acaoRegistrarInteracao(id: string, _: Resultado, form: For
   if (r?.erro) return r;
   return { ok: `Registrado. O lead está em “${etapa}”.` };
 }
+
+// ── Etapa 4: Hoje, Follow-ups, Prospecção ──
+export async function acaoConcluirTarefa(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { concluirTarefa } = await import("@/lib/crm-hoje");
+  const r = await tentar("Feito!", async () => concluirTarefa(await db(), admin.id, id));
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoAdiar(ids: string[], dias: number): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { adiarLeads } = await import("@/lib/crm-hoje");
+  let n = 0;
+  const r = await tentar("", async () => {
+    n = await adiarLeads(await db(), admin.id, ids, dias);
+  });
+  revalidatePath("/operacao", "layout");
+  return r?.erro ? r : { ok: `${n} ${n === 1 ? "lead adiado" : "leads adiados"} em ${dias} ${dias === 1 ? "dia" : "dias"}.` };
+}
+
+export async function acaoResponsavel(ids: string[], responsavelId: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { definirResponsavel } = await import("@/lib/crm-hoje");
+  const r = await tentar("Responsável trocado.", async () =>
+    definirResponsavel(await db(), admin.id, ids, /^[0-9a-f-]{36}$/i.test(responsavelId) ? responsavelId : null),
+  );
+  revalidatePath("/operacao", "layout");
+  return r;
+}
+
+export async function acaoImportarLeads(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const arquivo = form.get("arquivo");
+  if (!(arquivo instanceof File) || !arquivo.size) return { erro: "Escolha a planilha (.csv)." };
+  if (arquivo.size > 900_000) return { erro: "Planilha grande demais (máx. ~900 KB). Divida em partes." };
+  const { importarLeads } = await import("@/lib/crm-hoje");
+  try {
+    const r = await importarLeads(await db(), admin.id, await arquivo.text(), String(form.get("canal") ?? "outro"));
+    revalidatePath("/operacao", "layout");
+    const partes = [`${r.criados} ${r.criados === 1 ? "lead importado" : "leads importados"}`];
+    if (r.duplicados.length) partes.push(`${r.duplicados.length} já existiam e ficaram de fora (${r.duplicados.slice(0, 5).join(", ")}${r.duplicados.length > 5 ? "…" : ""})`);
+    if (r.erros.length) partes.push(`${r.erros.length} com problema: ${r.erros.slice(0, 3).join(" ")}`);
+    return r.criados || r.duplicados.length ? { ok: `${partes.join(". ")}.` } : { erro: partes.join(". ") };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para importar." };
+  }
+}
