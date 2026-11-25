@@ -9,7 +9,7 @@ const ABAS: [string, string | null][] = [
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", null],
   ["Cadências", "/operacao/cadencias"],
-  ["Relatórios", null],
+  ["Relatórios", "/operacao/relatorios"],
 ];
 
 export function AbasOperacao({ atual }: { atual: string }) {

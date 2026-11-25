@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — **Operação, etapa 7 de 12:** nova aba **Relatórios**. Mostra quantos contatos foram feitos, quantos responderam, as reuniões marcadas, os leads novos, os fechados (com o valor) e os perdidos, na semana, no mês, nos últimos 30 dias ou entre duas datas, de todo mundo ou de uma pessoa. Também tem contatos por dia, números por canal e por pessoa, o funil de agora e os motivos de perda. Ver em admin.syngroup.online/operacao/relatorios
 - **painel** — Nada mais precisa ser arrastado para o lado: as abas do cliente (Visão geral, WhatsApp, IA…) e as da Operação quebram linha quando não cabem, e o quadro do Pipeline mostra as etapas em linhas, todas visíveis na tela. O campo do prompt na aba IA tem altura fixa e a rolagem fica só dentro dele (a página não rola junto).
 - **painel** — Na aba **IA** de cada cliente agora dá para escolher o **comportamento da IA** (tom de voz, humanização e os outros de Configurações): ou o padrão da SYN, ou só os que você marcar para aquele cliente. Para ter "desse jeito ou daquele jeito", crie variações em Configurações → Comportamento da IA (por exemplo, "Tom formal" e "Tom descontraído") e escolha uma por cliente. Ver em admin.syngroup.online/clinicas → cliente → IA
 - **painel** — A tela de boas-vindas (animação depois do login) foi tirada a pedido do Matheus: o login volta a entrar direto no painel, como antes.

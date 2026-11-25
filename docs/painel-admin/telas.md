@@ -174,7 +174,7 @@ Abas **Visão geral**, **Lançamentos** e **Por clínica**.
 Endereços antigos `/crm/...` continuam funcionando (levam para `/operacao/...`).
 
 Abas no topo: **Hoje**, **Pipeline**, **Prospecção**, **Follow-ups** (Agenda, Reuniões, Cadências e
-Relatórios aparecem apagadas até ficarem prontas). Agenda e Cadências já estão prontas.
+Relatórios aparecem apagadas até ficarem prontas). Só Reuniões ainda está apagada (espera o Google).
 
 | Aba | O que tem |
 |---|---|
@@ -188,7 +188,9 @@ Relatórios aparecem apagadas até ficarem prontas). Agenda e Cadências já est
 
 **Como a cadência funciona:** colocar um lead (Prospecção ou Follow-ups: marque e escolha em **Colocar na cadência…**; ou na ficha do lead) cria uma tarefa por passo na Agenda, às 9h do dia (passo de hoje que já passou das 9h fica para agora). **✓ Feito** na tarefa avança o passo. Se o lead **responder** (resultado "respondeu", "interessado" ou "agendou" em Registrar contato), as cadências dele **pausam sozinhas** e as tarefas futuras somem. Na aba **Hoje**, a tarefa de cadência mostra o canal e os botões **WhatsApp com texto** / **E-mail com texto** / **Copiar texto**, já com o modelo do canal preenchido. Na ficha do lead, **Mensagens prontas** mostra todos os modelos preenchidos. Nada é enviado sozinho.
 
-Código: `src/lib/crm-hoje.ts`, `src/lib/crm-agenda.ts` e `src/lib/crm-cadencias.ts` (+ testes), `operacao/mensagens.tsx` (botões de mensagem pronta e "Colocar na cadência"), `operacao/cadencias/editor.tsx`, `src/lib/agenda-datas.ts` (datas em Brasília, usado no servidor e na tela), `operacao/lote.tsx` (lista com caixinhas), `operacao/agenda/grade.tsx` (grade de arrastar).
+| **Relatórios** (`/operacao/relatorios?periodo=semana\|mes\|30dias\|personalizado&de=&ate=&pessoa=`) | Período: **Esta semana** (segunda a hoje), **Este mês**, **Últimos 30 dias** ou de/até (**Ver**); pessoa: **Todo mundo** ou uma (**Filtrar**). Números: **Contatos feitos** (tudo que não é anotação), **Respostas** (respondeu/interessado/agendou, com a % dos contatos), **Reuniões marcadas** (agendou), **Leads novos**, **Fechados** (com o valor mensal somado) e **Perdidos** (mudaram para a etapa no período e continuam nela). **Contatos feitos por dia** (barras; o número aparece ao passar o mouse). **Por canal**, **Por pessoa** (o nome filtra), **Funil agora** (leads em cada etapa hoje) e **Motivos de perda** | Só leitura |
+
+Código: `src/lib/crm-hoje.ts`, `src/lib/crm-agenda.ts`, `src/lib/crm-cadencias.ts` e `src/lib/crm-relatorios.ts` (+ testes), `operacao/mensagens.tsx` (botões de mensagem pronta e "Colocar na cadência"), `operacao/cadencias/editor.tsx`, `src/lib/agenda-datas.ts` (datas em Brasília, usado no servidor e na tela), `operacao/lote.tsx` (lista com caixinhas), `operacao/agenda/grade.tsx` (grade de arrastar).
 
 - Colunas por etapa: Novo, Conversando, Proposta, Fechado, Perdido. Busca por nome.
 - **Arrastar:** pegue o cartão e solte na coluna da etapa. Mouse: clicar e arrastar. Celular:
