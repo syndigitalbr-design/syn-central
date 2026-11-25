@@ -80,7 +80,16 @@ const esquemaLancamento = z
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário)."),
     clinicaId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
     recorrente: z.boolean().optional(),
-  });
+    inicioEm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário).").optional().or(z.literal("").transform(() => undefined)),
+    expiraEm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário).").optional().or(z.literal("").transform(() => undefined)),
+    diaVencimento: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? Number(v) : undefined))
+      .pipe(z.number().int("Dia do vencimento: um número de 1 a 31.").min(1, "Dia do vencimento: de 1 a 31.").max(31, "Dia do vencimento: de 1 a 31.").optional()),
+  })
+  .refine((d) => !d.inicioEm || !d.expiraEm || d.expiraEm >= d.inicioEm, { message: "A data de expirar não pode ser antes do começo.", path: ["expiraEm"] });
 
 export async function criarLancamento(
   db: Db,
@@ -98,6 +107,7 @@ export async function criarLancamento(
     .values({
       tipo: d.tipo, categoria: d.categoria, descricao: d.descricao, valorCentavos,
       data: d.data, clinicaId: d.clinicaId ?? null, criadoPor: adminId, recorrente: d.recorrente ?? false,
+      inicioEm: d.inicioEm ?? null, expiraEm: d.expiraEm ?? null, diaVencimento: d.diaVencimento ?? null,
     })
     .returning({ id: lancamentos.id });
   await registrarAuditoria(db, {
@@ -106,6 +116,36 @@ export async function criarLancamento(
     sucesso: true,
   });
   return l.id;
+}
+
+/**
+ * Editar um lançamento já feito (25/11/2026): descrição, valor, data, "repete todo mês" e as datas
+ * do serviço. Mensalidades automáticas não se editam aqui (são marcadas como pagas em Por cliente).
+ */
+export async function editarLancamento(db: Db, adminId: string | null, id: string, dados: z.input<typeof esquemaLancamento>) {
+  const [antes] = await db.select().from(lancamentos).where(eq(lancamentos.id, id));
+  if (!antes) throw new Error("Lançamento não encontrado.");
+  if (antes.automatico) throw new Error("Mensalidade automática não se edita aqui: marque como paga em Dashboard → Por cliente.");
+  const d = esquemaLancamento.parse({ ...dados, tipo: antes.tipo, categoria: dados.categoria || antes.categoria });
+  const { tipoDaCategoria } = await import("./opcoes");
+  if ((await tipoDaCategoria(db, d.categoria)) !== d.tipo) throw new Error("Essa categoria não combina com o tipo (receita/despesa).");
+  const novo = {
+    categoria: d.categoria,
+    descricao: d.descricao,
+    valorCentavos: Math.round(d.valorReais * 100),
+    data: d.data,
+    clinicaId: d.clinicaId ?? null,
+    recorrente: d.recorrente ?? false,
+    inicioEm: d.inicioEm ?? null,
+    expiraEm: d.expiraEm ?? null,
+    diaVencimento: d.diaVencimento ?? null,
+  };
+  await db.update(lancamentos).set(novo).where(eq(lancamentos.id, id));
+  await registrarAuditoria(db, {
+    adminId, acao: "lancamento.editar", alvo: id,
+    antes: { descricao: antes.descricao, valorCentavos: antes.valorCentavos, data: antes.data, recorrente: antes.recorrente },
+    depois: novo, sucesso: true,
+  });
 }
 
 export async function apagarLancamento(db: Db, adminId: string | null, id: string) {

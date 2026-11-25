@@ -183,6 +183,13 @@
       "when": 1795575161145,
       "tag": "0025_lancamento_recorrente",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795613867535,
+      "tag": "0026_lancamento_datas",
+      "breakpoints": true
     }
   ]
 }

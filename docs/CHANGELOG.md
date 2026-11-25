@@ -6,6 +6,11 @@
 
 ## 25/11/2026
 
+- **painel** — **Lançamentos:**
+  - O que repete todo mês ganha o selo 🔁 "todo mês", e o novo filtro "Todo mês" mostra só esses.
+  - Agora dá para **editar** um lançamento já feito: valor, descrição, data, "repete todo mês" e as datas. As mensalidades automáticas continuam sendo marcadas em Por cliente.
+  - Novos campos opcionais **Comprado/alugado em**, **Expira em** e **Dia do vencimento**. Na lista aparecem "vence dia 10" e "expira 05/01/2027", e o que já expirou fica em vermelho.
+- **banco** — Migration 0026: datas do serviço nos lançamentos (começo, expiração e dia do vencimento).
 - **painel** — **Equipe ao vivo** mais completo:
   - Tudo que leva para onde o sócio está ganha a borda na cor dele: o cartão do cliente que ele abriu, a aba exata em que ele está e o item do menu.
   - No canto de baixo aparece "Breno está em Clientes › Clínica Sorriso › Base de dados". Clicar leva até lá. Funciona também no celular.

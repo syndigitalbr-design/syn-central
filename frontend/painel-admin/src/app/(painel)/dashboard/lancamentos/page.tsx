@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Pencil, Repeat, Search } from "lucide-react";
 import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
@@ -9,7 +9,7 @@ import { listarClinicas } from "@/lib/clinicas";
 import { diaDe, listarLancamentos, mesDe, somarMeses } from "@/lib/financeiro";
 import { reais } from "@/lib/formato";
 import { mesDaUrl, SeletorMes } from "../mes";
-import { acaoApagarLancamento, acaoNovoLancamento } from "./acoes";
+import { acaoApagarLancamento, acaoEditarLancamento, acaoNovoLancamento } from "./acoes";
 
 const estiloSelect =
   "w-full cursor-pointer rounded-campo border-2 border-contorno bg-superficie px-3 py-2 text-[15px] hover:bg-superficie-2 focus:shadow-[3px_3px_0_var(--acao)] focus:outline-none";
@@ -19,7 +19,10 @@ const FILTROS = [
   ["receita", "Entradas"],
   ["despesa", "Saídas"],
   ["automatico", "Automáticos"],
+  ["recorrente", "Todo mês"],
 ] as const;
+
+const br = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 
 function variacao(atual: number, antes: number) {
   if (!antes) return null;
@@ -62,7 +65,7 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
 
   const visiveis = lista.filter(
     (l) =>
-      (filtro === "todos" || (filtro === "automatico" ? l.automatico : l.tipo === filtro)) &&
+      (filtro === "todos" || (filtro === "automatico" ? l.automatico : filtro === "recorrente" ? l.recorrente : l.tipo === filtro)) &&
       (!busca || l.descricao.toLowerCase().includes(busca) || nomeCategoria(l.categoria).toLowerCase().includes(busca)),
   );
 
@@ -130,8 +133,16 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
             </div>
             <label className="flex items-center gap-2 text-sm font-bold">
               <input type="checkbox" name="recorrente" className="size-4 accent-[var(--acao)]" />
-              Repete todo mês (custo fixo, ex.: servidor) — entra na previsão mensal
+              <Repeat aria-hidden className="size-4" /> Repete todo mês (custo fixo, ex.: servidor)
             </label>
+            <details className="rounded-xl border-2 border-linha px-2.5 py-1.5 text-sm">
+              <summary className="cursor-pointer font-bold">Datas do serviço (opcional)</summary>
+              <div className="mt-2 grid grid-cols-2 gap-2.5">
+                <Campo rotulo="Comprado/alugado em" name="inicioEm" type="date" />
+                <Campo rotulo="Expira em" name="expiraEm" type="date" />
+                <Campo rotulo="Dia do vencimento" name="diaVencimento" type="number" min={1} max={31} placeholder="ex.: 10" />
+              </div>
+            </details>
           </Formulario>
         </Painel>
 
@@ -192,10 +203,53 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-bold">{l.descricao}</p>
-                    <p className="text-xs text-tinta-suave">
-                      {nomeCategoria(l.categoria)}, {l.data.split("-").reverse().join("/")}
-                      {l.automatico && ", automático"}
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-tinta-suave">
+                      <span>
+                        {nomeCategoria(l.categoria)}, {br(l.data)}
+                        {l.automatico && ", automático"}
+                      </span>
+                      {l.recorrente && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-acao/25 px-1.5 font-bold text-tinta" title="Repete todo mês">
+                          <Repeat aria-hidden className="size-3" /> todo mês
+                        </span>
+                      )}
+                      {l.diaVencimento && <span className="font-bold">vence dia {l.diaVencimento}</span>}
+                      {l.inicioEm && <span>desde {br(l.inicioEm)}</span>}
+                      {l.expiraEm && (
+                        <span className={l.expiraEm < hoje ? "font-bold text-falha" : ""}>
+                          {l.expiraEm < hoje ? "expirou" : "expira"} {br(l.expiraEm)}
+                        </span>
+                      )}
                     </p>
+                    {!l.automatico && (
+                      <details className="mt-1 text-sm">
+                        <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-tinta-suave hover:text-tinta">
+                          <Pencil aria-hidden className="size-3" /> Editar
+                        </summary>
+                        <Formulario
+                          key={`${l.descricao}|${l.valorCentavos}|${l.data}|${l.recorrente}|${l.inicioEm}|${l.expiraEm}|${l.diaVencimento}`}
+                          acao={acaoEditarLancamento.bind(null, l.id)}
+                          textoBotao="Salvar"
+                          variante="secundario"
+                          className="mt-2 space-y-2 rounded-xl border-2 border-linha p-2.5"
+                        >
+                          <input type="hidden" name="categoria" value={l.categoria} />
+                          <input type="hidden" name="clinicaId" value={l.clinicaId ?? ""} />
+                          <Campo rotulo="Descrição" name="descricao" required defaultValue={l.descricao} />
+                          <div className="grid grid-cols-2 gap-2">
+                            <CampoDinheiro rotulo="Valor (R$)" name="valor" required defaultValue={(l.valorCentavos / 100).toFixed(2).replace(".", ",")} />
+                            <Campo rotulo="Data" name="data" type="date" required defaultValue={l.data} />
+                            <Campo rotulo="Comprado/alugado em" name="inicioEm" type="date" defaultValue={l.inicioEm ?? ""} />
+                            <Campo rotulo="Expira em" name="expiraEm" type="date" defaultValue={l.expiraEm ?? ""} />
+                            <Campo rotulo="Dia do vencimento" name="diaVencimento" type="number" min={1} max={31} defaultValue={l.diaVencimento ?? ""} />
+                          </div>
+                          <label className="flex items-center gap-2 text-sm font-bold">
+                            <input type="checkbox" name="recorrente" defaultChecked={l.recorrente} className="size-4 accent-[var(--acao)]" />
+                            <Repeat aria-hidden className="size-4" /> Repete todo mês
+                          </label>
+                        </Formulario>
+                      </details>
+                    )}
                   </div>
                   <p className={`ml-11 shrink-0 font-titulo text-base font-extrabold tabular-nums sm:ml-0 sm:text-lg ${l.tipo === "despesa" ? "text-falha" : "text-ok"}`}>
                     {l.tipo === "despesa" ? "−" : "+"}

@@ -439,6 +439,10 @@ export const lancamentos = pgTable(
     chaveAutomatica: text("chave_automatica").unique(),
     /** Custo/receita que se repete todo mês (ex.: servidor). Entra na previsão mensal (24/11/2026). */
     recorrente: boolean("recorrente").notNull().default(false),
+    /** Serviço contratado/comprado (25/11/2026): quando começou, quando expira e o dia do vencimento. */
+    inicioEm: date("inicio_em"),
+    expiraEm: date("expira_em"),
+    diaVencimento: integer("dia_vencimento"),
     /** Mensalidade: dia em que a clínica pagou (vazio = ainda não pagou). */
     pagoEm: date("pago_em"),
     criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),

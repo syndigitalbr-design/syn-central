@@ -21,6 +21,9 @@ export async function acaoNovoLancamento(_: Resultado, form: FormData): Promise<
       data: String(form.get("data") ?? ""),
       clinicaId: String(form.get("clinicaId") ?? ""),
       recorrente: form.get("recorrente") === "on",
+      inicioEm: String(form.get("inicioEm") ?? ""),
+      expiraEm: String(form.get("expiraEm") ?? ""),
+      diaVencimento: String(form.get("diaVencimento") ?? ""),
     }),
   );
   revalidatePath("/dashboard", "layout");
@@ -30,6 +33,27 @@ export async function acaoNovoLancamento(_: Resultado, form: FormData): Promise<
 export async function acaoApagarLancamento(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const r = await tentar("Lançamento apagado.", async () => apagarLancamento(await db(), admin.id, id));
+  revalidatePath("/dashboard", "layout");
+  return r;
+}
+
+export async function acaoEditarLancamento(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { editarLancamento } = await import("@/lib/financeiro");
+  const r = await tentar("Lançamento salvo.", async () =>
+    editarLancamento(await db(), admin.id, id, {
+      tipo: "despesa",
+      categoria: String(form.get("categoria") ?? ""),
+      descricao: String(form.get("descricao") ?? ""),
+      valorReais: String(form.get("valor") ?? ""),
+      data: String(form.get("data") ?? ""),
+      clinicaId: String(form.get("clinicaId") ?? ""),
+      recorrente: form.get("recorrente") === "on",
+      inicioEm: String(form.get("inicioEm") ?? ""),
+      expiraEm: String(form.get("expiraEm") ?? ""),
+      diaVencimento: String(form.get("diaVencimento") ?? ""),
+    }),
+  );
   revalidatePath("/dashboard", "layout");
   return r;
 }
