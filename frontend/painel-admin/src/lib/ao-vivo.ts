@@ -26,7 +26,9 @@ export type EventoAoVivo =
   /** Dados mudaram sem ninguém clicar (ex.: WhatsApp conectou): só atualiza as telas. */
   | { evento: "tela"; dados: Record<string, never> }
   /** Alguém abriu ou fechou o painel: atualiza "quem está online". */
-  | { evento: "presenca"; dados: Record<string, never> };
+  | { evento: "presenca"; dados: Record<string, never> }
+  /** Onde cada sócio está e o ponteiro do mouse (24/11/2026). */
+  | { evento: "cursores"; dados: import("./cursores").Posicao[] };
 
 type Ouvinte = (e: EventoAoVivo) => void;
 const global_ = globalThis as unknown as { __synAoVivo?: Set<Ouvinte> };
@@ -52,6 +54,7 @@ function transmitir(e: EventoAoVivo) {
 /** Atualiza as telas abertas sem mostrar aviso. */
 export const avisarTelaMudou = () => transmitir({ evento: "tela", dados: {} });
 export const avisarPresencaMudou = () => transmitir({ evento: "presenca", dados: {} });
+export const transmitirCursores = (dados: import("./cursores").Posicao[]) => transmitir({ evento: "cursores", dados });
 
 const MODO_NOME = { desligado: "Desligado", teste: "Teste", ia: "IA" };
 

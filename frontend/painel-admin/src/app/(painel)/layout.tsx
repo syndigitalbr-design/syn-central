@@ -1,3 +1,4 @@
+import { EquipeAoVivo } from "@/components/equipe-ao-vivo";
 import { LogOut } from "lucide-react";
 import { ProvedorAoVivo } from "@/components/ao-vivo";
 import { ProvedorSomenteLeitura } from "@/components/formulario";
@@ -43,6 +44,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   return (
     <ProvedorPresenca>
       <ProvedorAoVivo>
+      <EquipeAoVivo>
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
@@ -71,7 +73,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         </aside>
 
         {/* relative: nada posicionado lá dentro escapa e cria uma segunda rolagem na página */}
-        <main className="relative min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
+        <main id="conteudo-painel" className="relative min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
           <div className="mx-auto max-w-[1280px]">
             {admin.papel === "leitura" && (
               <p className="mb-3 rounded-xl border-2 border-contorno bg-atencao/30 px-3 py-1.5 text-sm font-bold">
@@ -82,6 +84,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
           </div>
         </main>
       </div>
+      </EquipeAoVivo>
       </ProvedorAoVivo>
     </ProvedorPresenca>
   );

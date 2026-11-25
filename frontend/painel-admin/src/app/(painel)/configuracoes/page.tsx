@@ -33,8 +33,9 @@ import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@
 import { EditorCores } from "./cores";
 import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
 import { lerComportamento } from "@/lib/ia-contexto";
+import { coresDaEquipe } from "@/lib/cursores";
 import { AreaTexto } from "@/components/ui";
-import { acaoAdicionarCategoria, acaoRemoverCategoria, acaoSalvarCategoria } from "./acoes";
+import { acaoAdicionarCategoria, acaoRemoverCategoria, acaoSalvarCategoria, acaoSalvarCor } from "./acoes";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -50,6 +51,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
   const admin = await exigirAdmin();
   const { aba: abaUrl } = await searchParams;
   const aba: Aba = ABAS.some(([k]) => k === abaUrl) ? (abaUrl as Aba) : "perfil";
+  const minhaCor = aba === "perfil" ? ((await coresDaEquipe(await db())).get(admin.id) ?? "#3b82f6") : "#3b82f6";
 
   return (
     <>
@@ -69,6 +71,24 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
               <CampoFoto nome={admin.nome} fotoAtual={admin.fotoUrl} />
               <Campo rotulo="Nome" name="nome" defaultValue={admin.nome} required />
               <p className="text-sm text-tinta-suave">E-mail de acesso: {admin.email}</p>
+            </Formulario>
+          </Painel>
+          <Painel
+            titulo="Sua cor ao vivo"
+            descricao="Quando você está no painel, os outros veem a sua seta do mouse e uma borda no item do menu onde você está, nesta cor."
+            faixa="roxo"
+          >
+            <Formulario acao={acaoSalvarCor} textoBotao="Salvar cor" variante="secundario" className="flex flex-wrap items-end gap-3">
+              <label className="flex items-center gap-3">
+                <input
+                  type="color"
+                  name="cor"
+                  defaultValue={minhaCor}
+                  className="h-11 w-16 cursor-pointer rounded-lg border-2 border-contorno bg-superficie"
+                  aria-label="Sua cor"
+                />
+                <span className="text-sm text-tinta-suave">Padrão: azul para o dono, verde para o sócio.</span>
+              </label>
             </Formulario>
           </Painel>
           {ehDono(admin.email) ? (

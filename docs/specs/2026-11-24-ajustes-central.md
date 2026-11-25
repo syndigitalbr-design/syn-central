@@ -40,7 +40,7 @@
 22. ✅ Tela **Capacidade do servidor**: uso ao vivo, quanto cada cliente pesa (pelo volume de mensagens e de IA), quantos clientes ainda cabem e quando será preciso o upgrade na Hostinger, com o custo.
 
 ### Bloco 7 — Equipe ao vivo
-23. Ver onde o sócio está no painel: borda colorida com a foto dele na área aberta e o ponteiro do mouse ao vivo. Verde para ele, azul para você, com as cores mudáveis em Configurações.
+23. ✅ Ver onde o sócio está no painel: borda colorida com a foto dele na área aberta e o ponteiro do mouse ao vivo. Verde para ele, azul para você, com as cores mudáveis em Configurações.
 
 ### Bloco 8 — Operação (um sistema à parte)
 24. Prospecção completa: o plano de 23/11 ([2026-11-23-prospeccao.md](2026-11-23-prospeccao.md), etapas 2 a 7) mais mineração de leads, cold call e mensagem no WhatsApp, e origem de cada lead (indicação, marketing…).

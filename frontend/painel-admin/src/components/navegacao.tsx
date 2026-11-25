@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEquipe } from "./equipe-ao-vivo";
 import { Building2, ContactRound, House, LayoutDashboard, ScrollText, Server, Settings } from "lucide-react";
 
 // cada seção com a sua cor (amarelo / turquesa / roxo claro), para o menu não ficar só roxo
@@ -17,6 +18,8 @@ const itens = [
 
 export function Navegacao({ vertical = false }: { vertical?: boolean }) {
   const caminho = usePathname();
+  // onde os sócios estão agora (24/11/2026): borda na cor deles + a foto no item do menu
+  const equipe = useEquipe();
   return (
     <nav
       aria-label="Seções do painel"
@@ -24,11 +27,14 @@ export function Navegacao({ vertical = false }: { vertical?: boolean }) {
     >
       {itens.map(({ href, texto, Icone, cor }) => {
         const ativo = caminho === href || caminho.startsWith(`${href}/`);
+        const aqui = equipe.filter((p) => p.rota === href || p.rota.startsWith(`${href}/`));
         return (
           <Link
             key={href}
             href={href}
             aria-current={ativo ? "page" : undefined}
+            title={aqui.length ? `${aqui.map((p) => p.nome).join(" e ")} ${aqui.length > 1 ? "estão" : "está"} aqui` : undefined}
+            style={aqui.length ? { boxShadow: aqui.map((p, i) => `0 0 0 ${2 + i * 3}px ${p.cor}`).join(", ") } : undefined}
             className={`group flex shrink-0 items-center gap-2.5 rounded-full border-2 py-1 pr-3.5 pl-1 text-[15px] font-bold transition-all ${
               ativo
                 ? "border-contorno bg-lateral-ativo text-lateral-tinta shadow-[3px_3px_0_var(--sombra)]"
@@ -43,6 +49,20 @@ export function Navegacao({ vertical = false }: { vertical?: boolean }) {
               <Icone aria-hidden className="size-4" strokeWidth={2.5} />
             </span>
             {texto}
+            {aqui.length > 0 && (
+              <span className="ml-auto flex -space-x-1.5" aria-label={`${aqui.map((p) => p.nome).join(" e ")} aqui`}>
+                {aqui.map((p) =>
+                  p.foto ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- foto pequena do perfil
+                    <img key={p.id} src={p.foto} alt="" className="size-5 rounded-full border-2 object-cover" style={{ borderColor: p.cor }} />
+                  ) : (
+                    <span key={p.id} className="grid size-5 place-items-center rounded-full text-[10px] font-extrabold text-white" style={{ background: p.cor }}>
+                      {p.nome.charAt(0).toUpperCase()}
+                    </span>
+                  ),
+                )}
+              </span>
+            )}
           </Link>
         );
       })}

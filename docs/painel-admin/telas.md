@@ -19,6 +19,7 @@ lugar do botão**, com **Sim, …** e **Cancelar** (`src/components/pergunta-na-
 | "N online agora" | Quantas pessoas estão com o painel aberto. Muda **na hora** quando alguém abre o painel; quem fecha some em ~5 s |
 | **Avisos no canto** (embaixo à direita; no celular, embaixo) | Quando **qualquer pessoa** muda algo, todos os logados veem, inclusive quem fez ("Você…"). **Verde** = adicionou, **vermelho** = excluiu, **amarelo** = alterou. A barrinha embaixo marca 6 s; o mouse em cima pausa; o **X** fecha. No máximo 4 ao mesmo tempo |
 | Menu | Início, Clínicas, Servidor, Dashboard, Operação, Auditoria, Configurações |
+| Equipe ao vivo (24/11/2026) | Borda na cor do sócio (com a foto ou a inicial) no item do menu onde ele está e a seta do mouse dele com o nome, quando os dois estão na mesma tela. Cor de cada um em Configurações → Perfil (padrão: dono azul, sócio verde). Posições só na memória do painel, transmitidas pela linha ao vivo (`src/lib/cursores.ts`, `src/components/equipe-ao-vivo.tsx`) |
 | Tema claro / Tema escuro | Troca o tema (fica salvo só no seu navegador). O escuro é o padrão |
 | Sair | Encerra o login neste aparelho |
 

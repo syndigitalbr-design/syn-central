@@ -206,3 +206,12 @@ export async function acaoRemoverCategoria(id: string, _: Resultado, _f: FormDat
   revalidatePath("/configuracoes");
   return r;
 }
+
+/** Cor de quem está logado no "equipe ao vivo" (ponteiro e borda no menu). */
+export async function acaoSalvarCor(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirAdmin();
+  const { salvarMinhaCor } = await import("@/lib/cursores");
+  const r = await tentar("Cor salva. Os outros já veem a sua seta nesta cor.", async () => salvarMinhaCor(await db(), admin.id, String(form.get("cor") ?? "")));
+  revalidatePath("/configuracoes");
+  return r;
+}

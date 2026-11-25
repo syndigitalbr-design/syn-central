@@ -6,6 +6,10 @@
 
 ## 24/11/2026
 
+- **painel** — **Equipe ao vivo**: quando vocês dois estão no painel, um vê o outro em tempo real.
+  - O item do menu onde o sócio está ganha uma borda na cor dele, com a foto ou a inicial.
+  - Na mesma tela, aparece a setinha do mouse dele com o nome, andando junto com ele.
+  - Cada um escolhe a própria cor em Configurações → Perfil. O padrão é azul para o dono e verde para o sócio.
 - **painel** — A saudação do Início segue o horário de Brasília: de 0h às 11h59 é "Bom dia", de 12h às 18h59 "Boa tarde" e das 19h em diante "Boa noite". Ela troca sozinha, sem recarregar. Ao lado da data aparece o relógio ao vivo.
 - **painel** — Nova tela **Servidor → Capacidade e custos**, que se atualiza sozinha a cada 10 segundos:
   - O plano de agora (KVM 1), a memória usada e quantos clientes ainda cabem com folga.

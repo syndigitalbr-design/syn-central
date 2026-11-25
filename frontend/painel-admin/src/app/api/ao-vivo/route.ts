@@ -24,7 +24,8 @@ const VERSAO = (() => {
   try {
     return readFileSync(join(process.cwd(), ".next", "BUILD_ID"), "utf8").trim();
   } catch {
-    return `inicio-${Date.now()}`;
+    // sem BUILD_ID (next dev): versão fixa, senão cada compilação recarregava a tela em laço
+    return process.env.NODE_ENV === "production" ? `inicio-${Date.now()}` : "dev";
   }
 })();
 
