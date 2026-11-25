@@ -5,13 +5,15 @@ import { Formulario } from "@/components/formulario";
 import { eq } from "drizzle-orm";
 import { AreaTexto, Painel } from "@/components/ui";
 import { telefone } from "@/lib/formato";
+import { QuadroGastoIa } from "@/components/gasto-ia";
+import { resumoGastoIa } from "@/lib/gasto-ia";
 import { db } from "@/db";
 import { admins } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
-import { custoUsd, dolares, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
+import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
@@ -61,7 +63,6 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const eu = await exigirAdmin();
   const modo = ia.modoResposta;
   const rascunhoDeOutro = ia.promptRascunho !== null ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id) : null;
-  const usoPct = ia.limiteMensalCentavos ? Math.min(100, (ia.gastoMesCentavos / ia.limiteMensalCentavos) * 100) : 0;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
@@ -286,21 +287,11 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         </Painel>
       </div>
 
-      <Painel titulo="Gasto da IA no mês" descricao="Quanto a IA deste cliente já custou neste mês (em dólar, direto da Anthropic).">
-        <p className="font-titulo text-3xl font-extrabold">
-          {dolares(ia.gastoMesCentavos)}{" "}
-          <span className="text-base font-normal text-tinta-suave">
-            {ia.limiteMensalCentavos ? `de ${dolares(ia.limiteMensalCentavos)}` : "· sem limite"}
-          </span>
-        </p>
-        {ia.limiteMensalCentavos > 0 && (
-          <div className="mt-3 h-4 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="presentation">
-            <div
-              className={`h-full ${usoPct >= 90 ? "bg-falha" : usoPct >= 70 ? "bg-atencao" : "bg-ok"}`}
-              style={{ width: `${usoPct}%` }}
-            />
-          </div>
-        )}
+      <Painel
+        titulo="Gasto da IA no mês"
+        descricao="Ao vivo: soma cada resposta que a IA mandou no WhatsApp deste cliente (valor exato da Anthropic, em dólar; em reais pela cotação de Configurações). A conversa de teste não entra."
+      >
+        <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId: id })} />
       </Painel>
     </div>
   );

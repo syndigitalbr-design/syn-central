@@ -133,10 +133,22 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     .returning({ mensagemId: respostasIa.mensagemId });
   if (!pegas.some((p) => p.mensagemId === ultima.id)) return "puladas";
 
-  const marcar = async (status: "respondida" | "pulada" | "erro", campos: { motivo?: string; resposta?: string; modelo?: string; custo?: number } = {}) => {
+  const marcar = async (
+    status: "respondida" | "pulada" | "erro",
+    campos: { motivo?: string; resposta?: string; modelo?: string; custo?: number; entrada?: number; saida?: number; respostaMensagemId?: string | null } = {},
+  ) => {
     await db
       .update(respostasIa)
-      .set({ status, motivo: campos.motivo ?? null, resposta: campos.resposta ?? null, modelo: campos.modelo ?? null, custoMicrodolares: campos.custo ?? 0 })
+      .set({
+        status,
+        motivo: campos.motivo ?? null,
+        resposta: campos.resposta ?? null,
+        modelo: campos.modelo ?? null,
+        custoMicrodolares: campos.custo ?? 0,
+        tokensEntrada: campos.entrada ?? 0,
+        tokensSaida: campos.saida ?? 0,
+        respostaMensagemId: campos.respostaMensagemId ?? null,
+      })
       .where(eq(respostasIa.mensagemId, ultima.id));
     const outras = pendentes.slice(0, -1).map((p) => p.id);
     if (outras.length) {
@@ -228,10 +240,11 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia, l.contato.telefone, texto, atraso);
     // se o n8n já gravou esta mesma mensagem (veio pelo webhook antes), corrige a origem para "ia"
     // (senão contaria como alguém da empresa respondendo e ligaria a pausa humana)
-    await db
+    const [enviada] = await db
       .insert(mensagens)
       .values({ clinicaId: l.c.id, conversaId: ultima.conversaId, direcao: "saida", origem: "ia", texto, whatsappId: idWhats, criadaEm: deps.agora() })
-      .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } });
+      .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } })
+      .returning({ id: mensagens.id });
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
@@ -248,7 +261,14 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       .where(eq(clinicaIa.clinicaId, l.c.id));
     if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId: l.c.id, centavos: centavosReais });
 
-    await marcar("respondida", { resposta: texto, modelo: r.model, custo: micro });
+    await marcar("respondida", {
+      resposta: texto,
+      modelo: r.model,
+      custo: micro,
+      entrada: r.usage.input_tokens ?? 0,
+      saida: r.usage.output_tokens ?? 0,
+      respostaMensagemId: enviada?.id ?? null,
+    });
     return "respondidas";
   } catch (e) {
     await marcar("erro", { motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300) });

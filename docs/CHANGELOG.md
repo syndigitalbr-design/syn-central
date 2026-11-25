@@ -6,6 +6,8 @@
 
 ## 24/11/2026
 
+- **painel** — O gasto da IA na aba IA agora aparece ao vivo e com mais detalhes: valor em dólar e em reais, gasto de hoje, número de respostas, custo de cada resposta, tokens, previsão do mês e quanto falta para o limite, com em quantos dias ele acaba.
+- **banco** — Migration 0020: tokens de cada resposta da IA e qual mensagem ela mandou.
 - **painel** — Novo campo "Números que a IA responde" na aba IA. Com números ali, a IA responde só esses; os outros continuam aparecendo em Conversas, mas sem resposta. Vazio, ela responde todo mundo.
 - **banco** — Migration 0019: lista de números que a IA responde, por cliente.
 - **painel** — O painel agora desliga sozinho o fluxo antigo do n8n (WF 02) que mandava a mensagem fixa só para o número do Matheus. Isso só acontece depois que todas as conexões de WhatsApp passaram a mandar as mensagens direto para o painel. Dá para religar no n8n, se precisar.

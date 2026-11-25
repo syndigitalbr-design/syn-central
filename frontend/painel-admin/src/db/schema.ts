@@ -287,6 +287,11 @@ export const respostasIa = pgTable(
     resposta: text("resposta"),
     modelo: text("modelo"),
     custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
+    /** Tokens lidos e escritos pela IA nesta resposta (24/11/2026). */
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSaida: integer("tokens_saida").notNull().default(0),
+    /** A mensagem que a IA mandou (para mostrar os tokens embaixo dela em Conversas). */
+    respostaMensagemId: uuid("resposta_mensagem_id").references(() => mensagens.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
