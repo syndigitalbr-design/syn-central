@@ -134,6 +134,8 @@ export const clinicaIa = pgTable("clinica_ia", {
   modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
   /** Quantos segundos a IA espera depois da última mensagem do contato para responder (junta as seguidas). */
   esperaSegundos: integer("espera_segundos").notNull().default(5),
+  /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
+  numerosIa: text("numeros_ia").array().notNull().default([]),
   mensagemTeste: text("mensagem_teste")
     .notNull()
     .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),

@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_ia" ADD COLUMN "numeros_ia" text[] DEFAULT '{}' NOT NULL;

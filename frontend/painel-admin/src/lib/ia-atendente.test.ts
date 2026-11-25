@@ -191,6 +191,22 @@ describe("tempo para responder e histórico limpo", () => {
   });
 });
 
+describe("números que a IA responde", () => {
+  it("com a lista preenchida, responde só esses números (o 9º dígito não importa)", async () => {
+    const f = deps();
+    await db.update(clinicaIa).set({ numerosIa: ["5511888887777"] }).where(eq(clinicaIa.clinicaId, clinica));
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    expect(await status()).toEqual([["pulada", "fora da lista de números que a IA responde"]]);
+    expect(f.enviarTexto).not.toHaveBeenCalled();
+
+    await db.delete(respostasIa);
+    await db.update(clinicaIa).set({ numerosIa: ["551199990000"] }).where(eq(clinicaIa.clinicaId, clinica)); // sem o 9
+    await rodarAtendente(db, f.d);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("horário de atendimento", () => {
   it("sem horário nenhum = sempre aberto; com horário, só dentro da faixa (horário de Brasília)", () => {
     expect(dentroDoHorario({}, AGORA)).toBe(true);

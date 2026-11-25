@@ -165,3 +165,20 @@ export async function salvarEspera(db: Db, adminId: string | null, clinicaId: st
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();
 }
+
+/**
+ * "Números que a IA responde" (24/11/2026). Com a lista preenchida, a IA responde SÓ esses números;
+ * as mensagens dos outros continuam aparecendo em Conversas, mas sem resposta. Vazia = todo mundo.
+ */
+export async function salvarNumerosIa(db: Db, adminId: string | null, clinicaId: string, texto: string) {
+  const { numeros, invalidos } = lerListaNumeros(texto);
+  if (invalidos.length) {
+    throw new Error(`Não entendi ${invalidos.length === 1 ? "este número" : "estes números"}: ${invalidos.join(", ")}. Use DDD + número, ex.: (11) 99999-0000.`);
+  }
+  const antes = await lerIa(db, clinicaId);
+  await db.update(clinicaIa).set({ numerosIa: numeros }).where(eq(clinicaIa.clinicaId, clinicaId));
+  await registrarAuditoria(db, { adminId, acao: "ia.numeros", alvo: clinicaId, antes: { numeros: antes.numerosIa }, depois: { numeros }, sucesso: true });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+  return numeros.length;
+}

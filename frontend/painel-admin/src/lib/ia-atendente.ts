@@ -169,6 +169,9 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (l.contato.telefone.endsWith("@g.us")) return pular("grupo: a IA não responde em grupo");
   if (!l.contato.iaLigada) return pular("resposta desligada para este contato");
   if ((l.regras?.numerosIgnorados ?? []).some((n) => mesmoNumero(n, l.contato.telefone))) return pular("número na lista de ignorados");
+  if (l.ia.numerosIa.length && !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))) {
+    return pular("fora da lista de números que a IA responde");
+  }
   if (!dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
   const pausaMin = l.regras?.pausaHumanaMinutos ?? 120;
   const [humano] = await db

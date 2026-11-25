@@ -6,6 +6,8 @@
 
 ## 24/11/2026
 
+- **painel** — Novo campo "Números que a IA responde" na aba IA. Com números ali, a IA responde só esses; os outros continuam aparecendo em Conversas, mas sem resposta. Vazio, ela responde todo mundo.
+- **banco** — Migration 0019: lista de números que a IA responde, por cliente.
 - **painel** — O painel agora desliga sozinho o fluxo antigo do n8n (WF 02) que mandava a mensagem fixa só para o número do Matheus. Isso só acontece depois que todas as conexões de WhatsApp passaram a mandar as mensagens direto para o painel. Dá para religar no n8n, se precisar.
 - **painel** — Corrigido o prompt da aba IA que sumia depois de publicar (a IA continuava usando o publicado, mas a tela mostrava outro texto ou vazio). Acontecia com duas pessoas com a tela aberta: uma tela antiga salvava por cima. Agora cada tela só salva o que a própria pessoa digitou, rascunho vazio nunca é guardado, e o prompt que está no ar fica sempre visível num quadro verde quando há um rascunho diferente.
 - **painel** — Ao clicar no prompt publicado, a borda verde fica mais forte em vez de aparecer outra borda por cima. A lista de versões publicadas agora rola por dentro.

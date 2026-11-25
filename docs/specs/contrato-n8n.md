@@ -128,6 +128,7 @@ devolvido pela Evolution). **Verificado em 19/11/2026:** a Evolution **não** ma
   refeitos.
 - Voltar para o n8n sem deploy: variável `WHATSAPP_ENTRADA=n8n` no Easypanel (aí reaponte o webhook
   para o WF 02). Outro endereço interno: `PAINEL_URL_INTERNA`.
+- **Números que a IA responde**: `clinica_ia.numeros_ia` (vazio = todos; senão só esses; os outros são gravados, sem resposta).
 - **Tempo para responder**: `clinica_ia.espera_segundos` (0 a 300, padrão 5), escolhido na aba IA.
 - **Histórico para a IA**: só entram as respostas que a IA do painel deu (`respostas_ia`); respostas
   automáticas antigas do n8n ficam de fora.

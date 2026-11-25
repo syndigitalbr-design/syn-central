@@ -8,7 +8,7 @@
 ### Bloco 1 — IA e WhatsApp (o produto)
 1. ✅ **Prompt que sumia** depois de publicar. O prompt no ar fica sempre visível. A borda verde fica mais forte ao clicar. As versões publicadas rolam por dentro.
 2. ✅ **Chatbot que só responde o número do Matheus**: o painel desliga o WF 02 do n8n sozinho (autorizado em 24/11). Antes: (15991896694). Vem do fluxo antigo do n8n (WF 02). Desde 23/11 as mensagens deveriam ir direto para o painel. Falta conferir na aba WhatsApp se aparece "✓ As mensagens chegam direto no painel".
-3. **Números que a IA responde** (aba IA). Lista vazia = responde todo mundo. Com números na lista, responde só eles e ignora os outros.
+3. ✅ **Números que a IA responde** (aba IA). Lista vazia = responde todo mundo. Com números na lista, responde só eles e ignora os outros.
 4. **Gasto da IA no mês ao vivo** (aba IA). Valor em US$ e R$, tokens, número de respostas, custo médio por resposta e previsão do mês.
 5. **Humano assumiu, a IA para na hora.** Quando alguém da empresa responde pelo celular, a IA para naquela conversa. Ao mesmo tempo, o grupo de alertas do cliente recebe: cliente, última mensagem e um link grande "Voltar ao atendimento com IA". A IA volta com esse clique ou sozinha depois de 12 h.
 6. **Agenda por cliente** (nova aba). "A IA pode agendar?" Desmarcado, a IA nunca agenda e nunca dispara nada.

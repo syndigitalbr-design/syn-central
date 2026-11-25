@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { eq } from "drizzle-orm";
-import { Painel } from "@/components/ui";
+import { AreaTexto, Painel } from "@/components/ui";
+import { telefone } from "@/lib/formato";
 import { db } from "@/db";
 import { admins } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
@@ -20,6 +21,7 @@ import {
   acaoPublicarPrompt,
   acaoRecomecarTeste,
   acaoSalvarEspera,
+  acaoSalvarNumerosIa,
   acaoSalvarIa,
   acaoSimular,
 } from "./acoes";
@@ -156,6 +158,28 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           />
         </Painel>
       </div>
+
+      <Painel
+        titulo="Números que a IA responde"
+        descricao="Vazio = a IA responde todo mundo que mandar mensagem. Com números aqui, ela responde SÓ esses e não responde os outros (as mensagens deles continuam aparecendo em Conversas)."
+      >
+        <Formulario
+          key={ia.numerosIa.join(",")}
+          acao={acaoSalvarNumerosIa.bind(null, id)}
+          textoBotao="Salvar números"
+          variante="secundario"
+          className="space-y-3"
+        >
+          <AreaTexto
+            rotulo={ia.numerosIa.length ? `Responde só ${ia.numerosIa.length === 1 ? "este número" : `estes ${ia.numerosIa.length} números`}` : "Responde todo mundo (lista vazia)"}
+            name="numeros"
+            rows={3}
+            defaultValue={ia.numerosIa.map((n) => telefone(n)).join("\n")}
+            placeholder={"(15) 99189-6694\n(11) 98888-7777"}
+            ajuda="Um por linha, com DDD. Para voltar a responder todo mundo, apague tudo e salve."
+          />
+        </Formulario>
+      </Painel>
 
       <Painel
         titulo="Tempo para a IA responder"

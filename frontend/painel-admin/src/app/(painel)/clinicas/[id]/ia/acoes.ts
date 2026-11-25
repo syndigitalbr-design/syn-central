@@ -125,3 +125,15 @@ export async function acaoSalvarEspera(id: string, _: Resultado, form: FormData)
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
+
+export async function acaoSalvarNumerosIa(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarNumerosIa } = await import("@/lib/ia");
+  let n = 0;
+  const r = await tentar("", async () => {
+    n = await salvarNumerosIa(await db(), admin.id, id, String(form.get("numeros") ?? ""));
+  });
+  revalidatePath(`/clinicas/${id}/ia`);
+  if (r?.erro) return r;
+  return { ok: n ? `Pronto: a IA responde só ${n === 1 ? "este número" : `estes ${n} números`}.` : "Pronto: a IA responde todo mundo." };
+}
