@@ -6,6 +6,10 @@
 
 ## 25/11/2026
 
+- **painel** — **Animação de boas-vindas** depois do login (cerca de 3,5 segundos): a sua foto aparece no meio, vai para o lado, a frase é digitada letra por letra e então aparece o Início.
+  - A frase muda conforme o tempo que você ficou fora: primeira vez, minutos, horas, outro dia, dias, semanas ou mais de um mês.
+  - Tem também frases para quem entra de madrugada ou bem cedo. São mais de 20 jeitos de falar.
+  - Quem pediu "menos movimento" no sistema vê só a frase.
 - **painel** — **Clima no Início**: no canto direito da faixa de boas-vindas aparecem a temperatura em °C, como está o tempo (céu limpo, nublado, chuva…) e a cidade.
   - Clicando, dá para usar a sua localização ou buscar qualquer cidade. A cidade escolhida fica guardada no navegador; o padrão é Sorocaba.
   - O fundo da faixa muda com o clima: brilho de sol de dia, céu estrelado à noite, cinza com nuvens quando está nublado, gotas caindo na chuva (mais fortes na chuva forte) e relâmpago na tempestade.

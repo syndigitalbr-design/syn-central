@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { admins, sessoes } from "@/db/schema";
 import type { Db } from "@/db";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -40,7 +40,7 @@ export async function entrarComSenha(
   email: string,
   senha: string,
   agora: Date,
-): Promise<{ ok: true; token: string } | { ok: false; motivo: "invalido" | "bloqueado" }> {
+): Promise<{ ok: true; token: string; ultimaVez: Date | null } | { ok: false; motivo: "invalido" | "bloqueado" }> {
   const alvo = normalizarEmail(email);
   const [a] = await db.select().from(admins).where(eq(admins.email, alvo));
 
@@ -64,6 +64,18 @@ export async function entrarComSenha(
     return { ok: false, motivo: bloqueou ? "bloqueado" : "invalido" };
   }
 
+  // última vez que a pessoa esteve no painel (para a animação de boas-vindas): último login,
+  // última saída ou último sinal de vida de uma sessão, o que for mais recente
+  const [u] = await db
+    .select({
+      login: sql<Date | null>`(select max(criado_em) from auditoria where admin_id = ${a.id} and acao in ('login.senha', 'logout') and sucesso)`,
+      visto: sql<Date | null>`(select max(coalesce(visto_em, ultimo_uso)) from sessoes where admin_id = ${a.id})`,
+    })
+    .from(admins)
+    .where(eq(admins.id, a.id));
+  const datas = [u?.login, u?.visto].filter(Boolean).map((d) => new Date(d as unknown as string));
+  const ultimaVez = datas.length ? new Date(Math.max(...datas.map((d) => d.getTime()))) : null;
+
   const token = novoToken();
   await db.transaction(async (tx) => {
     await tx.update(admins).set({ falhasLogin: 0, bloqueadoAte: null }).where(eq(admins.id, a.id));
@@ -72,7 +84,7 @@ export async function entrarComSenha(
     });
   });
   await registrarAuditoria(db, { adminId: a.id, acao: "login.senha", alvo, sucesso: true });
-  return { ok: true, token };
+  return { ok: true, token, ultimaVez };
 }
 
 /** Quem está logado com este token (ou null). Cada uso renova o prazo. */

@@ -1,5 +1,8 @@
 import { EquipeAoVivo } from "@/components/equipe-ao-vivo";
 import { LogOut } from "lucide-react";
+import { cookies } from "next/headers";
+import { BoasVindas } from "@/components/boas-vindas";
+import { fraseDeBoasVindas } from "@/lib/boas-vindas";
 import { ProvedorAoVivo } from "@/components/ao-vivo";
 import { ProvedorSomenteLeitura } from "@/components/formulario";
 import { Avatar } from "@/components/avatar";
@@ -16,6 +19,8 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   // selo vermelho no menu: leads atrasados na Operação (etapa 2, 24/11/2026)
   const { resumoCrm } = await import("@/lib/crm");
   const { db } = await import("@/db");
+  // animação de boas-vindas logo depois do login (o aviso vem do entrar)
+  const bemVindo = (await cookies()).get("syn_bem_vindo")?.value ?? null;
   const selos = { "/operacao": await resumoCrm(await db()).then((r) => r.atrasados).catch(() => 0) };
 
   const ola = (
@@ -49,6 +54,19 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
     <ProvedorPresenca>
       <ProvedorAoVivo>
       <EquipeAoVivo>
+      {bemVindo && (
+        <BoasVindas
+          nome={primeiroNome}
+          foto={admin.fotoUrl}
+          // sorteio fixo por login: a mesma frase mesmo se a tela se atualizar durante a animação
+          frase={fraseDeBoasVindas(
+            primeiroNome,
+            bemVindo === "primeira" ? null : new Date(bemVindo),
+            new Date(),
+            [...bemVindo].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 7) / 1000,
+          )}
+        />
+      )}
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
