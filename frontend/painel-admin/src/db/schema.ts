@@ -213,6 +213,9 @@ export const contatos = pgTable(
     telefone: text("telefone").notNull(),
     nome: text("nome"),
     /** IA só para este contato (a geral fica em clinica_ia.ligada / recursos_controle.ia_ligada). */
+    /** Foto de perfil do WhatsApp do contato (imagem pequena guardada aqui; 24/11/2026). */
+    foto: text("foto"),
+    fotoAtualizadaEm: timestamp("foto_atualizada_em", { withTimezone: true }),
     iaLigada: boolean("ia_ligada").notNull().default(true),
     criadoEm: quando("criado_em"),
   },

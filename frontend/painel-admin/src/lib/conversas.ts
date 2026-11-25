@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
+import { clinicaIa, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 
 /**
@@ -23,6 +23,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
       nome: contatos.nome,
       telefone: contatos.telefone,
       iaLigada: contatos.iaLigada,
+      foto: contatos.foto,
       criadoEm: contatos.criadoEm,
       ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) => (v ? new Date(v) : null)),
       total: count(mensagens.id),
@@ -62,9 +63,13 @@ export async function historicoDoContato(db: Db, dono: Dono, contatoId: string, 
       autorNome: mensagens.autorNome,
       autorNumero: mensagens.autorNumero,
       criadaEm: mensagens.criadaEm,
+      // resposta da IA: tokens e custo (24/11/2026)
+      tokens: sql<number | null>`${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}`,
+      custoMicro: respostasIa.custoMicrodolares,
     })
     .from(mensagens)
     .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
+    .leftJoin(respostasIa, eq(respostasIa.respostaMensagemId, mensagens.id))
     .where(and(eq(conversas.contatoId, contatoId), mensagemDoDonoSql(dono)))
     .orderBy(desc(mensagens.criadaEm))
     .limit(limite);
@@ -128,4 +133,18 @@ export function recursosComConversas(db: Db) {
     .from(recursosControle)
     .where(sql`${recursosControle.excluidoEm} is null and ${recursosControle.tipo} in ('grupo_whatsapp', 'instancia', 'grupo_telegram')`)
     .orderBy(asc(recursosControle.criadoEm));
+}
+
+/** Tokens e custo da IA: de um contato (todas as conversas dele) ou do cliente inteiro. */
+export async function gastoIaConversas(db: Db, clinicaId: string, contatoId?: string) {
+  const [r] = await db
+    .select({
+      tokens: sql<number>`coalesce(sum(${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}), 0)::bigint`,
+      micro: sql<number>`coalesce(sum(${respostasIa.custoMicrodolares}), 0)::bigint`,
+      respostas: sql<number>`count(*) filter (where ${respostasIa.status} = 'respondida')::int`,
+    })
+    .from(respostasIa)
+    .innerJoin(conversas, eq(conversas.id, respostasIa.conversaId))
+    .where(and(eq(respostasIa.clinicaId, clinicaId), contatoId ? eq(conversas.contatoId, contatoId) : undefined));
+  return { tokens: Number(r?.tokens ?? 0), micro: Number(r?.micro ?? 0), respostas: Number(r?.respostas ?? 0) };
 }

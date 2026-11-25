@@ -6,7 +6,8 @@ import { acaoIaContato, acaoIaGeral, acaoVoltarIa } from "@/app/(painel)/_conver
 import { Formulario } from "../formulario";
 import { db } from "@/db";
 import { clinicaIa, conversas } from "@/db/schema";
-import { historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
+import { gastoIaConversas, historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
+import { tokens as fmtTokens, usd } from "@/lib/gasto-ia";
 import { haQuanto, hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
 import { AtualizarSozinho } from "../atualizar-sozinho";
@@ -86,6 +87,11 @@ export async function PainelConversas({
   const respondendo = modo ? modo !== "desligado" : geral;
   const atual = selecionado ? lista.find((c) => c.id === selecionado) : undefined;
   const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
+  // tokens da IA: do cliente inteiro (topo da aba) e da conversa aberta (topo do chat)
+  const [gastoCliente, gastoConversa] =
+    dono.tipo === "clinica"
+      ? await Promise.all([gastoIaConversas(banco, dono.id), atual ? gastoIaConversas(banco, dono.id, atual.id) : null])
+      : [null, null];
   // humano assumiu: a IA está parada nesta conversa até esta hora
   const [aberta] = atual
     ? await banco
@@ -107,6 +113,12 @@ export async function PainelConversas({
         <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s · {lista.length}{" "}
           {lista.length === 1 ? "contato" : "contatos"}
+          {gastoCliente && gastoCliente.respostas > 0 && (
+            <span className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta" title="Soma de todas as respostas da IA deste cliente">
+              IA no total: {fmtTokens(gastoCliente.tokens)} tokens · {usd(gastoCliente.micro)} · {gastoCliente.respostas}{" "}
+              {gastoCliente.respostas === 1 ? "resposta" : "respostas"}
+            </span>
+          )}
         </p>
         {modo ? (
           <Link
@@ -155,12 +167,7 @@ export async function PainelConversas({
                     aria-current={aberto ? "true" : undefined}
                     className={`item-lista flex gap-3 px-3 py-2.5 ${aberto ? "bg-superficie-2" : ""}`}
                   >
-                    <span
-                      aria-hidden
-                      className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo font-extrabold text-[#211d3a]"
-                    >
-                      {Icone ? <Icone className="size-5" strokeWidth={2.5} /> : nomeDoContato(c).slice(0, 1).toUpperCase()}
-                    </span>
+                    <AvatarContato c={c} Icone={Icone} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate font-bold">{nomeDoContato(c)}</span>
@@ -195,6 +202,7 @@ export async function PainelConversas({
                   <Link href={hrefLista} scroll={false} className="grid size-8 place-items-center rounded-full hover:bg-superficie-2 lg:hidden" aria-label="Voltar para os contatos">
                     <ArrowLeft className="size-5" />
                   </Link>
+                  <AvatarContato c={atual} Icone={ehGrupo(atual.telefone) ? Users : atual.nome ? null : UserRound} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-extrabold">{nomeDoContato(atual)}</p>
                     <p className="truncate text-xs text-tinta-suave">
@@ -202,6 +210,11 @@ export async function PainelConversas({
                       {atual.total === 1 ? "mensagem" : "mensagens"}
                     </p>
                   </div>
+                  {gastoConversa && gastoConversa.respostas > 0 && (
+                    <p className="rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums" title="Tokens e custo da IA nesta conversa">
+                      IA nesta conversa: {fmtTokens(gastoConversa.tokens)} tokens · {usd(gastoConversa.micro)}
+                    </p>
+                  )}
                   <BotaoIa
                     tamanho="pequeno"
                     ligada={atual.iaLigada}
@@ -294,6 +307,11 @@ function Mensagem({
             {rotulo}
             {autor && <span className="font-semibold text-tinta-suave"> · {autor}</span>}
           </p>
+          {m.origem === "ia" && m.tokens !== null && (
+            <p className="text-[11px] font-semibold text-tinta-suave tabular-nums">
+              {Number(m.tokens).toLocaleString("pt-BR")} tokens · {usd(Number(m.custoMicro ?? 0))}
+            </p>
+          )}
           <TextoWhatsapp texto={m.texto} />
           <p className="mt-0.5 flex items-center justify-end gap-2 text-[11px] text-tinta-suave tabular-nums">
             {semResposta && (
@@ -306,5 +324,27 @@ function Mensagem({
         </div>
       </li>
     </>
+  );
+}
+
+/** Foto do WhatsApp do contato (ou a inicial / ícone quando não tem). */
+function AvatarContato({
+  c,
+  Icone,
+}: {
+  c: { nome: string | null; telefone: string; foto: string | null };
+  Icone: typeof Users | null;
+}) {
+  if (c.foto) {
+    // eslint-disable-next-line @next/next/no-img-element -- imagem pequena guardada no banco (data URL)
+    return <img src={c.foto} alt="" className="size-10 shrink-0 rounded-full border-2 border-contorno object-cover" />;
+  }
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo font-extrabold text-[#211d3a]"
+    >
+      {Icone ? <Icone className="size-5" strokeWidth={2.5} /> : nomeDoContato(c).slice(0, 1).toUpperCase()}
+    </span>
   );
 }

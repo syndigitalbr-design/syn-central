@@ -22,6 +22,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     logout: vi.fn(async () => ({ ok: true, status: 200, motivo: "" })),
     reabrir: vi.fn(async () => {}),
     reiniciar: vi.fn(async () => true),
+    fotoDoContato: vi.fn(async () => null),
     enviarTexto: vi.fn(async () => "WA-OUT"),
     testar: vi.fn(async () => 1),
     perfil: vi.fn(async () => ({ nome: "Clínica Sorriso", numero: "5511999990000", fotoUrl: "https://pps.whatsapp.net/f.jpg" })),

@@ -6,6 +6,9 @@
 
 ## 24/11/2026
 
+- **painel** — Em Conversas, cada contato aparece com a foto de perfil do WhatsApp dele (quando tem e deixa visível). O painel busca a foto sozinho e atualiza uma vez por dia.
+- **painel** — Em Conversas, cada resposta da IA mostra embaixo do nome quantos tokens gastou e quanto custou. O topo da conversa mostra o total daquela conversa, e o topo da aba mostra o total do cliente.
+- **banco** — Migration 0023: foto de perfil dos contatos.
 - **painel** — Nova aba **Agenda** em cada cliente: "A IA pode agendar?". Desmarcado (o padrão), a IA nunca marca, remarca nem confirma horário, mesmo se o prompt mandar, e avisa que alguém da equipe vai cuidar disso.
 - **painel** — Nova aba **Base de dados** em cada cliente: dá para escrever ou anexar PDF, foto ou texto (cardápio, tabela de preços, catálogo, nomes da equipe). A IA lê o arquivo uma vez ao anexar, guarda o texto (que dá para corrigir) e usa para responder.
 - **painel** — Nova aba **Comportamento da IA** em Configurações: categorias como tom de voz e humanização, cada uma com um texto seu. Vale para a IA de todos os clientes.

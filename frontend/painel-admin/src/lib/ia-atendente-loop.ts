@@ -35,6 +35,18 @@ function iniciarEntrada() {
   setTimeout(rodar, 20_000).unref?.();
   global_.__synEntrada = setInterval(rodar, ENTRADA_MS);
   global_.__synEntrada.unref?.();
+  // fotos de perfil dos contatos (Conversas), de minuto em minuto
+  const fotos = setInterval(async () => {
+    try {
+      const { db } = await import("@/db");
+      const { evolution } = await import("./integracoes/evolution");
+      const { atualizarFotosContatos } = await import("./fotos-contatos");
+      await atualizarFotosContatos(await db(), await evolution());
+    } catch (e) {
+      console.error("[fotos contatos]", e instanceof Error ? e.message : e);
+    }
+  }, 60_000);
+  fotos.unref?.();
 }
 
 export async function iniciarAtendente() {

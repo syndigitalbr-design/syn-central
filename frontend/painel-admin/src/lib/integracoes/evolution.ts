@@ -132,6 +132,14 @@ export function criarEvolution(cfg: Config) {
       };
     },
 
+    /** Endereço da foto de perfil de um contato (null = sem foto ou escondida pela privacidade). */
+    async fotoDoContato(instancia: string, numero: string): Promise<string | null> {
+      const { status, dados } = await chamar("POST", `/chat/fetchProfilePictureUrl/${nome(instancia)}`, { number: numero });
+      if (status >= 400) return null;
+      const url = dados.profilePictureUrl;
+      return typeof url === "string" && url.startsWith("https://") ? url : null;
+    },
+
     /**
      * Logout: pede à Evolution para tirar o aparelho do WhatsApp (some de "Dispositivos conectados"
      * no celular). Devolve o que ela respondeu, SEM esconder erro: 400 "not connected" quer dizer
