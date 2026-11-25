@@ -6,6 +6,7 @@
 
 ## 24/11/2026
 
+- **painel** — No Início, o relógio virou um quadro próprio no canto direito da faixa de boas-vindas: hora grande, segundos pequenos e "Brasília" embaixo. A letra dentro do círculo da foto também ficou maior.
 - **painel** — **Equipe ao vivo**: quando vocês dois estão no painel, um vê o outro em tempo real.
   - O item do menu onde o sócio está ganha uma borda na cor dele, com a foto ou a inicial.
   - Na mesma tela, aparece a setinha do mouse dele com o nome, andando junto com ele.
