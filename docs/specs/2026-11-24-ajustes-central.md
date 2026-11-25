@@ -32,9 +32,9 @@
 18. ✅ Tipos de grupo prontos para usar depois: **alertas de atendimento humano** (item 5) e outros que vamos definir. Os fluxos do n8n de cada um entram depois.
 
 ### Bloco 5 — Dinheiro
-19. **Dashboard → Visão geral** com tudo, lista de lançamentos item a item (como na aba Lançamentos), por mês e por ano, e a previsão de gasto mensal.
-20. Gastos da IA no financeiro.
-21. **Por cliente**: quanto ele custa e quanto rende (dia, mês, ano, total) e o lucro. Lucro em verde, prejuízo em vermelho.
+19. ✅ **Dashboard → Visão geral** com tudo, lista de lançamentos item a item (como na aba Lançamentos), por mês e por ano, e a previsão de gasto mensal.
+20. ✅ Gastos da IA no financeiro.
+21. ✅ **Por cliente**: quanto ele custa e quanto rende (dia, mês, ano, total) e o lucro. Lucro em verde, prejuízo em vermelho.
 
 ### Bloco 6 — Servidor
 22. Tela **Capacidade do servidor**: uso ao vivo, quanto cada cliente pesa (pelo volume de mensagens e de IA), quantos clientes ainda cabem e quando será preciso o upgrade na Hostinger, com o custo.

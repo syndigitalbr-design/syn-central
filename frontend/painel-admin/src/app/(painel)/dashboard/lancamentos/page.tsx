@@ -128,6 +128,10 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
               <CampoDinheiro rotulo="Valor (R$)" name="valor" required placeholder="49,90" />
               <Campo rotulo="Data" name="data" type="date" required defaultValue={dataPadrao} />
             </div>
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" name="recorrente" className="size-4 accent-[var(--acao)]" />
+              Repete todo mês (custo fixo, ex.: servidor) — entra na previsão mensal
+            </label>
           </Formulario>
         </Painel>
 

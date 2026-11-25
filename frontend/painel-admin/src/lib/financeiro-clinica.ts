@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sum } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, sum } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, custosIa, lancamentos } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
@@ -128,4 +128,29 @@ export async function salvarVencimento(db: Db, adminId: string | null, clinicaId
   if (!antes) throw new Error("Cliente não encontrado.");
   await db.update(clinicas).set({ vencimentoDia: dia }).where(eq(clinicas.id, clinicaId));
   await registrarAuditoria(db, { adminId, acao: "financeiro.vencimento", alvo: clinicaId, antes: { dia: antes.dia }, depois: { dia }, sucesso: true });
+}
+
+/**
+ * Custo da IA de cada cliente em reais (centavos), hoje / este mês / este ano / desde sempre
+ * (24/11/2026). Dia, mês e ano no horário de Brasília.
+ */
+export async function iaPorCliente(db: Db, agora = new Date()) {
+  const local = new Date(agora.getTime() - 3 * 3600_000);
+  const y = local.getUTCFullYear();
+  const m = local.getUTCMonth();
+  const off = 3 * 3600_000;
+  const hoje = new Date(Date.UTC(y, m, local.getUTCDate()) + off);
+  const mes = new Date(Date.UTC(y, m, 1) + off);
+  const ano = new Date(Date.UTC(y, 0, 1) + off);
+  const linhas = await db
+    .select({
+      clinicaId: custosIa.clinicaId,
+      hoje: sql<number>`coalesce(sum(${custosIa.centavos}) filter (where ${custosIa.criadoEm} >= ${hoje}), 0)::int`,
+      mes: sql<number>`coalesce(sum(${custosIa.centavos}) filter (where ${custosIa.criadoEm} >= ${mes}), 0)::int`,
+      ano: sql<number>`coalesce(sum(${custosIa.centavos}) filter (where ${custosIa.criadoEm} >= ${ano}), 0)::int`,
+      total: sql<number>`coalesce(sum(${custosIa.centavos}), 0)::int`,
+    })
+    .from(custosIa)
+    .groupBy(custosIa.clinicaId);
+  return new Map(linhas.map((l) => [l.clinicaId, { hoje: Number(l.hoje), mes: Number(l.mes), ano: Number(l.ano), total: Number(l.total) }]));
 }

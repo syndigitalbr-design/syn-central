@@ -1,0 +1,1 @@
+ALTER TABLE "lancamentos" ADD COLUMN "recorrente" boolean DEFAULT false NOT NULL;

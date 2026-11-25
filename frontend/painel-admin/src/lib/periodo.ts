@@ -1,6 +1,6 @@
-import { and, count, eq, gte, isNull, lt, lte, sql, sum } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, sql, sum } from "drizzle-orm";
 import type { Db } from "@/db";
-import { custosIa, eventos, lancamentos } from "@/db/schema";
+import { contatos, custosIa, eventos, lancamentos, mensagens, respostasIa } from "@/db/schema";
 
 /** Período de datas (dias inteiros, horário de Brasília), ambos inclusivos: "2026-11-18". */
 export type Periodo = { de: string; ate: string };
@@ -111,6 +111,9 @@ export async function dadosPeriodo(db: Db, p: Periodo, g: Agrupamento): Promise<
   const fim = new Date(paraData(p.ate).getTime() + DIA_MS + OFFSET_MS);
   const diaIa = diaBrasilia(custosIa.criadoEm);
   const diaEv = diaBrasilia(eventos.criadoEm);
+  const diaMsg = diaBrasilia(mensagens.criadaEm);
+  const diaResp = diaBrasilia(respostasIa.criadoEm);
+  const diaContato = diaBrasilia(contatos.criadoEm);
   const diaLanc = sql<string>`to_char(${lancamentos.data}, 'YYYY-MM-DD')`;
 
   const [lanc, ia, ev] = await Promise.all([
@@ -124,11 +127,30 @@ export async function dadosPeriodo(db: Db, p: Periodo, g: Agrupamento): Promise<
       .from(custosIa)
       .where(and(gte(custosIa.criadoEm, inicio), lt(custosIa.criadoEm, fim)))
       .groupBy(diaIa),
-    db
-      .select({ dia: diaEv, tipo: eventos.tipo, total: count() })
-      .from(eventos)
-      .where(and(gte(eventos.criadoEm, inicio), lt(eventos.criadoEm, fim)))
-      .groupBy(diaEv, eventos.tipo),
+    // 24/11/2026: contado direto das conversas do painel (os "eventos" do n8n pararam);
+    // agendamentos continuam vindo dos eventos (entram com a agenda)
+    Promise.all([
+      db
+        .select({ dia: diaMsg, tipo: sql<string>`'mensagem_recebida'`, total: count() })
+        .from(mensagens)
+        .where(and(eq(mensagens.origem, "paciente"), isNotNull(mensagens.clinicaId), gte(mensagens.criadaEm, inicio), lt(mensagens.criadaEm, fim)))
+        .groupBy(diaMsg),
+      db
+        .select({ dia: diaResp, tipo: sql<string>`'mensagem_respondida'`, total: count() })
+        .from(respostasIa)
+        .where(and(inArray(respostasIa.status, ["respondida", "agrupada"]), gte(respostasIa.criadoEm, inicio), lt(respostasIa.criadoEm, fim)))
+        .groupBy(diaResp),
+      db
+        .select({ dia: diaContato, tipo: sql<string>`'lead'`, total: count() })
+        .from(contatos)
+        .where(and(isNotNull(contatos.clinicaId), gte(contatos.criadoEm, inicio), lt(contatos.criadoEm, fim)))
+        .groupBy(diaContato),
+      db
+        .select({ dia: diaEv, tipo: eventos.tipo, total: count() })
+        .from(eventos)
+        .where(and(eq(eventos.tipo, "agendamento"), gte(eventos.criadoEm, inicio), lt(eventos.criadoEm, fim)))
+        .groupBy(diaEv, eventos.tipo),
+    ]).then((partes) => partes.flat()),
   ]);
 
   // todos os grupos do período, em ordem, mesmo os vazios

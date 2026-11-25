@@ -176,6 +176,13 @@
       "when": 1795572836348,
       "tag": "0024_clientes_ordem",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795575161145,
+      "tag": "0025_lancamento_recorrente",
+      "breakpoints": true
     }
   ]
 }

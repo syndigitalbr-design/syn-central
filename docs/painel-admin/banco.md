@@ -404,6 +404,7 @@ do banco do PC em 23/11/2026.
 | `0003_foto_whatsapp.sql` | foto, número e nome do perfil em `clinica_whatsapp` |
 | `0004_verificacoes_api.sql` | `verificacoes_api` |
 | `0005_preferencias.sql` | `preferencias` |
+| `0025_lancamento_recorrente.sql` | `lancamentos.recorrente` (repete todo mês: entra na previsão). Só acrescenta |
 | `0024_clientes_ordem.sql` | `clinicas.ordem` (posição arrastada em Clientes; vazio = depois, por nome). Só acrescenta |
 | `0023_fotos_contatos.sql` | `contatos.foto` e `foto_atualizada_em` (foto do WhatsApp do contato, buscada de minuto em minuto, validade 24 h). Só acrescenta |
 | `0022_ia_contexto.sql` | `clinica_ia.agenda_ligada` (padrão desligado = a IA nunca agenda) e tabela `base_conhecimento` (nome, origem texto/arquivo, texto, ativo). Só acrescenta |

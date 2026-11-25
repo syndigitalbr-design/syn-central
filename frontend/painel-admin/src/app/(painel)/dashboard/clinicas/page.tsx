@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/db";
 import { gerarMensalidades, mesDe } from "@/lib/financeiro";
-import { financeiroPorClinica } from "@/lib/financeiro-clinica";
+import { financeiroPorClinica, iaPorCliente } from "@/lib/financeiro-clinica";
 import { reais } from "@/lib/formato";
 import { nomeStatus } from "@/lib/rotulos";
 import { dataBr, SeloSituacao } from "./situacao";
@@ -10,7 +10,9 @@ import { dataBr, SeloSituacao } from "./situacao";
 export default async function FinanceiroPorClinica() {
   const banco = await db();
   await gerarMensalidades(banco, mesDe(new Date()));
-  const lista = await financeiroPorClinica(banco);
+  const [lista, ia] = await Promise.all([financeiroPorClinica(banco), iaPorCliente(banco)]);
+  const zero = { hoje: 0, mes: 0, ano: 0, total: 0 };
+  const cor = (v: number) => (v < 0 ? "text-falha" : "text-ok");
   const total = lista.reduce((t, c) => ({ pago: t.pago + c.totalPago, ia: t.ia + c.custoIa }), { pago: 0, ia: 0 });
 
   if (lista.length === 0) return <p className="cartao px-4 py-6 text-center text-tinta-suave">Nenhum cliente cadastrado.</p>;
@@ -19,10 +21,10 @@ export default async function FinanceiroPorClinica() {
     <div className="space-y-3">
       <p className="text-sm text-tinta-suave">
         A mensalidade de cada mês entra sozinha como “a receber”. Marque como paga no mês a mês do cliente (clique no nome).
-        Sobrou = total pago menos o custo de IA.
+        Sobrou = total pago menos o custo de IA. Lucro no mês = mensalidade menos a IA do mês. Verde é lucro, vermelho é prejuízo.
       </p>
       <div className="cartao overflow-x-auto">
-        <table className="w-full min-w-[860px] text-left text-[15px]">
+        <table className="w-full min-w-[1100px] text-left text-[15px]">
           <thead className="border-b-2 border-contorno text-sm text-tinta-suave">
             <tr>
               <th className="px-4 py-3 font-bold">Cliente</th>
@@ -31,8 +33,12 @@ export default async function FinanceiroPorClinica() {
               <th className="px-4 py-3 font-bold">Próx. vencimento</th>
               <th className="px-4 py-3 font-bold">Situação</th>
               <th className="px-4 py-3 text-right font-bold">Total pago</th>
-              <th className="px-4 py-3 text-right font-bold">Custo de IA</th>
-              <th className="px-4 py-3 text-right font-bold">Sobrou</th>
+              <th className="px-4 py-3 text-right font-bold">IA hoje</th>
+              <th className="px-4 py-3 text-right font-bold">IA no mês</th>
+              <th className="px-4 py-3 text-right font-bold">IA no ano</th>
+              <th className="px-4 py-3 text-right font-bold">Lucro no mês</th>
+              <th className="px-4 py-3 text-right font-bold">IA total</th>
+              <th className="px-4 py-3 text-right font-bold">Sobrou (total)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-linha">
@@ -51,8 +57,14 @@ export default async function FinanceiroPorClinica() {
                   <SeloSituacao situacao={c.situacao} emAtraso={c.emAtraso} />
                 </td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{reais(c.totalPago)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{reais((ia.get(c.id) ?? zero).hoje)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{reais((ia.get(c.id) ?? zero).mes)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{reais((ia.get(c.id) ?? zero).ano)}</td>
+                <td className={`px-4 py-2.5 text-right font-bold tabular-nums ${cor(c.mensalidade - (ia.get(c.id) ?? zero).mes)}`}>
+                  {reais(c.mensalidade - (ia.get(c.id) ?? zero).mes)}
+                </td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{reais(c.custoIa)}</td>
-                <td className={`px-4 py-2.5 text-right font-bold tabular-nums ${c.sobrou < 0 ? "text-falha" : ""}`}>{reais(c.sobrou)}</td>
+                <td className={`px-4 py-2.5 text-right font-bold tabular-nums ${cor(c.sobrou)}`}>{reais(c.sobrou)}</td>
               </tr>
             ))}
           </tbody>
@@ -62,8 +74,9 @@ export default async function FinanceiroPorClinica() {
                 Total
               </td>
               <td className="px-4 py-2.5 text-right tabular-nums">{reais(total.pago)}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums" colSpan={4} />
               <td className="px-4 py-2.5 text-right tabular-nums">{reais(total.ia)}</td>
-              <td className="px-4 py-2.5 text-right tabular-nums">{reais(total.pago - total.ia)}</td>
+              <td className={`px-4 py-2.5 text-right tabular-nums ${cor(total.pago - total.ia)}`}>{reais(total.pago - total.ia)}</td>
             </tr>
           </tfoot>
         </table>

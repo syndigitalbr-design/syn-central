@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { custosIa, eventos } from "@/db/schema";
+import { contatos, conversas, custosIa, eventos, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { criarLancamento } from "./financeiro";
 import {
@@ -43,12 +43,15 @@ describe("dadosPeriodo", () => {
     await criarLancamento(db, null, { tipo: "despesa", categoria: "servidor", descricao: "Servidor", valorReais: "50", data: "2026-11-04" });
     await criarLancamento(db, null, { tipo: "despesa", categoria: "servidor", descricao: "fora", valorReais: "99", data: "2026-10-30" });
     await db.insert(custosIa).values({ clinicaId: a, centavos: 700, criadoEm: new Date("2026-11-04T15:00:00Z") });
-    await db.insert(eventos).values([
-      { clinicaId: a, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-02T13:00:00Z") },
+    // mensagens contadas das conversas (24/11/2026); agendamento ainda vem dos eventos
+    const [ct] = await db.insert(contatos).values({ clinicaId: a, telefone: "5511999990000", criadoEm: new Date("2026-10-01T12:00:00Z") }).returning();
+    const [cv] = await db.insert(conversas).values({ clinicaId: a, contatoId: ct.id }).returning();
+    await db.insert(mensagens).values([
+      { clinicaId: a, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "oi", criadaEm: new Date("2026-11-02T13:00:00Z") },
       // 01:00 UTC do dia 3 = 22:00 do dia 2 em Brasília
-      { clinicaId: a, tipo: "mensagem_recebida", criadoEm: new Date("2026-11-03T01:00:00Z") },
-      { clinicaId: a, tipo: "agendamento", criadoEm: new Date("2026-11-04T13:00:00Z") },
+      { clinicaId: a, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "oi?", criadaEm: new Date("2026-11-03T01:00:00Z") },
     ]);
+    await db.insert(eventos).values({ clinicaId: a, tipo: "agendamento", criadoEm: new Date("2026-11-04T13:00:00Z") });
   });
 
   it("pontos por dia, com dias vazios zerados e fuso de Brasília", async () => {

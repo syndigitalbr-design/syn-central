@@ -6,6 +6,15 @@
 
 ## 24/11/2026
 
+- **painel** — **Dashboard → Visão geral** ficou completo:
+  - Novo cartão **IA**: quanto a IA custou no período.
+  - O lucro aparece em verde e o prejuízo em vermelho.
+  - Novo quadro **Previsão: mês e ano**: receita prevista (mensalidades), custos fixos, IA prevista e lucro previsto, por mês e por ano.
+  - No fim, a lista **Entradas e saídas do período**, item a item, como na aba Lançamentos: entrada em verde, saída em vermelho, e a IA como uma linha por dia.
+- **painel** — Em **Lançamentos**, nova opção **"Repete todo mês"**, para marcar os custos fixos (servidor, assinaturas). Eles entram na previsão mensal.
+- **painel** — **Dashboard → Por cliente**: novas colunas IA hoje, IA no mês, IA no ano e Lucro no mês (mensalidade menos a IA do mês). Lucro em verde, prejuízo em vermelho.
+- **painel** — O gráfico e os cartões de mensagens do Dashboard voltaram a contar, agora direto das conversas (antes dependiam do n8n).
+- **banco** — Migration 0025: marca "repete todo mês" nos lançamentos.
 - **painel** — Em Clientes, depois de usar **Desligar todas as IAs**, aparece o botão **Ligar de novo as N desligadas**. Ele religa só as IAs que o botão desligou; as que já estavam desligadas antes continuam desligadas. Pede as mesmas 4 letras para confirmar.
 - **painel** — Agora dá para publicar o prompt **vazio**: a IA responde "crua", sem instruções do cliente. O prompt também deixou de ser obrigatório para ligar o modo IA.
 - **painel** — O prompt publicado tem uma borda só, a verde. Ao clicar para escrever, essa mesma borda fica mais forte, em vez de aparecer outra por cima.

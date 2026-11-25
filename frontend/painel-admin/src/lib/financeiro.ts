@@ -79,6 +79,7 @@ const esquemaLancamento = z
       .pipe(z.number({ message: "Valor inválido." }).positive("O valor precisa ser maior que zero.").max(10_000_000)),
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use o calendário)."),
     clinicaId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    recorrente: z.boolean().optional(),
   });
 
 export async function criarLancamento(
@@ -96,7 +97,7 @@ export async function criarLancamento(
     .insert(lancamentos)
     .values({
       tipo: d.tipo, categoria: d.categoria, descricao: d.descricao, valorCentavos,
-      data: d.data, clinicaId: d.clinicaId ?? null, criadoPor: adminId,
+      data: d.data, clinicaId: d.clinicaId ?? null, criadoPor: adminId, recorrente: d.recorrente ?? false,
     })
     .returning({ id: lancamentos.id });
   await registrarAuditoria(db, {

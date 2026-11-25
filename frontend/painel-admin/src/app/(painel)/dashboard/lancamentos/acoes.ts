@@ -20,6 +20,7 @@ export async function acaoNovoLancamento(_: Resultado, form: FormData): Promise<
       valorReais: String(form.get("valor") ?? ""),
       data: String(form.get("data") ?? ""),
       clinicaId: String(form.get("clinicaId") ?? ""),
+      recorrente: form.get("recorrente") === "on",
     }),
   );
   revalidatePath("/dashboard", "layout");
