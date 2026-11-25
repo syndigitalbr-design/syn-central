@@ -31,8 +31,12 @@ export function Saudacao({ nome, inicio }: { nome: string; inicio: string }) {
   return (
     <>
       <p className="text-sm font-bold text-tinta-suave first-letter:uppercase sm:text-base">{data}</p>
-      <h1 className="font-titulo text-4xl leading-tight font-extrabold sm:text-6xl">
-        {s}, {nome}! <span aria-hidden>{EMOJI[s]}</span>
+      {/* nome + emoji nunca se separam; nome comprido diminui a letra em vez de quebrar */}
+      <h1 className="font-titulo text-[clamp(1.9rem,7vw,3.75rem)] leading-tight font-extrabold">
+        {s},{" "}
+        <span className="whitespace-nowrap">
+          {nome}! <span aria-hidden>{EMOJI[s]}</span>
+        </span>
       </h1>
     </>
   );
@@ -46,12 +50,12 @@ export function Relogio({ inicio }: { inicio: string }) {
     .split(":");
   return (
     <div
-      className="flex shrink-0 flex-col items-center rounded-2xl border-2 border-contorno bg-superficie/75 px-5 py-3 shadow-[3px_3px_0_var(--sombra)] backdrop-blur-sm"
+      className="flex shrink-0 flex-col items-center rounded-2xl border-2 border-contorno bg-superficie/75 px-3 py-2 shadow-[3px_3px_0_var(--sombra)] backdrop-blur-sm sm:px-5 sm:py-3"
       role="timer"
       aria-label={`Agora são ${h}:${m} em Brasília`}
       suppressHydrationWarning
     >
-      <p className="font-titulo text-5xl leading-none font-extrabold tabular-nums sm:text-6xl" suppressHydrationWarning>
+      <p className="font-titulo text-4xl leading-none font-extrabold tabular-nums sm:text-6xl" suppressHydrationWarning>
         {h}
         <span className="animate-pulse text-acao">:</span>
         {m}

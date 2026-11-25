@@ -6,6 +6,12 @@
 
 ## 25/11/2026
 
+- **painel** — **Equipe ao vivo** mais completo:
+  - Tudo que leva para onde o sócio está ganha a borda na cor dele: o cartão do cliente que ele abriu, a aba exata em que ele está e o item do menu.
+  - No canto de baixo aparece "Breno está em Clientes › Clínica Sorriso › Base de dados". Clicar leva até lá. Funciona também no celular.
+  - O que ele digita num campo aparece no mesmo campo de quem está na mesma tela, com a borda dele. Senhas e chaves nunca são enviadas.
+- **painel** — Início no celular: a foto e o relógio ficam em cima e a saudação inteira embaixo, sem quebrar palavra por palavra. O nome e o emoji (sol, lua) nunca se separam; nome comprido diminui a letra.
+
 - **painel** — **Operação, etapa 2 de 11:**
   - Novas abas no topo. Por enquanto só o **Pipeline** funciona; as outras aparecem apagadas até ficarem prontas.
   - Os números do topo agora incluem atrasados e sem próximo passo.

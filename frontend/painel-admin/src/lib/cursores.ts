@@ -17,6 +17,8 @@ export type Posicao = {
   foto: string | null;
   cor: string;
   rota: string;
+  /** Onde está, em palavras (ex.: "Clientes › Clínica Sorriso › IA"). */
+  titulo: string;
   area: "conteudo" | "menu" | null;
   x: number;
   y: number;
@@ -89,7 +91,7 @@ function agendarTransmissao() {
 export async function atualizarPosicao(
   db: Db,
   adminId: string,
-  dados: { rota: string; area: "conteudo" | "menu" | null; x: number; y: number; saiu?: boolean },
+  dados: { rota: string; titulo?: string; area: "conteudo" | "menu" | null; x: number; y: number; saiu?: boolean },
 ) {
   if (dados.saiu) {
     posicoes.delete(adminId);
@@ -102,10 +104,30 @@ export async function atualizarPosicao(
     id: adminId,
     ...d,
     rota: String(dados.rota).slice(0, 200),
+    titulo: String(dados.titulo ?? posicoes.get(adminId)?.titulo ?? "").slice(0, 160),
     area: dados.area === "menu" || dados.area === "conteudo" ? dados.area : null,
     x: dados.area === "conteudo" ? num(dados.x, 1.2) : num(dados.x, 10_000),
     y: num(dados.y, 200_000),
     em: Date.now(),
   });
   agendarTransmissao();
+}
+
+/**
+ * Campo digitado ao vivo (25/11/2026): o que o sócio escreve num campo aparece no mesmo campo de
+ * quem está na mesma tela. Senhas e campos escondidos nunca são enviados (a tela já filtra).
+ */
+export type CampoAoVivo = { id: string; nome: string; cor: string; rota: string; campo: string; valor: string };
+
+export async function transmitirCampo(db: Db, adminId: string, dados: { rota: string; campo: string; valor: string }) {
+  const d = await dadosDe(db, adminId);
+  const { transmitirCampoAoVivo } = await import("./ao-vivo");
+  transmitirCampoAoVivo({
+    id: adminId,
+    nome: d.nome,
+    cor: d.cor,
+    rota: String(dados.rota).slice(0, 200),
+    campo: String(dados.campo).slice(0, 120),
+    valor: String(dados.valor).slice(0, 20_000),
+  });
 }

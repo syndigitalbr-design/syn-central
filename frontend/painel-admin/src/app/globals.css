@@ -300,3 +300,12 @@ h3 {
     animation: aviso-tempo 6s linear forwards !important;
   }
 }
+
+/* Equipe ao vivo (25/11/2026): borda na cor do sócio em tudo que leva para onde ele está */
+[data-equipe] {
+  outline: 3px solid var(--cor-equipe) !important;
+  /* para dentro: listas com borda arredondada cortariam a borda de fora */
+  outline-offset: -3px;
+  border-radius: 12px;
+  position: relative;
+}

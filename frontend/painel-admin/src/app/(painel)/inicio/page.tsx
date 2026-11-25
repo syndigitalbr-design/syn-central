@@ -84,9 +84,10 @@ export default async function Inicio() {
 
       {/* boas-vindas grande e acolhedora (24/11/2026) */}
       <header className="relative overflow-hidden rounded-painel border-2 border-contorno bg-[linear-gradient(120deg,color-mix(in_srgb,var(--acao)_30%,var(--superficie))_0%,var(--superficie)_55%,color-mix(in_srgb,var(--secundaria)_30%,var(--superficie))_100%)] px-5 py-7 shadow-[4px_4px_0_var(--sombra)] sm:px-8 sm:py-10">
-        <div className="flex flex-wrap items-center gap-5">
-          <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-20 sm:size-24 text-4xl" />
-          <div className="min-w-0 flex-1">
+        {/* celular: foto e relógio em cima, a saudação inteira embaixo; computador: tudo numa linha */}
+        <div className="grid grid-cols-[auto_1fr] items-center gap-4 sm:flex sm:gap-5">
+          <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-16 sm:size-24 text-3xl sm:text-4xl" />
+          <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto sm:flex-1">
             <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
             <p className="mt-2 text-base text-tinta-suave sm:text-lg">
               {esperando
@@ -97,7 +98,9 @@ export default async function Inicio() {
               {gasto.respostasHoje > 0 && `A IA já respondeu ${gasto.respostasHoje.toLocaleString("pt-BR")} ${gasto.respostasHoje === 1 ? "vez" : "vezes"} hoje (${usd(gasto.hojeMicro)}).`}
             </p>
           </div>
-          <Relogio inicio={agora.toISOString()} />
+          <div className="justify-self-end sm:order-last">
+            <Relogio inicio={agora.toISOString()} />
+          </div>
         </div>
       </header>
 
