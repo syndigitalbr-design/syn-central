@@ -136,3 +136,13 @@ export async function acaoDesligarTodasIas(codigo: string, digitado: string): Pr
   if (r?.erro) return r;
   return { ok: `Pronto: IA desligada em ${n.clientes} ${n.clientes === 1 ? "cliente" : "clientes"}${n.recursos ? ` e ${n.recursos} do Controle` : ""}. As mensagens continuam sendo gravadas.` };
 }
+
+/** Ordem arrastada na lista de Clientes. */
+export async function acaoSalvarOrdem(ids: string[]): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarOrdemClinicas } = await import("@/lib/clinicas");
+  const { tentar } = await import("@/lib/acao");
+  const r = await tentar("Ordem salva.", async () => salvarOrdemClinicas(await db(), admin.id, ids));
+  revalidatePath("/clinicas");
+  return r;
+}

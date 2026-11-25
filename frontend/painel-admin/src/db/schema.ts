@@ -55,6 +55,8 @@ export const clinicas = pgTable("clinicas", {
   id: id(),
   nome: text("nome").notNull(),
   slug: text("slug").notNull().unique(),
+  /** Posição na lista de Clientes (arrastar; 24/11/2026). Vazio = depois dos ordenados, por nome. */
+  ordem: integer("ordem"),
   nicho: text("nicho").notNull(),
   responsavel: text("responsavel"),
   telefone: text("telefone"),

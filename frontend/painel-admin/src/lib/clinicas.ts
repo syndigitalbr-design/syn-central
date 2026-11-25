@@ -126,6 +126,7 @@ export async function listarClinicas(db: Db) {
       telefone: clinicas.telefone,
       mensalidade: clinicas.mensalidadeCentavos,
       criadaEm: clinicas.criadaEm,
+      ordem: clinicas.ordem,
     })
     .from(clinicas)
     .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
@@ -227,6 +228,19 @@ export function filtrarClinicas(lista: ClinicaDaLista[], f: FiltroClinicas): Cli
   });
   if (f.ordem === "novas") r.sort((a, b) => b.criadaEm.getTime() - a.criadaEm.getTime());
   else if (f.ordem === "mensalidade") r.sort((a, b) => b.mensalidade - a.mensalidade);
-  else r.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  else if (f.ordem === "nome") r.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  // padrão: a ordem arrastada pelos sócios (quem não foi arrastado vem depois, por nome)
+  else r.sort((a, b) => (a.ordem ?? Infinity) - (b.ordem ?? Infinity) || a.nome.localeCompare(b.nome, "pt-BR"));
   return r;
+}
+
+/** Salva a ordem arrastada em Clientes (ids na ordem nova). Vale para todos, ao vivo. */
+export async function salvarOrdemClinicas(db: Db, adminId: string | null, ids: string[]) {
+  if (!Array.isArray(ids) || ids.some((i) => !UUID.test(i))) throw new Error("Ordem inválida.");
+  await db.transaction(async (tx) => {
+    for (const [i, id] of ids.entries()) await tx.update(clinicas).set({ ordem: i }).where(eq(clinicas.id, id));
+  });
+  await registrarAuditoria(db, { adminId, acao: "clinicas.ordem", depois: { ids }, sucesso: true });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
 }

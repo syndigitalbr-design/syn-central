@@ -169,6 +169,13 @@
       "when": 1795571801084,
       "tag": "0023_fotos_contatos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795572836348,
+      "tag": "0024_clientes_ordem",
+      "breakpoints": true
     }
   ]
 }

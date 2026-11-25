@@ -5,20 +5,31 @@ import { FotoClinica } from "@/components/foto-clinica";
 import { Cabecalho, Sinal } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { filtrarClinicas, listarClinicas, STATUS_CLINICA } from "@/lib/clinicas";
+import {
+  filtrarClinicas,
+  listarClinicas,
+  STATUS_CLINICA,
+} from "@/lib/clinicas";
 import { nomesDasOpcoes } from "@/lib/opcoes";
 import { limparLixeiraDeVezEmQuando } from "@/lib/orquestracao";
 import { reais, telefone } from "@/lib/formato";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { contarIasLigadas } from "@/lib/ia";
-import { acaoDesligarTodasIas } from "./acoes";
+import { acaoDesligarTodasIas, acaoSalvarOrdem } from "./acoes";
 import { CartaoControle } from "./cartao-controle";
 import { DesligarTodasIas } from "./desligar-todas";
+import { ListaArrastavel } from "./arrastar";
 import { FiltrosClinicas } from "./filtros";
 
-const COR_STATUS: Record<string, string> = { ativa: "bg-secundaria", implantacao: "bg-acao", pausada: "bg-apagado" };
+const COR_STATUS: Record<string, string> = {
+  ativa: "bg-secundaria",
+  implantacao: "bg-acao",
+  pausada: "bg-apagado",
+};
 
-export default async function Clinicas({ searchParams }: PageProps<"/clinicas">) {
+export default async function Clinicas({
+  searchParams,
+}: PageProps<"/clinicas">) {
   await exigirAdmin();
   const sp = await searchParams;
   const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -43,9 +54,13 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
         descricao={`${todas.length} ${todas.length === 1 ? "cliente" : "clientes"}. Verde é funcionando.`}
         acoes={
           <div className="flex flex-wrap items-start justify-end gap-2">
-            <DesligarTodasIas ligadas={await contarIasLigadas(banco)} desligar={acaoDesligarTodasIas} />
+            <DesligarTodasIas
+              ligadas={await contarIasLigadas(banco)}
+              desligar={acaoDesligarTodasIas}
+            />
             <Link href="/clinicas/nova" className="botao botao-primario">
-              <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo cliente
+              <Plus aria-hidden className="size-4" strokeWidth={3} /> Novo
+              cliente
             </Link>
           </div>
         }
@@ -56,15 +71,21 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
 
       {todas.length > 0 && (
         <Suspense>
-          <FiltrosClinicas nichos={nomes.da("area").map((o) => [o.valor, o.nome])} status={STATUS_CLINICA.map(([v, t]) => [v, t])} />
+          <FiltrosClinicas
+            nichos={nomes.da("area").map((o) => [o.valor, o.nome])}
+            status={STATUS_CLINICA.map(([v, t]) => [v, t])}
+          />
         </Suspense>
       )}
 
       {todas.length === 0 ? (
         <div className="rounded-painel border-2 border-dashed border-linha-forte bg-superficie/60 px-6 py-14 text-center">
-          <p className="font-titulo text-lg font-semibold">Nenhum cliente ainda</p>
+          <p className="font-titulo text-lg font-semibold">
+            Nenhum cliente ainda
+          </p>
           <p className="mx-auto mt-1 max-w-sm text-tinta-suave">
-            Cadastre o primeiro cliente para conectar o WhatsApp dele e ligar a IA.
+            Cadastre o primeiro cliente para conectar o WhatsApp dele e ligar a
+            IA.
           </p>
         </div>
       ) : lista.length === 0 ? (
@@ -79,38 +100,76 @@ export default async function Clinicas({ searchParams }: PageProps<"/clinicas">)
             </p>
           )}
           {/* @container: a linha se ajusta à largura da LISTA (o menu lateral também ocupa espaço) */}
-          <ul className="cartao @container divide-y-2 divide-dashed divide-linha overflow-hidden">
-            {lista.map((c) => {
+          <ListaArrastavel
+            ativo={
+              !["busca", "status", "nicho", "whatsapp", "ia", "ordem"].some(
+                (k) => texto(sp[k]),
+              )
+            }
+            salvar={acaoSalvarOrdem}
+            itens={lista.map((c) => {
               const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp];
-              return (
-                <li key={c.id}>
-                  <Link href={`/clinicas/${c.id}`} className="item-lista flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 @4xl:flex-nowrap">
-                    <FotoClinica nome={c.nome} foto={c.foto} tamanho="size-11" texto="text-lg" />
+              return {
+                id: c.id,
+                nome: c.nome,
+                conteudo: (
+                  <Link
+                    href={`/clinicas/${c.id}`}
+                    className="item-lista flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 @4xl:flex-nowrap"
+                  >
+                    <FotoClinica
+                      nome={c.nome}
+                      foto={c.foto}
+                      tamanho="size-11"
+                      texto="text-lg"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-titulo text-lg font-bold">{c.nome}</span>
-                        <span className={`whitespace-nowrap rounded-full border-2 border-contorno px-2 text-xs font-bold text-[#211d3a] ${COR_STATUS[c.status]}`}>
+                        <span className="truncate font-titulo text-lg font-bold">
+                          {c.nome}
+                        </span>
+                        <span
+                          className={`whitespace-nowrap rounded-full border-2 border-contorno px-2 text-xs font-bold text-[#211d3a] ${COR_STATUS[c.status]}`}
+                        >
                           {nomeStatus(c.status)}
                         </span>
                       </p>
                       <p className="truncate text-sm text-tinta-suave">
-                        {[nomeNicho(c.nicho), c.responsavel, c.numeroWhatsapp ? telefone(c.numeroWhatsapp) : null]
+                        {[
+                          nomeNicho(c.nicho),
+                          c.responsavel,
+                          c.numeroWhatsapp ? telefone(c.numeroWhatsapp) : null,
+                        ]
                           .filter(Boolean)
                           .join(", ")}
-                        {c.mensalidade > 0 && <span className="font-bold text-tinta"> {reais(c.mensalidade)}/mês</span>}
+                        {c.mensalidade > 0 && (
+                          <span className="font-bold text-tinta">
+                            {" "}
+                            {reais(c.mensalidade)}/mês
+                          </span>
+                        )}
                       </p>
                     </div>
                     {/* lista estreita: os sinais descem para baixo do nome; larga: ficam à direita */}
                     <div className="flex w-full flex-wrap gap-x-5 gap-y-1 @md:pl-[60px] @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
-                      <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
-                      <Sinal estado={c.telegram ? "ok" : "apagado"} rotulo={c.telegram ? "Telegram" : "Sem Telegram"} />
-                      <Sinal estado={sinalModo[c.modo][0]} rotulo={sinalModo[c.modo][1]} />
+                      <Sinal
+                        estado={estadoWa}
+                        rotulo={`WhatsApp: ${textoWa.toLowerCase()}`}
+                      />
+                      <Sinal
+                        estado={c.telegram ? "ok" : "apagado"}
+                        rotulo={c.telegram ? "Telegram" : "Sem Telegram"}
+                      />
+                      <Sinal
+                        estado={sinalModo[c.modo][0]}
+                        rotulo={sinalModo[c.modo][1]}
+                      />
                     </div>
                   </Link>
-                </li>
-              );
+                ),
+              };
             })}
-          </ul>
+          />
         </>
       )}
     </>

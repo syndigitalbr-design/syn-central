@@ -71,7 +71,8 @@ export function FiltrosClinicas({ nichos, status }: { nichos: Opcao[]; status: O
         ["ligada", "IA ligada"],
         ["desligada", "IA desligada"],
       ])}
-      {select("ordem", "Ordem: nome", [
+      {select("ordem", "Ordem: a nossa (arrastar)", [
+        ["nome", "Nome (A–Z)"],
         ["novas", "Mais novas"],
         ["mensalidade", "Maior mensalidade"],
       ])}
