@@ -91,3 +91,28 @@ export async function excluirTarefa(db: Db, adminId: string | null, id: string) 
   if (!t) throw new Error("Essa tarefa não existe mais.");
   await registrarAuditoria(db, { adminId, acao: "crm.tarefa.excluir", alvo: t.titulo, sucesso: true });
 }
+
+// ── Modo da agenda (25/11/2026) ──
+/**
+ * "painel" = agenda só da SYN, dentro do painel. "google" = integrada ao Google Agenda: até o
+ * Google estar conectado (etapas 9 e 11), mostra os botões para levar cada tarefa ao Google;
+ * depois de conectado, as tarefas vão e voltam sozinhas.
+ */
+export type ModoAgenda = "painel" | "google";
+const CHAVE_MODO = "crm.agenda_modo";
+
+export async function lerModoAgenda(db: Db): Promise<ModoAgenda> {
+  const { preferencias } = await import("@/db/schema");
+  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE_MODO));
+  return p?.valor === "google" ? "google" : "painel";
+}
+
+export async function salvarModoAgenda(db: Db, adminId: string | null, modo: string) {
+  if (modo !== "painel" && modo !== "google") throw new Error("Escolha como a agenda funciona.");
+  const { preferencias } = await import("@/db/schema");
+  await db
+    .insert(preferencias)
+    .values({ chave: CHAVE_MODO, valor: modo, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: modo, atualizadoEm: new Date(), atualizadoPor: adminId } });
+  await registrarAuditoria(db, { adminId, acao: "crm.agenda.modo", alvo: modo === "google" ? "Integrada ao Google Agenda" : "Só do painel", sucesso: true });
+}

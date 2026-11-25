@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import { crmContatos } from "@/db/schema";
 import { criarContato } from "./crm";
-import { criarTarefa, dataParaDia, diaParaData, excluirTarefa, moverTarefa, periodoDaVista, tarefasDoPeriodo } from "./crm-agenda";
+import { criarTarefa, dataParaDia, diaParaData, excluirTarefa, lerModoAgenda, moverTarefa, periodoDaVista, salvarModoAgenda, tarefasDoPeriodo } from "./crm-agenda";
 
 describe("Operação etapa 5 (Agenda)", () => {
   it("datas no horário de Brasília", () => {
@@ -43,5 +43,13 @@ describe("Operação etapa 5 (Agenda)", () => {
     await excluirTarefa(db, null, id);
     ts = await tarefasDoPeriodo(db, p.inicio, p.fim);
     expect(ts.find((t) => t.id === id)).toBeUndefined();
+  });
+
+  it("modo da agenda: só do painel (padrão) ou integrada ao Google", async () => {
+    const db = await criarDbTeste();
+    expect(await lerModoAgenda(db)).toBe("painel");
+    await salvarModoAgenda(db, null, "google");
+    expect(await lerModoAgenda(db)).toBe("google");
+    await expect(salvarModoAgenda(db, null, "outro")).rejects.toThrow(/Escolha/);
   });
 });

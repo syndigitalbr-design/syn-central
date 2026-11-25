@@ -59,6 +59,7 @@ export function GradeAgenda({
   mesRef,
   hoje,
   agora: agoraInicial,
+  google = false,
   tarefas: iniciais,
   leads,
   acoes,
@@ -68,6 +69,8 @@ export function GradeAgenda({
   mesRef: string;
   hoje: string;
   agora: number;
+  /** agenda integrada ao Google: mostra "Adicionar ao Google Agenda" em cada tarefa */
+  google?: boolean;
   tarefas: TarefaAgenda[];
   leads: { id: string; empresa: string }[];
   acoes: Acoes;
@@ -348,7 +351,7 @@ export function GradeAgenda({
           }}
         />
       )}
-      {tarefaAberta && <JanelaTarefa t={tarefaAberta} acoes={acoes} somenteLeitura={somenteLeitura} fechar={() => setAberta(null)} remarcar={remarcar} />}
+      {tarefaAberta && <JanelaTarefa t={tarefaAberta} acoes={acoes} somenteLeitura={somenteLeitura} fechar={() => setAberta(null)} remarcar={remarcar} google={google} />}
     </div>
   );
 }
@@ -504,12 +507,14 @@ function JanelaTarefa({
   somenteLeitura,
   fechar,
   remarcar,
+  google,
 }: {
   t: TarefaAgenda;
   acoes: Acoes;
   somenteLeitura: boolean;
   fechar: () => void;
   remarcar: (id: string, inicio: number) => void;
+  google: boolean;
 }) {
   const [r, setR] = useState<Resultado>(null);
   const [indo, comecar] = useTransition();
@@ -539,9 +544,11 @@ function JanelaTarefa({
         </p>
       )}
       <p className="flex flex-wrap gap-2 text-sm">
-          <a href={linkGoogleAgenda(t)} target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1 text-xs">
-            Adicionar ao Google Agenda ↗
-          </a>
+          {google && (
+            <a href={linkGoogleAgenda(t)} target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1 text-xs">
+              Adicionar ao Google Agenda ↗
+            </a>
+          )}
           {link && /meet\.google\.com/.test(link) && (
             <a href={link} target="_blank" rel="noreferrer" className="botao botao-secundario px-3 py-1 text-xs">
               Entrar no Meet ↗

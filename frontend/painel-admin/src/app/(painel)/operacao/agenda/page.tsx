@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { crmContatos } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { ETAPAS_ATIVAS } from "@/lib/crm";
-import { dataParaDia, diaParaData, FUSO_MS, periodoDaVista, somarDias, tarefasDoPeriodo, type Vista } from "@/lib/crm-agenda";
+import { dataParaDia, diaParaData, FUSO_MS, lerModoAgenda, periodoDaVista, somarDias, tarefasDoPeriodo, type Vista } from "@/lib/crm-agenda";
+import { Formulario } from "@/components/formulario";
+import { acaoModoAgenda } from "./acoes";
 import { AbasOperacao } from "../abas";
 import { acaoConcluir, acaoCriarTarefa, acaoExcluirTarefa, acaoMoverTarefa } from "../acoes";
 import { GradeAgenda } from "./grade";
@@ -26,10 +28,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
   const hoje = dataParaDia(new Date());
   const p = periodoDaVista(vista, typeof sp.data === "string" ? sp.data : hoje);
   const banco = await db();
-  const [tarefas, leads] = await Promise.all([
+  const [tarefas, leads, modo] = await Promise.all([
     tarefasDoPeriodo(banco, p.inicio, p.fim),
     banco.select({ id: crmContatos.id, empresa: crmContatos.empresa }).from(crmContatos).where(inArray(crmContatos.etapa, ETAPAS_ATIVAS)).orderBy(asc(crmContatos.empresa)),
+    lerModoAgenda(banco),
   ]);
+  const google = modo === "google";
 
   const passo = (n: number) => {
     if (vista === "dia") return somarDias(p.referencia, n);
@@ -64,9 +68,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
         </div>
         <h2 className="font-titulo text-lg font-extrabold first-letter:uppercase">{titulo}</h2>
         <div className="ml-auto flex flex-wrap gap-1">
-          <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="pilula text-sm">
-            Google Agenda ↗
-          </a>
+          {google && (
+            <a href="https://calendar.google.com" target="_blank" rel="noreferrer" className="pilula text-sm">
+              Google Agenda ↗
+            </a>
+          )}
           <a href="https://meet.google.com/new" target="_blank" rel="noreferrer" className="pilula text-sm">
             Google Meet ↗
           </a>
@@ -84,10 +90,30 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<R
         mesRef={p.referencia}
         hoje={hoje}
         agora={new Date().getTime()}
+        google={google}
         leads={leads}
         tarefas={tarefas.map((t) => ({ ...t, inicio: t.inicio.getTime(), fim: t.fim?.getTime() ?? null }))}
         acoes={{ criar: acaoCriarTarefa, mover: acaoMoverTarefa, excluir: acaoExcluirTarefa, concluir: acaoConcluir }}
       />
+      <details className="mt-4 rounded-xl border-2 border-linha p-3" open={false}>
+        <summary className="cursor-pointer text-sm font-bold">
+          Como a agenda funciona: {google ? "integrada ao Google Agenda" : "só do painel"} (trocar)
+        </summary>
+        <Formulario key={modo} acao={acaoModoAgenda} textoBotao="Salvar" variante="secundario" className="mt-3 space-y-3">
+          <label className="flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 text-sm has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
+            <input type="radio" name="modo" value="painel" defaultChecked={!google} className="mt-0.5 size-4 accent-[var(--acao)]" />
+            <span>
+              <b>Só do painel</b>: a agenda é só da SYN, aqui dentro. Nada vai para o Google.
+            </span>
+          </label>
+          <label className="flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 text-sm has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
+            <input type="radio" name="modo" value="google" defaultChecked={google} className="mt-0.5 size-4 accent-[var(--acao)]" />
+            <span>
+              <b>Integrada ao Google Agenda</b>: as tarefas e reuniões também ficam no Google Agenda. Enquanto o Google não estiver conectado (Configurações → APIs, credencial do Google), cada tarefa mostra o botão “Adicionar ao Google Agenda”, que já abre o evento preenchido. Depois de conectar, vai e volta sozinho.
+            </span>
+          </label>
+        </Formulario>
+      </details>
     </>
   );
 }

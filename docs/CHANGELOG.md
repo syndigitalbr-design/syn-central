@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — A **Agenda** agora tem dois jeitos de funcionar: **só do painel** (a agenda é só da SYN) ou **integrada ao Google Agenda**. Por enquanto, cada tarefa abre o evento pronto no Google; quando o Google da SYN for conectado, as tarefas vão sozinhas. A escolha fica embaixo da agenda. Ver em admin.syngroup.online/operacao/agenda
 - **painel** — Nova aba **Metas** na Operação. Dá para definir quanto a equipe ou cada pessoa precisa fazer: ligações, contatos, WhatsApp, reuniões, fechados e outros, por dia, semana ou mês. O painel conta sozinho o quanto já foi feito. A aba mostra quem fez o quê hoje e na semana, os leads e as tarefas de cada um, e o Início ganhou um resumo das metas. Ver em admin.syngroup.online/operacao/metas
 - **painel** — Controle completo de cada contato na prospecção. Entraram os resultados "atendeu", "falou com a recepção", "pediu para retornar", "visualizou e não respondeu" e "número indisponível", e os botões mudam conforme o canal. Nos Relatórios aparecem quantas ligações foram atendidas, quantos WhatsApp foram respondidos, os números indisponíveis e uma tabela de canal × resultado. Ver em admin.syngroup.online/operacao/relatorios
 - **painel** — O quadro do **Pipeline** ficou arrumado: 3 colunas por linha no computador, colunas do mesmo tamanho e nomes que não são mais cortados.
