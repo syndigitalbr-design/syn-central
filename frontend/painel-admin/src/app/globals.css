@@ -321,14 +321,20 @@ h3 {
   --tinta-suave: #d6d2ee;
   color: var(--tinta);
 }
-.faixa-escura .bg-superficie\/75 {
-  color: #17142b;
-  --tinta: #17142b;
-  --tinta-suave: #4f4b68;
+/* relógio e clima: "vidro" escuro (nada de branco) com texto claro */
+.vidro-escuro {
+  background: rgb(10 12 28 / 0.42);
+  border-color: rgb(255 255 255 / 0.18);
+  color: #f5f3ff;
+  --tinta: #f5f3ff;
+  --tinta-suave: #c9c5e2;
+}
+.vidro-escuro:hover {
+  background: rgb(10 12 28 / 0.55);
 }
 .estrela { opacity: 0.7; animation: syn-piscar 3s ease-in-out infinite; }
 .sol {
-  background: radial-gradient(circle, rgb(255 236 150 / 0.95) 0%, rgb(255 205 80 / 0.55) 40%, transparent 70%);
+  background: radial-gradient(circle, rgb(255 196 70 / 0.75) 0%, rgb(230 150 30 / 0.45) 40%, transparent 70%);
   animation: syn-pulsar 6s ease-in-out infinite;
 }
 .nuvem { filter: blur(6px); animation: syn-nuvem 50s linear infinite alternate; }

@@ -46,7 +46,7 @@ export function Relogio({ inicio }: { inicio: string }) {
     .split(":");
   return (
     <div
-      className="flex shrink-0 flex-col items-center rounded-2xl border-2 border-contorno bg-superficie/75 px-3 py-2 shadow-[3px_3px_0_var(--sombra)] backdrop-blur-sm sm:px-5 sm:py-3"
+      className="vidro-escuro flex shrink-0 flex-col items-center rounded-2xl border-2 px-3 py-2 shadow-[3px_3px_0_var(--sombra)] backdrop-blur-sm sm:px-5 sm:py-3"
       role="timer"
       aria-label={`Agora são ${h}:${m} em Brasília`}
       suppressHydrationWarning

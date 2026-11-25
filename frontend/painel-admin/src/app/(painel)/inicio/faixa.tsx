@@ -69,13 +69,13 @@ function fundoDaHora(h: number) {
   if (h < 5)
     return "linear-gradient(120deg,#0b1030 0%,#1c1f4a 55%,#2b2463 100%)";
   if (h < 8)
-    return "linear-gradient(120deg,#ffb38a 0%,#ffd9a8 45%,#b8c8ff 100%)";
+    return "linear-gradient(120deg,#5b2a4a 0%,#8a3f3a 45%,#2c3a73 100%)";
   if (h < 12)
-    return "linear-gradient(120deg,#ffe8a3 0%,#fff6dc 45%,#bfe9ff 100%)";
+    return "linear-gradient(120deg,#7a4a12 0%,#a8661a 40%,#1f5d7a 100%)";
   if (h < 17)
-    return "linear-gradient(120deg,#ffd76e 0%,#fff3c4 45%,#9fe3ff 100%)";
+    return "linear-gradient(120deg,#8a5a10 0%,#b07a1a 40%,#17607e 100%)";
   if (h < 19)
-    return "linear-gradient(120deg,#ff9a62 0%,#ff7aa2 50%,#7a5cff 100%)";
+    return "linear-gradient(120deg,#7a2e1e 0%,#8c2f55 50%,#3b2a7a 100%)";
   return "linear-gradient(120deg,#0f1438 0%,#1d1b4f 55%,#3a2a6b 100%)";
 }
 
@@ -84,7 +84,7 @@ function fundoDoCeu(
   dia: boolean,
   hora: number,
 ): { fundo: string; escuro: boolean } {
-  if (!ceu) return { fundo: fundoDaHora(hora), escuro: hora < 5 || hora >= 19 };
+  if (!ceu) return { fundo: fundoDaHora(hora), escuro: true };
   if (!dia) {
     if (ceu === "limpo" || ceu === "poucas_nuvens")
       return {
@@ -99,36 +99,36 @@ function fundoDoCeu(
   switch (ceu) {
     case "limpo":
       return {
-        fundo: "linear-gradient(120deg,#ffd76e 0%,#fff3c4 45%,#8fdcff 100%)",
-        escuro: false,
+        fundo: "linear-gradient(120deg,#8a5a10 0%,#b37a17 40%,#145f80 100%)",
+        escuro: true,
       };
     case "poucas_nuvens":
       return {
-        fundo: "linear-gradient(120deg,#ffe8a3 0%,#f4f7fb 50%,#a9d8f5 100%)",
-        escuro: false,
+        fundo: "linear-gradient(120deg,#6e5520 0%,#4b5a6e 50%,#1e5470 100%)",
+        escuro: true,
       };
     case "nublado":
     case "neblina":
       return {
-        fundo: "linear-gradient(120deg,#c9ced8 0%,#e3e6ec 50%,#aab2c0 100%)",
-        escuro: false,
+        fundo: "linear-gradient(120deg,#3a414d 0%,#4b5361 50%,#2e343e 100%)",
+        escuro: true,
       };
     case "garoa":
     case "chuva":
       return {
-        fundo: "linear-gradient(160deg,#4d5868 0%,#6b7584 55%,#3f4856 100%)",
+        fundo: "linear-gradient(160deg,#2d3542 0%,#3c4553 55%,#252b35 100%)",
         escuro: true,
       };
     case "chuva_forte":
     case "tempestade":
       return {
-        fundo: "linear-gradient(160deg,#3c4452 0%,#566070 55%,#2c323d 100%)",
+        fundo: "linear-gradient(160deg,#1c222c 0%,#2a313d 55%,#141820 100%)",
         escuro: true,
       };
     case "neve":
       return {
-        fundo: "linear-gradient(160deg,#e8f1fb 0%,#ffffff 55%,#cfe0f2 100%)",
-        escuro: false,
+        fundo: "linear-gradient(160deg,#2a3a55 0%,#3b4d6b 55%,#22304a 100%)",
+        escuro: true,
       };
   }
 }
@@ -184,7 +184,7 @@ function EfeitoDoCeu({ ceu, dia }: { ceu: Ceu | null; dia: boolean }) {
           .map((i) => (
             <span
               key={`n${i}`}
-              className={`nuvem absolute rounded-full ${!dia ? "bg-white/15" : chuva ? "bg-white/20" : "bg-white/55"}`}
+              className={`nuvem absolute rounded-full ${!dia ? "bg-slate-300/10" : chuva ? "bg-slate-300/15" : "bg-slate-200/25"}`}
               style={{
                 top: `${8 + i * 18}%`,
                 left: `${(i * 27) % 80}%`,
@@ -321,7 +321,7 @@ export function FaixaBoasVindas({
               <button
                 type="button"
                 onClick={() => setAberto((a) => !a)}
-                className="flex items-center gap-2 rounded-2xl border-2 border-contorno bg-superficie/75 px-3 py-1.5 text-left shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm hover:bg-superficie"
+                className="vidro-escuro flex items-center gap-2 rounded-2xl border-2 px-3 py-1.5 text-left shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm"
                 title="Trocar a cidade do clima"
               >
                 <span className="font-titulo text-2xl leading-none font-extrabold tabular-nums">

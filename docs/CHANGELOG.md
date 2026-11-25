@@ -6,6 +6,8 @@
 
 ## 25/11/2026
 
+- **painel** — Novo **ícone da SYN** na aba do navegador e no atalho do celular, recortado do logo para ficar legível pequeno. Ele também aparece na tela de entrar.
+- **painel** — A faixa de clima do Início ficou em **tons escuros** em todos os tempos (sol âmbar, nublado grafite, chuva cinza-escuro, noite azul-marinho), com o texto claro e bem contrastado. O relógio e o clima viraram quadros de "vidro" escuro, sem branco.
 - **painel** — **Animação de boas-vindas** depois do login (cerca de 3,5 segundos): a sua foto aparece no meio, vai para o lado, a frase é digitada letra por letra e então aparece o Início.
   - A frase muda conforme o tempo que você ficou fora: primeira vez, minutos, horas, outro dia, dias, semanas ou mais de um mês.
   - Tem também frases para quem entra de madrugada ou bem cedo. São mais de 20 jeitos de falar.

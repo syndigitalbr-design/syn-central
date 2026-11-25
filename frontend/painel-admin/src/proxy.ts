@@ -24,5 +24,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!entrar|api/saude|api/local|api/whatsapp/entrada|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!entrar|api/saude|api/local|api/whatsapp/entrada|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png).*)"],
 };
