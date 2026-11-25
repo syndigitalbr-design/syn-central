@@ -351,3 +351,34 @@ h3 {
   .estrela, .sol, .nuvem, .gota, .neve, .relampago { animation: none; }
   .gota, .neve, .relampago { display: none; }
 }
+
+/* Animação de boas-vindas (25/11/2026) */
+.bv-tela {
+  /* cobre tudo desde o primeiro instante (o painel monta por trás) */
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--acao) 18%, var(--papel)) 0%, var(--papel) 70%);
+}
+.bv-saindo { animation: bv-sai 0.55s cubic-bezier(0.6, 0, 0.8, 0.4) forwards; }
+.bv-mancha { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: 0.55; }
+.bv-mancha-1 { width: 42vmax; height: 42vmax; left: -8vmax; top: -12vmax; background: var(--acao); animation: bv-flutua 6s ease-in-out infinite alternate; }
+.bv-mancha-2 { width: 36vmax; height: 36vmax; right: -10vmax; bottom: -14vmax; background: var(--secundaria); animation: bv-flutua 7s ease-in-out -2s infinite alternate-reverse; }
+.bv-mancha-3 { width: 26vmax; height: 26vmax; right: 18vmax; top: -8vmax; background: #9d8cf0; opacity: 0.4; animation: bv-flutua 8s ease-in-out -4s infinite alternate; }
+.bv-particula { position: absolute; bottom: -10px; width: 6px; height: 6px; border-radius: 9999px; background: var(--acao); opacity: 0; animation: bv-sobe 4s linear infinite; }
+.bv-foto { animation: bv-pop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both; }
+.bv-anel {
+  background: conic-gradient(var(--acao), var(--secundaria), #9d8cf0, var(--acao));
+  filter: blur(6px);
+  opacity: 0.85;
+  animation: bv-gira 3s linear infinite;
+}
+.bv-letra { display: inline-block; opacity: 0; animation: bv-letra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes bv-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bv-sai { to { opacity: 0; transform: scale(1.08); filter: blur(4px); } }
+@keyframes bv-pop { 0% { opacity: 0; transform: scale(0.3) rotate(-12deg); } 70% { opacity: 1; transform: scale(1.08) rotate(2deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes bv-gira { to { transform: rotate(360deg); } }
+@keyframes bv-letra { 0% { opacity: 0; transform: translateY(0.55em) rotate(6deg); filter: blur(8px); } 100% { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes bv-flutua { from { transform: translate(0, 0) scale(1); } to { transform: translate(6vmax, 4vmax) scale(1.15); } }
+@keyframes bv-sobe { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-105vh); } }
+@media (prefers-reduced-motion: reduce) {
+  .bv-tela, .bv-saindo, .bv-foto, .bv-anel, .bv-letra, .bv-mancha, .bv-particula { animation: none; opacity: 1; }
+  .bv-particula { display: none; }
+}

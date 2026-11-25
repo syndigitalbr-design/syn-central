@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { admins, preferencias } from "@/db/schema";
+import { adminOnline } from "./auth/presenca";
 
 /**
  * EQUIPE AO VIVO (24/11/2026): onde cada sócio está no painel e o ponteiro do mouse dele, para o
@@ -73,10 +74,15 @@ async function dadosDe(db: Db, adminId: string) {
   return d;
 }
 
-/** Lista para mandar às telas (sem os que sumiram há mais de 1 min). */
+/** Lista para mandar às telas: só de quem está online agora (e sem os parados há mais de 1 min). */
 export function listarPosicoes(agora = Date.now()): Posicao[] {
-  for (const [id, p] of posicoes) if (agora - p.em > SOME_APOS_MS) posicoes.delete(id);
+  for (const [id, p] of posicoes) if (agora - p.em > SOME_APOS_MS || !adminOnline(id, agora)) posicoes.delete(id);
   return [...posicoes.values()];
+}
+
+/** A pessoa saiu do painel: some a seta e a borda dela na hora. */
+export function removerPosicao(adminId: string) {
+  if (posicoes.delete(adminId)) agendarTransmissao();
 }
 
 function agendarTransmissao() {

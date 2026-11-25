@@ -6,6 +6,8 @@
 
 ## 25/11/2026
 
+- **painel** — A animação de boas-vindas foi refeita, maior e mais bonita: fundo com manchas de cor em movimento e partículas subindo, a sua foto **grande** entrando com um "pop" e um anel de brilho girando, a foto indo para o lado e a frase aparecendo **letra por letra** (cada letra sobe e entra em foco). No fim, tudo se afasta e o Início aparece.
+- **painel** — Corrigido: ao sair e entrar com outra conta no mesmo navegador, a conta anterior continuava aparecendo como se estivesse junto (borda, seta e "está aqui com você"). Agora a seta e a borda só aparecem para quem está online de verdade e somem na hora do logout.
 - **painel** — **Operação, etapa 3 de 12:**
   - Clicar num lead abre a **ficha ao lado**, sem sair do quadro, com WhatsApp, Ligar e E-mail, o próximo passo e a linha do tempo.
   - Novo **Registrar contato**: o que foi feito (ligação, WhatsApp, e-mail, DM, reunião, anotação), o resultado e o próximo passo. O próximo passo é obrigatório: lead ativo nunca fica sem ele.

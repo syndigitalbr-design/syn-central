@@ -1,44 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /**
- * Animação de boas-vindas logo depois do login (25/11/2026), ~3,5 s:
- * a foto aparece no centro → vai para o lado → a frase é "digitada" letra por letra → tudo some
- * e a tela de Início aparece. Só uma vez por login (a tela apaga o aviso "syn_bem_vindo").
+ * Animação de boas-vindas logo depois do login (25/11/2026, refeita), ~3,5 s:
+ *  0,0 s  fundo com manchas de cor se mexendo e partículas subindo;
+ *  0,1 s  a foto GRANDE entra com um "pop" e um anel de brilho girando;
+ *  0,9 s  a foto é "arrastada" para o lado e a frase aparece LETRA POR LETRA (cada uma sobe e
+ *         entra em foco);
+ *  3,0 s  tudo se afasta (zoom suave) e a tela de Início aparece.
+ * Só uma vez por login (a tela apaga o aviso "syn_bem_vindo" no fim).
  */
+const LETRA_MS = 32;
+
 export function BoasVindas({ nome, foto, frase }: { nome: string; foto: string | null; frase: string }) {
-  const [fase, setFase] = useState<"foto" | "lado" | "texto" | "saindo" | "fim">("foto");
-  const [letras, setLetras] = useState(0);
+  const [fase, setFase] = useState<"foto" | "texto" | "saindo" | "fim">("foto");
+  const palavras = useMemo(() => frase.split(" "), [frase]);
+  // partículas: posições fixas
+  const particulas = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ x: (i * 37.3) % 100, d: (i % 9) * 0.35, t: 3 + (i % 5) })), []);
 
   useEffect(() => {
     const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduzido) {
-      // quem pediu menos movimento no sistema: só a frase, sem animação
-      const tempos = [
-        setTimeout(() => {
-          setFase("texto");
-          setLetras(frase.length);
-        }, 0),
-        setTimeout(() => setFase("fim"), 1500),
-      ];
-      return () => tempos.forEach(clearTimeout);
-    }
-    const tempos = [
-      setTimeout(() => setFase("lado"), 650),
-      setTimeout(() => setFase("texto"), 1000),
-      setTimeout(() => setFase("saindo"), 3000),
-      setTimeout(() => setFase("fim"), 3500),
-    ];
+    const tempos = reduzido
+      ? [setTimeout(() => setFase("texto"), 0), setTimeout(() => setFase("fim"), 1600)]
+      : [setTimeout(() => setFase("texto"), 900), setTimeout(() => setFase("saindo"), 3000), setTimeout(() => setFase("fim"), 3550)];
     return () => tempos.forEach(clearTimeout);
-  }, [frase.length]);
-
-  // letra por letra (~1,6 s para a frase inteira)
-  useEffect(() => {
-    if (fase !== "texto" || letras >= frase.length) return;
-    const t = setTimeout(() => setLetras((n) => n + 1), Math.max(18, 1600 / frase.length));
-    return () => clearTimeout(t);
-  }, [fase, letras, frase.length]);
+  }, []);
 
   // o aviso só some no fim (a tela pode se atualizar sozinha no meio da animação)
   useEffect(() => {
@@ -46,33 +33,58 @@ export function BoasVindas({ nome, foto, frase }: { nome: string; foto: string |
   }, [fase]);
 
   if (fase === "fim") return null;
-  const deLado = fase !== "foto";
+  const comTexto = fase !== "foto";
+  // atraso de cada letra (contando todas as letras da frase, em ordem)
+  const inicioDaPalavra = palavras.reduce<number[]>((acc, p, i) => [...acc, i === 0 ? 0 : acc[i - 1] + palavras[i - 1].length], []);
+
   return (
-    <div
-      aria-live="polite"
-      className={`fixed inset-0 z-[100] grid place-items-center bg-[radial-gradient(circle_at_30%_30%,color-mix(in_srgb,var(--acao)_35%,var(--papel)),var(--papel)_70%)] transition-opacity duration-500 ${
-        fase === "saindo" ? "pointer-events-none opacity-0" : "opacity-100"
-      }`}
-    >
-      <div className="flex max-w-[90vw] items-center gap-5">
-        <div
-          className={`boas-vindas-foto shrink-0 transition-all duration-500 ease-out ${deLado ? "translate-x-0 scale-90" : "translate-x-[calc(50%+1.25rem)] scale-110"}`}
-        >
+    <div aria-live="polite" className={`bv-tela fixed inset-0 z-[100] grid place-items-center overflow-hidden ${fase === "saindo" ? "bv-saindo" : ""}`}>
+      {/* fundo vivo */}
+      <span aria-hidden className="bv-mancha bv-mancha-1" />
+      <span aria-hidden className="bv-mancha bv-mancha-2" />
+      <span aria-hidden className="bv-mancha bv-mancha-3" />
+      {particulas.map((p, i) => (
+        <span key={i} aria-hidden className="bv-particula" style={{ left: `${p.x}%`, animationDelay: `${p.d}s`, animationDuration: `${p.t}s` }} />
+      ))}
+
+      <div className="relative flex max-w-[94vw] items-center justify-center gap-6 sm:gap-10">
+        {/* foto grande: entra com "pop" e depois vai para o lado (o texto abre espaço) */}
+        <div className={`bv-foto relative shrink-0 transition-transform duration-700 ease-[cubic-bezier(.2,.8,.2,1)] ${comTexto ? "scale-[0.82]" : "scale-100"}`}>
+          <span aria-hidden className="bv-anel absolute -inset-3 rounded-full" />
           {foto ? (
             // eslint-disable-next-line @next/next/no-img-element -- foto do perfil
-            <img src={foto} alt="" className="size-24 rounded-full border-4 border-contorno object-cover shadow-[4px_4px_0_var(--sombra)] sm:size-32" />
+            <img src={foto} alt="" className="relative size-40 rounded-full border-4 border-contorno object-cover shadow-[6px_6px_0_var(--sombra)] sm:size-56" />
           ) : (
-            <span className="grid size-24 place-items-center rounded-full border-4 border-contorno bg-secundaria font-titulo text-5xl font-extrabold text-[#211d3a] shadow-[4px_4px_0_var(--sombra)] sm:size-32">
+            <span className="relative grid size-40 place-items-center rounded-full border-4 border-contorno bg-secundaria font-titulo text-7xl font-extrabold text-[#211d3a] shadow-[6px_6px_0_var(--sombra)] sm:size-56 sm:text-8xl">
               {nome.charAt(0).toUpperCase()}
             </span>
           )}
         </div>
+
+        {/* a frase, letra por letra */}
         <p
-          className={`min-w-0 font-titulo text-2xl leading-tight font-extrabold transition-opacity duration-300 sm:text-4xl ${deLado ? "opacity-100" : "opacity-0"}`}
+          className={`min-w-0 overflow-hidden font-titulo leading-[1.1] font-extrabold transition-[max-width,opacity] duration-700 ease-[cubic-bezier(.2,.8,.2,1)] ${
+            comTexto ? "max-w-[60vw] opacity-100" : "max-w-0 opacity-0"
+          }`}
+          style={{ fontSize: "clamp(1.8rem, 4.6vw, 4.2rem)" }}
         >
-          {frase.slice(0, letras)}
-          {fase === "texto" && letras < frase.length && <span className="ml-0.5 inline-block w-[3px] animate-pulse bg-tinta align-middle">&nbsp;</span>}
           <span className="sr-only">{frase}</span>
+          <span aria-hidden>
+            {palavras.map((p, iP) => (
+              <span key={iP} className="inline-block whitespace-nowrap">
+                {[...p].map((ch, iC) => (
+                  <span
+                    key={iC}
+                    className={comTexto ? "bv-letra" : "opacity-0"}
+                    style={{ animationDelay: `${((inicioDaPalavra[iP] + iC) * LETRA_MS) / 1000 + 0.15}s` }}
+                  >
+                    {ch}
+                  </span>
+                ))}
+                {iP < palavras.length - 1 && <span>&nbsp;</span>}
+              </span>
+            ))}
+          </span>
         </p>
       </div>
     </div>

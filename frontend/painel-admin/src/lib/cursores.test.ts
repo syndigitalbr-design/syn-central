@@ -3,6 +3,7 @@ import { criarDbTeste } from "@/db/teste";
 import { admins } from "@/db/schema";
 import { assinar, type EventoAoVivo } from "./ao-vivo";
 import { atualizarPosicao, coresDaEquipe, listarPosicoes, salvarMinhaCor } from "./cursores";
+import { marcarPresenca, removerPresenca } from "./auth/presenca";
 
 async function doisSocios() {
   const db = await criarDbTeste();
@@ -28,6 +29,7 @@ describe("equipe ao vivo", () => {
     const { db, b } = await doisSocios();
     const recebidos: EventoAoVivo[] = [];
     const parar = assinar((e) => recebidos.push(e));
+    marcarPresenca("aparelho-breno", b, new Date());
     await atualizarPosicao(db, b, { rota: "/clinicas", area: "conteudo", x: 0.5, y: 300 });
     await atualizarPosicao(db, b, { rota: "/clinicas", area: "conteudo", x: 0.6, y: 320 });
     await vi.waitFor(() => expect(recebidos.some((e) => e.evento === "cursores")).toBe(true));
@@ -37,5 +39,22 @@ describe("equipe ao vivo", () => {
     await atualizarPosicao(db, b, { rota: "/clinicas", area: null, x: 0, y: 0, saiu: true });
     expect(listarPosicoes().find((p) => p.id === b)).toBeUndefined();
     parar();
+  });
+});
+
+describe("trocar de conta no mesmo navegador", () => {
+  it("quem saiu do painel some na hora (sem seta nem borda presa na conta anterior)", async () => {
+    const { db, b } = await doisSocios();
+    marcarPresenca("aparelho-x", b, new Date());
+    await atualizarPosicao(db, b, { rota: "/inicio", area: "conteudo", x: 0.5, y: 10 });
+    expect(listarPosicoes().some((p) => p.id === b)).toBe(true);
+    removerPresenca("aparelho-x");
+    await vi.waitFor(() => expect(listarPosicoes().some((p) => p.id === b)).toBe(false));
+  });
+
+  it("posição de quem não está online não aparece", async () => {
+    const { db, m } = await doisSocios();
+    await atualizarPosicao(db, m, { rota: "/inicio", area: "conteudo", x: 0.5, y: 10 });
+    expect(listarPosicoes().some((p) => p.id === m)).toBe(false);
   });
 });

@@ -24,9 +24,24 @@ export function marcarPresenca(aparelho: string, adminId: string, agora: Date): 
   if (!antes || antes.visto < agora.getTime() - JANELA_ONLINE_MS) avisarPresencaMudou();
 }
 
-/** Ao sair, a pessoa deixa de aparecer na hora. */
+/** A pessoa está com o painel aberto em algum aparelho agora? */
+export function adminOnline(adminId: string, agora = Date.now()): boolean {
+  for (const s of sinais.values()) if (s.adminId === adminId && s.visto >= agora - JANELA_ONLINE_MS) return true;
+  return false;
+}
+
+/**
+ * Ao sair, a pessoa deixa de aparecer na hora. Se não sobrou nenhum aparelho dela aberto, some
+ * também a seta do mouse e a borda dela (antes ficavam até 1 min: trocar de conta no mesmo
+ * navegador mostrava a conta anterior "junto").
+ */
 export function removerPresenca(aparelho: string): void {
-  if (sinais.delete(aparelho)) avisarPresencaMudou();
+  const s = sinais.get(aparelho);
+  if (!sinais.delete(aparelho)) return;
+  avisarPresencaMudou();
+  if (s && !adminOnline(s.adminId)) {
+    void import("@/lib/cursores").then(({ removerPosicao }) => removerPosicao(s.adminId));
+  }
 }
 
 export type PessoaOnline = { id: string; nome: string; email: string; fotoUrl: string | null; aparelhos: number };
