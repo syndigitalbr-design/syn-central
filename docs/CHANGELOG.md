@@ -4,6 +4,11 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 24/11/2026
+
+- **painel** — Corrigido o prompt da aba IA que sumia depois de publicar (a IA continuava usando o publicado, mas a tela mostrava outro texto ou vazio). Acontecia com duas pessoas com a tela aberta: uma tela antiga salvava por cima. Agora cada tela só salva o que a própria pessoa digitou, rascunho vazio nunca é guardado, e o prompt que está no ar fica sempre visível num quadro verde quando há um rascunho diferente.
+- **painel** — Ao clicar no prompt publicado, a borda verde fica mais forte em vez de aparecer outra borda por cima. A lista de versões publicadas agora rola por dentro.
+
 ## 23/11/2026
 
 - **painel** — As mensagens do WhatsApp agora chegam direto no painel, sem passar pelo n8n. Com isso, qualquer número que mandar mensagem é respondido pela IA, e saiu a mensagem fixa "🤖 Olá… resposta automática de teste" que o n8n mandava junto com a IA.

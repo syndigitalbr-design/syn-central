@@ -28,7 +28,8 @@ async function lerIa(db: Db, clinicaId: string) {
 export async function salvarRascunho(db: Db, adminId: string | null, clinicaId: string, texto: string) {
   const ia = await lerIa(db, clinicaId);
   const t = conferirTexto(texto);
-  const rascunho = t === ia.prompt ? null : t;
+  // rascunho vazio não existe (nunca esconde o prompt publicado)
+  const rascunho = !t.trim() || t === ia.prompt ? null : t;
   await db.update(clinicaIa).set({ promptRascunho: rascunho }).where(eq(clinicaIa.clinicaId, clinicaId));
   await registrarAuditoria(db, { adminId, acao: "ia.rascunho", alvo: clinicaId, sucesso: true });
   avisarTelaMudou();
@@ -42,7 +43,8 @@ export async function salvarRascunho(db: Db, adminId: string | null, clinicaId: 
 export async function autosalvarRascunho(db: Db, adminId: string | null, clinicaId: string, texto: string) {
   const ia = await lerIa(db, clinicaId);
   const t = conferirTexto(texto);
-  const rascunho = t === ia.prompt ? null : t;
+  // rascunho vazio não existe (nunca esconde o prompt publicado)
+  const rascunho = !t.trim() || t === ia.prompt ? null : t;
   if (rascunho === ia.promptRascunho) return;
   await db
     .update(clinicaIa)
@@ -57,7 +59,7 @@ export async function publicarPrompt(db: Db, adminId: string | null, clinicaId: 
   const t = conferirTexto(texto);
   if (!t.trim()) throw new Error("O prompt está vazio. Escreva antes de publicar.");
   await db.transaction(async (tx) => {
-    await tx.update(clinicaIa).set({ prompt: t, promptRascunho: null }).where(eq(clinicaIa.clinicaId, clinicaId));
+    await tx.update(clinicaIa).set({ prompt: t, promptRascunho: null, promptRascunhoPor: null, promptRascunhoEm: null }).where(eq(clinicaIa.clinicaId, clinicaId));
     await tx.insert(promptVersoes).values({ clinicaId, texto: t, publicadoPor: adminId });
   });
   await registrarAuditoria(db, { adminId, acao: "ia.publicar", alvo: clinicaId, antes: { prompt: ia.prompt }, depois: { prompt: t }, sucesso: true });
@@ -67,7 +69,10 @@ export async function publicarPrompt(db: Db, adminId: string | null, clinicaId: 
 /** Joga o rascunho fora (volta a valer só o publicado). */
 export async function descartarRascunho(db: Db, adminId: string | null, clinicaId: string) {
   await lerIa(db, clinicaId);
-  await db.update(clinicaIa).set({ promptRascunho: null }).where(eq(clinicaIa.clinicaId, clinicaId));
+  await db
+    .update(clinicaIa)
+    .set({ promptRascunho: null, promptRascunhoPor: null, promptRascunhoEm: null })
+    .where(eq(clinicaIa.clinicaId, clinicaId));
   await registrarAuditoria(db, { adminId, acao: "ia.descartar_rascunho", alvo: clinicaId, sucesso: true });
   avisarTelaMudou();
 }

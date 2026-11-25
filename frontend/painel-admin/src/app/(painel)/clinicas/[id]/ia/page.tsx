@@ -144,7 +144,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         >
           <Simulador
             publicado={ia.prompt}
-            rascunho={ia.promptRascunho}
+            rascunho={ia.promptRascunho?.trim() ? ia.promptRascunho : null}
             rascunhoDeOutro={rascunhoDeOutro}
             versoes={versoes}
             conversa={lerConversaTeste(id)}
