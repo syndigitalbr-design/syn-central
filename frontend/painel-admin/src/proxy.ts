@@ -17,12 +17,12 @@ export function enderecoPublico(req: NextRequest, caminho: string): URL {
 
 /**
  * PAINEL DO CLIENTE (25/11/2026): o mesmo app atende dois endereços.
- *  - app.syngroup.online (ou app.localhost no PC): SÓ o painel do cliente. Cada caminho é servido
+ *  - clientes.syngroup.online (ou clientes.localhost no PC): SÓ o painel do cliente. Cada caminho é servido
  *    pelas telas de src/app/portal (ex.: /conversas → /portal/conversas). Nada do admin abre aqui.
  *  - qualquer outro (admin.syngroup.online e o endereço interno do servidor): o admin. As telas
  *    /portal não abrem aqui.
  */
-export const ehHostCliente = (host: string) => /^app\./.test(host);
+export const ehHostCliente = (host: string) => /^clientes\./.test(host);
 
 /** Admin: o que abre sem login. */
 const PUBLICO_ADMIN = /^\/(entrar|privacidade|termos|api\/saude|api\/local|api\/whatsapp\/entrada)(\/|$)/;

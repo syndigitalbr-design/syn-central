@@ -395,7 +395,7 @@ async function AbaAparencia() {
       <Painel
         titulo="Estilo do painel dos clientes"
         faixa="roxo"
-        descricao="O padrão do painel do cliente (app.syngroup.online). Dá para escolher um diferente para um cliente na aba “Acesso do cliente” dele."
+        descricao="O padrão do painel do cliente (clientes.syngroup.online). Dá para escolher um diferente para um cliente na aba “Acesso do cliente” dele."
       >
         <EscolherEstilo acao={acaoEstiloClientes} atual={dosClientes} textoBotao="Salvar estilo dos clientes" />
       </Painel>

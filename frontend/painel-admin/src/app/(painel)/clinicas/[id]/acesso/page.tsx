@@ -9,10 +9,10 @@ import { acaoCriarAcessoCliente, acaoEstiloDoCliente, acaoRedefinirSenhaCliente,
 import { EscolherEstilo } from "@/components/escolher-estilo";
 import { estiloCliente } from "@/lib/estilo";
 
-const ENDERECO_CLIENTE = "https://app.syngroup.online";
+const ENDERECO_CLIENTE = "https://clientes.syngroup.online";
 
 /**
- * Acesso do cliente (25/11/2026): logins do PAINEL DO CLIENTE (app.syngroup.online) desta
+ * Acesso do cliente (25/11/2026): logins do PAINEL DO CLIENTE (clientes.syngroup.online) desta
  * clínica. A SYN cria, troca a senha e remove. Cada login só vê esta clínica.
  */
 export default async function AbaAcessoCliente({ params }: { params: Promise<{ id: string }> }) {

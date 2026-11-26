@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { estiloPadraoClientes } from "@/lib/estilo";
 import { FormularioEntrarCliente } from "./formulario";
 
-/** Login do painel do cliente (app.syngroup.online/entrar). */
+/** Login do painel do cliente (clientes.syngroup.online/entrar). */
 export default async function EntrarCliente() {
   if (await clienteAtual()) redirect("/");
   const estilo = await estiloPadraoClientes(await db());

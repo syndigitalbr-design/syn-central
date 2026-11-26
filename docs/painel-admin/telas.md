@@ -237,9 +237,9 @@ Código: `src/lib/auditoria-lista.ts` (+ testes).
 
 Abrem **sem login** (exigidas pelo Google para o app OAuth). Privacidade: quem usa o painel, que dados guarda, exatamente o que usa das contas Google (nome/e-mail/foto, eventos do Google Agenda da SYN, salas do Meet), a declaração de Uso Limitado da política de dados das APIs do Google, onde os dados ficam, por quanto tempo e como pedir para apagar (LGPD). Termos: uso interno da equipe da SYN.
 
-## Painel do cliente (app.syngroup.online)
+## Painel do cliente (clientes.syngroup.online)
 
-1ª versão em 25/11/2026 (refeita no mesmo dia com Dashboard, Configurações e estilos). **Mesmo app** do admin, outro endereço: o `src/proxy.ts` leva `app.syngroup.online/<caminho>` para as telas de `src/app/portal/<caminho>`. No `app.` nada do admin abre (as rotas `/api` dão 404); no `admin.`, `/portal` dá 404. No PC: `http://app.localhost:3100`. **Layout próprio** (menu em pílulas no topo, sem barra lateral), com as **mesmas cores do admin** (paleta de Configurações → Aparência e tema claro/escuro) e o **estilo escolhido no admin** para o cliente. **Atualiza sozinho a cada 30 s.** **Cada login só vê a própria clínica** (a clínica vem da sessão, nunca da tela).
+1ª versão em 25/11/2026 (refeita no mesmo dia com Dashboard, Configurações e estilos). **Mesmo app** do admin, outro endereço: o `src/proxy.ts` leva `clientes.syngroup.online/<caminho>` para as telas de `src/app/portal/<caminho>`. No `clientes.` nada do admin abre (as rotas `/api` dão 404); no `admin.`, `/portal` dá 404. No PC: `http://clientes.localhost:3100`. **Layout próprio** (menu em pílulas no topo, sem barra lateral), com as **mesmas cores do admin** (paleta de Configurações → Aparência e tema claro/escuro) e o **estilo escolhido no admin** para o cliente. **Atualiza sozinho a cada 30 s.** **Cada login só vê a própria clínica** (a clínica vem da sessão, nunca da tela).
 
 | Tela | O que tem |
 |---|---|

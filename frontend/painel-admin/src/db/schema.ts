@@ -663,7 +663,7 @@ export const crmLeadCadencias = pgTable(
   (t) => [unique("crm_lead_cadencia_unica").on(t.contatoId, t.cadenciaId)],
 );
 
-// ── Painel do cliente (app.syngroup.online, 25/11/2026) ──
+// ── Painel do cliente (clientes.syngroup.online, 25/11/2026) ──
 /**
  * Login de quem é da clínica (o dono e quem ele quiser). Separado dos acessos da SYN (`admins`):
  * outra tabela, outro cookie, outro endereço. Cada login vê SÓ a clínica dele.

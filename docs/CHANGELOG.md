@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — O painel do cliente mudou de endereço: agora é **clientes.syngroup.online** (antes era app.). O endereço antigo não abre mais o painel do cliente.
 - **painel** — **Estilos de visual:** em Configurações → Aparência você escolhe o jeito das telas: **Cartoon** (o atual), **Profissional**, **Simples** ou **Suave**. Dá para escolher um para o admin, um padrão para o painel dos clientes e, se quiser, um diferente para cada cliente (aba Acesso do cliente). Cada opção mostra uma prévia. As cores continuam sendo as da paleta.
 - **painel** — O **painel do cliente** foi reorganizado:
   - Telas: **Início, Dashboard** (com filtro de período: hoje, 7 dias, 30 dias, este mês ou datas), **Conversas, WhatsApp e Configurações**.

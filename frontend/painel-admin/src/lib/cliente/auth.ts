@@ -6,7 +6,7 @@ import { registrarAuditoria } from "@/lib/auditoria";
 import { hashSenha, verificarSenha } from "@/lib/seguranca/senha";
 
 /**
- * LOGIN DO PAINEL DO CLIENTE (app.syngroup.online, 25/11/2026). Totalmente separado do login da
+ * LOGIN DO PAINEL DO CLIENTE (clientes.syngroup.online, 25/11/2026). Totalmente separado do login da
  * SYN: tabela `usuarios_cliente`, sessões em `sessoes_cliente`, cookie `syn_cliente`. Quem cria e
  * remove os logins é a SYN, no admin (aba "Acesso do cliente" de cada cliente). Cada login enxerga
  * SÓ a clínica dele: toda tela do cliente usa o `clinicaId` da sessão, nunca um que venha da tela.
