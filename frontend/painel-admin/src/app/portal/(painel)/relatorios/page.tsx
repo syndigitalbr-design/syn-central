@@ -51,11 +51,11 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
               {nome}
             </Link>
           ))}
-          <form method="get" className="flex flex-wrap items-center gap-1.5">
+          <form method="get" className="flex w-full items-center gap-1.5 sm:w-auto">
             <input type="hidden" name="periodo" value="personalizado" />
-            <input type="date" name="de" defaultValue={p.de} aria-label="De" className={campo} />
+            <input type="date" name="de" defaultValue={p.de} aria-label="De" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
             <span className="text-sm text-tinta-suave">até</span>
-            <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={campo} />
+            <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
             <button type="submit" className={`${campo} font-semibold hover:border-[#3b82f6]`}>
               Ver
             </button>

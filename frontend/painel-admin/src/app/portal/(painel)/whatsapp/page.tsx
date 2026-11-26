@@ -23,7 +23,7 @@ export default async function WhatsappCliente() {
         <h1 className="mt-6 font-titulo text-[26px] font-semibold tracking-tight text-tinta">{conectado ? "Seu WhatsApp está conectado" : "Conecte seu WhatsApp"}</h1>
         <p className="mt-2 max-w-md text-[14px] leading-relaxed text-tinta-media">
           {conectado
-            ? `Número ${cfg?.numero ? telefone(cfg.numero) : ""} conectado. Se um dia aparecer "desconectado", volte aqui e escaneie o QR Code de novo.`
+            ? `${cfg?.numero ? `O número ${telefone(cfg.numero)} está conectado.` : "Seu WhatsApp está conectado."} Se um dia aparecer "desconectado", volte aqui e escaneie o QR Code de novo.`
             : "Escaneie o QR Code abaixo para vincular seu número e começar a usar o atendimento com IA."}
         </p>
         <div className="mt-6">

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { mostrarBoasVindas } from "@/lib/cliente/recursos";
 import { ArrowLeftRight, ArrowRight, Crown, ShieldCheck } from "lucide-react";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { db } from "@/db";
@@ -18,6 +21,9 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   const c = await exigirCliente();
   const banco = await db();
   const [{ estilo }, cfg] = await Promise.all([estiloCliente(banco, c.clinicaId), configuracaoCliente(banco, c.clinicaId)]);
+  // primeira vez, sem WhatsApp: abre as boas-vindas com o QR (dá para pular)
+  const pulou = (await cookies()).get("syn_pulou_whatsapp")?.value === c.clinicaId;
+  if (mostrarBoasVindas(cfg, pulou, c.admin)) redirect("/boas-vindas");
   // rodapé do menu (sempre azul-marinho): escolha do tema + cartão do plano
   const plano = (
     <div className="space-y-3">
@@ -25,7 +31,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
       <div className="rounded-2xl border border-linha bg-gradient-to-b from-[#0e1632] to-[#0a1027] p-4">
         <p className="text-xs text-tinta-suave">Plano Atual</p>
         <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-white">
-          {cfg?.plano?.trim() || "SYN"}
+          {cfg?.plano?.trim() || "Não definido"}
           <Crown aria-hidden className="size-4 text-[#f5b301]" />
         </p>
         <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-[#c9d3ee] transition hover:border-[#3b82f6] hover:text-white">

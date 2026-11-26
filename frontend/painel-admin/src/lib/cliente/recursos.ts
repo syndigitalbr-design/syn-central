@@ -1,6 +1,8 @@
 import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { contatos, conversas, mensagens, preferencias, respostasIa } from "@/db/schema";
+import { clinicaWhatsapp, contatos, conversas, mensagens, preferencias, respostasIa } from "@/db/schema";
+import { montarClinica, type Dependencias } from "@/lib/orquestracao";
+import { JaEmAndamento } from "@/lib/provisao";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
 import { avisarTelaMudou } from "@/lib/ao-vivo";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -162,4 +164,28 @@ export async function planilhaRelatorio(db: Db, clinicaId: string, p: PeriodoCli
   linhas.push(["Contatos novos", r.contatosNovos, ""]);
   linhas.push(["Passadas para a equipe", r.metricas.transferencias, ""]);
   return "﻿" + linhas.map((l) => l.map(celula).join(";")).join("\r\n") + "\r\n";
+}
+
+// ── WhatsApp do cliente: preparar a instância e a tela de boas-vindas ──
+/**
+ * Garante que o cliente tem a instância dele na Evolution (syn-<slug>, com o webhook do motor e a
+ * pasta no n8n), do mesmo jeito que o admin monta ao criar o cliente. Rodar de novo não duplica nada.
+ */
+export async function prepararWhatsappCliente(db: Db, clinicaId: string, deps?: Dependencias): Promise<"pronto" | "preparando" | { erro: string }> {
+  const instancia = async () => (await db.select({ i: clinicaWhatsapp.instancia }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId)))[0]?.i;
+  if (await instancia()) return "pronto";
+  try {
+    const r = await montarClinica(db, null, clinicaId, "criar", { deps, recomecar: true });
+    if (await instancia()) return "pronto";
+    return { erro: r.erro ?? "Não deu para preparar o WhatsApp agora." };
+  } catch (e) {
+    if (e instanceof JaEmAndamento) return "preparando";
+    return { erro: e instanceof Error ? e.message : "Não deu para preparar o WhatsApp agora." };
+  }
+}
+
+/** Boas-vindas com o QR: só para quem NUNCA conectou um WhatsApp (sem número guardado) e não pulou. */
+export function mostrarBoasVindas(cfg: { whatsapp: string | null; numero: string | null } | null | undefined, pulou: boolean, admin = false) {
+  if (admin || pulou) return false;
+  return cfg?.whatsapp !== "conectado" && !cfg?.numero;
 }

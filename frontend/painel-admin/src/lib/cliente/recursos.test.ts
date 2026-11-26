@@ -5,12 +5,16 @@ import type { Db } from "@/db";
 import { contatos, conversas, mensagens, respostasIa } from "@/db/schema";
 import { criarClinica } from "@/lib/clinicas";
 import { periodoCliente } from "./dados";
+import { clinicaWhatsapp } from "@/db/schema";
+import { depsFalsas } from "@/lib/orquestracao.falsas";
 import { numerosInicio } from "./painel";
 import {
   contaNova,
   devolverParaIa,
   estadoConversa,
   linkWhatsapp,
+  mostrarBoasVindas,
+  prepararWhatsappCliente,
   MINUTOS_POR_RESPOSTA,
   pausarIaCliente,
   planilhaRelatorio,
@@ -107,5 +111,27 @@ describe("recursos do painel do cliente", () => {
     expect(linhas[0]).toBe("Dia;Mensagens recebidas;Respostas da IA");
     expect(linhas[1]).toMatch(/^\d{2}\/\d{2}\/\d{4};1;1$/);
     expect(linhas[2]).toBe("Total;1;1");
+  });
+
+  it("WhatsApp do cliente: sem instância, o painel monta igual ao admin (instância, webhook, pasta); de novo não duplica", async () => {
+    const f = depsFalsas();
+    const ler = async () => (await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, alfa)))[0];
+    expect((await ler())?.instancia ?? null).toBeNull();
+    expect(await prepararWhatsappCliente(db, alfa, f.deps)).toBe("pronto");
+    const w = await ler();
+    expect(w.instancia).toBe("syn-alfa");
+    expect(w.webhookOk).toBe(true);
+    expect(f.instancias.size).toBe(1);
+    expect(await prepararWhatsappCliente(db, alfa, f.deps)).toBe("pronto");
+    expect(f.instancias.size).toBe(1);
+  });
+
+  it("boas-vindas com QR: só quem nunca conectou, não pulou e não é administrador", () => {
+    expect(mostrarBoasVindas({ whatsapp: "sem_instancia", numero: null }, false)).toBe(true);
+    expect(mostrarBoasVindas({ whatsapp: "desconectado", numero: null }, false)).toBe(true);
+    expect(mostrarBoasVindas({ whatsapp: "desconectado", numero: "5515999990000" }, false)).toBe(false); // já conectou um dia: só o aviso
+    expect(mostrarBoasVindas({ whatsapp: "conectado", numero: "5515999990000" }, false)).toBe(false);
+    expect(mostrarBoasVindas({ whatsapp: "sem_instancia", numero: null }, true)).toBe(false); // pulou
+    expect(mostrarBoasVindas({ whatsapp: "sem_instancia", numero: null }, false, true)).toBe(false); // administrador
   });
 });

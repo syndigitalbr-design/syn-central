@@ -126,14 +126,14 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               {DIAS.map((d) => {
                 const faixa = cfg?.horarios?.[d]?.[0];
                 return (
-                  <div key={d} className="flex flex-wrap items-center gap-3 rounded-xl border border-linha bg-superficie/60 px-3 py-2">
-                    <label className="flex w-20 items-center gap-2 text-sm font-semibold text-tinta">
+                  <div key={d} className="grid grid-cols-[4rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-linha bg-superficie/60 px-3 py-2 sm:flex sm:gap-3">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-tinta sm:w-20">
                       <input type="checkbox" name={`${d}_aberto`} defaultChecked={!!faixa} className="size-4 accent-[#2563eb]" />
                       {NOMES_DIA[d]}
                     </label>
-                    <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta" />
+                    <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="min-w-0 rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta max-sm:text-center max-sm:[&::-webkit-calendar-picker-indicator]:hidden" />
                     <span className="text-xs text-tinta-suave">até</span>
-                    <input type="time" name={`${d}_ate`} defaultValue={faixa?.[1] ?? "18:00"} aria-label={`${NOMES_DIA[d]}: fecha`} className="rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta" />
+                    <input type="time" name={`${d}_ate`} defaultValue={faixa?.[1] ?? "18:00"} aria-label={`${NOMES_DIA[d]}: fecha`} className="min-w-0 rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta max-sm:text-center max-sm:[&::-webkit-calendar-picker-indicator]:hidden" />
                   </div>
                 );
               })}

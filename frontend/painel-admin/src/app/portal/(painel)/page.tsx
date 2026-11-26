@@ -152,8 +152,8 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
         </div>
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[1.75fr_1fr_1.05fr]">
-        <section className="cartao p-5">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.75fr_1fr_1.05fr]">
+        <section className="cartao p-5 md:col-span-2 xl:col-span-1">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
               <ChartNoAxesColumn className="size-6 text-[#3b82f6]" strokeWidth={2.4} /> Atendimentos nos últimos {dias} dias
@@ -178,6 +178,7 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
         <section className="cartao p-5">
           <h2 className="mb-4 font-titulo text-[17px] font-semibold text-tinta">Canais</h2>
           <Rosca itens={canais.map((x) => ({ nome: x.canal, pct: x.pct, cor: x.canal === "WhatsApp" ? "#2563eb" : "#8b5cf6" }))} />
+          {canais.every((x) => x.pct === 0) && <p className="mt-3 text-center text-xs text-tinta-suave">Ainda não chegou nenhuma mensagem.</p>}
           <ul className="mt-6 space-y-3 text-[13px]">
             {canais.map((x) => (
               <li key={x.canal} className="flex items-center justify-between gap-2">
@@ -186,7 +187,7 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
                   {x.canal}
                   {!x.ligado && <span className="text-[11px] text-tinta-suave">(em breve)</span>}
                 </span>
-                <span className="text-tinta tabular-nums">{x.pct}%</span>
+                <span className="text-tinta tabular-nums">{x.ligado ? `${x.pct}%` : "—"}</span>
               </li>
             ))}
           </ul>
