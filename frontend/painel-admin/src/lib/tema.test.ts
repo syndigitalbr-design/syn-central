@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
-import { contraste, cssDasCores, lerCores, PALETAS, salvarCores, textoSobre } from "./tema";
+import { apagarPaleta, contraste, cssDasCores, guardarCoresAtuais, lerCores, lerPaletas, PALETAS, salvarCores, salvarPaleta, textoSobre } from "./tema";
 
 describe("cores do painel", () => {
   it("salva, lê e volta ao padrão", async () => {
@@ -35,5 +35,39 @@ describe("cores do painel", () => {
     expect(css).toContain("--acao:#f5c542");
     expect(css).toContain("--papel:#111827");
     expect(css).toContain(':root[data-theme="light"]');
+  });
+});
+
+describe("paletas com nome (salvar, renomear, editar, apagar)", () => {
+  const azul = { fundo: "#000011", principal: "#112244", destaque: "#3366ff", secundaria: "#22cc88" };
+
+  it("começa com as prontas; cria, renomeia, edita e apaga", async () => {
+    const db = await criarDbTeste();
+    expect((await lerPaletas(db)).map((p) => p.nome)).toEqual(PALETAS.map((p) => p.nome));
+    const id = await salvarPaleta(db, null, { nome: "  Azul SYN ", cores: azul });
+    let lista = await lerPaletas(db);
+    expect(lista.at(-1)).toMatchObject({ id, nome: "Azul SYN", cores: azul });
+    await expect(salvarPaleta(db, null, { nome: "azul syn", cores: azul })).rejects.toThrow(/já existe/i);
+    await expect(salvarPaleta(db, null, { nome: " ", cores: azul })).rejects.toThrow(/nome/i);
+    await salvarPaleta(db, null, { id, nome: "Azul novo", cores: { ...azul, destaque: "#ff0000" } });
+    lista = await lerPaletas(db);
+    expect(lista.find((p) => p.id === id)).toMatchObject({ nome: "Azul novo", cores: { destaque: "#ff0000" } });
+    // as prontas também podem ser renomeadas
+    await salvarPaleta(db, null, { id: "oceano", nome: "Mar", cores: PALETAS[1].cores });
+    expect((await lerPaletas(db)).find((p) => p.id === "oceano")?.nome).toBe("Mar");
+    await apagarPaleta(db, null, id);
+    expect((await lerPaletas(db)).some((p) => p.id === id)).toBe(false);
+  });
+
+  it("as cores em uso que não estão em nenhuma paleta são guardadas como 'Minhas cores'", async () => {
+    const db = await criarDbTeste();
+    await guardarCoresAtuais(db);
+    expect((await lerPaletas(db)).length).toBe(PALETAS.length); // sem cores próprias, nada muda
+    await salvarCores(db, null, azul);
+    await guardarCoresAtuais(db);
+    await guardarCoresAtuais(db); // não duplica
+    const minhas = (await lerPaletas(db)).filter((p) => p.nome.startsWith("Minhas cores"));
+    expect(minhas).toHaveLength(1);
+    expect(minhas[0].cores).toEqual(azul);
   });
 });

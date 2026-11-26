@@ -225,20 +225,31 @@ export async function acaoDesconectarGoogle(para: "syn" | "pessoa", _: Resultado
   return r;
 }
 
-/** Estilo de visual do admin (Configurações → Aparência). */
-export async function acaoEstiloAdmin(_: Resultado, form: FormData): Promise<Resultado> {
+function coresDoForm(form: FormData) {
+  return {
+    fundo: String(form.get("fundo") ?? ""),
+    principal: String(form.get("principal") ?? ""),
+    destaque: String(form.get("destaque") ?? ""),
+    secundaria: String(form.get("secundaria") ?? ""),
+  };
+}
+
+/** Cria (sem id) ou atualiza (nome e cores) uma paleta. */
+export async function acaoSalvarPaleta(_: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const { salvarEstiloAdmin } = await import("@/lib/estilo");
-  const r = await tentar("Estilo do admin salvo.", async () => salvarEstiloAdmin(await db(), admin.id, String(form.get("estilo") ?? "")));
-  revalidatePath("/", "layout");
+  const { salvarPaleta } = await import("@/lib/tema");
+  const id = String(form.get("id") ?? "") || undefined;
+  const r = await tentar(id ? "Paleta atualizada." : "Paleta salva.", async () => {
+    await salvarPaleta(await db(), admin.id, { id, nome: String(form.get("nome") ?? ""), cores: coresDoForm(form) });
+  });
+  revalidatePath("/configuracoes");
   return r;
 }
 
-/** Estilo padrão do painel dos clientes. */
-export async function acaoEstiloClientes(_: Resultado, form: FormData): Promise<Resultado> {
+export async function acaoApagarPaleta(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const { salvarEstiloClientes } = await import("@/lib/estilo");
-  const r = await tentar("Estilo padrão dos clientes salvo.", async () => salvarEstiloClientes(await db(), admin.id, String(form.get("estilo") ?? "")));
+  const { apagarPaleta } = await import("@/lib/tema");
+  const r = await tentar("Paleta apagada.", async () => apagarPaleta(await db(), admin.id, id));
   revalidatePath("/configuracoes");
   return r;
 }

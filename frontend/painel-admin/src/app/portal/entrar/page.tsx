@@ -12,16 +12,16 @@ export default async function EntrarCliente() {
   const estilo = await estiloPadraoClientes(await db());
   return (
     <main data-estilo={estilo} className="grid min-h-dvh gap-5 bg-papel p-4 lg:grid-cols-2 lg:p-5">
-      {/* a marca: "SYN · Atendimento inteligente. Resultados reais." */}
+      {/* a marca: "SYN · Seu cliente não espera, sua IA também não." */}
       <section className="cartao relative hidden overflow-hidden lg:grid lg:place-items-center">
         <FaixasDiagonais />
         <span aria-hidden className="pointer-events-none absolute -top-10 -left-10 h-48 w-40 bg-gradient-to-br from-[#2563eb] to-transparent [clip-path:polygon(0_0,100%_0,0_100%)]" />
         <div className="relative flex flex-col items-center text-center">
           <LogoSyn tamanho="text-[88px]" />
           <p className="mt-8 font-titulo text-[24px] leading-snug font-medium text-white">
-            Atendimento inteligente.
+            Seu cliente não espera,
             <br />
-            Resultados reais.
+            sua IA também não.
           </p>
           <span aria-hidden className="mt-10 h-px w-56 bg-gradient-to-r from-transparent via-[#3b82f6] to-transparent" />
           <div className="mt-8 flex items-center gap-5 text-white">

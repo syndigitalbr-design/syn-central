@@ -4,6 +4,12 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 26/11/2026
+
+- **painel** — Em Configurações → Aparência agora dá para **dar nome às paletas de cores**: salvar as cores com o nome que quiser, trocar o nome, mudar as cores de uma paleta e apagar. As cores que já estavam em uso foram guardadas sozinhas como "Minhas cores" (é só renomear). Ver em admin.syngroup.online/configuracoes?aba=aparencia
+- **painel** — A escolha de **estilos de visual** (Cartoon, Profissional, Simples, Suave) foi retirada: o admin fica sempre no estilo de sempre e o painel do cliente sempre no layout azul da SYN.
+- **painel** — A tela de entrada do painel do cliente ganhou o slogan novo: **"Seu cliente não espera, sua IA também não."**
+
 ## 25/11/2026
 
 - **painel** — O painel do cliente ganhou o **layout novo**, igual ao desenho do Matheus: azul-marinho, menu do lado (Início, Atendimentos, Conversas, Automações IA, Clientes, Relatórios, Configurações) e o cartão do plano. O Início mostra mensagens de hoje, contatos novos, tempo de resposta e taxa de resposta da IA, com gráficos. Conversas tem as abas Todas, Não lidas e Resolvidas. O cliente pode mudar o próprio **horário de atendimento** e ligar **"Responder fora do horário"** (a IA responde mesmo fora do horário). No admin, a aba Acesso do cliente ganhou o campo **Plano**, que aparece no painel dele. Ver em clientes.syngroup.online

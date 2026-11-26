@@ -30,15 +30,13 @@ import {
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { CampoFoto } from "@/components/campo-foto";
 import { CartaoGoogle } from "./google";
-import { EscolherEstilo } from "@/components/escolher-estilo";
-import { estiloAdmin, estiloPadraoClientes } from "@/lib/estilo";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
-import { lerCores, PADRAO, PALETAS } from "@/lib/tema";
+import { guardarCoresAtuais, lerCores, lerPaletas, PADRAO } from "@/lib/tema";
 import { lerComportamento } from "@/lib/ia-contexto";
 import { coresDaEquipe } from "@/lib/cursores";
 import { AreaTexto } from "@/components/ui";
-import { acaoAdicionarCategoria, acaoEstiloAdmin, acaoEstiloClientes, acaoRemoverCategoria, acaoSalvarCategoria, acaoSalvarCor } from "./acoes";
+import { acaoAdicionarCategoria, acaoRemoverCategoria, acaoSalvarCategoria, acaoSalvarCor } from "./acoes";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -382,30 +380,17 @@ function SeloVerificacao({ v }: { v?: { ok: boolean | null; detalhe: string; ver
 
 async function AbaAparencia() {
   const banco = await db();
-  const [cores, doAdmin, dosClientes] = await Promise.all([lerCores(banco), estiloAdmin(banco), estiloPadraoClientes(banco)]);
+  await guardarCoresAtuais(banco); // as cores em uso nunca ficam sem paleta
+  const [cores, paletas] = await Promise.all([lerCores(banco), lerPaletas(banco)]);
   return (
     <div className="space-y-4">
-      <Painel
-        titulo="Estilo do admin"
-        faixa="verde"
-        descricao="O jeito das peças deste painel: contorno, sombra, cantos e fonte. As cores continuam as da paleta (embaixo). Vale para todos que usam o admin."
-      >
-        <EscolherEstilo acao={acaoEstiloAdmin} atual={doAdmin} />
-      </Painel>
-      <Painel
-        titulo="Estilo do painel dos clientes"
-        faixa="roxo"
-        descricao="O padrão do painel do cliente (clientes.syngroup.online). Dá para escolher um diferente para um cliente na aba “Acesso do cliente” dele."
-      >
-        <EscolherEstilo acao={acaoEstiloClientes} atual={dosClientes} textoBotao="Salvar estilo dos clientes" />
-      </Painel>
     <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
       <Painel
         titulo="Cores do painel"
-        descricao="Vale para os dois sócios e, no futuro, para o painel dos clientes. O texto se ajusta sozinho para continuar legível."
+        descricao="Escolha uma paleta, mude as cores se quiser e clique em Usar. Dá para salvar com o nome que quiser, renomear e apagar. O texto se ajusta sozinho para continuar legível."
         faixa="amarelo"
       >
-        <EditorCores salvas={cores ?? PADRAO} personalizado={!!cores} paletas={PALETAS} />
+        <EditorCores salvas={cores ?? PADRAO} personalizado={!!cores} paletas={paletas} />
       </Painel>
       <Painel titulo="Claro ou escuro" faixa="roxo" className="self-start">
         <div className="flex items-center justify-between gap-3">

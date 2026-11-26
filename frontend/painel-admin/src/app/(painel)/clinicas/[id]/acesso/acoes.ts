@@ -36,14 +36,6 @@ export async function acaoRemoverAcessoCliente(clinicaId: string, usuarioId: str
   return r;
 }
 
-export async function acaoEstiloDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const { salvarEstiloCliente } = await import("@/lib/estilo");
-  const r = await tentar("Estilo do painel deste cliente salvo.", async () => salvarEstiloCliente(await db(), admin.id, clinicaId, String(form.get("estilo") ?? "")));
-  revalidatePath(`/clinicas/${clinicaId}/acesso`);
-  return r;
-}
-
 export async function acaoPlanoDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
   await exigirEscrita();
   const { definirPlanoCliente } = await import("@/lib/cliente/painel");
