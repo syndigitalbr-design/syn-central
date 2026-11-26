@@ -513,6 +513,10 @@ h3 {
   background: var(--papel);
   color: var(--tinta);
 }
+/* logo SYN: no tema claro, o "SY" fica no azul-marinho exato da marca (fora das áreas .syn-escuro) */
+:root[data-theme="light"] .logo-syn-sy:not(.syn-escuro *) {
+  fill: #171c33;
+}
 :root[data-theme="light"] [data-estilo="syn"] {
   --papel: #edf2fb;
   --superficie: #ffffff;
