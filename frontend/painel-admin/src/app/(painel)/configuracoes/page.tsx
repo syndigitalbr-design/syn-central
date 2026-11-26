@@ -32,7 +32,7 @@ import { CampoFoto } from "@/components/campo-foto";
 import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
-import { AbaPainelCliente } from "./painel-cliente";
+import { AbaPainelCliente, CartaoAdminPainelCliente } from "./painel-cliente";
 import { guardarCoresAtuais, lerCores, lerPaletas, PADRAO } from "@/lib/tema";
 import { lerComportamento } from "@/lib/ia-contexto";
 import { coresDaEquipe } from "@/lib/cursores";
@@ -286,6 +286,7 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
         <Painel titulo="Online agora" descricao="Quem está com a SYN Central aberta neste momento." faixa="verde">
           <ListaOnline />
         </Painel>
+        <CartaoAdminPainelCliente souDono={souDono} />
       </div>
 
       <div className="space-y-4">

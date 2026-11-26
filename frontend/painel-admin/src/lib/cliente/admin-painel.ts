@@ -8,19 +8,39 @@ import { hashToken, normalizar, SENHA_MINIMA_CLIENTE, VALIDADE_MS } from "./auth
 /**
  * ADMINISTRADORES DO PAINEL DO CLIENTE (26/11/2026). Entram em clientes.syngroup.online com um login
  * livre (qualquer texto, até "."), escolhem um cliente e veem o painel como ele vê. Quem cria é a
- * SYN, em Configurações → Painel do cliente. A entrada e a sessão ficam em `auth.ts`.
+ * SYN, em Configurações → Acessos. **Só existe UM** (26/11/2026): os sócios entram com o mesmo
+ * login, ao mesmo tempo se quiserem (cada aparelho tem a sua sessão). A entrada e a sessão ficam em `auth.ts`.
  */
 
 // ── no admin ──
-export async function criarAdminPainel(db: Db, adminId: string | null, d: { nome: string; login: string; senha: string }) {
-  const login = normalizar(d.login);
-  const nome = d.nome.trim() || login;
+/** Login livre: qualquer texto (até "."), sem espaço nas pontas, até 60 letras, sem repetir o e-mail de um cliente. */
+async function loginValido(db: Db, bruto: string, menosId?: string) {
+  const login = normalizar(bruto);
   if (!login) throw new Error("Escreva o login.");
   if (login.length > 60) throw new Error("O login pode ter no máximo 60 letras.");
-  if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres (ele vê todos os clientes).`);
   const [jaAdmin] = await db.select({ id: adminsPainelCliente.id }).from(adminsPainelCliente).where(eq(adminsPainelCliente.login, login));
   const [jaCliente] = await db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.email, login));
-  if (jaAdmin || jaCliente) throw new Error("Esse login já existe no painel do cliente.");
+  if ((jaAdmin && jaAdmin.id !== menosId) || jaCliente) throw new Error("Esse login já existe no painel do cliente.");
+  return login;
+}
+
+/** O administrador do painel do cliente (só existe um) ou null. */
+export async function adminDoPainel(db: Db) {
+  const [a] = await db
+    .select({ id: adminsPainelCliente.id, login: adminsPainelCliente.login, nome: adminsPainelCliente.nome, ultimoLoginEm: adminsPainelCliente.ultimoLoginEm })
+    .from(adminsPainelCliente)
+    .orderBy(asc(adminsPainelCliente.criadoEm))
+    .limit(1);
+  return a ?? null;
+}
+
+export async function criarAdminPainel(db: Db, adminId: string | null, d: { nome: string; login: string; senha: string }) {
+  if (await adminDoPainel(db)) {
+    throw new Error("Já existe o administrador do painel do cliente. Só pode haver um (vocês dois usam o mesmo login): troque o login ou a senha dele.");
+  }
+  const login = await loginValido(db, d.login);
+  const nome = d.nome.trim() || login;
+  if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres (ele vê todos os clientes).`);
   const [a] = await db
     .insert(adminsPainelCliente)
     .values({ login, nome, senhaHash: await hashSenha(d.senha), criadoPor: adminId })
@@ -40,6 +60,15 @@ async function umAdmin(db: Db, id: string) {
   const [a] = await db.select().from(adminsPainelCliente).where(eq(adminsPainelCliente.id, id));
   if (!a) throw new Error("Esse administrador não existe mais.");
   return a;
+}
+
+/** Troca o login (e o nome). Quem já está dentro continua dentro. */
+export async function alterarLoginAdminPainel(db: Db, adminId: string | null, id: string, d: { login: string; nome?: string }) {
+  const a = await umAdmin(db, id);
+  const login = await loginValido(db, d.login, id);
+  const nome = d.nome?.trim() || a.nome;
+  await db.update(adminsPainelCliente).set({ login, nome }).where(eq(adminsPainelCliente.id, id));
+  await registrarAuditoria(db, { adminId, acao: "painel_cliente.admin.login", alvo: `${a.login} → ${login}`, sucesso: true });
 }
 
 /** Nova senha (ele sai de todos os aparelhos). */

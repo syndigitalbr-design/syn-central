@@ -4,6 +4,8 @@ import type { Db } from "@/db";
 import { criarClinica } from "@/lib/clinicas";
 import { criarAcessoCliente, entrarCliente, sessaoCliente } from "./auth";
 import {
+  adminDoPainel,
+  alterarLoginAdminPainel,
   clinicaDoAdminPainel,
   criarAdminPainel,
   escolherClinicaAdminPainel,
@@ -45,17 +47,24 @@ describe("administrador do painel do cliente", () => {
   it("senha errada não entra; login repetido ou igual a e-mail de cliente é recusado; trocar a senha e remover derrubam a sessão", async () => {
     await criarAcessoCliente(db, null, alfa, { nome: "Ana", email: "ana@alfa.test", senha: "senhaAna123" });
     const id = await criarAdminPainel(db, null, { nome: "Breno", login: "breno", senha: "segredo123" });
-    await expect(criarAdminPainel(db, null, { nome: "X", login: "BRENO", senha: "segredo123" })).rejects.toThrow(/já existe/);
-    await expect(criarAdminPainel(db, null, { nome: "X", login: "ana@alfa.test", senha: "segredo123" })).rejects.toThrow(/já existe/);
-    await expect(criarAdminPainel(db, null, { nome: "X", login: "", senha: "segredo123" })).rejects.toThrow(/login/);
-    await expect(criarAdminPainel(db, null, { nome: "X", login: "x", senha: "curta" })).rejects.toThrow(/senha/);
+    // só pode haver UM administrador
+    await expect(criarAdminPainel(db, null, { nome: "X", login: "outro", senha: "segredo123" })).rejects.toThrow(/Só pode haver um/);
+    // trocar o login: não pode repetir o e-mail de um cliente, nem ficar vazio
+    await expect(alterarLoginAdminPainel(db, null, id, { login: "ana@alfa.test" })).rejects.toThrow(/já existe/);
+    await expect(alterarLoginAdminPainel(db, null, id, { login: "  " })).rejects.toThrow(/login/);
     // o cliente continua entrando normalmente pelo e-mail
     const cli = await entrarCliente(db, "ana@alfa.test", "senhaAna123");
     expect(cli.ok && (await sessaoCliente(db, cli.token))?.admin).toBeFalsy();
 
     expect((await entrarCliente(db, "breno", "errada!!")).ok).toBe(false);
+    // os dois sócios entram com o MESMO login, ao mesmo tempo
     const r = await entrarCliente(db, "breno", "segredo123");
+    const outro = await entrarCliente(db, "breno", "segredo123");
+    expect(r.ok && outro.ok).toBe(true);
     const token = r.ok ? r.token : "";
+    await alterarLoginAdminPainel(db, null, id, { login: "Syn" });
+    expect((await adminDoPainel(db))?.login).toBe("syn");
+    await alterarLoginAdminPainel(db, null, id, { login: "breno" });
     await escolherClinicaAdminPainel(db, token, alfa);
     await redefinirSenhaAdminPainel(db, null, id, "novaSenha123");
     expect(await sessaoCliente(db, token)).toBeNull();
