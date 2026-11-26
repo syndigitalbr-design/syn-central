@@ -55,8 +55,8 @@ export function Sparkline({ valores, className = "" }: { valores: number[]; clas
           <stop offset="100%" stopColor="#60a5fa" />
         </linearGradient>
       </defs>
-      <path d={`${d} L${L},${A} L0,${A} Z`} fill={`url(#${id}-area)`} />
-      <path d={d} fill="none" stroke={`url(#${id}-linha)`} strokeWidth="2.2" strokeLinecap="round" />
+      <path className="syn-area" d={`${d} L${L},${A} L0,${A} Z`} fill={`url(#${id}-area)`} />
+      <path className="syn-linha" pathLength={1} d={d} fill="none" stroke={`url(#${id}-linha)`} strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -94,11 +94,11 @@ export function GraficoLinha({ pontos }: { pontos: { rotulo: string; valor: numb
         </g>
       ))}
       <line x1={esq} x2={esq} y1={topo} y2={base} stroke="rgb(70 110 220 / 0.2)" />
-      <path d={`${linha} L${x(pontos.length - 1)},${base} L${x(0)},${base} Z`} fill="url(#area-linha)" />
-      <path d={linha} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
+      <path className="syn-area" d={`${linha} L${x(pontos.length - 1)},${base} L${x(0)},${base} Z`} fill="url(#area-linha)" />
+      <path className="syn-linha" pathLength={1} d={linha} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 6px rgb(59 130 246 / 0.6))" }} />
       {pontos.map((p, i) => (
         <g key={i}>
-          <circle cx={x(i)} cy={y(p.valor)} r="4.5" className="fill-superficie" stroke="#60a5fa" strokeWidth="2.5">
+          <circle style={{ animationDelay: `${300 + i * (900 / Math.max(1, pontos.length))}ms` }} cx={x(i)} cy={y(p.valor)} r="4.5" className="syn-ponto fill-superficie" stroke="#60a5fa" strokeWidth="2.5">
             <title>{`${p.rotulo}: ${p.valor}`}</title>
           </circle>
           {mostrarRotulo(i) && (
@@ -119,7 +119,7 @@ export function Rosca({ itens }: { itens: { nome: string; pct: number; cor: stri
   let acumulado = 0;
   const total = itens.reduce((t, i) => t + i.pct, 0);
   return (
-    <svg viewBox="0 0 120 120" className="mx-auto size-36" role="img" aria-label={itens.map((i) => `${i.nome} ${i.pct}%`).join(", ")}>
+    <svg viewBox="0 0 120 120" className="syn-rosca mx-auto size-36" role="img" aria-label={itens.map((i) => `${i.nome} ${i.pct}%`).join(", ")}>
       <circle cx="60" cy="60" r={R} fill="none" stroke="rgb(70 110 220 / 0.14)" strokeWidth="16" />
       {total > 0 &&
         itens

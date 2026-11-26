@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { configuracaoCliente, resumoHorarios } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { CabecalhoTela, FaixasDiagonais } from "../ui";
+import { FalarComSyn } from "../suporte";
 
 /**
  * Automações IA (layout SYN): o que a IA faz sozinha por esta empresa. Para ver; quem ajusta o
@@ -52,10 +53,10 @@ export default async function AutomacoesCliente() {
   ];
   return (
     <div>
-      <CabecalhoTela titulo="Automações IA" subtitulo="O que a sua IA faz sozinha. Para mudar o jeito da IA, fale com a SYN." />
+      <CabecalhoTela titulo="Automações IA" subtitulo="O que a sua IA faz sozinha." direita={<FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero ajustar o jeito da nossa IA.`}>Pedir ajuste na IA</FalarComSyn>} />
       <div className="grid gap-4 md:grid-cols-2">
         {itens.map(({ Icone, titulo, texto, ligado, href }) => (
-          <section key={titulo} className="cartao relative overflow-hidden p-5">
+          <section key={titulo} className="cartao cartao-vivo relative overflow-hidden p-5">
             {titulo === "Atendimento com IA" && <FaixasDiagonais />}
             <div className="relative flex items-start gap-4">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-linha bg-superficie-2 text-azul">

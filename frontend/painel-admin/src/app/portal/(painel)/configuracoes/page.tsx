@@ -13,6 +13,7 @@ import { EscolhaTema } from "../tema";
 import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
 import { acaoForaDoHorario, acaoHorarioCliente, acaoPerfilCliente, acaoSenhaCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
+import { FalarComSyn } from "../suporte";
 
 const ABAS: [string, string][] = [
   ["geral", "Geral"],
@@ -69,9 +70,10 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                 </div>
                 <details className="relative">
                   <summary className={`${botaoPequeno} list-none`}>Alterar</summary>
-                  <p className="absolute right-0 z-10 mt-2 w-64 rounded-xl border border-linha bg-superficie p-3 text-xs text-tinta-media">
-                    Para mudar o nome da empresa, fale com a SYN. A foto é a do WhatsApp conectado.
-                  </p>
+                  <div className="syn-surgir absolute right-0 z-10 mt-2 w-72 space-y-3 rounded-xl border border-linha bg-superficie p-4 text-xs text-tinta-media shadow-2xl">
+                    <p>A foto é a do WhatsApp conectado. Para mudar o nome ou os dados da empresa, peça para a SYN:</p>
+                    <FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero mudar os dados da empresa no painel.`}>Pedir alteração</FalarComSyn>
+                  </div>
                 </details>
               </div>
             </section>
@@ -153,7 +155,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                 <CampoFoto nome={c.nome} fotoAtual={c.fotoUrl} />
                 <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required maxLength={60} />
                 <p className="text-xs text-tinta-suave">
-                  E-mail de acesso: <b className="text-tinta">{c.email}</b>. Para trocar, fale com a SYN.
+                  E-mail de acesso: <b className="text-tinta">{c.email}</b>. Para trocar o e-mail, peça para a SYN.
                 </p>
               </Formulario>
             </section>
@@ -209,9 +211,12 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold text-tinta">{iaLigada ? "IA atendendo" : "IA desligada"}</p>
                 <p className="text-xs text-tinta-suave">
-                  {iaLigada ? `Responde ${cfg?.esperaSegundos ? `${cfg.esperaSegundos} segundos depois` : "assim que"} da última mensagem do cliente.` : "Para ligar, fale com a SYN."}
+                  {iaLigada ? `Responde ${cfg?.esperaSegundos ? `${cfg.esperaSegundos} segundos depois` : "assim que"} da última mensagem do cliente.` : "A SYN liga a IA para você."}
                 </p>
               </div>
+              <FalarComSyn mensagem={iaLigada ? `Olá! Sou da ${c.clinicaNome} e quero ajustar o jeito da nossa IA.` : `Olá! Sou da ${c.clinicaNome} e quero ligar a IA no nosso WhatsApp.`}>
+                {iaLigada ? "Ajustar" : "Ligar a IA"}
+              </FalarComSyn>
             </div>
           </section>
           <section className="cartao p-4">
@@ -237,8 +242,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <Smartphone className="size-9 shrink-0 text-[#3b82f6]" />
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-semibold text-tinta">Avisos para a sua equipe</p>
-              <p className="text-xs text-tinta-suave">Quando um cliente pede para falar com uma pessoa, a SYN avisa a sua equipe no grupo combinado. Para mudar quem recebe, fale com a SYN.</p>
+              <p className="text-xs text-tinta-suave">Quando um cliente pede para falar com uma pessoa, a SYN avisa a sua equipe no grupo combinado. Também dá para pausar a IA em qualquer conversa (Conversas → abrir a conversa → “Vou atender eu”).</p>
             </div>
+            <FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero mudar quem recebe os avisos do atendimento.`}>Mudar quem recebe</FalarComSyn>
           </div>
         </section>
       )}
@@ -250,8 +256,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className="min-w-0 flex-1">
               <p className="text-xs text-tinta-suave">Plano Atual</p>
               <p className="text-[18px] font-semibold text-tinta">{cfg?.plano?.trim() || "SYN"}</p>
-              <p className="mt-1 text-xs text-tinta-suave">A mensalidade vence todo dia {cfg?.vencimentoDia ?? 10}. Para mudar de plano, fale com a SYN.</p>
+              <p className="mt-1 text-xs text-tinta-suave">A mensalidade vence todo dia {cfg?.vencimentoDia ?? 10}.</p>
             </div>
+            <FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero falar sobre o nosso plano.`}>Mudar de plano</FalarComSyn>
           </div>
         </section>
       )}

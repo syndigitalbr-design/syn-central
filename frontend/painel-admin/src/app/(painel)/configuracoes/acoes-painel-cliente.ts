@@ -71,3 +71,12 @@ export async function acaoRemoverAdminPainel(id: string, _: Resultado, _f: FormD
   voltar();
   return r;
 }
+
+/** WhatsApp de suporte da SYN (botões "Falar com a SYN" e "Esqueci minha senha" do painel do cliente). */
+export async function acaoSuporteSyn(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarSuporteSyn } = await import("@/lib/cliente/recursos");
+  const r = await tentar("Número salvo. Os botões do painel do cliente já abrem esse WhatsApp.", async () => salvarSuporteSyn(await db(), admin.id, String(form.get("numero") ?? "")));
+  voltar();
+  return r;
+}

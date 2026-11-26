@@ -8,7 +8,9 @@ import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
  * SESSÃO do cliente. Só leem; o controle fica no admin (menos horário e "responder fora do
  * horário", que o próprio cliente ajusta em Configurações).
  */
-const variacao = (agora: number, antes: number) => (antes === 0 ? (agora > 0 ? null : 0) : Math.round(((agora - antes) / antes) * 100));
+/** Mínimo no período anterior para mostrar a variação (com pouco dado, "↓100%" só assusta). */
+export const MINIMO_PARA_COMPARAR = 5;
+const variacao = (agora: number, antes: number) => (antes < MINIMO_PARA_COMPARAR ? null : Math.round(((agora - antes) / antes) * 100));
 
 /** Uma série por dia (dias de Brasília) a partir de linhas { dia, n }. */
 function porDia(linhas: { dia: string; n: number }[], de: string, ate: string) {

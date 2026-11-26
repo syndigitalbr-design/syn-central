@@ -2,22 +2,6 @@
 
 Este arquivo é lido automaticamente pelo Claude em TODA conversa aberta nesta pasta.
 
-## LEMBRETE PENDENTE (pedido do Breno, 26/11/2026)
-Na **primeira resposta** da próxima conversa (com o Breno ou o Matheus), comece dizendo:
-**"O Breno pediu para eu lembrar vocês:"** e liste as 8 melhorias do painel do cliente abaixo,
-perguntando se começamos por elas. Depois que forem feitas (ou os sócios mandarem descartar),
-apague esta seção no mesmo commit.
-- **Tela de entrar:** (1) "Esqueci minha senha" discreto abaixo da senha (como a SYN cria os
-  acessos, pode abrir o WhatsApp de suporte; perguntar o número); (2) olho para mostrar/ocultar
-  a senha; (3) no computador, um resumo do que o cliente acompanha lá dentro (a tela já é
-  dividida: marca + formulário).
-- **Início:** (4) conta nova/sem histórico: esconder a variação (ex.: "↓ 100%" vermelho) até
-  ter dados; (5) aviso do WhatsApp desconectado: "Clique aqui" ou botão "Conectar WhatsApp" no
-  computador (hoje "Toque aqui"); (6) ordem dos avisos: WhatsApp é o passo 1; desconectado, o
-  cartão da IA diz "Conecte o WhatsApp primeiro para ativar a IA"; (7) "Olá, [nome]!" no lugar
-  de "Olá, bem-vindo de volta!"; (8) métricas de valor: "Horas economizadas" e "Atendimentos
-  resolvidos sem humano".
-
 ## LEIA PRIMEIRO: docs/SYN-CONTEXTO.md
 No começo de **toda** sessão, antes de qualquer outra coisa, leia `docs/SYN-CONTEXTO.md`.
 Ele é a **fonte única da verdade** do projeto (infraestrutura, onde estão os segredos,

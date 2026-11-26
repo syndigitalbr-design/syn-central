@@ -28,14 +28,14 @@ export function ItensMenu({ aoClicar }: { aoClicar?: () => void }) {
             href={href}
             onClick={aoClicar}
             aria-current={atual ? "page" : undefined}
-            className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition ${
+            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition-all duration-200 ${
               atual
                 ? "bg-gradient-to-r from-[#1d3fa8] via-[#14286b] to-transparent font-semibold text-white shadow-[inset_0_0_0_1px_rgb(59_130_246/0.35)]"
                 : "text-[#b6c0dc] hover:bg-white/5 hover:text-white"
             }`}
           >
             {atual && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#3b82f6]" />}
-            <Icone className={`size-[18px] ${atual ? "text-white" : "text-[#9aa6c8]"}`} strokeWidth={1.8} />
+            <Icone className={`size-[18px] transition-transform duration-200 group-hover:scale-110 ${atual ? "text-white" : "text-[#9aa6c8] group-hover:text-[#93c5fd]"}`} strokeWidth={1.8} />
             {nome}
           </Link>
         );
@@ -59,7 +59,7 @@ export function MenuCelular({ logo, rodape }: { logo: ReactNode; rodape: ReactNo
       {aberto && (
         <div className="fixed inset-0 z-50 flex">
           <button type="button" aria-label="Fechar o menu" className="flex-1 bg-black/60" onClick={() => setAberto(false)} />
-          <aside className="order-first flex h-full w-72 max-w-[85vw] flex-col gap-6 border-r border-linha bg-[#070c1d] p-5">
+          <aside className="syn-surgir order-first flex h-full w-72 max-w-[85vw] flex-col gap-6 border-r border-linha bg-[#070c1d] p-5">
             <div className="flex items-center justify-between">
               {logo}
               <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="rounded-xl p-2 text-white hover:bg-white/5">

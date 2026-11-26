@@ -35,7 +35,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
     </div>
   );
   return (
-    <div data-estilo={estilo} className="min-h-dvh bg-papel text-tinta">
+    <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
       <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} />

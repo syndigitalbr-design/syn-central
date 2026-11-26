@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Download } from "lucide-react";
+import { Contador } from "../vivo";
 import { db } from "@/db";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { exigirCliente } from "@/lib/cliente/sessao";
@@ -22,12 +24,13 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
   const m = r.metricas;
   const taxa = m.recebidas ? Math.round((m.respondidas / m.recebidas) * 100) : null;
   const max = Math.max(1, ...r.dias.map((d) => d.recebidas));
-  const campo = "rounded-full border-2 border-linha bg-superficie px-3 py-1.5 text-sm";
-  const cartoes: [string, string, string][] = [
-    ["Mensagens recebidas", m.recebidas.toLocaleString("pt-BR"), "de pessoas no seu WhatsApp"],
-    ["Respondidas pela IA", m.respondidas.toLocaleString("pt-BR"), taxa === null ? "nenhuma mensagem no período" : `${taxa}% das mensagens`],
-    ["Contatos novos", r.contatosNovos.toLocaleString("pt-BR"), "pessoas que falaram pela 1ª vez"],
-    ["Passadas para a equipe", m.transferencias.toLocaleString("pt-BR"), "conversas em que alguém da empresa respondeu"],
+  const campo = "rounded-lg border border-linha bg-superficie px-3 py-1.5 text-xs text-tinta [color-scheme:dark]";
+  const consulta = new URLSearchParams({ periodo: p.nome, de: p.de, ate: p.ate }).toString();
+  const cartoes: [string, number, string][] = [
+    ["Mensagens recebidas", m.recebidas, "de pessoas no seu WhatsApp"],
+    ["Respondidas pela IA", m.respondidas, taxa === null ? "nenhuma mensagem no período" : `${taxa}% das mensagens`],
+    ["Contatos novos", r.contatosNovos, "pessoas que falaram pela 1ª vez"],
+    ["Passadas para a equipe", m.transferencias, "conversas em que alguém da empresa respondeu"],
   ];
 
   return (
@@ -39,7 +42,12 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {PERIODOS.map(([v, nome]) => (
-            <Link key={v} href={`/relatorios?periodo=${v}`} aria-current={p.nome === v ? "page" : undefined} className="pilula text-sm">
+            <Link
+              key={v}
+              href={`/relatorios?periodo=${v}`}
+              aria-current={p.nome === v ? "page" : undefined}
+              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${p.nome === v ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-superficie text-tinta-media hover:text-white"}`}
+            >
               {nome}
             </Link>
           ))}
@@ -48,25 +56,30 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
             <input type="date" name="de" defaultValue={p.de} aria-label="De" className={campo} />
             <span className="text-sm text-tinta-suave">até</span>
             <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={campo} />
-            <button type="submit" className={`${campo} font-bold`}>
+            <button type="submit" className={`${campo} font-semibold hover:border-[#3b82f6]`}>
               Ver
             </button>
           </form>
+          <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2">
+            <Download className="size-3.5" /> Baixar planilha
+          </a>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cartoes.map(([nome, valor, extra]) => (
-          <div key={nome} className="cartao p-5">
-            <p className="text-sm font-semibold text-tinta-suave">{nome}</p>
-            <p className="mt-2 font-titulo text-3xl font-extrabold tracking-tight tabular-nums">{valor}</p>
+          <div key={nome} className="cartao cartao-vivo p-5">
+            <p className="text-[13px] font-medium text-tinta-media">{nome}</p>
+            <p className="mt-2 font-titulo text-3xl font-bold tracking-tight text-tinta">
+              <Contador valor={valor} />
+            </p>
             <p className="mt-1 text-xs text-tinta-suave">{extra}</p>
           </div>
         ))}
       </div>
 
       <section className="cartao p-5 sm:p-6">
-        <h2 className="font-titulo text-lg font-extrabold">Mensagens por dia</h2>
+        <h2 className="font-titulo text-[16px] font-semibold text-tinta">Mensagens por dia</h2>
         <p className="mb-4 text-sm text-tinta-suave">Passe o dedo ou o mouse numa barra para ver o dia.</p>
         {m.recebidas === 0 ? (
           <p className="text-tinta-suave">Nenhuma mensagem no período.</p>
@@ -75,8 +88,11 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
             <div className="flex h-44 items-end gap-[3px] border-b border-linha" role="list" aria-label="Mensagens recebidas por dia">
               {r.dias.map((d) => (
                 <div key={d.dia} role="listitem" aria-label={`${curto(d.dia)}: ${d.recebidas} mensagens`} className="group relative flex h-full min-w-0 flex-1 items-end">
-                  <div className="w-full rounded-t-md bg-acao/85 transition group-hover:bg-acao" style={{ height: d.recebidas ? `${Math.max(3, (d.recebidas / max) * 100)}%` : 0 }} />
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-xl bg-tinta px-2 py-1 text-xs font-bold whitespace-nowrap text-papel group-hover:block">
+                  <div
+                    className="syn-barra w-full rounded-t-md bg-gradient-to-t from-[#1d4ed8] to-[#60a5fa] opacity-85 shadow-[0_0_12px_-2px_rgb(59_130_246/0.6)] transition group-hover:opacity-100"
+                    style={{ height: d.recebidas ? `${Math.max(3, (d.recebidas / max) * 100)}%` : 0 }}
+                  />
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-lg border border-linha bg-superficie px-2 py-1 text-xs font-semibold whitespace-nowrap text-tinta group-hover:block">
                     {curto(d.dia)}: {d.recebidas} · IA {d.ia}
                   </span>
                 </div>
