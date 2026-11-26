@@ -24,6 +24,12 @@ export function enderecoPublico(req: NextRequest, caminho: string): URL {
  */
 export const ehHostCliente = (host: string) => /^clientes\./.test(host);
 
+/**
+ * SITE DE VENDAS (26/11/2026): syngroup.online e www.syngroup.online (no PC: site.localhost:3000).
+ * Público, sem login. Cada caminho é servido pelas telas de src/app/site (ex.: / → /site).
+ */
+export const ehHostSite = (host: string) => /^(www\.)?syngroup\.online$|^site\./.test(host.replace(/:\d+$/, ""));
+
 /** Admin: o que abre sem login. */
 const PUBLICO_ADMIN = /^\/(entrar|privacidade|termos|api\/saude|api\/local|api\/whatsapp\/entrada)(\/|$)/;
 /** Cliente: o que abre sem login (o resto vai para /entrar). */
@@ -35,8 +41,22 @@ const PUBLICO_CLIENTE = /^\/(entrar|privacidade|termos)(\/|$)/;
  */
 export function proxy(req: NextRequest) {
   const caminho = req.nextUrl.pathname;
+  const host = hostDe(req);
 
-  if (ehHostCliente(hostDe(req))) {
+  if (ehHostSite(host)) {
+    // endereço com /site na frente: tira o prefixo
+    if (caminho === "/site" || caminho.startsWith("/site/")) {
+      return NextResponse.redirect(enderecoPublico(req, caminho.slice(5) || "/"));
+    }
+    if (caminho.startsWith("/api/")) return new NextResponse(null, { status: 404 });
+    // páginas legais e arquivos da marca (public/marca) são os mesmos de sempre
+    if (/^\/(privacidade|termos|marca)(\/|$)/.test(caminho)) return NextResponse.next();
+    const destino = req.nextUrl.clone();
+    destino.pathname = `/site${caminho === "/" ? "" : caminho}`;
+    return NextResponse.rewrite(destino);
+  }
+
+  if (ehHostCliente(host)) {
     // endereço com /portal na frente: tira o prefixo
     if (caminho === "/portal" || caminho.startsWith("/portal/")) {
       return NextResponse.redirect(enderecoPublico(req, caminho.slice(7) || "/"));
@@ -53,8 +73,8 @@ export function proxy(req: NextRequest) {
     return NextResponse.rewrite(destino);
   }
 
-  // admin: as telas do cliente não abrem aqui
-  if (caminho === "/portal" || caminho.startsWith("/portal/")) return new NextResponse(null, { status: 404 });
+  // admin: as telas do cliente e do site não abrem aqui
+  if (/^\/(portal|site)(\/|$)/.test(caminho)) return new NextResponse(null, { status: 404 });
   if (!PUBLICO_ADMIN.test(caminho) && !req.cookies.has("syn_sessao")) {
     return NextResponse.redirect(enderecoPublico(req, "/entrar"));
   }

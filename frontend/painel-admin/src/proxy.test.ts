@@ -43,3 +43,28 @@ describe("porteiro: admin e painel do cliente em endereços separados", () => {
     expect(proxy(pedido("http://agenciadeia_syn-central:3000/api/whatsapp/entrada/abc")).status).toBe(200);
   });
 });
+
+describe("porteiro: site de vendas (syngroup.online)", () => {
+  it("o endereço principal, o www e o site.localhost abrem o site, sem login", () => {
+    expect(destino(proxy(pedido("https://syngroup.online/")))).toMatch(/\/site\/?(\?|$)/);
+    expect(destino(proxy(pedido("https://www.syngroup.online/")))).toMatch(/\/site\/?(\?|$)/);
+    expect(destino(proxy(pedido("http://site.localhost:3000/")))).toMatch(/\/site\/?(\?|$)/);
+    expect(destino(proxy(pedido("https://syngroup.online/robots.txt")))).toContain("/site/robots.txt");
+    expect(destino(proxy(pedido("https://syngroup.online/sitemap.xml")))).toContain("/site/sitemap.xml");
+  });
+
+  it("site: privacidade, termos e arquivos da marca passam direto; admin e /api não existem", () => {
+    expect(proxy(pedido("https://syngroup.online/privacidade")).status).toBe(200);
+    expect(destino(proxy(pedido("https://syngroup.online/privacidade")))).toBe("");
+    expect(destino(proxy(pedido("https://syngroup.online/marca/og.png")))).toBe("");
+    expect(proxy(pedido("https://syngroup.online/api/saude")).status).toBe(404);
+    // tela do admin vira /site/clinicas (não existe → 404 do Next), nunca a tela do admin
+    expect(destino(proxy(pedido("https://syngroup.online/clinicas", "syn_sessao=x")))).toContain("/site/clinicas");
+    expect(destino(proxy(pedido("https://syngroup.online/site")))).toBe("https://syngroup.online/");
+  });
+
+  it("admin e cliente: o site não abre lá", () => {
+    expect(proxy(pedido("https://admin.syngroup.online/site", "syn_sessao=x")).status).toBe(404);
+    expect(destino(proxy(pedido("https://clientes.syngroup.online/site", "syn_cliente=abc")))).toContain("/portal/site");
+  });
+});

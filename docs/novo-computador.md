@@ -120,6 +120,7 @@ Tudo dentro de `frontend/painel-admin`:
    `npm run admin:criar -- "Breno" <e-mail dele>`.
 5. `npm run dev` liga o painel, que recarrega sozinho a cada mudança.
    - **Admin:** http://localhost:3000
+   - **Site de vendas:** http://site.localhost:3000 (público, sem login). Textos, planos e contatos em `src/lib/site/conteudo.ts`.
    - **Painel do cliente:** http://clientes.localhost:3000. Os logins dele são criados no admin,
      em **Configurações → Painel do cliente**.
    - Desligar: Ctrl+C no terminal.

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { UserRound } from "lucide-react";
+import { DesenhoLogoSyn } from "@/components/logo-syn";
 
 /**
  * PEÇAS DO LAYOUT "SYN" DO PAINEL DO CLIENTE (desenho do Matheus, 25/11/2026): logo, gráficos em
@@ -7,22 +8,14 @@ import { UserRound } from "lucide-react";
  */
 
 /**
- * Logo oficial "SYN" desenhada em vetor (fiel ao arquivo da marca, 26/11/2026): letras geométricas,
- * S com cantos arredondados e pontas cortadas em diagonal, Y com a base em bisel, N azul #1A5DF0.
- * "SY" usa a cor do texto do tema (azul-marinho #171C33 no tema claro, branco no escuro e nas áreas
- * .syn-escuro). `tamanho` continua sendo um "text-[Npx]": a altura das letras acompanha a fonte.
+ * Logo oficial "SYN" (desenho em components/logo-syn.tsx). "SY" usa a cor do texto do tema
+ * (azul-marinho #171C33 no tema claro, branco no escuro e nas áreas .syn-escuro).
+ * `tamanho` continua sendo um "text-[Npx]": a altura das letras acompanha a fonte.
  */
 export function LogoSyn({ tamanho = "text-[34px]" }: { tamanho?: string }) {
   return (
     <span className={`inline-flex leading-none select-none ${tamanho}`}>
-      <svg viewBox="0 0 301 100" className="h-[0.72em] w-auto" role="img" aria-label="SYN">
-        <path
-          className="logo-syn-sy"
-          fill="var(--tinta)"
-          d="M91 0H24A24 24 0 0 0 0 24V33A24 24 0 0 0 24 57H77A10 10 0 0 1 87 67V75A10 10 0 0 1 77 85H11L1 100H78A24 24 0 0 0 102 76V66A24 24 0 0 0 78 42H25A10 10 0 0 1 15 32V25A10 10 0 0 1 25 15H81ZM102 0H121L155.5 37L190 0H209L163.5 48.8V86L147.5 100V48.8Z"
-        />
-        <path fill="#1a5df0" d="M216 0H225L286 70V0H301V100H294L231 28V100H216Z" />
-      </svg>
+      <DesenhoLogoSyn className="h-[0.72em] w-auto" classeSY="logo-syn-sy" />
     </span>
   );
 }

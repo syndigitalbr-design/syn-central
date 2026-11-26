@@ -8,6 +8,17 @@
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
+  /* site de vendas (syngroup.online): cores fixas da marca, sem tema escuro */
+  --color-site-azul: #1a5df0;
+  --color-site-azul-escuro: #1349c4;
+  --color-site-azul-claro: #edf2fe;
+  --color-site-marinho: #171c33;
+  --color-site-texto: #5d667a;
+  --color-site-fundo: #f5f7fb;
+  --color-site-linha: #e3e8f1;
+  --color-site-whats: #1fa855;
+  --font-site-titulo: var(--font-sora), system-ui, sans-serif;
+  --font-site-texto: var(--font-instrument), system-ui, sans-serif;
   --color-papel: var(--papel);
   --color-superficie: var(--superficie);
   --color-superficie-2: var(--superficie-2);
