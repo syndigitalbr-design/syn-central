@@ -454,3 +454,73 @@ h3 {
 [data-estilo="suave"] .pilula[aria-current] {
   box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.35);
 }
+
+/*
+ * Estilo "SYN" (25/11/2026): o layout do painel do cliente desenhado pelo Matheus. Azul-marinho
+ * quase preto, cartões de "vidro" azul com contorno fino azulado e brilho, azul elétrico nos
+ * destaques, fonte Inter. Traz as próprias cores (não segue a paleta nem o tema claro).
+ */
+[data-estilo="syn"] {
+  --papel: #060a18;
+  --superficie: #0b1228;
+  --superficie-2: #111a36;
+  --tinta: #eef2ff;
+  --tinta-suave: #8d98b8;
+  --linha: rgb(70 110 220 / 0.18);
+  --linha-forte: rgb(70 110 220 / 0.32);
+  --contorno: rgb(70 110 220 / 0.28);
+  --sombra: rgb(0 0 0 / 0.5);
+  --acao: #2563eb;
+  --acao-escura: #1d4ed8;
+  --acao-texto: #ffffff;
+  --secundaria: #22c55e;
+  --ok: #22c55e;
+  --atencao: #f59e0b;
+  --falha: #ef4444;
+  --apagado: #334155;
+  --azul-brilho: #3b82f6;
+  --font-titulo: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --radius-painel: 16px;
+  color-scheme: dark;
+  background: var(--papel);
+  color: var(--tinta);
+}
+[data-estilo="syn"] :is(.border-2, .cartao, .botao) {
+  border-width: 1px;
+}
+[data-estilo="syn"] :is(.border-contorno, .botao) {
+  border-color: var(--linha-forte);
+}
+[data-estilo="syn"] .cartao {
+  border-color: var(--linha);
+  background: linear-gradient(160deg, rgb(20 32 70 / 0.55), rgb(10 16 38 / 0.85));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 30px -18px rgb(37 99 235 / 0.45);
+}
+[data-estilo="syn"] :is([class*="_0_var(--sombra)"], [class*="_0_var(--acao)"]) {
+  box-shadow: none;
+}
+[data-estilo="syn"] .botao {
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: none;
+}
+[data-estilo="syn"] .botao-primario {
+  background: linear-gradient(180deg, #2f6bff, #1d4ed8);
+  border-color: rgb(96 140 255 / 0.5);
+  box-shadow: 0 6px 18px -8px rgb(37 99 235 / 0.8);
+}
+[data-estilo="syn"] .botao-secundario {
+  background: transparent;
+  color: var(--tinta);
+  border-color: rgb(96 140 255 / 0.55);
+}
+[data-estilo="syn"] .botao:is(:hover, :active):not(:disabled) {
+  transform: none;
+  filter: brightness(1.12);
+}
+[data-estilo="syn"] .pilula[aria-current] {
+  border-width: 1px;
+  border-color: transparent;
+  box-shadow: 0 6px 18px -8px rgb(37 99 235 / 0.8);
+}

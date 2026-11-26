@@ -13,8 +13,8 @@ const PERIODOS: [string, string][] = [
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 const curto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
-/** Dashboard do cliente: indicadores de atendimento no período escolhido (filtro no servidor). */
-export default async function DashboardCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+/** Relatórios do cliente: indicadores de atendimento no período escolhido (filtro no servidor). */
+export default async function RelatoriosCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const c = await exigirCliente();
   const sp = await searchParams;
   const p = periodoCliente(texto(sp.periodo) || "30dias", dataParaDia(new Date()), texto(sp.de), texto(sp.ate));
@@ -34,12 +34,12 @@ export default async function DashboardCliente({ searchParams }: { searchParams:
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-titulo text-2xl font-extrabold tracking-tight">Dashboard</h1>
+          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-white sm:text-2xl">Relatórios</h1>
           <p className="text-sm text-tinta-suave">{p.rotulo}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {PERIODOS.map(([v, nome]) => (
-            <Link key={v} href={`/dashboard?periodo=${v}`} aria-current={p.nome === v ? "page" : undefined} className="pilula text-sm">
+            <Link key={v} href={`/relatorios?periodo=${v}`} aria-current={p.nome === v ? "page" : undefined} className="pilula text-sm">
               {nome}
             </Link>
           ))}

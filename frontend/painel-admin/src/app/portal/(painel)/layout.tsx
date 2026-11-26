@@ -1,39 +1,49 @@
 import Link from "next/link";
+import { ArrowRight, Crown } from "lucide-react";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
-import { Avatar } from "@/components/avatar";
 import { db } from "@/db";
-import { primeiroNomeCliente } from "@/lib/cliente/auth";
 import { exigirCliente } from "@/lib/cliente/sessao";
+import { configuracaoCliente } from "@/lib/cliente/painel";
 import { estiloCliente } from "@/lib/estilo";
-import { MenuCliente } from "./menu";
+import { ItensMenu, MenuCelular } from "./menu";
+import { LogoSyn } from "./ui";
 
 /**
- * Moldura do painel do cliente: barra do topo (empresa, menu, quem está logado) e o conteúdo.
- * O estilo (Cartoon, Profissional, Simples, Suave) é o escolhido no admin para este cliente.
+ * Moldura do painel do cliente no layout "SYN" (desenho do Matheus): menu lateral com o logo, os
+ * 7 itens e o cartão do plano embaixo; no celular, barra do topo + menu por cima. O estilo
+ * escolhido no admin para o cliente vale aqui (o padrão é o "SYN").
  */
 export default async function LayoutPainelCliente({ children }: { children: React.ReactNode }) {
   const c = await exigirCliente();
-  const { estilo } = await estiloCliente(await db(), c.clinicaId);
+  const banco = await db();
+  const [{ estilo }, cfg] = await Promise.all([estiloCliente(banco, c.clinicaId), configuracaoCliente(banco, c.clinicaId)]);
+  const plano = (
+    <div className="rounded-2xl border border-linha bg-gradient-to-b from-[#0e1632] to-[#0a1027] p-4">
+      <p className="text-xs text-tinta-suave">Plano Atual</p>
+      <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-white">
+        {cfg?.plano?.trim() || "SYN"}
+        <Crown aria-hidden className="size-4 text-[#f5b301]" />
+      </p>
+      <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-[#c9d3ee] transition hover:border-[#3b82f6] hover:text-white">
+        Ver detalhes <ArrowRight className="size-3.5" />
+      </Link>
+    </div>
+  );
   return (
-    <div data-estilo={estilo} className="min-h-dvh">
+    <div data-estilo={estilo} className="min-h-dvh bg-papel text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
-      <header className="sticky top-0 z-30 border-b border-linha bg-papel/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-[0.2em] text-acao uppercase">SYN</p>
-            <p className="truncate font-titulo text-lg leading-tight font-extrabold">{c.clinicaNome}</p>
-          </div>
-          <div className="order-3 w-full lg:order-none lg:w-auto lg:flex-1">
-            <MenuCliente />
-          </div>
-          <Link href="/configuracoes" className="ml-auto flex items-center gap-2 rounded-full p-1 pr-3 transition hover:bg-superficie" title="Configurações">
-            <Avatar nome={c.nome} foto={c.fotoUrl} tamanho="size-9 text-sm" />
-            <span className="hidden text-sm font-semibold sm:block">{primeiroNomeCliente(c.nome)}</span>
+      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} />
+      <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
+        <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[200px] shrink-0 flex-col gap-8 rounded-[22px] border border-linha bg-gradient-to-b from-[#0a1024] to-[#070c1d] px-3 py-6 lg:flex">
+          <Link href="/" className="px-3">
+            <LogoSyn />
           </Link>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+          <ItensMenu />
+          <div className="mt-auto px-1">{plano}</div>
+        </aside>
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:rounded-[22px] lg:border lg:border-linha lg:bg-[#080d20]/70 lg:p-7">{children}</main>
+      </div>
     </div>
   );
 }

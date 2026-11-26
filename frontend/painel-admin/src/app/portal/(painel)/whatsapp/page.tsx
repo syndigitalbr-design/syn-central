@@ -1,49 +1,45 @@
-import { CheckCircle2, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, CircleCheck, Info } from "lucide-react";
 import { db } from "@/db";
+import { telefone } from "@/lib/formato";
+import { configuracaoCliente } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { situacaoCliente } from "@/lib/cliente/dados";
+import { FaixasDiagonais } from "../ui";
 import { QrCliente } from "./qr";
 
-const telefone = (n: string | null) => {
-  const d = (n ?? "").replace(/\D/g, "").replace(/^55/, "");
-  return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : n ?? "";
-};
-
-/** WhatsApp do cliente: se está conectado e, se não estiver, o QR para conectar de novo. */
+/** Conecte seu WhatsApp (layout SYN): QR + os 3 passos + o aviso embaixo. */
 export default async function WhatsappCliente() {
   const c = await exigirCliente();
-  const s = await situacaoCliente(await db(), c.clinicaId);
-  const conectado = s?.whatsapp === "conectado";
+  const cfg = await configuracaoCliente(await db(), c.clinicaId);
+  const conectado = cfg?.whatsapp === "conectado";
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="font-titulo text-2xl font-extrabold tracking-tight">WhatsApp</h1>
-      <section className="cartao flex items-center gap-4 p-5">
-        {s?.foto ? (
-          // eslint-disable-next-line @next/next/no-img-element -- foto do perfil do WhatsApp
-          <img src={s.foto} alt="" className="size-14 rounded-full object-cover" />
-        ) : (
-          <span className="grid size-14 place-items-center rounded-full bg-superficie-2 text-tinta">
-            <Smartphone className="size-6" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="font-extrabold">{s?.nomePerfil || c.clinicaNome}</p>
-          <p className="text-sm text-tinta-suave">{s?.numero ? telefone(s.numero) : "Número ainda não conectado"}</p>
-        </div>
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${conectado ? "bg-ok/15 text-ok" : "bg-falha/15 text-falha"}`}>
-          {conectado && <CheckCircle2 className="size-4" />}
-          {conectado ? "Conectado" : "Desconectado"}
-        </span>
-      </section>
-      {conectado ? (
-        <p className="cartao p-5 text-sm text-tinta-suave">
-          Tudo certo: a IA está recebendo as mensagens do seu WhatsApp. Se um dia aparecer “desconectado”, volte aqui e conecte de novo pelo QR Code.
+    <section className="cartao relative overflow-hidden p-6 sm:p-8">
+      <FaixasDiagonais />
+      <span aria-hidden className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-32 bg-gradient-to-tr from-[#2563eb] to-transparent [clip-path:polygon(0_0,100%_100%,0_100%)]" />
+      <div className="relative">
+        <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-[#c5cde3] hover:text-white">
+          <ArrowLeft className="size-3.5" /> Voltar para o painel
+        </Link>
+        <h1 className="mt-6 font-titulo text-[26px] font-semibold tracking-tight text-white">{conectado ? "Seu WhatsApp está conectado" : "Conecte seu WhatsApp"}</h1>
+        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[#c5cde3]">
+          {conectado
+            ? `Número ${cfg?.numero ? telefone(cfg.numero) : ""} conectado. Se um dia aparecer "desconectado", volte aqui e escaneie o QR Code de novo.`
+            : "Escaneie o QR Code abaixo para vincular seu número e começar a usar o atendimento com IA."}
         </p>
-      ) : (
-        <section className="cartao p-5">
-          <QrCliente />
-        </section>
-      )}
-    </div>
+        <div className="mt-6">
+          {conectado ? (
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#22c55e]/50 bg-[#22c55e]/10 px-4 py-2 text-sm font-semibold text-[#86efac]">
+              <CircleCheck className="size-4" /> Conectado
+            </p>
+          ) : (
+            <QrCliente />
+          )}
+        </div>
+        <p className="mt-8 flex max-w-xl items-center gap-3 rounded-xl border border-linha bg-[#0b1228]/80 px-4 py-3 text-[12.5px] text-[#c5cde3]">
+          <Info className="size-6 shrink-0 text-[#3b82f6]" />
+          Após conectar, o sistema já começará a responder seus clientes automaticamente.
+        </p>
+      </div>
+    </section>
   );
 }

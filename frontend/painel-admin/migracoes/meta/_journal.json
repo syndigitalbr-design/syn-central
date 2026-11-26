@@ -239,6 +239,13 @@
       "when": 1795656132994,
       "tag": "0033_foto_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795657902272,
+      "tag": "0034_plano_e_fora_do_horario",
+      "breakpoints": true
     }
   ]
 }

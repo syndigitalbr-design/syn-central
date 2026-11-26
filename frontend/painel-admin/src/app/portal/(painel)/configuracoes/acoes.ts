@@ -26,3 +26,23 @@ export async function acaoSenhaCliente(_: Resultado, form: FormData): Promise<Re
   const token = (await cookies()).get(COOKIE_CLIENTE)?.value ?? "";
   return tentar("Senha trocada. Os outros aparelhos saíram.", async () => trocarSenhaCliente(await db(), c.usuarioId, token, String(form.get("atual") ?? ""), nova));
 }
+
+/** Horário de atendimento (um intervalo por dia; dia sem marcar = fechado). */
+export async function acaoHorarioCliente(_: Resultado, form: FormData): Promise<Resultado> {
+  const c = await exigirCliente();
+  const { DIAS, salvarHorarioCliente } = await import("@/lib/cliente/painel");
+  const dias = Object.fromEntries(
+    DIAS.map((d) => [d, form.get(`${d}_aberto`) === "on" ? { de: String(form.get(`${d}_de`) ?? ""), ate: String(form.get(`${d}_ate`) ?? "") } : null]),
+  );
+  const r = await tentar("Horário salvo. A IA já segue o horário novo.", async () => salvarHorarioCliente(await db(), c.clinicaId, dias));
+  revalidatePath("/portal", "layout");
+  return r;
+}
+
+/** Liga/desliga "responder fora do horário". */
+export async function acaoForaDoHorario(ligado: boolean): Promise<void> {
+  const c = await exigirCliente();
+  const { definirForaDoHorario } = await import("@/lib/cliente/painel");
+  await definirForaDoHorario(await db(), c.clinicaId, ligado);
+  revalidatePath("/portal", "layout");
+}

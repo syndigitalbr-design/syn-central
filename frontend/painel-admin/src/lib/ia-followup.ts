@@ -85,7 +85,7 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
   if (l.contato.telefone.endsWith("@g.us") || !l.contato.iaLigada) return "pulado";
   if ((l.regras?.numerosIgnorados ?? []).some((n) => mesmoNumero(n, l.contato.telefone))) return "pulado";
   if (l.ia.numerosIa.length && !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))) return "pulado";
-  if (!dentroDoHorario(l.regras?.horarios ?? {}, agora)) return "pulado";
+  if (!l.regras?.responderForaHorario && !dentroDoHorario(l.regras?.horarios ?? {}, agora)) return "pulado";
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) return "pulado";
   if (!modeloDaTabela(l.ia.modelo)) return "pulado";
   if (l.ia.limiteMensalCentavos > 0 && l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos) return "pulado";

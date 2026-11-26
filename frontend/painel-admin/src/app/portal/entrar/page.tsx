@@ -1,30 +1,45 @@
 import { redirect } from "next/navigation";
+import { ChartNoAxesColumn } from "lucide-react";
 import { clienteAtual } from "@/lib/cliente/sessao";
 import { db } from "@/db";
 import { estiloPadraoClientes } from "@/lib/estilo";
+import { FaixasDiagonais, IconeInstagram, IconeWhatsapp, LogoSyn } from "../(painel)/ui";
 import { FormularioEntrarCliente } from "./formulario";
 
-/** Login do painel do cliente (clientes.syngroup.online/entrar). */
+/** Login do painel do cliente (clientes.syngroup.online/entrar), no layout SYN. */
 export default async function EntrarCliente() {
   if (await clienteAtual()) redirect("/");
   const estilo = await estiloPadraoClientes(await db());
   return (
-    <main data-estilo={estilo} className="grid min-h-dvh lg:grid-cols-2">
-      <section className="relative hidden overflow-hidden bg-lateral p-12 text-lateral-tinta lg:flex lg:flex-col lg:justify-between">
-        <span aria-hidden className="absolute -top-24 -right-24 size-96 rounded-full bg-acao/25 blur-2xl" />
-        <span aria-hidden className="absolute -bottom-32 -left-16 size-[28rem] rounded-full bg-lateral-tinta/10 blur-2xl" />
-        <p className="relative text-lg font-extrabold tracking-tight">SYN</p>
-        <div className="relative max-w-md">
-          <h1 className="font-titulo text-4xl leading-tight font-extrabold">O atendimento da sua empresa, num lugar só.</h1>
-          <p className="mt-4 text-lateral-tinta/80">Veja as conversas da IA no seu WhatsApp, quem precisa de você e como foi o mês.</p>
+    <main data-estilo={estilo} className="grid min-h-dvh gap-5 bg-papel p-4 lg:grid-cols-2 lg:p-5">
+      {/* a marca: "SYN · Atendimento inteligente. Resultados reais." */}
+      <section className="cartao relative hidden overflow-hidden lg:grid lg:place-items-center">
+        <FaixasDiagonais />
+        <span aria-hidden className="pointer-events-none absolute -top-10 -left-10 h-48 w-40 bg-gradient-to-br from-[#2563eb] to-transparent [clip-path:polygon(0_0,100%_0,0_100%)]" />
+        <div className="relative flex flex-col items-center text-center">
+          <LogoSyn tamanho="text-[88px]" />
+          <p className="mt-8 font-titulo text-[24px] leading-snug font-medium text-white">
+            Atendimento inteligente.
+            <br />
+            Resultados reais.
+          </p>
+          <span aria-hidden className="mt-10 h-px w-56 bg-gradient-to-r from-transparent via-[#3b82f6] to-transparent" />
+          <div className="mt-8 flex items-center gap-5 text-white">
+            <IconeWhatsapp className="size-8 bg-transparent! text-white" />
+            <span className="h-6 w-px bg-white/25" />
+            <IconeInstagram className="size-8 bg-none! text-white" />
+            <span className="h-6 w-px bg-white/25" />
+            <ChartNoAxesColumn className="size-7" />
+          </div>
         </div>
-        <p className="relative text-sm text-lateral-tinta/60">Atendimento com IA no WhatsApp · SynGroup</p>
       </section>
-      <section className="grid place-items-center px-5 py-12">
+      <section className="grid place-items-center px-2 py-10">
         <div className="w-full max-w-sm">
-          <p className="mb-8 text-2xl font-extrabold text-tinta lg:hidden">SYN</p>
-          <h2 className="font-titulo text-3xl font-extrabold tracking-tight">Entrar</h2>
-          <p className="mt-2 mb-8 text-tinta-suave">Use o e-mail e a senha que a SYN te enviou.</p>
+          <div className="mb-10 lg:hidden">
+            <LogoSyn tamanho="text-[44px]" />
+          </div>
+          <h2 className="font-titulo text-[28px] font-semibold tracking-tight text-white">Entrar</h2>
+          <p className="mt-2 mb-8 text-sm text-tinta-suave">Use o e-mail e a senha que a SYN te enviou.</p>
           <FormularioEntrarCliente />
           <p className="mt-8 text-center text-xs text-tinta-suave">
             <a href="/privacidade" className="underline">

@@ -10,9 +10,10 @@ import { registrarAuditoria } from "./auditoria";
  *  - admin: Configurações → Aparência;
  *  - painel do cliente: um padrão para todos (Aparência) e, se quiser, um por cliente (aba "Acesso do cliente").
  */
-export const ESTILOS = ["cartoon", "profissional", "simples", "suave"] as const;
+export const ESTILOS = ["syn", "cartoon", "profissional", "simples", "suave"] as const;
 export type Estilo = (typeof ESTILOS)[number];
 export const NOMES_ESTILO: Record<Estilo, { nome: string; descricao: string }> = {
+  syn: { nome: "SYN", descricao: "Azul escuro com brilho azul, cartões de vidro e fonte Inter. O layout do painel do cliente." },
   cartoon: { nome: "Cartoon", descricao: "Contorno grosso, sombra sólida e cantos redondos. Divertido (o original do admin)." },
   profissional: { nome: "Profissional", descricao: "Contorno fino, sombra leve, cantos menores e fonte Inter. Sério e limpo." },
   simples: { nome: "Simples", descricao: "Sem sombra, contorno discreto e a fonte do aparelho. O mais leve." },
@@ -35,16 +36,16 @@ export async function estiloAdmin(db: Db): Promise<Estilo> {
   return valido(v) ? v : "cartoon";
 }
 
-/** Estilo padrão do painel dos clientes (padrão: suave). */
+/** Estilo padrão do painel dos clientes (padrão: SYN). */
 export async function estiloPadraoClientes(db: Db): Promise<Estilo> {
   const v = (await ler(db, [CHAVE_CLIENTES])).get(CHAVE_CLIENTES);
-  return valido(v) ? v : "suave";
+  return valido(v) ? v : "syn";
 }
 
-/** Estilo do painel de um cliente: o dele, se escolhido; senão o padrão dos clientes (padrão: suave). */
+/** Estilo do painel de um cliente: o dele, se escolhido; senão o padrão dos clientes (padrão: SYN). */
 export async function estiloCliente(db: Db, clinicaId: string): Promise<{ estilo: Estilo; proprio: Estilo | null; padrao: Estilo }> {
   const m = await ler(db, [CHAVE_CLIENTES, chaveCliente(clinicaId)]);
-  const padrao = valido(m.get(CHAVE_CLIENTES)) ? (m.get(CHAVE_CLIENTES) as Estilo) : "suave";
+  const padrao = valido(m.get(CHAVE_CLIENTES)) ? (m.get(CHAVE_CLIENTES) as Estilo) : "syn";
   const proprio = valido(m.get(chaveCliente(clinicaId))) ? (m.get(chaveCliente(clinicaId)) as Estilo) : null;
   return { estilo: proprio ?? padrao, proprio, padrao };
 }

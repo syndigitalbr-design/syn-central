@@ -211,7 +211,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (l.ia.numerosIa.length && !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))) {
     return pular("fora da lista de números que a IA responde");
   }
-  if (!dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
+  if (!l.regras?.responderForaHorario && !dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
   // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta em 12 h, com o código no
   // grupo de alertas ou pelo botão em Conversas)
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) {

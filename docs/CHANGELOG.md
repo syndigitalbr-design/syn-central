@@ -6,6 +6,7 @@
 
 ## 25/11/2026
 
+- **painel** — O painel do cliente ganhou o **layout novo**, igual ao desenho do Matheus: azul-marinho, menu do lado (Início, Atendimentos, Conversas, Automações IA, Clientes, Relatórios, Configurações) e o cartão do plano. O Início mostra mensagens de hoje, contatos novos, tempo de resposta e taxa de resposta da IA, com gráficos. Conversas tem as abas Todas, Não lidas e Resolvidas. O cliente pode mudar o próprio **horário de atendimento** e ligar **"Responder fora do horário"** (a IA responde mesmo fora do horário). No admin, a aba Acesso do cliente ganhou o campo **Plano**, que aparece no painel dele. Ver em clientes.syngroup.online
 - **painel** — O painel do cliente mudou de endereço: agora é **clientes.syngroup.online** (antes era app.). O endereço antigo não abre mais o painel do cliente.
 - **painel** — **Estilos de visual:** em Configurações → Aparência você escolhe o jeito das telas: **Cartoon** (o atual), **Profissional**, **Simples** ou **Suave**. Dá para escolher um para o admin, um padrão para o painel dos clientes e, se quiser, um diferente para cada cliente (aba Acesso do cliente). Cada opção mostra uma prévia. As cores continuam sendo as da paleta.
 - **painel** — O **painel do cliente** foi reorganizado:

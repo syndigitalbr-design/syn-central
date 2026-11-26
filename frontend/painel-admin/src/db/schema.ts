@@ -65,6 +65,8 @@ export const clinicas = pgTable("clinicas", {
     .default("implantacao"),
   /** Quanto a clínica paga por mês (vira receita automática no Dashboard). */
   mensalidadeCentavos: integer("mensalidade_centavos").notNull().default(0),
+  /** Nome do plano contratado (aparece no painel do cliente, ex.: "Professional"). Vazio = sem nome. */
+  plano: text("plano"),
   /** Dia do mês em que a mensalidade vence (1 a 28). */
   vencimentoDia: integer("vencimento_dia").notNull().default(10),
   criadaEm: quando("criada_em"),
@@ -202,6 +204,8 @@ export const clinicaRegras = pgTable("clinica_regras", {
   numerosIgnorados: text("numeros_ignorados").array().notNull().default([]),
   pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
   mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
+  /** Responder fora do horário (25/11/2026): ligado = a IA responde mesmo fora dos horários acima. */
+  responderForaHorario: boolean("responder_fora_horario").notNull().default(false),
 });
 
 // ── Atendimento (o n8n grava aqui) ─────────────────────────────────────

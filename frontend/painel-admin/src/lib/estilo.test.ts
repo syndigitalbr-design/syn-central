@@ -8,8 +8,8 @@ describe("estilos de visual", () => {
     const db = await criarDbTeste();
     const alfa = await criarClinica(db, null, { nome: "Alfa", nicho: "odontologia" });
     expect(await estiloAdmin(db)).toBe("cartoon");
-    expect(await estiloPadraoClientes(db)).toBe("suave");
-    expect(await estiloCliente(db, alfa)).toEqual({ estilo: "suave", proprio: null, padrao: "suave" });
+    expect(await estiloPadraoClientes(db)).toBe("syn");
+    expect(await estiloCliente(db, alfa)).toEqual({ estilo: "syn", proprio: null, padrao: "syn" });
 
     await salvarEstiloAdmin(db, null, "profissional");
     await salvarEstiloClientes(db, null, "simples");

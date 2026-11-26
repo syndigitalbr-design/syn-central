@@ -1,116 +1,89 @@
 import Link from "next/link";
-import { ArrowLeft, Bot, UserRound } from "lucide-react";
+import { Search } from "lucide-react";
 import { db } from "@/db";
+import { conversasPainel } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { contatosCliente } from "@/lib/cliente/dados";
-import { historicoDoContato } from "@/lib/conversas";
-import { telefone } from "@/lib/formato";
+import { CabecalhoTela, IconeWhatsapp } from "../ui";
+import { SeloStatus } from "./status";
 
-const hora = (d: Date) => d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const dia = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" });
-const curto = (d: Date | null) => (d ? d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }) : "");
+const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const hora = (d: Date) => {
+  const hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const dia = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  return dia === hoje ? d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : dia.slice(0, 5);
+};
 
-/**
- * Conversas do cliente: lista à esquerda, histórico à direita (no celular, um de cada vez).
- * Só para acompanhar; quem mexe no atendimento é a SYN, pelo admin.
- */
+/** Conversas (layout SYN): abas Todas / Não lidas / Resolvidas, canal e busca por nome. */
 export default async function ConversasCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const c = await exigirCliente();
   const sp = await searchParams;
-  const escolhido = typeof sp.contato === "string" && /^[0-9a-f-]{36}$/i.test(sp.contato) ? sp.contato : null;
-  const banco = await db();
-  const contatos = await contatosCliente(banco, c.clinicaId);
-  // o histórico só sai se o contato for DESTA clínica (historicoDoContato confere o dono)
-  const atual = escolhido ? contatos.find((x) => x.id === escolhido) ?? null : null;
-  const historico = atual ? await historicoDoContato(banco, { tipo: "clinica", id: c.clinicaId }, atual.id) : [];
+  const filtro = sp.filtro === "nao_lidas" || sp.filtro === "resolvidas" ? sp.filtro : "todas";
+  const busca = texto(sp.busca);
+  const { lista, totais } = await conversasPainel(await db(), c.clinicaId, filtro, busca);
+  const abas: [typeof filtro, string, number][] = [
+    ["todas", "Todas", totais.todas],
+    ["nao_lidas", "Não lidas", totais.nao_lidas],
+    ["resolvidas", "Resolvidas", totais.resolvidas],
+  ];
+  const link = (f: string) => `/conversas?${new URLSearchParams(Object.entries({ filtro: f === "todas" ? "" : f, busca }).filter(([, v]) => v))}`;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-      <section className={`cartao overflow-hidden ${atual ? "hidden lg:block" : ""}`}>
-        <h1 className="border-b border-linha px-5 py-4 font-titulo text-lg font-extrabold">Conversas</h1>
-        {contatos.length === 0 ? (
-          <p className="p-5 text-tinta-suave">Nenhuma conversa ainda.</p>
+    <div>
+      <CabecalhoTela
+        titulo="Conversas"
+        subtitulo="Acompanhe e gerencie todos os atendimentos."
+        direita={
+          <form method="get" className="flex flex-wrap items-center gap-2">
+            {filtro !== "todas" && <input type="hidden" name="filtro" value={filtro} />}
+            <select name="canal" defaultValue="todos" aria-label="Canal" className="rounded-lg border border-linha bg-[#0b1228] px-3 py-2 text-xs text-white">
+              <option value="todos">Todos os canais</option>
+              <option value="whatsapp">WhatsApp</option>
+            </select>
+            <label className="flex items-center gap-2 rounded-lg border border-linha bg-[#0b1228] px-3 py-2 text-xs text-tinta-suave">
+              <Search className="size-3.5" />
+              <input name="busca" defaultValue={busca} placeholder="Buscar por nome..." className="w-36 bg-transparent text-white outline-none placeholder:text-tinta-suave" />
+            </label>
+          </form>
+        }
+      />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {abas.map(([f, nome, n]) => (
+          <Link
+            key={f}
+            href={link(f)}
+            aria-current={filtro === f ? "page" : undefined}
+            className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+              filtro === f ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-[#0b1228] text-[#c5cde3] hover:text-white"
+            }`}
+          >
+            {nome} ({n})
+          </Link>
+        ))}
+      </div>
+      <section className="cartao overflow-hidden">
+        {lista.length === 0 ? (
+          <p className="p-6 text-sm text-tinta-suave">{busca ? "Ninguém com esse nome." : "Nenhuma conversa aqui."}</p>
         ) : (
-          <ul className="max-h-[70dvh] divide-y divide-linha overflow-y-auto">
-            {contatos.map((x) => (
+          <ul className="divide-y divide-linha">
+            {lista.map((x) => (
               <li key={x.id}>
-                <Link
-                  href={`/conversas?contato=${x.id}`}
-                  scroll={false}
-                  className={`flex items-center gap-3 px-4 py-3 transition hover:bg-superficie-2 ${x.id === atual?.id ? "bg-superficie-2" : ""}`}
-                >
-                  {x.foto ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- foto pequena do contato
-                    <img src={x.foto} alt="" className="size-10 rounded-full object-cover" />
-                  ) : (
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-acao/20 text-tinta">
-                      <UserRound className="size-5" />
-                    </span>
-                  )}
+                <Link href={`/conversas/${x.id}`} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03] sm:gap-4 sm:px-5">
+                  <IconeWhatsapp className="size-10" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <b className="truncate">{x.nome || x.telefone}</b>
-                      <span className="shrink-0 text-xs text-tinta-suave">{curto(x.ultimaEm)}</span>
-                    </span>
-                    <span className="block truncate text-sm text-tinta-suave">{x.ultimoTexto ?? ""}</span>
-                    {x.transferida && <span className="mt-1 inline-block rounded-full bg-acao/20 px-2 text-[11px] font-bold text-tinta">esperando alguém da equipe</span>}
+                    <span className="block truncate text-[14px] font-semibold text-white">{x.nome || x.telefone.replace(/@.*/, "")}</span>
+                    <span className="block truncate text-[12.5px] text-tinta-suave">{x.ultimoTexto}</span>
+                  </span>
+                  <span className="hidden w-12 shrink-0 text-right text-xs text-[#c5cde3] sm:block">{hora(x.ultimaEm)}</span>
+                  <span className="grid w-7 shrink-0 place-items-center">
+                    {x.naoLidas > 0 && <span className="grid size-6 place-items-center rounded-full bg-[#2563eb] text-[11px] font-bold text-white">{x.naoLidas > 9 ? "9+" : x.naoLidas}</span>}
+                  </span>
+                  <span className="hidden w-32 shrink-0 justify-end sm:flex">
+                    <SeloStatus status={x.status} />
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      <section className={`cartao flex min-h-[60dvh] flex-col overflow-hidden ${atual ? "" : "hidden lg:flex"}`}>
-        {!atual ? (
-          <div className="grid flex-1 place-items-center p-8 text-center text-tinta-suave">Escolha uma conversa para ver as mensagens.</div>
-        ) : (
-          <>
-            <header className="flex items-center gap-3 border-b border-linha px-5 py-4">
-              <Link href="/conversas" className="-ml-2 rounded-full p-2 hover:bg-superficie-2 lg:hidden" aria-label="Voltar">
-                <ArrowLeft className="size-5" />
-              </Link>
-              <div className="min-w-0">
-                <p className="truncate font-extrabold">{atual.nome || atual.telefone}</p>
-                <p className="text-xs text-tinta-suave">
-                  {atual.telefone.endsWith("@g.us") ? "Grupo" : telefone(atual.telefone)} · {atual.iaLigada ? "IA atendendo este contato" : "IA desligada para este contato"}
-                </p>
-              </div>
-            </header>
-            <ol className="flex-1 space-y-2 overflow-y-auto bg-superficie-2/40 px-4 py-5 sm:px-6">
-              {historico.map((m, i) => {
-                const novoDia = i === 0 || dia(historico[i - 1].criadaEm) !== dia(m.criadaEm);
-                const deles = m.origem === "paciente";
-                return (
-                  <li key={m.id}>
-                    {novoDia && <p className="my-3 text-center text-xs font-semibold text-tinta-suave first-letter:uppercase">{dia(m.criadaEm)}</p>}
-                    <div className={`flex ${deles ? "justify-start" : "justify-end"}`}>
-                      <div
-                        className={`max-w-[85%] rounded-3xl px-4 py-2.5 text-[15px] shadow-sm sm:max-w-[70%] ${
-                          deles ? "rounded-bl-md bg-superficie" : m.origem === "ia" ? "rounded-br-md bg-acao text-acao-texto" : "rounded-br-md bg-acao/20"
-                        }`}
-                      >
-                        {!deles && (
-                          <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-bold ${m.origem === "ia" ? "text-acao-texto/70" : "text-tinta"}`}>
-                            {m.origem === "ia" ? (
-                              <>
-                                <Bot className="size-3" /> IA
-                              </>
-                            ) : (
-                              m.autorNome || "Sua equipe"
-                            )}
-                          </p>
-                        )}
-                        <p className="break-words whitespace-pre-wrap">{m.texto}</p>
-                        <p className={`mt-0.5 text-right text-[11px] ${!deles && m.origem === "ia" ? "text-acao-texto/60" : "text-tinta-suave"}`}>{hora(m.criadaEm)}</p>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
         )}
       </section>
     </div>

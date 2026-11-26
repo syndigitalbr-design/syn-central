@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { dataHora } from "@/lib/formato";
-import { acaoCriarAcessoCliente, acaoEstiloDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { acaoCriarAcessoCliente, acaoEstiloDoCliente, acaoPlanoDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
 import { EscolherEstilo } from "@/components/escolher-estilo";
 import { estiloCliente } from "@/lib/estilo";
 
@@ -60,6 +60,12 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
             ))}
           </ul>
         )}
+      </Painel>
+
+      <Painel titulo="Plano do cliente" descricao="O nome que aparece no cartão “Plano Atual”, no canto do painel do cliente (ex.: Professional). Vazio mostra “SYN”.">
+        <Formulario acao={acaoPlanoDoCliente.bind(null, id)} textoBotao="Salvar plano" variante="secundario" className="flex flex-wrap items-end gap-2">
+          <Campo rotulo="Plano" name="plano" maxLength={40} defaultValue={c.plano ?? ""} placeholder="ex.: Professional" />
+        </Formulario>
       </Painel>
 
       <Painel

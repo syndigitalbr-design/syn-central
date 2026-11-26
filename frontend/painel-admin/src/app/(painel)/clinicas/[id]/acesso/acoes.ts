@@ -43,3 +43,11 @@ export async function acaoEstiloDoCliente(clinicaId: string, _: Resultado, form:
   revalidatePath(`/clinicas/${clinicaId}/acesso`);
   return r;
 }
+
+export async function acaoPlanoDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  await exigirEscrita();
+  const { definirPlanoCliente } = await import("@/lib/cliente/painel");
+  const r = await tentar("Plano salvo. Já aparece no painel do cliente.", async () => definirPlanoCliente(await db(), clinicaId, String(form.get("plano") ?? "")));
+  revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  return r;
+}

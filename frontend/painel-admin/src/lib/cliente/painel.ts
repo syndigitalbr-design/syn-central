@@ -1,0 +1,270 @@
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, mensagens, respostasIa, type Horarios } from "@/db/schema";
+import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
+
+/**
+ * DADOS DAS TELAS DO PAINEL DO CLIENTE (layout "SYN", 25/11/2026). Todas recebem o `clinicaId` da
+ * SESSÃO do cliente. Só leem; o controle fica no admin (menos horário e "responder fora do
+ * horário", que o próprio cliente ajusta em Configurações).
+ */
+const variacao = (agora: number, antes: number) => (antes === 0 ? (agora > 0 ? null : 0) : Math.round(((agora - antes) / antes) * 100));
+
+/** Uma série por dia (dias de Brasília) a partir de linhas { dia, n }. */
+function porDia(linhas: { dia: string; n: number }[], de: string, ate: string) {
+  const out: { dia: string; n: number }[] = [];
+  for (let d = de; d <= ate; d = somarDias(d, 1)) out.push({ dia: d, n: Number(linhas.find((l) => l.dia === d)?.n ?? 0) });
+  return out;
+}
+const diaSql = (col: unknown) => sql<string>`to_char(${col} at time zone 'America/Sao_Paulo', 'YYYY-MM-DD')`;
+
+/** Início: os 4 números do topo (com a variação e a linha de cada um nos últimos 7 dias). */
+export async function numerosInicio(db: Db, clinicaId: string, agora = new Date()) {
+  const hoje = dataParaDia(agora);
+  const de7 = somarDias(hoje, -6);
+  const ini7 = diaParaData(de7)!;
+  const ini14 = diaParaData(somarDias(hoje, -13))!;
+  const fim = diaParaData(somarDias(hoje, 1))!;
+  const [msgs, novos, respostas] = await Promise.all([
+    db
+      .select({ dia: diaSql(mensagens.criadaEm), n: count() })
+      .from(mensagens)
+      .where(and(eq(mensagens.clinicaId, clinicaId), eq(mensagens.origem, "paciente"), gte(mensagens.criadaEm, ini14), lt(mensagens.criadaEm, fim)))
+      .groupBy(sql`1`),
+    db
+      .select({ dia: diaSql(contatos.criadoEm), n: count() })
+      .from(contatos)
+      .where(and(eq(contatos.clinicaId, clinicaId), gte(contatos.criadoEm, ini14), lt(contatos.criadoEm, fim)))
+      .groupBy(sql`1`),
+    // tempo de resposta da IA: da mensagem do contato até a resposta enviada
+    db
+      .select({
+        dia: diaSql(respostasIa.criadoEm),
+        respondidas: count(),
+        segundos: sql<number>`avg(extract(epoch from (r.criada_em - m.criada_em)))`.mapWith(Number),
+      })
+      .from(respostasIa)
+      .innerJoin(sql`mensagens m`, sql`m.id = ${respostasIa.mensagemId}`)
+      .innerJoin(sql`mensagens r`, sql`r.id = ${respostasIa.respostaMensagemId}`)
+      .where(and(eq(respostasIa.clinicaId, clinicaId), eq(respostasIa.status, "respondida"), gte(respostasIa.criadoEm, ini7), lt(respostasIa.criadoEm, fim)))
+      .groupBy(sql`1`),
+  ]);
+  const ontem = somarDias(hoje, -1);
+  const doDia = (l: { dia: string; n: number }[], d: string) => Number(l.find((x) => x.dia === d)?.n ?? 0);
+  const soma = (l: { dia: string; n: number }[], de: string, ate: string) => l.filter((x) => x.dia >= de && x.dia <= ate).reduce((t, x) => t + Number(x.n), 0);
+  const novos7 = soma(novos, de7, hoje);
+  const novosAntes = soma(novos, somarDias(hoje, -13), somarDias(hoje, -7));
+  const totalResp = respostas.reduce((t, r) => t + Number(r.respondidas), 0);
+  const tempoMedio = totalResp ? respostas.reduce((t, r) => t + r.segundos * Number(r.respondidas), 0) / totalResp : null;
+  const recebidas7 = soma(msgs, de7, hoje);
+  // respostas agrupadas (várias mensagens numa resposta só) também contam como atendidas
+  const [{ atendidas }] = await db
+    .select({ atendidas: count() })
+    .from(respostasIa)
+    .where(and(eq(respostasIa.clinicaId, clinicaId), inArray(respostasIa.status, ["respondida", "agrupada"]), gte(respostasIa.criadoEm, ini7), lt(respostasIa.criadoEm, fim)));
+  const taxaResposta = recebidas7 ? Math.min(100, Math.round((Number(atendidas) / recebidas7) * 100)) : null;
+  return {
+    mensagensHoje: { valor: doDia(msgs, hoje), variacao: variacao(doDia(msgs, hoje), doDia(msgs, ontem)), serie: porDia(msgs, de7, hoje).map((x) => x.n) },
+    contatosNovos: { valor: novos7, variacao: variacao(novos7, novosAntes), serie: porDia(novos, de7, hoje).map((x) => x.n) },
+    tempoResposta: { segundos: tempoMedio, serie: porDia(respostas.map((r) => ({ dia: r.dia, n: r.segundos })), de7, hoje).map((x) => x.n) },
+    taxaResposta: { valor: taxaResposta, serie: porDia(msgs, de7, hoje).map((x) => x.n) },
+  };
+}
+
+/** Atendimentos por dia: conversas em que o contato escreveu naquele dia. */
+export async function atendimentosPorDia(db: Db, clinicaId: string, dias: 7 | 30, agora = new Date()) {
+  const hoje = dataParaDia(agora);
+  const de = somarDias(hoje, -(dias - 1));
+  const linhas = await db
+    .select({ dia: diaSql(mensagens.criadaEm), n: sql<number>`count(distinct ${mensagens.conversaId})`.mapWith(Number) })
+    .from(mensagens)
+    .where(and(eq(mensagens.clinicaId, clinicaId), eq(mensagens.origem, "paciente"), gte(mensagens.criadaEm, diaParaData(de)!), lt(mensagens.criadaEm, diaParaData(somarDias(hoje, 1))!)))
+    .groupBy(sql`1`);
+  return porDia(linhas, de, hoje);
+}
+
+/** Canais (hoje só o WhatsApp está ligado; o Instagram entra quando for integrado). */
+export async function canaisCliente(db: Db, clinicaId: string) {
+  const [{ n }] = await db.select({ n: count() }).from(mensagens).where(and(eq(mensagens.clinicaId, clinicaId), eq(mensagens.origem, "paciente")));
+  return [
+    { canal: "WhatsApp", pct: Number(n) ? 100 : 0, ligado: true },
+    { canal: "Instagram", pct: 0, ligado: false },
+  ];
+}
+
+export type StatusConversa = "nova" | "em_atendimento" | "ia" | "resolvida";
+export const NOMES_STATUS: Record<StatusConversa, string> = { nova: "Novo", em_atendimento: "Em atendimento", ia: "Com a IA", resolvida: "Resolvido" };
+
+/**
+ * Conversas (uma linha por contato): a última mensagem, quantas o contato mandou sem resposta
+ * ("não lidas") e a situação: Resolvido (conversa encerrada), Em atendimento (alguém da equipe
+ * assumiu), Novo (contato de hoje) ou Com a IA.
+ */
+export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas" | "nao_lidas" | "resolvidas", busca = "", agora = new Date()) {
+  const linhas = await db
+    .select({
+      id: contatos.id,
+      nome: contatos.nome,
+      telefone: contatos.telefone,
+      foto: contatos.foto,
+      criadoEm: contatos.criadoEm,
+      conversaId: sql<string | null>`(select c.id from conversas c where c.contato_id = "contatos"."id" order by c.iniciada_em desc limit 1)`,
+    })
+    .from(contatos)
+    .where(eq(contatos.clinicaId, clinicaId));
+  const ids = linhas.map((l) => l.conversaId).filter((x): x is string => !!x);
+  if (!ids.length) return { lista: [], totais: { todas: 0, nao_lidas: 0, resolvidas: 0 } };
+  const [cvs, ultimas] = await Promise.all([
+    db.select().from(conversas).where(inArray(conversas.id, ids)),
+    db
+      .select({ conversaId: mensagens.conversaId, texto: mensagens.texto, origem: mensagens.origem, criadaEm: mensagens.criadaEm, direcao: mensagens.direcao })
+      .from(mensagens)
+      .where(inArray(mensagens.conversaId, ids))
+      .orderBy(asc(mensagens.criadaEm)),
+  ]);
+  const porConversa = new Map<string, typeof ultimas>();
+  for (const m of ultimas) {
+    const l = porConversa.get(m.conversaId) ?? [];
+    l.push(m);
+    porConversa.set(m.conversaId, l);
+  }
+  const hoje = dataParaDia(agora);
+  const tudo = linhas
+    .filter((l) => l.conversaId && porConversa.get(l.conversaId)?.length)
+    .map((l) => {
+      const cv = cvs.find((c) => c.id === l.conversaId)!;
+      const ms = porConversa.get(l.conversaId!)!;
+      const ultima = ms.at(-1)!;
+      let naoLidas = 0;
+      for (let i = ms.length - 1; i >= 0 && ms[i].direcao === "entrada"; i--) naoLidas++;
+      const humano = cv.transferida || (cv.iaPausadaAte && cv.iaPausadaAte > agora) || ms.some((m) => m.origem === "humano" && m.criadaEm > new Date(agora.getTime() - 12 * 3_600_000));
+      const status: StatusConversa = cv.status === "encerrada" ? "resolvida" : humano ? "em_atendimento" : dataParaDia(l.criadoEm) === hoje ? "nova" : "ia";
+      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, naoLidas, status };
+    })
+    .sort((a, b) => b.ultimaEm.getTime() - a.ultimaEm.getTime());
+  const termo = busca.trim().toLowerCase();
+  const buscadas = termo ? tudo.filter((c) => (c.nome ?? "").toLowerCase().includes(termo) || c.telefone.includes(termo.replace(/\D/g, "") || "§")) : tudo;
+  const totais = { todas: buscadas.length, nao_lidas: buscadas.filter((c) => c.naoLidas > 0).length, resolvidas: buscadas.filter((c) => c.status === "resolvida").length };
+  const lista = filtro === "nao_lidas" ? buscadas.filter((c) => c.naoLidas > 0) : filtro === "resolvidas" ? buscadas.filter((c) => c.status === "resolvida") : buscadas;
+  return { lista, totais };
+}
+
+/** Atendimentos: cada conversa (período), com quem atendeu e quantas mensagens. */
+export async function atendimentosPainel(db: Db, clinicaId: string, dias = 30, agora = new Date()) {
+  const desde = diaParaData(somarDias(dataParaDia(agora), -(dias - 1)))!;
+  const linhas = await db
+    .select({
+      id: conversas.id,
+      contatoId: conversas.contatoId,
+      nome: contatos.nome,
+      telefone: contatos.telefone,
+      status: conversas.status,
+      transferida: conversas.transferida,
+      iniciadaEm: conversas.iniciadaEm,
+      encerradaEm: conversas.encerradaEm,
+      recebidas: sql<number>`(select count(*) from mensagens m where m.conversa_id = ${conversas.id} and m.origem = 'paciente')`.mapWith(Number),
+      daIa: sql<number>`(select count(*) from mensagens m where m.conversa_id = ${conversas.id} and m.origem = 'ia')`.mapWith(Number),
+      daEquipe: sql<number>`(select count(*) from mensagens m where m.conversa_id = ${conversas.id} and m.origem = 'humano')`.mapWith(Number),
+    })
+    .from(conversas)
+    .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+    .where(and(eq(conversas.clinicaId, clinicaId), gte(conversas.iniciadaEm, desde)))
+    .orderBy(desc(conversas.iniciadaEm))
+    .limit(500);
+  return linhas;
+}
+
+/** Clientes (os contatos da clínica): desde quando, quantas mensagens e a última conversa. */
+export async function clientesPainel(db: Db, clinicaId: string, busca = "") {
+  const linhas = await db
+    .select({
+      id: contatos.id,
+      nome: contatos.nome,
+      telefone: contatos.telefone,
+      foto: contatos.foto,
+      criadoEm: contatos.criadoEm,
+      mensagens: sql<number>`(select count(*) from mensagens m join conversas c on c.id = m.conversa_id where c.contato_id = "contatos"."id")`.mapWith(Number),
+      ultimaEm: sql<Date | null>`(select max(m.criada_em) from mensagens m join conversas c on c.id = m.conversa_id where c.contato_id = "contatos"."id")`.mapWith((v) => (v ? new Date(v) : null)),
+    })
+    .from(contatos)
+    .where(eq(contatos.clinicaId, clinicaId))
+    .orderBy(desc(contatos.criadoEm))
+    .limit(1000);
+  const termo = busca.trim().toLowerCase();
+  return termo ? linhas.filter((c) => (c.nome ?? "").toLowerCase().includes(termo) || c.telefone.includes(termo.replace(/\D/g, "") || "§")) : linhas;
+}
+
+/** Empresa, plano, IA, horários e o "responder fora do horário" (Configurações e Automações IA). */
+export async function configuracaoCliente(db: Db, clinicaId: string) {
+  const [l] = await db
+    .select({
+      nome: clinicas.nome,
+      nicho: clinicas.nicho,
+      plano: clinicas.plano,
+      vencimentoDia: clinicas.vencimentoDia,
+      foto: clinicaWhatsapp.foto,
+      whatsapp: clinicaWhatsapp.status,
+      numero: clinicaWhatsapp.numero,
+      modo: clinicaIa.modoResposta,
+      esperaSegundos: clinicaIa.esperaSegundos,
+      agendaLigada: clinicaIa.agendaLigada,
+      followupLigado: clinicaIa.followupLigado,
+      followupHoras: clinicaIa.followupHoras,
+      followupMax: clinicaIa.followupMax,
+      horarios: clinicaRegras.horarios,
+      responderForaHorario: clinicaRegras.responderForaHorario,
+    })
+    .from(clinicas)
+    .leftJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, clinicas.id))
+    .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+    .leftJoin(clinicaRegras, eq(clinicaRegras.clinicaId, clinicas.id))
+    .where(eq(clinicas.id, clinicaId));
+  return l ?? null;
+}
+
+// ── horário de atendimento (o cliente ajusta) ──
+export const DIAS: (keyof Horarios)[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
+export const NOMES_DIA: Record<keyof Horarios, string> = { seg: "Seg", ter: "Ter", qua: "Qua", qui: "Qui", sex: "Sex", sab: "Sáb", dom: "Dom" };
+
+/** "Seg a Sex · 08:00 - 18:00" (dias seguidos com o mesmo horário viram um intervalo). */
+export function resumoHorarios(h: Partial<Horarios> | null | undefined): { dias: string; horas: string }[] {
+  const grupos: { de: keyof Horarios; ate: keyof Horarios; faixa: string }[] = [];
+  for (const d of DIAS) {
+    const faixas = h?.[d] ?? [];
+    if (!faixas.length) continue;
+    const faixa = faixas.map(([a, b]) => `${a} - ${b}`).join(", ");
+    const ultimo = grupos.at(-1);
+    if (ultimo && ultimo.faixa === faixa && DIAS.indexOf(ultimo.ate) === DIAS.indexOf(d) - 1) ultimo.ate = d;
+    else grupos.push({ de: d, ate: d, faixa });
+  }
+  return grupos.map((g) => ({ dias: g.de === g.ate ? NOMES_DIA[g.de] : `${NOMES_DIA[g.de]} a ${NOMES_DIA[g.ate]}`, horas: g.faixa }));
+}
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Salva o horário: um intervalo por dia (vazio = fechado). */
+export async function salvarHorarioCliente(db: Db, clinicaId: string, dias: Partial<Record<keyof Horarios, { de: string; ate: string } | null>>) {
+  const horarios: Partial<Horarios> = {};
+  for (const d of DIAS) {
+    const v = dias[d];
+    if (!v) continue;
+    if (!HORA.test(v.de) || !HORA.test(v.ate)) throw new Error(`${NOMES_DIA[d]}: use horas como 08:00.`);
+    if (v.de >= v.ate) throw new Error(`${NOMES_DIA[d]}: a hora de fechar tem que ser depois da de abrir.`);
+    horarios[d] = [[v.de, v.ate]];
+  }
+  await db.insert(clinicaRegras).values({ clinicaId, horarios }).onConflictDoUpdate({ target: clinicaRegras.clinicaId, set: { horarios } });
+}
+
+export async function definirForaDoHorario(db: Db, clinicaId: string, ligado: boolean) {
+  await db
+    .insert(clinicaRegras)
+    .values({ clinicaId, responderForaHorario: ligado })
+    .onConflictDoUpdate({ target: clinicaRegras.clinicaId, set: { responderForaHorario: ligado } });
+}
+
+/** O nome do plano que aparece no cartão "Plano Atual" do painel do cliente (vazio = "SYN"). Só o admin muda. */
+export async function definirPlanoCliente(db: Db, clinicaId: string, plano: string) {
+  const p = plano.trim();
+  if (p.length > 40) throw new Error("O nome do plano pode ter no máximo 40 letras.");
+  await db.update(clinicas).set({ plano: p || null }).where(eq(clinicas.id, clinicaId));
+}

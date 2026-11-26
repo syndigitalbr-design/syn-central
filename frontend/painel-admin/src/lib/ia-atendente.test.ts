@@ -215,5 +215,20 @@ describe("horário de atendimento", () => {
     expect(dentroDoHorario({ seg: [["08:00", "12:00"]] }, AGORA)).toBe(false);
     expect(dentroDoHorario({ ter: [["08:00", "18:00"]] }, AGORA)).toBe(false); // segunda fechada
   });
+
+  it("fora do horário não responde, a não ser com 'responder fora do horário' ligado", async () => {
+    // segunda 15:00 em Brasília; a clínica só atende de manhã
+    await db.insert(clinicaRegras).values({ clinicaId: clinica, horarios: { seg: [["08:00", "12:00"]] } }).onConflictDoUpdate({ target: clinicaRegras.clinicaId, set: { horarios: { seg: [["08:00", "12:00"]] } } });
+    const f = deps();
+    await chegou("Oi, tá aberto?");
+    await rodarAtendente(db, f.d);
+    expect(await status()).toEqual([["pulada", "fora do horário de atendimento"]]);
+
+    await db.delete(respostasIa);
+    await db.delete(mensagens);
+    await db.update(clinicaRegras).set({ responderForaHorario: true }).where(eq(clinicaRegras.clinicaId, clinica));
+    await chegou("Oi, tá aberto?");
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+  });
 });
 
