@@ -7,6 +7,8 @@ No começo de **toda** sessão, antes de qualquer outra coisa, leia `docs/SYN-CO
 Ele é a **fonte única da verdade** do projeto (infraestrutura, onde estão os segredos,
 WhatsApp, Telegram, n8n, painel, roadmap) e tem o mapa de todos os outros documentos.
 Se algo aqui ou em outro documento discordar dele, vale o SYN-CONTEXTO.
+**Computador novo ou primeira vez aqui?** Leia também `docs/novo-computador.md` (ferramentas,
+jeito de trabalhar, como testar e publicar, onde o projeto parou).
 
 **Documentação junto com o código:** toda mudança importante no projeto atualiza, **no mesmo
 commit**, o documento certo (`docs/SYN-CONTEXTO.md` ou um arquivo de `docs/` linkado por ele) e

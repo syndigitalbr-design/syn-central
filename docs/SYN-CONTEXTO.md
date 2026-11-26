@@ -12,6 +12,7 @@
 
 | Assunto | Documento |
 |---|---|
+| **Computador novo / Claude novo:** ferramentas, regras, jeito de trabalhar, testar e publicar | [novo-computador.md](novo-computador.md) |
 | O que mudou e quando | [CHANGELOG.md](CHANGELOG.md) |
 | Painel: tecnologias, versões, pastas, comandos | [painel-admin/estrutura.md](painel-admin/estrutura.md) |
 | Painel: todas as telas e o que cada botão faz | [painel-admin/telas.md](painel-admin/telas.md) |
