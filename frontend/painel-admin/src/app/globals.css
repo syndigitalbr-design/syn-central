@@ -36,6 +36,20 @@
   --color-falha: var(--falha);
   --color-apagado: var(--apagado);
 
+  /* painel do cliente (app.syngroup.online): cores próprias, definidas em .portal */
+  --color-p-fundo: var(--p-fundo);
+  --color-p-cartao: var(--p-cartao);
+  --color-p-tinta: var(--p-tinta);
+  --color-p-suave: var(--p-suave);
+  --color-p-linha: var(--p-linha);
+  --color-p-marca: var(--p-marca);
+  --color-p-marca-suave: var(--p-marca-suave);
+  --color-p-destaque: var(--p-destaque);
+  --color-p-destaque-suave: var(--p-destaque-suave);
+  --color-p-ok: var(--p-ok);
+  --color-p-alerta: var(--p-alerta);
+  --font-portal: var(--font-jakarta), system-ui, sans-serif;
+
   --font-titulo: var(--font-baloo), ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
 
@@ -351,3 +365,56 @@ h3 {
   .estrela, .sol, .nuvem, .gota, .neve, .relampago { animation: none; }
   .gota, .neve, .relampago { display: none; }
 }
+
+/*
+ * Painel do cliente (app.syngroup.online, 25/11/2026): visual próprio, bem diferente do admin
+ * (sem contorno grosso nem sombra sólida): fundo creme, cartões brancos com sombra suave,
+ * verde profundo + âmbar. Sempre claro (não segue o tema do admin).
+ */
+.portal {
+  --p-fundo: #f5f2ec;
+  --p-cartao: #ffffff;
+  --p-tinta: #1d2522;
+  --p-suave: #6b7470;
+  --p-linha: #ebe6dc;
+  --p-marca: #12423a;
+  --p-marca-suave: #dcebe5;
+  --p-destaque: #f2994a;
+  --p-destaque-suave: #fdebd9;
+  --p-ok: #2e9e6b;
+  --p-alerta: #d9534f;
+  /* peças reaproveitadas do admin (ex.: QR do WhatsApp) ficam com as cores do cliente */
+  --papel: var(--p-fundo);
+  --superficie: #ffffff;
+  --superficie-2: #f3efe7;
+  --tinta: var(--p-tinta);
+  --tinta-suave: var(--p-suave);
+  --linha: var(--p-linha);
+  --linha-forte: #d9d2c4;
+  --contorno: var(--p-marca);
+  --sombra: rgb(18 66 58 / 0.18);
+  --acao: var(--p-destaque);
+  --acao-escura: #d9792b;
+  --acao-texto: #1d2522;
+  --secundaria: #7cc8a6;
+  --ok: var(--p-ok);
+  --falha: var(--p-alerta);
+  --atencao: #e0a526;
+  --apagado: #c9c3b8;
+  color-scheme: light;
+}
+/* títulos e textos do cliente com a fonte dele (o admin usa a arredondada) */
+.portal,
+.portal h1,
+.portal h2,
+.portal h3,
+.portal h4 {
+  font-family: var(--font-portal);
+}
+.portal .p-cartao {
+  background: var(--p-cartao);
+  border: 1px solid var(--p-linha);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgb(18 66 58 / 0.04), 0 10px 30px -12px rgb(18 66 58 / 0.12);
+}
+

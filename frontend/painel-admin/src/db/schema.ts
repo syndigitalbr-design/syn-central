@@ -663,6 +663,40 @@ export const crmLeadCadencias = pgTable(
   (t) => [unique("crm_lead_cadencia_unica").on(t.contatoId, t.cadenciaId)],
 );
 
+// ── Painel do cliente (app.syngroup.online, 25/11/2026) ──
+/**
+ * Login de quem é da clínica (o dono e quem ele quiser). Separado dos acessos da SYN (`admins`):
+ * outra tabela, outro cookie, outro endereço. Cada login vê SÓ a clínica dele.
+ */
+export const usuariosCliente = pgTable(
+  "usuarios_cliente",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    nome: text("nome").notNull(),
+    email: text("email").notNull().unique(),
+    senhaHash: text("senha_hash").notNull(),
+    falhasLogin: integer("falhas_login").notNull().default(0),
+    bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
+    ultimoLoginEm: timestamp("ultimo_login_em", { withTimezone: true }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("usuarios_cliente_clinica_idx").on(t.clinicaId)],
+);
+
+export const sessoesCliente = pgTable("sessoes_cliente", {
+  id: id(),
+  usuarioId: uuid("usuario_id")
+    .notNull()
+    .references(() => usuariosCliente.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  criadaEm: quando("criada_em"),
+  ultimoUso: quando("ultimo_uso"),
+});
+
 // ── Google (25/11/2026) ──
 /**
  * Contas do Google conectadas ao painel. dono = "syn" (o Google da SYN: a agenda de todas as

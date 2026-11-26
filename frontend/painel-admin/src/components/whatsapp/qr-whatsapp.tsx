@@ -27,11 +27,14 @@ export function QrCodeWhatsapp({
   estado,
   cancelar,
   textoParado = "O WhatsApp deste cliente está desconectado. Gere o QR Code e escaneie com o celular da empresa em até 1 minuto.",
+  textoSemNumero = "Para conectar por código (sem câmera), cadastre antes o número da empresa, logo abaixo.",
 }: {
   iniciar: (modo: Modo) => Promise<EstadoPareamento>;
   estado: () => Promise<EstadoPareamento>;
   cancelar: () => Promise<void>;
   textoParado?: string;
+  /** O que dizer quando falta o número para conectar por código (no admin, o campo fica logo abaixo). */
+  textoSemNumero?: string;
 }) {
   const router = useRouter();
   const somenteLeitura = useContext(SomenteLeitura);
@@ -200,14 +203,14 @@ export function QrCodeWhatsapp({
           className="botao botao-secundario"
           onClick={() => gerar("codigo")}
           disabled={!!pedindo || somenteLeitura || !e?.temNumero}
-          title={e && !e.temNumero ? "Cadastre o número da empresa (abaixo) para usar o código" : undefined}
+          title={e && !e.temNumero ? textoSemNumero : undefined}
         >
           <KeyRound aria-hidden className="size-4" />
           {pedindo === "codigo" ? "Pedindo…" : "Conectar por código"}
         </button>
       </div>
       {e && !e.temNumero && (
-        <p className="text-xs text-tinta-suave">Para conectar por código (sem câmera), cadastre antes o número da empresa, logo abaixo.</p>
+        <p className="text-xs text-tinta-suave">{textoSemNumero}</p>
       )}
     </div>
   );

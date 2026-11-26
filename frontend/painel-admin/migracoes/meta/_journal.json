@@ -225,6 +225,13 @@
       "when": 1795641655619,
       "tag": "0031_google",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795654451991,
+      "tag": "0032_painel_cliente",
+      "breakpoints": true
     }
   ]
 }

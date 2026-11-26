@@ -81,6 +81,7 @@
 | webhook.syngroup.online | n8n (porta 5678), recebe webhooks | cinza |
 | evolution.syngroup.online | Evolution API (porta 8080) | cinza |
 | admin.syngroup.online | Painel admin `syn-central` (porta 3000) | **cinza por enquanto → ligar laranja depois** |
+| app.syngroup.online | **Painel do cliente** (o MESMO serviço `syn-central`, porta 3000; o painel separa pelo endereço) | a criar (25/11/2026). **Não** colocar atrás do Cloudflare Access (o cliente entra com o login dele) |
 
 **Serviços no Easypanel (projeto agenciadeia)**
 
@@ -286,7 +287,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 10. ⏳ Piloto com uma clínica real (chip separado)
 10b. 🔄 **Lista de ajustes de 24/11/2026** (IA, Conversas, Início, Controle/grupos, financeiro, servidor, equipe ao vivo, Operação + Google Meet): [specs/2026-11-24-ajustes-central.md](specs/2026-11-24-ajustes-central.md)
 11. 🔄 **Operação (vendas da SYN) vira a central de prospecção e follow-up** (plano aprovado em 23/11/2026, 7 etapas; etapa 1 ✅ banco): [specs/2026-11-23-prospeccao.md](specs/2026-11-23-prospeccao.md)
-12. Futuro: syngroup.online = site de vendas · app.syngroup.online = painel das clínicas · KVM 2 · Chatwoot · Metabase · Uptime Kuma
+12. Futuro: syngroup.online = site de vendas · KVM 2 · Chatwoot · Metabase · Uptime Kuma. **app.syngroup.online = painel do cliente: 1ª versão feita em 25/11/2026** (ver [painel-admin/telas.md](painel-admin/telas.md#painel-do-cliente-appsyngrouponline)). Para ligar: DNS `app` na Cloudflare apontando para a VPS, domínio `app.syngroup.online` no serviço `syn-central` do Easypanel (porta 3000), e nada de Cloudflare Access nele.
 13. 🔭 **Futuro: a clínica conecta o próprio WhatsApp** no painel do cliente (`app.syngroup.online`), com o login dela. Hoje o QR Code aparece no admin; ao mexer nele, manter a parte de **gerar e mostrar o QR** separada da tela do admin (componente e ações próprios, sem depender do login de sócio), para reaproveitar lá. **Feito em 19/11/2026 (item K):** a tela do QR é `src/components/whatsapp/qr-whatsapp.tsx` (recebe as funções `pedirQr` e `conferir`, não sabe nada de login) e a lógica é `src/lib/whatsapp-qr.ts` (`pedirQr`, `conferirConexao`, sem login). O admin só liga as duas às ações dele (`clinicas/[id]/whatsapp/qr.tsx` + `acoes.ts`); o painel do cliente fará o mesmo com o login da clínica.
 
 ---

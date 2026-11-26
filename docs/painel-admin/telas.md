@@ -236,3 +236,18 @@ Código: `src/lib/auditoria-lista.ts` (+ testes).
 ## /privacidade e /termos — páginas públicas (25/11/2026)
 
 Abrem **sem login** (exigidas pelo Google para o app OAuth). Privacidade: quem usa o painel, que dados guarda, exatamente o que usa das contas Google (nome/e-mail/foto, eventos do Google Agenda da SYN, salas do Meet), a declaração de Uso Limitado da política de dados das APIs do Google, onde os dados ficam, por quanto tempo e como pedir para apagar (LGPD). Termos: uso interno da equipe da SYN.
+
+## Painel do cliente (app.syngroup.online)
+
+1ª versão em 25/11/2026. **Mesmo app** do admin, outro endereço: o `src/proxy.ts` leva `app.syngroup.online/<caminho>` para as telas de `src/app/portal/<caminho>`. No `app.` nada do admin abre (as rotas `/api` dão 404); no `admin.`, `/portal` dá 404. No PC: `http://app.localhost:3100`. **Visual próprio** (classe `.portal` em `globals.css`): fundo creme, cartões brancos com sombra suave, verde profundo e âmbar, fonte Plus Jakarta Sans, menu em pílulas no topo; sempre claro. **Atualiza sozinho a cada 30 s** (o que muda no admin aparece). **Cada login só vê a própria clínica** (a clínica vem da sessão, nunca da tela).
+
+| Tela | O que tem |
+|---|---|
+| **/entrar** | Login (e-mail e senha que a SYN enviou). 5 senhas erradas bloqueiam por 15 min. Links de Privacidade e Termos |
+| **/** (Início) | Saudação com o primeiro nome (pula "Dr./Dra."), quantas pessoas esperam alguém da equipe, selos do WhatsApp (conectado/desconectado) e da IA (atendendo/desligada); aviso para reconectar se o WhatsApp caiu; números: mensagens hoje (e quantas a IA respondeu), contatos novos hoje (e no mês), respostas da IA no mês (e a %); últimas 6 conversas |
+| **/conversas** | Lista de contatos (com "esperando alguém da equipe") e o histórico ao lado (no celular, um de cada vez): contato à esquerda, IA em verde e a equipe em âmbar à direita, separado por dia. **Só leitura** |
+| **/whatsapp** | Foto, nome e número do WhatsApp conectado e a situação; desconectado: o **mesmo QR Code/código do admin**, ligado ao login da clínica |
+| **/relatorio** | Mês (‹ ›): mensagens recebidas, respondidas pela IA (%), contatos novos, conversas passadas para a equipe e barras de mensagens por dia |
+
+**No admin:** aba **Acesso do cliente** em cada cliente: lista os logins (nome, e-mail, último acesso), **Trocar a senha** (a pessoa sai de todos os aparelhos), **Remover** (com confirmação) e **Novo login** (nome, e-mail, senha de 8+). Tudo na Auditoria. Código: `src/lib/cliente/` (auth, sessão, dados + testes), `src/app/portal/`, `src/proxy.ts` (+ teste).
+

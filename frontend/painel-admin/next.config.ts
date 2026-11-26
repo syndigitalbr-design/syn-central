@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)
   devIndicators: false,
+  // no PC, o painel do cliente abre em app.localhost (o mesmo servidor de teste)
+  allowedDevOrigins: ["app.localhost"],
   // o CRM virou "Operação" (18/11/2026): links antigos continuam funcionando
   async redirects() {
     return [

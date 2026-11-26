@@ -1,0 +1,131 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, eq, lt } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicas, sessoesCliente, usuariosCliente } from "@/db/schema";
+import { registrarAuditoria } from "@/lib/auditoria";
+import { hashSenha, verificarSenha } from "@/lib/seguranca/senha";
+
+/**
+ * LOGIN DO PAINEL DO CLIENTE (app.syngroup.online, 25/11/2026). Totalmente separado do login da
+ * SYN: tabela `usuarios_cliente`, sessões em `sessoes_cliente`, cookie `syn_cliente`. Quem cria e
+ * remove os logins é a SYN, no admin (aba "Acesso do cliente" de cada cliente). Cada login enxerga
+ * SÓ a clínica dele: toda tela do cliente usa o `clinicaId` da sessão, nunca um que venha da tela.
+ */
+export const COOKIE_CLIENTE = "syn_cliente";
+export const SENHA_MINIMA_CLIENTE = 8;
+const MAX_FALHAS = 5;
+const BLOQUEIO_MS = 15 * 60_000;
+/** Sem usar por 30 dias, precisa entrar de novo. */
+const VALIDADE_MS = 30 * 86_400_000;
+
+const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+const normalizar = (e: string) => e.trim().toLowerCase();
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let hashFalso: Promise<string> | undefined;
+
+/** "Dra. Ana Souza" → "Ana" (pula Dr., Dra., Sr., Sra., Prof.). */
+export function primeiroNomeCliente(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  const p = partes.find((x) => !/^(dr|dra|sr|sra|srta|prof|profa)\.?$/i.test(x));
+  return p ?? partes[0] ?? "";
+}
+
+export type ClienteLogado = { usuarioId: string; nome: string; email: string; clinicaId: string; clinicaNome: string };
+
+// ── no admin: a SYN cria e cuida dos logins ──
+export async function criarAcessoCliente(db: Db, adminId: string | null, clinicaId: string, d: { nome: string; email: string; senha: string }) {
+  const nome = d.nome.trim();
+  const email = normalizar(d.email);
+  if (!nome) throw new Error("Escreva o nome da pessoa.");
+  if (!EMAIL.test(email)) throw new Error("E-mail inválido.");
+  if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  const [ja] = await db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.email, email));
+  if (ja) throw new Error("Esse e-mail já tem acesso ao painel do cliente.");
+  const [c] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  if (!c) throw new Error("Cliente não encontrado.");
+  const [u] = await db
+    .insert(usuariosCliente)
+    .values({ clinicaId, nome, email, senhaHash: await hashSenha(d.senha), criadoPor: adminId })
+    .returning({ id: usuariosCliente.id });
+  await registrarAuditoria(db, { adminId, acao: "cliente.acesso.criar", alvo: `${email} (${c.nome})`, sucesso: true });
+  return u.id;
+}
+
+export function listarAcessosCliente(db: Db, clinicaId: string) {
+  return db
+    .select({ id: usuariosCliente.id, nome: usuariosCliente.nome, email: usuariosCliente.email, ultimoLoginEm: usuariosCliente.ultimoLoginEm, criadoEm: usuariosCliente.criadoEm })
+    .from(usuariosCliente)
+    .where(eq(usuariosCliente.clinicaId, clinicaId))
+    .orderBy(asc(usuariosCliente.nome));
+}
+
+/** Confere que o login é DESTE cliente (o admin não mexe em login de outro cliente por engano). */
+async function doCliente(db: Db, clinicaId: string, usuarioId: string) {
+  const [u] = await db.select().from(usuariosCliente).where(and(eq(usuariosCliente.id, usuarioId), eq(usuariosCliente.clinicaId, clinicaId)));
+  if (!u) throw new Error("Esse acesso não existe mais.");
+  return u;
+}
+
+export async function removerAcessoCliente(db: Db, adminId: string | null, clinicaId: string, usuarioId: string) {
+  const u = await doCliente(db, clinicaId, usuarioId);
+  await db.delete(usuariosCliente).where(eq(usuariosCliente.id, u.id));
+  await registrarAuditoria(db, { adminId, acao: "cliente.acesso.remover", alvo: u.email, sucesso: true });
+}
+
+/** Nova senha (a pessoa sai de todos os aparelhos). */
+export async function redefinirSenhaCliente(db: Db, adminId: string | null, clinicaId: string, usuarioId: string, senha: string) {
+  if (senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  const u = await doCliente(db, clinicaId, usuarioId);
+  await db.update(usuariosCliente).set({ senhaHash: await hashSenha(senha), falhasLogin: 0, bloqueadoAte: null }).where(eq(usuariosCliente.id, u.id));
+  await db.delete(sessoesCliente).where(eq(sessoesCliente.usuarioId, u.id));
+  await registrarAuditoria(db, { adminId, acao: "cliente.acesso.senha", alvo: u.email, sucesso: true });
+}
+
+// ── no painel do cliente ──
+/** Login com e-mail e senha. 5 erros seguidos bloqueiam por 15 minutos. */
+export async function entrarCliente(db: Db, email: string, senha: string, agora = new Date()): Promise<{ ok: true; token: string } | { ok: false; motivo: "invalido" | "bloqueado" }> {
+  const [u] = await db.select().from(usuariosCliente).where(eq(usuariosCliente.email, normalizar(email)));
+  if (!u) {
+    // gasta o mesmo tempo de uma senha errada (não dá para descobrir quais e-mails existem)
+    hashFalso ??= hashSenha("senha-que-nao-existe");
+    await verificarSenha(senha, await hashFalso);
+    return { ok: false, motivo: "invalido" };
+  }
+  if (u.bloqueadoAte && u.bloqueadoAte > agora) return { ok: false, motivo: "bloqueado" };
+  if (!(await verificarSenha(senha, u.senhaHash))) {
+    const bloquear = u.falhasLogin + 1 >= MAX_FALHAS;
+    await db
+      .update(usuariosCliente)
+      .set(bloquear ? { falhasLogin: 0, bloqueadoAte: new Date(agora.getTime() + BLOQUEIO_MS) } : { falhasLogin: u.falhasLogin + 1 })
+      .where(eq(usuariosCliente.id, u.id));
+    return { ok: false, motivo: bloquear ? "bloqueado" : "invalido" };
+  }
+  const token = randomBytes(32).toString("base64url");
+  await db.update(usuariosCliente).set({ falhasLogin: 0, bloqueadoAte: null, ultimoLoginEm: agora }).where(eq(usuariosCliente.id, u.id));
+  await db.insert(sessoesCliente).values({ usuarioId: u.id, tokenHash: hashToken(token), criadaEm: agora, ultimoUso: agora });
+  // limpa sessões vencidas de vez em quando
+  await db.delete(sessoesCliente).where(lt(sessoesCliente.ultimoUso, new Date(agora.getTime() - VALIDADE_MS)));
+  return { ok: true, token };
+}
+
+/** Quem está logado com este token (ou null). Cada uso renova o prazo. */
+export async function sessaoCliente(db: Db, token: string, agora = new Date()): Promise<ClienteLogado | null> {
+  if (!token) return null;
+  const [l] = await db
+    .select({ s: sessoesCliente, u: usuariosCliente, c: { nome: clinicas.nome, excluidaEm: clinicas.excluidaEm } })
+    .from(sessoesCliente)
+    .innerJoin(usuariosCliente, eq(usuariosCliente.id, sessoesCliente.usuarioId))
+    .innerJoin(clinicas, eq(clinicas.id, usuariosCliente.clinicaId))
+    .where(eq(sessoesCliente.tokenHash, hashToken(token)));
+  if (!l) return null;
+  if (agora.getTime() - l.s.ultimoUso.getTime() > VALIDADE_MS || l.c.excluidaEm) {
+    await db.delete(sessoesCliente).where(eq(sessoesCliente.id, l.s.id));
+    return null;
+  }
+  if (agora.getTime() - l.s.ultimoUso.getTime() > 60_000) await db.update(sessoesCliente).set({ ultimoUso: agora }).where(eq(sessoesCliente.id, l.s.id));
+  return { usuarioId: l.u.id, nome: l.u.nome, email: l.u.email, clinicaId: l.u.clinicaId, clinicaNome: l.c.nome };
+}
+
+export async function sairCliente(db: Db, token: string) {
+  await db.delete(sessoesCliente).where(eq(sessoesCliente.tokenHash, hashToken(token)));
+}
