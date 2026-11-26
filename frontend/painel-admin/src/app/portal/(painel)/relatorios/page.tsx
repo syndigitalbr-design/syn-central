@@ -34,7 +34,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-white sm:text-2xl">Relatórios</h1>
+          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta sm:text-2xl">Relatórios</h1>
           <p className="text-sm text-tinta-suave">{p.rotulo}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

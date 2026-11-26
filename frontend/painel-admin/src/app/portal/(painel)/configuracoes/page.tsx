@@ -9,6 +9,7 @@ import { configuracaoCliente, DIAS, NOMES_DIA, resumoHorarios } from "@/lib/clie
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { telefone } from "@/lib/formato";
 import { sairDoPainelCliente } from "../../entrar/acoes";
+import { EscolhaTema } from "../tema";
 import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
 import { acaoForaDoHorario, acaoHorarioCliente, acaoPerfilCliente, acaoSenhaCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
@@ -20,8 +21,8 @@ const ABAS: [string, string][] = [
   ["notificacoes", "Notificações"],
   ["plano", "Plano"],
 ];
-const botaoPequeno = "rounded-lg border border-linha-forte bg-[#111a36] px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#3b82f6]";
-const subcartao = "flex items-center gap-4 rounded-xl border border-linha bg-[#0b1228]/80 p-4";
+const botaoPequeno = "rounded-lg border border-linha-forte bg-superficie-2 px-3 py-1.5 text-xs font-medium text-tinta transition hover:border-[#3b82f6]";
+const subcartao = "flex items-center gap-4 rounded-xl border border-linha bg-superficie/80 p-4";
 
 /** Configurações do cliente (layout SYN). */
 export default async function ConfiguracoesCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -41,7 +42,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             key={k}
             href={`/configuracoes?aba=${k}`}
             aria-current={aba === k ? "page" : undefined}
-            className={`rounded-full border px-5 py-2 text-xs font-medium transition ${aba === k ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-[#0b1228] text-[#c5cde3] hover:text-white"}`}
+            className={`rounded-full border px-5 py-2 text-xs font-medium transition ${aba === k ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
           >
             {nome}
           </Link>
@@ -52,9 +53,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="cartao p-4">
-              <h2 className="mb-3 text-[14px] font-semibold text-white">Informações da Empresa</h2>
+              <h2 className="mb-3 text-[14px] font-semibold text-tinta">Informações da Empresa</h2>
               <div className={subcartao}>
-                <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-linha bg-[#060a18]">
+                <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-linha bg-papel">
                   {cfg?.foto ? (
                     // eslint-disable-next-line @next/next/no-img-element -- foto do WhatsApp da empresa
                     <img src={cfg.foto} alt="" className="size-full object-cover" />
@@ -63,30 +64,30 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-semibold text-white">{cfg?.nome ?? c.clinicaNome}</p>
+                  <p className="truncate text-[14px] font-semibold text-tinta">{cfg?.nome ?? c.clinicaNome}</p>
                   <p className="text-xs text-tinta-suave">{cfg?.nicho ? `Sua ${cfg.nicho.toLowerCase()} / empresa` : "Sua clínica / empresa"}</p>
                 </div>
                 <details className="relative">
                   <summary className={`${botaoPequeno} list-none`}>Alterar</summary>
-                  <p className="absolute right-0 z-10 mt-2 w-64 rounded-xl border border-linha bg-[#0b1228] p-3 text-xs text-[#c5cde3]">
+                  <p className="absolute right-0 z-10 mt-2 w-64 rounded-xl border border-linha bg-superficie p-3 text-xs text-tinta-media">
                     Para mudar o nome da empresa, fale com a SYN. A foto é a do WhatsApp conectado.
                   </p>
                 </details>
               </div>
             </section>
             <section className="cartao p-4">
-              <h2 className="mb-3 text-[14px] font-semibold text-white">Horário de Atendimento</h2>
+              <h2 className="mb-3 text-[14px] font-semibold text-tinta">Horário de Atendimento</h2>
               <div className={subcartao}>
                 <Clock className="size-8 shrink-0 text-[#3b82f6]" strokeWidth={1.8} />
                 <div className="min-w-0 flex-1">
                   {horarios.length === 0 ? (
-                    <p className="text-[14px] font-semibold text-white">Todos os dias, o dia todo</p>
+                    <p className="text-[14px] font-semibold text-tinta">Todos os dias, o dia todo</p>
                   ) : (
                     horarios.slice(0, 2).map((h) => (
-                      <p key={h.dias} className="text-[14px] leading-tight text-white">
+                      <p key={h.dias} className="text-[14px] leading-tight text-tinta">
                         <span className="font-semibold">{h.dias}</span>
                         <br />
-                        <span className="text-xs text-[#c5cde3]">{h.horas}</span>
+                        <span className="text-xs text-tinta-media">{h.horas}</span>
                       </p>
                     ))
                   )}
@@ -100,28 +101,37 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <section className="cartao p-4">
             <div className={`${subcartao} justify-between`}>
               <div>
-                <p className="text-[14px] font-semibold text-white">Responder fora do horário</p>
-                <p className="mt-1 text-xs text-[#c5cde3]">Ative para manter a IA respondendo mesmo fora do horário.</p>
+                <p className="text-[14px] font-semibold text-tinta">Responder fora do horário</p>
+                <p className="mt-1 text-xs text-tinta-media">Ative para manter a IA respondendo mesmo fora do horário.</p>
               </div>
               <Interruptor ligado={!!cfg?.responderForaHorario} mudar={acaoForaDoHorario} rotulo="Responder fora do horário" />
             </div>
           </section>
+          <section className="cartao p-4">
+            <div className={`${subcartao} flex-wrap justify-between`}>
+              <div>
+                <p className="text-[14px] font-semibold text-tinta">Tema do painel</p>
+                <p className="mt-1 text-xs text-tinta-media">Escuro ou claro, como ficar melhor para os seus olhos. Vale para este aparelho.</p>
+              </div>
+              <EscolhaTema grande />
+            </div>
+          </section>
 
           <section id="editar-horario" className="cartao scroll-mt-6 p-5">
-            <h2 className="mb-1 text-[14px] font-semibold text-white">Editar horário de atendimento</h2>
+            <h2 className="mb-1 text-[14px] font-semibold text-tinta">Editar horário de atendimento</h2>
             <p className="mb-4 text-xs text-tinta-suave">Marque os dias em que a empresa atende e o horário. Nenhum dia marcado = atende o tempo todo.</p>
             <Formulario acao={acaoHorarioCliente} textoBotao="Salvar horário" className="space-y-2">
               {DIAS.map((d) => {
                 const faixa = cfg?.horarios?.[d]?.[0];
                 return (
-                  <div key={d} className="flex flex-wrap items-center gap-3 rounded-xl border border-linha bg-[#0b1228]/60 px-3 py-2">
-                    <label className="flex w-20 items-center gap-2 text-sm font-semibold text-white">
+                  <div key={d} className="flex flex-wrap items-center gap-3 rounded-xl border border-linha bg-superficie/60 px-3 py-2">
+                    <label className="flex w-20 items-center gap-2 text-sm font-semibold text-tinta">
                       <input type="checkbox" name={`${d}_aberto`} defaultChecked={!!faixa} className="size-4 accent-[#2563eb]" />
                       {NOMES_DIA[d]}
                     </label>
-                    <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="rounded-lg border border-linha bg-[#060a18] px-2 py-1 text-sm text-white" />
+                    <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta" />
                     <span className="text-xs text-tinta-suave">até</span>
-                    <input type="time" name={`${d}_ate`} defaultValue={faixa?.[1] ?? "18:00"} aria-label={`${NOMES_DIA[d]}: fecha`} className="rounded-lg border border-linha bg-[#060a18] px-2 py-1 text-sm text-white" />
+                    <input type="time" name={`${d}_ate`} defaultValue={faixa?.[1] ?? "18:00"} aria-label={`${NOMES_DIA[d]}: fecha`} className="rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta" />
                   </div>
                 );
               })}
@@ -130,32 +140,32 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
           {c.admin ? (
             <form action={sairDoPainelCliente} className="cartao p-5">
-              <p className="mb-2 text-sm text-tinta-suave">Você está no modo administrador (login <b className="text-white">{c.email}</b>). Perfil e senha dele são cuidados no admin.</p>
-              <button type="submit" className="inline-flex items-center gap-2 text-sm font-semibold text-[#f87171] hover:underline">
+              <p className="mb-2 text-sm text-tinta-suave">Você está no modo administrador (login <b className="text-tinta">{c.email}</b>). Perfil e senha dele são cuidados no admin.</p>
+              <button type="submit" className="inline-flex items-center gap-2 text-sm font-semibold text-vermelho-suave hover:underline">
                 <LogOut className="size-4" /> Sair deste aparelho
               </button>
             </form>
           ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="cartao space-y-3 p-5">
-              <h2 className="text-[14px] font-semibold text-white">Seu perfil</h2>
+              <h2 className="text-[14px] font-semibold text-tinta">Seu perfil</h2>
               <Formulario acao={acaoPerfilCliente} textoBotao="Salvar perfil">
                 <CampoFoto nome={c.nome} fotoAtual={c.fotoUrl} />
                 <Campo rotulo="Nome" name="nome" defaultValue={c.nome} required maxLength={60} />
                 <p className="text-xs text-tinta-suave">
-                  E-mail de acesso: <b className="text-white">{c.email}</b>. Para trocar, fale com a SYN.
+                  E-mail de acesso: <b className="text-tinta">{c.email}</b>. Para trocar, fale com a SYN.
                 </p>
               </Formulario>
             </section>
             <section className="cartao space-y-3 p-5">
-              <h2 className="text-[14px] font-semibold text-white">Trocar senha</h2>
+              <h2 className="text-[14px] font-semibold text-tinta">Trocar senha</h2>
               <Formulario acao={acaoSenhaCliente} textoBotao="Trocar senha" textoEnviando="Trocando…">
                 <Campo rotulo="Senha atual" name="atual" type="password" autoComplete="current-password" required />
                 <Campo rotulo="Nova senha" name="nova" type="password" autoComplete="new-password" minLength={SENHA_MINIMA_CLIENTE} required ajuda={`Mínimo ${SENHA_MINIMA_CLIENTE} caracteres.`} />
                 <Campo rotulo="Repita a nova senha" name="repetir" type="password" autoComplete="new-password" required />
               </Formulario>
               <form action={sairDoPainelCliente} className="border-t border-linha pt-3">
-                <button type="submit" className="inline-flex items-center gap-2 text-sm font-semibold text-[#f87171] hover:underline">
+                <button type="submit" className="inline-flex items-center gap-2 text-sm font-semibold text-vermelho-suave hover:underline">
                   <LogOut className="size-4" /> Sair deste aparelho
                 </button>
               </form>
@@ -171,7 +181,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className={subcartao}>
               <IconeWhatsapp className="size-12" />
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-white">WhatsApp</p>
+                <p className="text-[14px] font-semibold text-tinta">WhatsApp</p>
                 <p className="text-xs text-tinta-suave">{cfg?.whatsapp === "conectado" ? `Conectado${cfg.numero ? ` · ${telefone(cfg.numero)}` : ""}` : "Desconectado"}</p>
               </div>
               <Link href="/whatsapp" className={botaoPequeno}>
@@ -183,7 +193,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className={subcartao}>
               <IconeInstagram className="size-12" />
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-white">Instagram</p>
+                <p className="text-[14px] font-semibold text-tinta">Instagram</p>
                 <p className="text-xs text-tinta-suave">Em breve: a IA respondendo também as mensagens do Instagram.</p>
               </div>
             </div>
@@ -197,7 +207,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className={subcartao}>
               <Bot className="size-9 shrink-0 text-[#3b82f6]" />
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-white">{iaLigada ? "IA atendendo" : "IA desligada"}</p>
+                <p className="text-[14px] font-semibold text-tinta">{iaLigada ? "IA atendendo" : "IA desligada"}</p>
                 <p className="text-xs text-tinta-suave">
                   {iaLigada ? `Responde ${cfg?.esperaSegundos ? `${cfg.esperaSegundos} segundos depois` : "assim que"} da última mensagem do cliente.` : "Para ligar, fale com a SYN."}
                 </p>
@@ -208,7 +218,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className={subcartao}>
               <MessageCircle className="size-9 shrink-0 text-[#3b82f6]" />
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-white">Follow-up com IA</p>
+                <p className="text-[14px] font-semibold text-tinta">Follow-up com IA</p>
                 <p className="text-xs text-tinta-suave">
                   {cfg?.followupLigado ? `Ligado: retoma a conversa depois de ${cfg.followupHoras} h sem resposta (até ${cfg.followupMax}x).` : "Desligado."} Mais detalhes em Automações IA.
                 </p>
@@ -226,7 +236,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <div className={subcartao}>
             <Smartphone className="size-9 shrink-0 text-[#3b82f6]" />
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold text-white">Avisos para a sua equipe</p>
+              <p className="text-[14px] font-semibold text-tinta">Avisos para a sua equipe</p>
               <p className="text-xs text-tinta-suave">Quando um cliente pede para falar com uma pessoa, a SYN avisa a sua equipe no grupo combinado. Para mudar quem recebe, fale com a SYN.</p>
             </div>
           </div>
@@ -239,7 +249,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <Crown className="size-9 shrink-0 text-[#f5b301]" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-tinta-suave">Plano Atual</p>
-              <p className="text-[18px] font-semibold text-white">{cfg?.plano?.trim() || "SYN"}</p>
+              <p className="text-[18px] font-semibold text-tinta">{cfg?.plano?.trim() || "SYN"}</p>
               <p className="mt-1 text-xs text-tinta-suave">A mensalidade vence todo dia {cfg?.vencimentoDia ?? 10}. Para mudar de plano, fale com a SYN.</p>
             </div>
           </div>

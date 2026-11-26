@@ -49,7 +49,7 @@ export function MenuCelular({ logo, rodape }: { logo: ReactNode; rodape: ReactNo
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
-    <div className="lg:hidden">
+    <div className="syn-escuro lg:hidden">
       <div className="flex items-center justify-between border-b border-linha bg-[#070c1d] px-4 py-3">
         {logo}
         <button type="button" onClick={() => setAberto(true)} aria-label="Abrir o menu" className="rounded-xl p-2 text-white hover:bg-white/5">

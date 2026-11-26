@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { UserRound } from "lucide-react";
 
 /**
  * PEÇAS DO LAYOUT "SYN" DO PAINEL DO CLIENTE (desenho do Matheus, 25/11/2026): logo, gráficos em
@@ -9,7 +10,7 @@ import type { ReactNode } from "react";
 export function LogoSyn({ tamanho = "text-[34px]" }: { tamanho?: string }) {
   return (
     <span className={`font-titulo leading-none font-semibold tracking-[0.12em] select-none ${tamanho}`} aria-label="SYN">
-      <span className="bg-gradient-to-b from-white to-[#c9d3ee] bg-clip-text text-transparent">SY</span>
+      <span className="bg-gradient-to-b from-tinta to-tinta-media bg-clip-text text-transparent">SY</span>
       <span className="bg-gradient-to-b from-[#4f86ff] to-[#1d4ed8] bg-clip-text text-transparent">N</span>
     </span>
   );
@@ -20,7 +21,7 @@ export function CabecalhoTela({ titulo, subtitulo, direita }: { titulo: string; 
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-white sm:text-2xl">{titulo}</h1>
+        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta sm:text-2xl">{titulo}</h1>
         {subtitulo && <p className="mt-1 text-sm text-tinta-suave">{subtitulo}</p>}
       </div>
       {direita}
@@ -87,7 +88,7 @@ export function GraficoLinha({ pontos }: { pontos: { rotulo: string; valor: numb
       {[0, 1, 2, 3, 4].map((k) => (
         <g key={k}>
           <line x1={esq} x2={L - 8} y1={y(div * k)} y2={y(div * k)} stroke="rgb(70 110 220 / 0.14)" />
-          <text x={esq - 10} y={y(div * k) + 4} textAnchor="end" fontSize="12" fill="#8d98b8">
+          <text x={esq - 10} y={y(div * k) + 4} textAnchor="end" fontSize="12" className="fill-tinta-suave">
             {(div * k).toLocaleString("pt-BR")}
           </text>
         </g>
@@ -97,11 +98,11 @@ export function GraficoLinha({ pontos }: { pontos: { rotulo: string; valor: numb
       <path d={linha} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
       {pontos.map((p, i) => (
         <g key={i}>
-          <circle cx={x(i)} cy={y(p.valor)} r="4.5" fill="#0b1228" stroke="#60a5fa" strokeWidth="2.5">
+          <circle cx={x(i)} cy={y(p.valor)} r="4.5" className="fill-superficie" stroke="#60a5fa" strokeWidth="2.5">
             <title>{`${p.rotulo}: ${p.valor}`}</title>
           </circle>
           {mostrarRotulo(i) && (
-            <text x={x(i)} y={base + 22} textAnchor="middle" fontSize="12" fill="#c5cde3">
+            <text x={x(i)} y={base + 22} textAnchor="middle" fontSize="12" className="fill-tinta-media">
               {p.rotulo}
             </text>
           )}
@@ -144,6 +145,22 @@ export function Rosca({ itens }: { itens: { nome: string; pct: number; cor: stri
             return el;
           })}
     </svg>
+  );
+}
+
+/**
+ * Foto do perfil do contato (a do WhatsApp) ou, sem foto, o bonequinho azul. A MESMA em Clientes,
+ * Conversas, Atendimentos e no topo da conversa.
+ */
+export function FotoContato({ foto, className = "size-10" }: { foto: string | null; className?: string }) {
+  if (foto) {
+    // eslint-disable-next-line @next/next/no-img-element -- foto pequena do contato
+    return <img src={foto} alt="" className={`shrink-0 rounded-full border border-linha object-cover ${className}`} />;
+  }
+  return (
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full border border-linha bg-superficie-2 text-azul ${className}`}>
+      <UserRound className="size-[45%]" />
+    </span>
   );
 }
 

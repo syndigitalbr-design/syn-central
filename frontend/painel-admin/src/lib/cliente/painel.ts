@@ -158,6 +158,7 @@ export async function atendimentosPainel(db: Db, clinicaId: string, dias = 30, a
       contatoId: conversas.contatoId,
       nome: contatos.nome,
       telefone: contatos.telefone,
+      foto: contatos.foto,
       status: conversas.status,
       transferida: conversas.transferida,
       iniciadaEm: conversas.iniciadaEm,

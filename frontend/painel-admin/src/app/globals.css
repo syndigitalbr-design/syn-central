@@ -35,6 +35,17 @@
   --color-atencao: var(--atencao);
   --color-falha: var(--falha);
   --color-apagado: var(--apagado);
+  /* só do painel do cliente (estilo "SYN"), definidas em [data-estilo="syn"] */
+  --color-tinta-media: var(--tinta-media);
+  --color-realce: var(--realce);
+  --color-moldura: var(--moldura);
+  --color-azul: var(--azul);
+  --color-azul-suave: var(--azul-suave);
+  --color-verde-suave: var(--verde-suave);
+  --color-roxo-suave: var(--roxo-suave);
+  --color-laranja-suave: var(--laranja-suave);
+  --color-vermelho-suave: var(--vermelho-suave);
+  --color-trilho: var(--trilho);
 
   --font-titulo: var(--font-baloo), ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
@@ -458,9 +469,13 @@ h3 {
 /*
  * Estilo "SYN" (25/11/2026): o layout do painel do cliente desenhado pelo Matheus. Azul-marinho
  * quase preto, cartões de "vidro" azul com contorno fino azulado e brilho, azul elétrico nos
- * destaques, fonte Inter. Traz as próprias cores (não segue a paleta nem o tema claro).
+ * destaques, fonte Inter. Traz as próprias cores (não segue a paleta do admin).
+ * Tema claro (26/11/2026): fundo azul-gelo, cartões brancos, texto azul-marinho e o mesmo azul
+ * elétrico. O que tem a classe .syn-escuro (menu lateral, barra do celular, a marca no login)
+ * fica sempre azul-marinho, nos dois temas.
  */
-[data-estilo="syn"] {
+[data-estilo="syn"],
+[data-estilo="syn"] .syn-escuro {
   --papel: #060a18;
   --superficie: #0b1228;
   --superficie-2: #111a36;
@@ -479,12 +494,56 @@ h3 {
   --falha: #ef4444;
   --apagado: #334155;
   --azul-brilho: #3b82f6;
+  --tinta-media: #c5cde3;
+  --realce: rgb(255 255 255 / 0.04);
+  --moldura: rgb(8 13 32 / 0.7);
+  --azul: #60a5fa;
+  --azul-suave: #bfd3ff;
+  --verde-suave: #86efac;
+  --roxo-suave: #c4b5fd;
+  --laranja-suave: #fdba74;
+  --vermelho-suave: #f87171;
+  --trilho: #1e2a4d;
   --font-titulo: var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --radius-painel: 16px;
   color-scheme: dark;
+}
+[data-estilo="syn"] {
   background: var(--papel);
   color: var(--tinta);
+}
+:root[data-theme="light"] [data-estilo="syn"] {
+  --papel: #edf2fb;
+  --superficie: #ffffff;
+  --superficie-2: #f2f6fd;
+  --tinta: #0b1530;
+  --tinta-media: #3a4666;
+  --tinta-suave: #64708f;
+  --linha: rgb(37 99 235 / 0.14);
+  --linha-forte: rgb(37 99 235 / 0.3);
+  --contorno: rgb(37 99 235 / 0.26);
+  --sombra: rgb(15 30 80 / 0.12);
+  --realce: rgb(37 99 235 / 0.06);
+  --moldura: rgb(255 255 255 / 0.55);
+  --azul: #1d4ed8;
+  --azul-suave: #1d4ed8;
+  --verde-suave: #15803d;
+  --roxo-suave: #6d28d9;
+  --laranja-suave: #c2410c;
+  --vermelho-suave: #dc2626;
+  --trilho: #cbd5e1;
+  --apagado: #cbd5e1;
+  color-scheme: light;
+  background: radial-gradient(circle at 85% -10%, rgb(37 99 235 / 0.1), transparent 45%), var(--papel);
+}
+/* no claro, o que fica azul-marinho precisa de fundo sólido (o vidro deixaria o claro aparecer) */
+:root[data-theme="light"] [data-estilo="syn"] .cartao.syn-escuro {
+  background: linear-gradient(160deg, #13204a, #080e24);
+}
+:root[data-theme="light"] [data-estilo="syn"] .cartao:not(.syn-escuro, .syn-escuro *) {
+  background: linear-gradient(160deg, #ffffff, #f6f9ff);
+  box-shadow: 0 1px 2px rgb(15 30 80 / 0.05), 0 12px 30px -18px rgb(37 99 235 / 0.35);
 }
 [data-estilo="syn"] :is(.border-2, .cartao, .botao) {
   border-width: 1px;

@@ -49,15 +49,15 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-white sm:text-[26px]">Olá, bem-vindo de volta!</h1>
+          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta sm:text-[26px]">Olá, bem-vindo de volta!</h1>
           <p className="mt-1 text-sm text-tinta-suave">Confira o desempenho do seu atendimento hoje.</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-linha bg-[#0b1228] px-4 py-2 text-[13px] font-medium text-white" title={online ? "WhatsApp conectado" : "WhatsApp desconectado"}>
+          <span className="inline-flex items-center gap-2 rounded-full border border-linha bg-superficie px-4 py-2 text-[13px] font-medium text-tinta" title={online ? "WhatsApp conectado" : "WhatsApp desconectado"}>
             <span className={`size-2.5 rounded-full ${online ? "bg-[#22c55e] shadow-[0_0_8px_#22c55e]" : "bg-[#ef4444] shadow-[0_0_8px_#ef4444]"}`} />
             {online ? "Sistema Online" : "WhatsApp desconectado"}
           </span>
-          <Link href="/configuracoes" className="grid size-10 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#3b82f6] to-[#1d4ed8] text-[15px] font-bold text-white shadow-[0_0_0_2px_#0b1228,0_0_0_3px_rgb(59_130_246/0.5)]" title={c.nome}>
+          <Link href="/configuracoes" className="grid size-10 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#3b82f6] to-[#1d4ed8] text-[15px] font-bold text-white shadow-[0_0_0_2px_var(--superficie),0_0_0_3px_rgb(59_130_246/0.5)]" title={c.nome}>
             {c.fotoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- foto pequena do perfil
               <img src={c.fotoUrl} alt="" className="size-10 object-cover" />
@@ -71,9 +71,9 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
       {!online && (
         <Link href="/whatsapp" className="cartao flex items-center justify-between gap-3 border-[#ef4444]/50 px-5 py-4 text-sm">
           <span>
-            <b className="text-[#f87171]">Seu WhatsApp está desconectado.</b> Enquanto isso a IA não responde. Toque aqui para conectar de novo.
+            <b className="text-vermelho-suave">Seu WhatsApp está desconectado.</b> Enquanto isso a IA não responde. Toque aqui para conectar de novo.
           </span>
-          <ArrowRight className="size-5 shrink-0 text-[#f87171]" />
+          <ArrowRight className="size-5 shrink-0 text-vermelho-suave" />
         </Link>
       )}
 
@@ -82,10 +82,10 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
           <div key={rotulo} className="cartao relative overflow-hidden p-5">
             <Icone className={`size-8 ${cor}`} strokeWidth={2} fill={cheio ? "currentColor" : "none"} />
             <p className="mt-4 flex items-baseline gap-2">
-              <span className="font-titulo text-[28px] leading-none font-bold text-white tabular-nums">{valor}</span>
+              <span className="font-titulo text-[28px] leading-none font-bold text-tinta tabular-nums">{valor}</span>
               <Variacao v={variacao} />
             </p>
-            <p className="mt-1.5 text-[13px] text-[#c5cde3]">{rotulo}</p>
+            <p className="mt-1.5 text-[13px] text-tinta-media">{rotulo}</p>
             <Sparkline valores={s} className="absolute right-3 bottom-4 h-11 w-[42%]" />
           </div>
         ))}
@@ -94,18 +94,18 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
       <div className="grid gap-4 xl:grid-cols-[1.75fr_1fr_1.05fr]">
         <section className="cartao p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-white">
+            <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
               <ChartNoAxesColumn className="size-6 text-[#3b82f6]" strokeWidth={2.4} /> Atendimentos nos últimos {dias} dias
             </h2>
             <details className="relative">
-              <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-linha bg-[#0b1228] px-3 py-1.5 text-xs text-white">
+              <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-linha bg-superficie px-3 py-1.5 text-xs text-tinta">
                 {dias} dias <ChevronDown className="size-3.5" />
               </summary>
-              <div className="absolute right-0 z-10 mt-1 w-28 overflow-hidden rounded-lg border border-linha bg-[#0b1228] text-xs">
-                <Link href="/?dias=7" className="block px-3 py-2 hover:bg-white/5">
+              <div className="absolute right-0 z-10 mt-1 w-28 overflow-hidden rounded-lg border border-linha bg-superficie text-xs">
+                <Link href="/?dias=7" className="block px-3 py-2 hover:bg-realce">
                   7 dias
                 </Link>
-                <Link href="/?dias=30" className="block px-3 py-2 hover:bg-white/5">
+                <Link href="/?dias=30" className="block px-3 py-2 hover:bg-realce">
                   30 dias
                 </Link>
               </div>
@@ -115,17 +115,17 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
         </section>
 
         <section className="cartao p-5">
-          <h2 className="mb-4 font-titulo text-[17px] font-semibold text-white">Canais</h2>
+          <h2 className="mb-4 font-titulo text-[17px] font-semibold text-tinta">Canais</h2>
           <Rosca itens={canais.map((x) => ({ nome: x.canal, pct: x.pct, cor: x.canal === "WhatsApp" ? "#2563eb" : "#8b5cf6" }))} />
           <ul className="mt-6 space-y-3 text-[13px]">
             {canais.map((x) => (
               <li key={x.canal} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2.5 text-white">
+                <span className="flex items-center gap-2.5 text-tinta">
                   <span className={`size-2.5 rounded-full ${x.canal === "WhatsApp" ? "bg-[#2563eb]" : "bg-[#8b5cf6]"}`} />
                   {x.canal}
                   {!x.ligado && <span className="text-[11px] text-tinta-suave">(em breve)</span>}
                 </span>
-                <span className="text-white tabular-nums">{x.pct}%</span>
+                <span className="text-tinta tabular-nums">{x.pct}%</span>
               </li>
             ))}
           </ul>
@@ -135,7 +135,7 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
           <FaixasDiagonais />
           <div className="relative flex flex-1 flex-col">
             <Zap className="size-8 text-[#3b82f6]" fill="currentColor" />
-            <h2 className="mt-5 font-titulo text-[19px] leading-snug font-semibold text-white">
+            <h2 className="mt-5 font-titulo text-[19px] leading-snug font-semibold text-tinta">
               {iaLigada ? (
                 <>
                   IA ativa e<br />
@@ -149,10 +149,10 @@ export default async function InicioCliente({ searchParams }: { searchParams: Pr
                 </>
               )}
             </h2>
-            <p className="mt-3 max-w-[16rem] text-[13px] leading-relaxed text-[#c5cde3]">
+            <p className="mt-3 max-w-[16rem] text-[13px] leading-relaxed text-tinta-media">
               {iaLigada ? "Sua inteligência artificial já está respondendo seus clientes automaticamente." : "As mensagens estão sendo guardadas, mas a IA não está respondendo. Fale com a SYN para ligar."}
             </p>
-            <Link href="/automacoes" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full border border-[#3b82f6]/70 bg-[#0b1228]/60 px-5 py-2 text-[13px] font-semibold text-white transition hover:border-[#60a5fa] hover:bg-[#13214a]">
+            <Link href="/automacoes" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-5 py-2 text-[13px] font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2">
               Personalizar IA <ArrowRight className="size-4" />
             </Link>
           </div>

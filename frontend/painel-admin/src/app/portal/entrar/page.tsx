@@ -14,7 +14,7 @@ export default async function EntrarCliente() {
   return (
     <main data-estilo={estilo} className="grid min-h-dvh gap-5 bg-papel p-4 lg:grid-cols-2 lg:p-5">
       {/* a marca: "SYN · Seu cliente não espera, sua IA também não." */}
-      <section className="cartao relative hidden overflow-hidden lg:grid lg:place-items-center">
+      <section className="syn-escuro cartao relative hidden overflow-hidden lg:grid lg:place-items-center">
         <FaixasDiagonais />
         <span aria-hidden className="pointer-events-none absolute -top-10 -left-10 h-48 w-40 bg-gradient-to-br from-[#2563eb] to-transparent [clip-path:polygon(0_0,100%_0,0_100%)]" />
         <div className="relative flex flex-col items-center text-center">
@@ -39,7 +39,7 @@ export default async function EntrarCliente() {
           <div className="mb-10 lg:hidden">
             <LogoSyn tamanho="text-[44px]" />
           </div>
-          <h2 className="font-titulo text-[28px] font-semibold tracking-tight text-white">Entrar</h2>
+          <h2 className="font-titulo text-[28px] font-semibold tracking-tight text-tinta">Entrar</h2>
           <p className="mt-2 mb-8 text-sm text-tinta-suave">Use o e-mail (ou o login) e a senha que a SYN te enviou.</p>
           <FormularioEntrarCliente />
           <p className="mt-8 text-center text-xs text-tinta-suave">

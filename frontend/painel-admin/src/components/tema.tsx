@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-type Tema = "escuro" | "claro";
+export type Tema = "escuro" | "claro";
 
 function aplicar(t: Tema) {
   if (t === "claro") document.documentElement.dataset.theme = "light";
@@ -15,8 +15,11 @@ function aplicar(t: Tema) {
   }
 }
 
-/** Alterna entre escuro (padrão) e claro. */
-export function BotaoTema({ claro = false, sempreComTexto = false }: { claro?: boolean; sempreComTexto?: boolean }) {
+/**
+ * O tema atual e a função que troca (guardado no navegador; o admin e o painel do cliente usam o
+ * mesmo). O script do layout raiz aplica o tema salvo antes de desenhar a página.
+ */
+export function useTema(): [Tema, (t: Tema) => void] {
   const [tema, setTema] = useState<Tema>("escuro");
 
   useEffect(() => {
@@ -24,15 +27,23 @@ export function BotaoTema({ claro = false, sempreComTexto = false }: { claro?: b
     setTema(document.documentElement.dataset.theme === "light" ? "claro" : "escuro");
   }, []);
 
+  return [
+    tema,
+    (t: Tema) => {
+      setTema(t);
+      aplicar(t);
+    },
+  ];
+}
+
+/** Alterna entre escuro (padrão) e claro. */
+export function BotaoTema({ claro = false, sempreComTexto = false }: { claro?: boolean; sempreComTexto?: boolean }) {
+  const [tema, mudar] = useTema();
   const Icone = tema === "escuro" ? Moon : Sun;
   return (
     <button
       type="button"
-      onClick={() => {
-        const proximo: Tema = tema === "escuro" ? "claro" : "escuro";
-        setTema(proximo);
-        aplicar(proximo);
-      }}
+      onClick={() => mudar(tema === "escuro" ? "claro" : "escuro")}
       title="Trocar tema"
       className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold transition-colors ${
         claro ? "text-lateral-suave hover:bg-lateral-realce hover:text-lateral-tinta" : "text-tinta-suave hover:bg-superficie-2 hover:text-tinta"

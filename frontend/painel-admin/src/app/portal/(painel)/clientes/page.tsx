@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Search, UserRound } from "lucide-react";
+import { Search } from "lucide-react";
 import { db } from "@/db";
 import { clientesPainel } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { telefone } from "@/lib/formato";
-import { CabecalhoTela } from "../ui";
+import { CabecalhoTela, FotoContato } from "../ui";
 
 const dia = (d: Date | null) => (d ? d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" }) : "—");
 
@@ -21,9 +21,9 @@ export default async function ClientesCliente({ searchParams }: { searchParams: 
         subtitulo="Quem já falou com a sua empresa pelo WhatsApp."
         direita={
           <form method="get">
-            <label className="flex items-center gap-2 rounded-lg border border-linha bg-[#0b1228] px-3 py-2 text-xs text-tinta-suave">
+            <label className="flex items-center gap-2 rounded-lg border border-linha bg-superficie px-3 py-2 text-xs text-tinta-suave">
               <Search className="size-3.5" />
-              <input name="busca" defaultValue={busca} placeholder="Buscar por nome ou número..." className="w-48 bg-transparent text-white outline-none placeholder:text-tinta-suave" />
+              <input name="busca" defaultValue={busca} placeholder="Buscar por nome ou número..." className="w-48 bg-transparent text-tinta outline-none placeholder:text-tinta-suave" />
             </label>
           </form>
         }
@@ -42,24 +42,17 @@ export default async function ClientesCliente({ searchParams }: { searchParams: 
             <ul className="divide-y divide-linha">
               {lista.map((x) => (
                 <li key={x.id}>
-                  <Link href={`/conversas/${x.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 transition hover:bg-white/[0.03] sm:px-5 md:grid-cols-[1fr_9rem_7rem_8rem]">
+                  <Link href={`/conversas/${x.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 transition hover:bg-realce sm:px-5 md:grid-cols-[1fr_9rem_7rem_8rem]">
                     <span className="flex min-w-0 items-center gap-3">
-                      {x.foto ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- foto pequena do contato
-                        <img src={x.foto} alt="" className="size-9 rounded-full object-cover" />
-                      ) : (
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#111a36] text-[#60a5fa]">
-                          <UserRound className="size-4" />
-                        </span>
-                      )}
+                      <FotoContato foto={x.foto} className="size-9" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold text-white">{x.nome || telefone(x.telefone)}</span>
+                        <span className="block truncate text-[14px] font-semibold text-tinta">{x.nome || telefone(x.telefone)}</span>
                         <span className="block text-xs text-tinta-suave">{x.telefone.endsWith("@g.us") ? "Grupo" : telefone(x.telefone)}</span>
                       </span>
                     </span>
-                    <span className="hidden text-xs text-[#c5cde3] md:block">{dia(x.criadoEm)}</span>
-                    <span className="hidden text-right text-xs text-[#c5cde3] tabular-nums md:block">{x.mensagens}</span>
-                    <span className="text-right text-xs text-[#c5cde3]">{dia(x.ultimaEm)}</span>
+                    <span className="hidden text-xs text-tinta-media md:block">{dia(x.criadoEm)}</span>
+                    <span className="hidden text-right text-xs text-tinta-media tabular-nums md:block">{x.mensagens}</span>
+                    <span className="text-right text-xs text-tinta-media">{dia(x.ultimaEm)}</span>
                   </Link>
                 </li>
               ))}

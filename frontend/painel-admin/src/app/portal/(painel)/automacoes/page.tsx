@@ -58,17 +58,17 @@ export default async function AutomacoesCliente() {
           <section key={titulo} className="cartao relative overflow-hidden p-5">
             {titulo === "Atendimento com IA" && <FaixasDiagonais />}
             <div className="relative flex items-start gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-linha bg-[#111a36] text-[#60a5fa]">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-linha bg-superficie-2 text-azul">
                 <Icone className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-white">
+                <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-tinta">
                   {titulo}
-                  <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${ligado ? "bg-[#22c55e]/15 text-[#86efac]" : "bg-white/5 text-tinta-suave"}`}>{ligado ? "Ativo" : "Desligado"}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${ligado ? "bg-[#22c55e]/15 text-verde-suave" : "bg-realce text-tinta-suave"}`}>{ligado ? "Ativo" : "Desligado"}</span>
                 </p>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-[#c5cde3]">{texto}</p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-tinta-media">{texto}</p>
                 {href && (
-                  <Link href={href} className="mt-3 inline-block text-xs font-semibold text-[#60a5fa] hover:underline">
+                  <Link href={href} className="mt-3 inline-block text-xs font-semibold text-azul hover:underline">
                     Ajustar em Configurações →
                   </Link>
                 )}

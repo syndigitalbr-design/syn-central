@@ -74,10 +74,10 @@ export function QrCliente() {
       <ol className="relative space-y-6 before:absolute before:top-4 before:bottom-4 before:left-[15px] before:w-px before:bg-[#3b82f6]/40">
         {PASSOS.map(([Icone, a, b]) => (
           <li key={a} className="relative flex items-center gap-4">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[#3b82f6]/70 bg-[#0b1228] text-[#60a5fa]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[#3b82f6]/70 bg-superficie text-azul">
               <Icone className="size-4" />
             </span>
-            <span className="text-[13px] leading-snug text-white">
+            <span className="text-[13px] leading-snug text-tinta">
               {a}
               {b && (
                 <>
@@ -89,7 +89,7 @@ export function QrCliente() {
           </li>
         ))}
       </ol>
-      {e?.erro && <p className="text-sm text-[#f87171]">{e.erro}</p>}
+      {e?.erro && <p className="text-sm text-vermelho-suave">{e.erro}</p>}
     </div>
   );
 }

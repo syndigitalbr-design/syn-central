@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { db } from "@/db";
 import { conversasPainel } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { CabecalhoTela, IconeWhatsapp } from "../ui";
+import { CabecalhoTela, FotoContato } from "../ui";
 import { SeloStatus } from "./status";
 
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
@@ -35,13 +35,13 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
         direita={
           <form method="get" className="flex flex-wrap items-center gap-2">
             {filtro !== "todas" && <input type="hidden" name="filtro" value={filtro} />}
-            <select name="canal" defaultValue="todos" aria-label="Canal" className="rounded-lg border border-linha bg-[#0b1228] px-3 py-2 text-xs text-white">
+            <select name="canal" defaultValue="todos" aria-label="Canal" className="rounded-lg border border-linha bg-superficie px-3 py-2 text-xs text-tinta">
               <option value="todos">Todos os canais</option>
               <option value="whatsapp">WhatsApp</option>
             </select>
-            <label className="flex items-center gap-2 rounded-lg border border-linha bg-[#0b1228] px-3 py-2 text-xs text-tinta-suave">
+            <label className="flex items-center gap-2 rounded-lg border border-linha bg-superficie px-3 py-2 text-xs text-tinta-suave">
               <Search className="size-3.5" />
-              <input name="busca" defaultValue={busca} placeholder="Buscar por nome..." className="w-36 bg-transparent text-white outline-none placeholder:text-tinta-suave" />
+              <input name="busca" defaultValue={busca} placeholder="Buscar por nome..." className="w-36 bg-transparent text-tinta outline-none placeholder:text-tinta-suave" />
             </label>
           </form>
         }
@@ -53,7 +53,7 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
             href={link(f)}
             aria-current={filtro === f ? "page" : undefined}
             className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
-              filtro === f ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-[#0b1228] text-[#c5cde3] hover:text-white"
+              filtro === f ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-superficie text-tinta-media hover:text-tinta"
             }`}
           >
             {nome} ({n})
@@ -67,13 +67,13 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
           <ul className="divide-y divide-linha">
             {lista.map((x) => (
               <li key={x.id}>
-                <Link href={`/conversas/${x.id}`} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03] sm:gap-4 sm:px-5">
-                  <IconeWhatsapp className="size-10" />
+                <Link href={`/conversas/${x.id}`} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-realce sm:gap-4 sm:px-5">
+                  <FotoContato foto={x.foto} className="size-10" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold text-white">{x.nome || x.telefone.replace(/@.*/, "")}</span>
+                    <span className="block truncate text-[14px] font-semibold text-tinta">{x.nome || x.telefone.replace(/@.*/, "")}</span>
                     <span className="block truncate text-[12.5px] text-tinta-suave">{x.ultimoTexto}</span>
                   </span>
-                  <span className="hidden w-12 shrink-0 text-right text-xs text-[#c5cde3] sm:block">{hora(x.ultimaEm)}</span>
+                  <span className="hidden w-12 shrink-0 text-right text-xs text-tinta-media sm:block">{hora(x.ultimaEm)}</span>
                   <span className="grid w-7 shrink-0 place-items-center">
                     {x.naoLidas > 0 && <span className="grid size-6 place-items-center rounded-full bg-[#2563eb] text-[11px] font-bold text-white">{x.naoLidas > 9 ? "9+" : x.naoLidas}</span>}
                   </span>
