@@ -18,6 +18,8 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   // selo vermelho no menu: leads atrasados na Operação (etapa 2, 24/11/2026)
   const { resumoCrm } = await import("@/lib/crm");
   const { db } = await import("@/db");
+  const { estiloAdmin } = await import("@/lib/estilo");
+  const estilo = await estiloAdmin(await db());
   const selos = { "/operacao": await resumoCrm(await db()).then((r) => r.atrasados).catch(() => 0) };
 
   const ola = (
@@ -52,6 +54,8 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       <ProvedorAoVivo>
       <EquipeAoVivo>
       <ChamadoReuniao marcarVisto={acaoChamadoVisto} />
+      {/* estilo de visual escolhido em Configurações → Aparência (display: contents não muda o layout) */}
+      <div data-estilo={estilo} className="contents">
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
@@ -90,6 +94,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
             <ProvedorSomenteLeitura ligado={admin.papel === "leitura"}>{children}</ProvedorSomenteLeitura>
           </div>
         </main>
+      </div>
       </div>
       </EquipeAoVivo>
       </ProvedorAoVivo>

@@ -36,20 +36,6 @@
   --color-falha: var(--falha);
   --color-apagado: var(--apagado);
 
-  /* painel do cliente (app.syngroup.online): cores próprias, definidas em .portal */
-  --color-p-fundo: var(--p-fundo);
-  --color-p-cartao: var(--p-cartao);
-  --color-p-tinta: var(--p-tinta);
-  --color-p-suave: var(--p-suave);
-  --color-p-linha: var(--p-linha);
-  --color-p-marca: var(--p-marca);
-  --color-p-marca-suave: var(--p-marca-suave);
-  --color-p-destaque: var(--p-destaque);
-  --color-p-destaque-suave: var(--p-destaque-suave);
-  --color-p-ok: var(--p-ok);
-  --color-p-alerta: var(--p-alerta);
-  --font-portal: var(--font-jakarta), system-ui, sans-serif;
-
   --font-titulo: var(--font-baloo), ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
 
@@ -367,54 +353,104 @@ h3 {
 }
 
 /*
- * Painel do cliente (app.syngroup.online, 25/11/2026): visual próprio, bem diferente do admin
- * (sem contorno grosso nem sombra sólida): fundo creme, cartões brancos com sombra suave,
- * verde profundo + âmbar. Sempre claro (não segue o tema do admin).
+ * ESTILOS DE VISUAL (25/11/2026). O "jeito" das peças, escolhido no admin (Configurações →
+ * Aparência para o admin e o padrão dos clientes; aba "Acesso do cliente" para cada cliente).
+ * As cores continuam vindo da paleta e do tema claro/escuro. Vale para o que estiver dentro de
+ * um elemento com data-estilo="...". "cartoon" é o original (contorno grosso + sombra sólida).
  */
-.portal {
-  --p-fundo: #f5f2ec;
-  --p-cartao: #ffffff;
-  --p-tinta: #1d2522;
-  --p-suave: #6b7470;
-  --p-linha: #ebe6dc;
-  --p-marca: #12423a;
-  --p-marca-suave: #dcebe5;
-  --p-destaque: #f2994a;
-  --p-destaque-suave: #fdebd9;
-  --p-ok: #2e9e6b;
-  --p-alerta: #d9534f;
-  /* peças reaproveitadas do admin (ex.: QR do WhatsApp) ficam com as cores do cliente */
-  --papel: var(--p-fundo);
-  --superficie: #ffffff;
-  --superficie-2: #f3efe7;
-  --tinta: var(--p-tinta);
-  --tinta-suave: var(--p-suave);
-  --linha: var(--p-linha);
-  --linha-forte: #d9d2c4;
-  --contorno: var(--p-marca);
-  --sombra: rgb(18 66 58 / 0.18);
-  --acao: var(--p-destaque);
-  --acao-escura: #d9792b;
-  --acao-texto: #1d2522;
-  --secundaria: #7cc8a6;
-  --ok: var(--p-ok);
-  --falha: var(--p-alerta);
-  --atencao: #e0a526;
-  --apagado: #c9c3b8;
-  color-scheme: light;
-}
-/* títulos e textos do cliente com a fonte dele (o admin usa a arredondada) */
-.portal,
-.portal h1,
-.portal h2,
-.portal h3,
-.portal h4 {
-  font-family: var(--font-portal);
-}
-.portal .p-cartao {
-  background: var(--p-cartao);
-  border: 1px solid var(--p-linha);
-  border-radius: 22px;
-  box-shadow: 0 1px 2px rgb(18 66 58 / 0.04), 0 10px 30px -12px rgb(18 66 58 / 0.12);
+[data-estilo] {
+  font-family: var(--font-sans);
 }
 
+/* Profissional: contorno fino, sombra leve, cantos menores, fonte Inter */
+[data-estilo="profissional"] {
+  --font-titulo: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --radius-painel: 12px;
+}
+[data-estilo="profissional"] :is(.border-2, .cartao, .botao) {
+  border-width: 1px;
+}
+[data-estilo="profissional"] :is(.border-contorno, .cartao, .botao) {
+  border-color: var(--linha-forte);
+}
+[data-estilo="profissional"] .cartao {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px -14px rgb(0 0 0 / 0.45);
+}
+[data-estilo="profissional"] :is(.botao, [class*="_0_var(--sombra)"], [class*="_0_var(--acao)"]) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+}
+[data-estilo="profissional"] .botao {
+  border-radius: 10px;
+  font-weight: 600;
+}
+[data-estilo="profissional"] .botao:is(:hover, :active):not(:disabled) {
+  transform: none;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+}
+
+/* Simples: sem sombra, contorno discreto, cantos pequenos, fonte do sistema */
+[data-estilo="simples"] {
+  --font-titulo: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-painel: 8px;
+}
+[data-estilo="simples"] :is(.border-2, .cartao, .botao) {
+  border-width: 1px;
+}
+[data-estilo="simples"] :is(.border-contorno, .cartao, .botao) {
+  border-color: var(--linha);
+}
+[data-estilo="simples"] :is(.cartao, .botao, [class*="_0_var(--sombra)"], [class*="_0_var(--acao)"]) {
+  box-shadow: none;
+}
+[data-estilo="simples"] .botao {
+  border-radius: 8px;
+  font-weight: 600;
+}
+[data-estilo="simples"] .botao:is(:hover, :active):not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Suave: sem contorno forte, cantos bem redondos, sombra grande e macia, fonte Plus Jakarta */
+[data-estilo="suave"] {
+  --font-titulo: var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --radius-painel: 24px;
+}
+[data-estilo="suave"] :is(.border-2, .cartao, .botao) {
+  border-width: 1px;
+}
+[data-estilo="suave"] :is(.border-contorno, .cartao, .botao) {
+  border-color: var(--linha);
+}
+[data-estilo="suave"] .cartao {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -20px rgb(0 0 0 / 0.4);
+}
+[data-estilo="suave"] :is(.botao, [class*="_0_var(--sombra)"], [class*="_0_var(--acao)"]) {
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.35);
+}
+[data-estilo="suave"] .botao {
+  font-weight: 700;
+}
+[data-estilo="suave"] .botao:is(:hover, :active):not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -10px rgb(0 0 0 / 0.45);
+}
+
+
+/* aba/pílula escolhida: sem o contorno grosso e a sombra sólida fora do Cartoon */
+:is([data-estilo="profissional"], [data-estilo="simples"], [data-estilo="suave"]) .pilula[aria-current] {
+  border-width: 1px;
+  border-color: transparent;
+}
+[data-estilo="profissional"] .pilula[aria-current] {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+}
+[data-estilo="simples"] .pilula[aria-current] {
+  box-shadow: none;
+}
+[data-estilo="suave"] .pilula[aria-current] {
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.35);
+}

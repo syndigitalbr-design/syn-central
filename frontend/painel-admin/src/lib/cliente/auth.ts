@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, lt } from "drizzle-orm";
+import { and, asc, eq, lt, ne } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, sessoesCliente, usuariosCliente } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -30,7 +30,7 @@ export function primeiroNomeCliente(nome: string) {
   return p ?? partes[0] ?? "";
 }
 
-export type ClienteLogado = { usuarioId: string; nome: string; email: string; clinicaId: string; clinicaNome: string };
+export type ClienteLogado = { usuarioId: string; nome: string; email: string; fotoUrl: string | null; clinicaId: string; clinicaNome: string };
 
 // ── no admin: a SYN cria e cuida dos logins ──
 export async function criarAcessoCliente(db: Db, adminId: string | null, clinicaId: string, d: { nome: string; email: string; senha: string }) {
@@ -123,9 +123,32 @@ export async function sessaoCliente(db: Db, token: string, agora = new Date()): 
     return null;
   }
   if (agora.getTime() - l.s.ultimoUso.getTime() > 60_000) await db.update(sessoesCliente).set({ ultimoUso: agora }).where(eq(sessoesCliente.id, l.s.id));
-  return { usuarioId: l.u.id, nome: l.u.nome, email: l.u.email, clinicaId: l.u.clinicaId, clinicaNome: l.c.nome };
+  return { usuarioId: l.u.id, nome: l.u.nome, email: l.u.email, fotoUrl: l.u.fotoUrl, clinicaId: l.u.clinicaId, clinicaNome: l.c.nome };
 }
 
 export async function sairCliente(db: Db, token: string) {
   await db.delete(sessoesCliente).where(eq(sessoesCliente.tokenHash, hashToken(token)));
 }
+
+// ── Configurações do próprio cliente ──
+/** Nome e foto (o e-mail de login só muda pelo admin). */
+export async function atualizarPerfilCliente(db: Db, usuarioId: string, d: { nome: string; fotoUrl: string | null }) {
+  const nome = d.nome.trim();
+  if (nome.length < 2 || nome.length > 60) throw new Error("O nome precisa ter entre 2 e 60 letras.");
+  if (d.fotoUrl !== null && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.fotoUrl) || d.fotoUrl.length > 200_000)) {
+    throw new Error("Foto inválida ou grande demais.");
+  }
+  await db.update(usuariosCliente).set({ nome, fotoUrl: d.fotoUrl }).where(eq(usuariosCliente.id, usuarioId));
+}
+
+/** Troca a própria senha (pede a atual) e sai dos outros aparelhos. */
+export async function trocarSenhaCliente(db: Db, usuarioId: string, tokenAtual: string, atual: string, nova: string) {
+  const [u] = await db.select().from(usuariosCliente).where(eq(usuariosCliente.id, usuarioId));
+  if (!u) throw new Error("Conta não encontrada.");
+  if (!(await verificarSenha(atual, u.senhaHash))) throw new Error("A senha atual está errada.");
+  if (nova.length < SENHA_MINIMA_CLIENTE) throw new Error(`A nova senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  if (nova === atual) throw new Error("A nova senha é igual à atual.");
+  await db.update(usuariosCliente).set({ senhaHash: await hashSenha(nova) }).where(eq(usuariosCliente.id, usuarioId));
+  await db.delete(sessoesCliente).where(and(eq(sessoesCliente.usuarioId, usuarioId), ne(sessoesCliente.tokenHash, hashToken(tokenAtual))));
+}
+

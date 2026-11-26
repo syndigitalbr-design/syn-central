@@ -232,6 +232,13 @@
       "when": 1795654451991,
       "tag": "0032_painel_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795656132994,
+      "tag": "0033_foto_cliente",
+      "breakpoints": true
     }
   ]
 }

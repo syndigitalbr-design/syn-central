@@ -5,7 +5,9 @@ import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { dataHora } from "@/lib/formato";
-import { acaoCriarAcessoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { acaoCriarAcessoCliente, acaoEstiloDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { EscolherEstilo } from "@/components/escolher-estilo";
+import { estiloCliente } from "@/lib/estilo";
 
 const ENDERECO_CLIENTE = "https://app.syngroup.online";
 
@@ -16,7 +18,7 @@ const ENDERECO_CLIENTE = "https://app.syngroup.online";
 export default async function AbaAcessoCliente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const acessos = await listarAcessosCliente(await db(), id);
+  const [acessos, estilo] = await Promise.all([listarAcessosCliente(await db(), id), estiloCliente(await db(), id)]);
   return (
     <div className="space-y-6">
       <Painel
@@ -58,6 +60,14 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
             ))}
           </ul>
         )}
+      </Painel>
+
+      <Painel
+        titulo="Estilo do painel deste cliente"
+        faixa="roxo"
+        descricao="O jeito das peças no painel deste cliente (contorno, sombra, cantos, fonte). “Seguir o padrão” usa o escolhido em Configurações → Aparência para todos os clientes."
+      >
+        <EscolherEstilo acao={acaoEstiloDoCliente.bind(null, id)} atual={estilo.proprio ?? "padrao"} padrao={estilo.padrao} />
       </Painel>
 
       <Painel titulo="Novo login" descricao={`A pessoa entra com este e-mail e esta senha (mínimo ${SENHA_MINIMA_CLIENTE} caracteres). Mande para ela por um canal seguro.`}>

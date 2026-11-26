@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { Baloo_2, Nunito } from "next/font/google";
+import { Baloo_2, Inter, Nunito, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
 const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"], weight: ["600", "700", "800"] });
 const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
+// fontes dos estilos de visual (Profissional e Suave; o Cartoon usa Baloo + Nunito)
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "SYN Central",
@@ -30,7 +33,7 @@ async function cssPersonalizado(): Promise<string | null> {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const css = await cssPersonalizado();
   return (
-    <html lang="pt-BR" className={`${baloo.variable} ${nunito.variable} antialiased`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${baloo.variable} ${nunito.variable} ${inter.variable} ${jakarta.variable} antialiased`} suppressHydrationWarning>
       <head>{css && <style id="cores-painel">{css}</style>}</head>
       <body className="min-h-dvh">
         {/* texto fixo nosso, sem nada vindo do usuário */}

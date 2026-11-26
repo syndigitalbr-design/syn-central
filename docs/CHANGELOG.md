@@ -6,6 +6,11 @@
 
 ## 25/11/2026
 
+- **painel** — **Estilos de visual:** em Configurações → Aparência você escolhe o jeito das telas: **Cartoon** (o atual), **Profissional**, **Simples** ou **Suave**. Dá para escolher um para o admin, um padrão para o painel dos clientes e, se quiser, um diferente para cada cliente (aba Acesso do cliente). Cada opção mostra uma prévia. As cores continuam sendo as da paleta.
+- **painel** — O **painel do cliente** foi reorganizado:
+  - Telas: **Início, Dashboard** (com filtro de período: hoje, 7 dias, 30 dias, este mês ou datas), **Conversas, WhatsApp e Configurações**.
+  - Nas Configurações, o cliente troca o nome, a foto, a senha e o tema claro/escuro.
+  - Agora usa as mesmas cores do admin, no estilo escolhido para ele.
 - **painel** — **Painel do cliente (1ª versão).** Cada clínica ganha um painel próprio em **app.syngroup.online**, com visual diferente do nosso. Ela entra com o login criado por nós (aba **Acesso do cliente** de cada cliente) e vê só os dados dela: os números do dia e do mês, as conversas com a IA, o WhatsApp (dá para reconectar pelo QR Code) e o relatório do mês. Todo o controle continua no admin, e o que muda lá aparece no painel dela. Para ficar no ar, falta criar o endereço `app` na Cloudflare e no Easypanel.
 - **painel** — Agora dá para **apagar leads** da Operação: na ficha do lead (aberta pelo Pipeline), na ficha completa, ou vários de uma vez em Prospecção e Follow-ups. O painel pede confirmação antes. Também dá para **cancelar uma reunião**: ela sai do Google Agenda e os convidados recebem o aviso. Novo botão **Chamar sócio** nas reuniões: aparece um aviso grande, com som, na tela do sócio, com o botão para entrar na reunião. A aba Reuniões ganhou os links para abrir o **Google Meet** e o **Google Agenda**, e a Agenda sempre mostra o link do Google Agenda. Ver em admin.syngroup.online/operacao/reunioes
 - **painel** — Corrigido: depois de aceitar no Google, a volta para o painel caía na tela de login e a conexão não era salva. O login do painel passou a valer também quando a pessoa volta de outro site, como o Google. Quem já estava logado não precisa sair e entrar de novo: o botão Conectar já ajusta isso.

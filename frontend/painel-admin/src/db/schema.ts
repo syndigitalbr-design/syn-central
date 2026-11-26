@@ -678,6 +678,8 @@ export const usuariosCliente = pgTable(
     nome: text("nome").notNull(),
     email: text("email").notNull().unique(),
     senhaHash: text("senha_hash").notNull(),
+    /** Foto do perfil (imagem pequena guardada aqui, igual à dos acessos da SYN). */
+    fotoUrl: text("foto_url"),
     falhasLogin: integer("falhas_login").notNull().default(0),
     bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
     ultimoLoginEm: timestamp("ultimo_login_em", { withTimezone: true }),

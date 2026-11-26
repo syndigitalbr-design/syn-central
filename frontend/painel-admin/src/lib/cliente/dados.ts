@@ -41,12 +41,27 @@ export async function resumoCliente(db: Db, clinicaId: string, agora = new Date(
 /** Lista de contatos da clínica (a mesma do admin, só desta clínica). */
 export const contatosCliente = (db: Db, clinicaId: string, limite = 200) => listarContatos(db, { tipo: "clinica", id: clinicaId }, limite);
 
-/** Mensagens recebidas e respondidas pela IA por dia, no mês (AAAA-MM). */
-export async function relatorioMes(db: Db, clinicaId: string, mes: string) {
-  const ini = diaParaData(`${mes}-01`);
-  if (!ini) throw new Error("Mês inválido.");
-  const [a, m] = mes.split("-").map(Number);
-  const fimDia = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+export type PeriodoCliente = { nome: string; de: string; ate: string; rotulo: string };
+
+/** Períodos do Dashboard: hoje, 7 dias, 30 dias, este mês ou de/até (dias de Brasília, `ate` incluído). */
+export function periodoCliente(nome: string, hoje: string, de?: string, ate?: string): PeriodoCliente {
+  const ok = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !!diaParaData(d);
+  if (nome === "personalizado" && ok(de) && ok(ate)) {
+    const [a, b] = de! <= ate! ? [de!, ate!] : [ate!, de!];
+    // no máximo 1 ano
+    const ini = a < somarDias(b, -365) ? somarDias(b, -365) : a;
+    return { nome, de: ini, ate: b, rotulo: `${ini.slice(8)}/${ini.slice(5, 7)} a ${b.slice(8)}/${b.slice(5, 7)}` };
+  }
+  if (nome === "hoje") return { nome, de: hoje, ate: hoje, rotulo: "Hoje" };
+  if (nome === "7dias") return { nome, de: somarDias(hoje, -6), ate: hoje, rotulo: "Últimos 7 dias" };
+  if (nome === "mes") return { nome, de: `${hoje.slice(0, 8)}01`, ate: hoje, rotulo: "Este mês" };
+  return { nome: "30dias", de: somarDias(hoje, -29), ate: hoje, rotulo: "Últimos 30 dias" };
+}
+
+/** Números e mensagens por dia no período (recebidas e respondidas pela IA). */
+export async function dashboardCliente(db: Db, clinicaId: string, p: PeriodoCliente) {
+  const ini = diaParaData(p.de)!;
+  const fimDia = somarDias(p.ate, 1);
   const fim = diaParaData(fimDia)!;
   const [metricas, porDia, [novos]] = await Promise.all([
     metricasClinica(db, clinicaId, ini, fim),
@@ -62,8 +77,8 @@ export async function relatorioMes(db: Db, clinicaId: string, mes: string) {
     db.select({ n: count() }).from(contatos).where(and(eq(contatos.clinicaId, clinicaId), gte(contatos.criadoEm, ini), lt(contatos.criadoEm, fim))),
   ]);
   const dias: { dia: string; recebidas: number; ia: number }[] = [];
-  for (let d = `${mes}-01`; d < fimDia; d = somarDias(d, 1)) {
-    const x = porDia.find((p) => p.dia === d);
+  for (let d = p.de; d < fimDia; d = somarDias(d, 1)) {
+    const x = porDia.find((q) => q.dia === d);
     dias.push({ dia: d, recebidas: x?.recebidas ?? 0, ia: x?.ia ?? 0 });
   }
   return { metricas, dias, contatosNovos: Number(novos?.n ?? 0) };

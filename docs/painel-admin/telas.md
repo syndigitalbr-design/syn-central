@@ -239,15 +239,19 @@ Abrem **sem login** (exigidas pelo Google para o app OAuth). Privacidade: quem u
 
 ## Painel do cliente (app.syngroup.online)
 
-1ª versão em 25/11/2026. **Mesmo app** do admin, outro endereço: o `src/proxy.ts` leva `app.syngroup.online/<caminho>` para as telas de `src/app/portal/<caminho>`. No `app.` nada do admin abre (as rotas `/api` dão 404); no `admin.`, `/portal` dá 404. No PC: `http://app.localhost:3100`. **Visual próprio** (classe `.portal` em `globals.css`): fundo creme, cartões brancos com sombra suave, verde profundo e âmbar, fonte Plus Jakarta Sans, menu em pílulas no topo; sempre claro. **Atualiza sozinho a cada 30 s** (o que muda no admin aparece). **Cada login só vê a própria clínica** (a clínica vem da sessão, nunca da tela).
+1ª versão em 25/11/2026 (refeita no mesmo dia com Dashboard, Configurações e estilos). **Mesmo app** do admin, outro endereço: o `src/proxy.ts` leva `app.syngroup.online/<caminho>` para as telas de `src/app/portal/<caminho>`. No `app.` nada do admin abre (as rotas `/api` dão 404); no `admin.`, `/portal` dá 404. No PC: `http://app.localhost:3100`. **Layout próprio** (menu em pílulas no topo, sem barra lateral), com as **mesmas cores do admin** (paleta de Configurações → Aparência e tema claro/escuro) e o **estilo escolhido no admin** para o cliente. **Atualiza sozinho a cada 30 s.** **Cada login só vê a própria clínica** (a clínica vem da sessão, nunca da tela).
 
 | Tela | O que tem |
 |---|---|
-| **/entrar** | Login (e-mail e senha que a SYN enviou). 5 senhas erradas bloqueiam por 15 min. Links de Privacidade e Termos |
-| **/** (Início) | Saudação com o primeiro nome (pula "Dr./Dra."), quantas pessoas esperam alguém da equipe, selos do WhatsApp (conectado/desconectado) e da IA (atendendo/desligada); aviso para reconectar se o WhatsApp caiu; números: mensagens hoje (e quantas a IA respondeu), contatos novos hoje (e no mês), respostas da IA no mês (e a %); últimas 6 conversas |
-| **/conversas** | Lista de contatos (com "esperando alguém da equipe") e o histórico ao lado (no celular, um de cada vez): contato à esquerda, IA em verde e a equipe em âmbar à direita, separado por dia. **Só leitura** |
-| **/whatsapp** | Foto, nome e número do WhatsApp conectado e a situação; desconectado: o **mesmo QR Code/código do admin**, ligado ao login da clínica |
-| **/relatorio** | Mês (‹ ›): mensagens recebidas, respondidas pela IA (%), contatos novos, conversas passadas para a equipe e barras de mensagens por dia |
+| **/entrar** | Login (e-mail e senha que a SYN enviou). 5 senhas erradas bloqueiam por 15 min. Links de Privacidade e Termos. Usa o estilo padrão dos clientes |
+| **/** (Início) | Saudação com o primeiro nome (pula "Dr./Dra."), quantas pessoas esperam alguém da equipe, selos do WhatsApp (conectado/desconectado) e da IA (atendendo/desligada); aviso para reconectar se o WhatsApp caiu; números de hoje e do mês; últimas 6 conversas |
+| **/dashboard** | Período: **Hoje, 7 dias, 30 dias, Este mês** ou de/até (**Ver**; até 1 ano). Mensagens recebidas, respondidas pela IA (%), contatos novos, conversas passadas para a equipe e barras de mensagens por dia (o número aparece ao passar o mouse) |
+| **/conversas** | Lista de contatos (com "esperando alguém da equipe") e o histórico ao lado (no celular, um de cada vez), separado por dia. **Só leitura** |
+| **/whatsapp** | Foto, nome e número do WhatsApp e a situação; desconectado: o **mesmo QR Code/código do admin**, ligado ao login da clínica |
+| **/configuracoes** | **Perfil** (foto e nome; o e-mail de login só muda pelo admin), **Trocar senha** (pede a atual; os outros aparelhos saem), **Claro ou escuro** (só neste aparelho) e **Sair** |
 
-**No admin:** aba **Acesso do cliente** em cada cliente: lista os logins (nome, e-mail, último acesso), **Trocar a senha** (a pessoa sai de todos os aparelhos), **Remover** (com confirmação) e **Novo login** (nome, e-mail, senha de 8+). Tudo na Auditoria. Código: `src/lib/cliente/` (auth, sessão, dados + testes), `src/app/portal/`, `src/proxy.ts` (+ teste).
+**No admin:** aba **Acesso do cliente** em cada cliente: os logins (nome, e-mail, último acesso), **Trocar a senha** (a pessoa sai de todos os aparelhos), **Remover** (com confirmação), **Novo login** (nome, e-mail, senha de 8+) e **Estilo do painel deste cliente** ("Seguir o padrão" ou um dos estilos, com prévia). Tudo na Auditoria. Código: `src/lib/cliente/` (auth, sessão, dados + testes), `src/app/portal/`, `src/proxy.ts` (+ teste).
 
+### Estilos de visual (admin e clientes)
+
+O "jeito" das peças, sem mexer nas cores: **Cartoon** (contorno grosso, sombra sólida, Baloo/Nunito; o original), **Profissional** (contorno fino, sombra leve, cantos menores, Inter), **Simples** (sem sombra, contorno discreto, fonte do aparelho) e **Suave** (sem contorno forte, cantos bem redondos, sombra macia, Plus Jakarta). Onde escolher: Configurações → Aparência (**Estilo do admin** e **Estilo do painel dos clientes**, o padrão) e a aba **Acesso do cliente** (o de um cliente). Cada opção mostra uma prévia desenhada no próprio estilo. Padrões: admin Cartoon, clientes Suave. Código: `src/lib/estilo.ts` (+ teste), `src/components/escolher-estilo.tsx`, regras `[data-estilo="..."]` no fim de `globals.css`.

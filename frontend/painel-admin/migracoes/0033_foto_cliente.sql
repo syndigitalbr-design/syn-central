@@ -1,0 +1,1 @@
+ALTER TABLE "usuarios_cliente" ADD COLUMN "foto_url" text;

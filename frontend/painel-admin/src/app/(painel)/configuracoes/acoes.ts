@@ -224,3 +224,21 @@ export async function acaoDesconectarGoogle(para: "syn" | "pessoa", _: Resultado
   revalidatePath("/configuracoes");
   return r;
 }
+
+/** Estilo de visual do admin (Configurações → Aparência). */
+export async function acaoEstiloAdmin(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarEstiloAdmin } = await import("@/lib/estilo");
+  const r = await tentar("Estilo do admin salvo.", async () => salvarEstiloAdmin(await db(), admin.id, String(form.get("estilo") ?? "")));
+  revalidatePath("/", "layout");
+  return r;
+}
+
+/** Estilo padrão do painel dos clientes. */
+export async function acaoEstiloClientes(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarEstiloClientes } = await import("@/lib/estilo");
+  const r = await tentar("Estilo padrão dos clientes salvo.", async () => salvarEstiloClientes(await db(), admin.id, String(form.get("estilo") ?? "")));
+  revalidatePath("/configuracoes");
+  return r;
+}

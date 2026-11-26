@@ -5,7 +5,8 @@ import { contatos, conversas, mensagens } from "@/db/schema";
 import { criarClinica } from "@/lib/clinicas";
 import { historicoDoContato } from "@/lib/conversas";
 import { criarAcessoCliente, entrarCliente, listarAcessosCliente, redefinirSenhaCliente, removerAcessoCliente, sairCliente, sessaoCliente } from "./auth";
-import { contatosCliente, relatorioMes, resumoCliente } from "./dados";
+import { contatosCliente, dashboardCliente, periodoCliente, resumoCliente } from "./dados";
+import { dataParaDia } from "@/lib/agenda-datas";
 
 let db: Db;
 let alfa: string;
@@ -65,9 +66,32 @@ describe("painel do cliente: cada clínica só vê o que é dela", () => {
     expect(await historicoDoContato(db, { tipo: "clinica", id: alfa }, daBeta)).toEqual([]);
     expect((await historicoDoContato(db, { tipo: "clinica", id: alfa }, daAlfa)).map((m) => m.texto)).toEqual(["Oi, aqui é Maria"]);
     expect((await resumoCliente(db, alfa)).hoje.recebidas).toBe(1);
-    const mes = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 7);
-    const rel = await relatorioMes(db, alfa, mes);
+    const rel = await dashboardCliente(db, alfa, periodoCliente("hoje", dataParaDia(new Date())));
     expect(rel.metricas.recebidas).toBe(1);
     expect(rel.dias.reduce((t, d) => t + d.recebidas, 0)).toBe(1);
   });
+
+  it("períodos do Dashboard", () => {
+    expect(periodoCliente("7dias", "2026-11-25")).toMatchObject({ de: "2026-11-19", ate: "2026-11-25" });
+    expect(periodoCliente("mes", "2026-11-25")).toMatchObject({ de: "2026-11-01" });
+    expect(periodoCliente("lixo", "2026-11-25")).toMatchObject({ nome: "30dias", de: "2026-10-27" });
+    expect(periodoCliente("personalizado", "2026-11-25", "2026-11-20", "2026-11-10")).toMatchObject({ de: "2026-11-10", ate: "2026-11-20" });
+  });
+
+  it("configurações do cliente: nome e foto; trocar a senha pede a atual e derruba os outros aparelhos", async () => {
+    const { atualizarPerfilCliente, trocarSenhaCliente } = await import("./auth");
+    const id = await criarAcessoCliente(db, null, alfa, { nome: "Ana", email: "ana@alfa.com", senha: "senha-boa-1" });
+    const a = (await entrarCliente(db, "ana@alfa.com", "senha-boa-1")) as { token: string };
+    const b = (await entrarCliente(db, "ana@alfa.com", "senha-boa-1")) as { token: string };
+    await atualizarPerfilCliente(db, id, { nome: "Ana Souza", fotoUrl: "data:image/jpeg;base64,AAAA" });
+    expect(await sessaoCliente(db, a.token)).toMatchObject({ nome: "Ana Souza", fotoUrl: "data:image/jpeg;base64,AAAA" });
+    await expect(atualizarPerfilCliente(db, id, { nome: "A", fotoUrl: null })).rejects.toThrow(/nome/);
+    await expect(atualizarPerfilCliente(db, id, { nome: "Ana", fotoUrl: "javascript:alert(1)" })).rejects.toThrow(/Foto/);
+    await expect(trocarSenhaCliente(db, id, a.token, "errada", "nova-senha-9")).rejects.toThrow(/atual/);
+    await trocarSenhaCliente(db, id, a.token, "senha-boa-1", "nova-senha-9");
+    expect(await sessaoCliente(db, a.token)).not.toBeNull();
+    expect(await sessaoCliente(db, b.token)).toBeNull();
+    expect((await entrarCliente(db, "ana@alfa.com", "nova-senha-9")).ok).toBe(true);
+  });
 });
+

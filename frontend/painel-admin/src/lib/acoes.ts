@@ -68,6 +68,7 @@ export const ACOES: Record<string, Acao> = {
   "financeiro.vencimento": { rotulo: "Mudou o dia do vencimento", frase: "mudou o dia do vencimento do cliente {alvo}", tipo: "alterou" },
   "lancamento.criar": { rotulo: "Fez um lançamento", frase: "lançou {alvo}", tipo: "criou" },
   "lancamento.apagar": { rotulo: "Apagou um lançamento", frase: "apagou o lançamento {alvo}", tipo: "apagou" },
+  "visual.estilo": { rotulo: "Mudou o estilo do visual", frase: "mudou o {alvo}", tipo: "alterou" },
   "cliente.acesso.criar": { rotulo: "Criou login do painel do cliente", frase: "criou o login {alvo} no painel do cliente", tipo: "criou" },
   "cliente.acesso.remover": { rotulo: "Removeu login do painel do cliente", frase: "removeu o login {alvo} do painel do cliente", tipo: "apagou" },
   "cliente.acesso.senha": { rotulo: "Trocou senha do painel do cliente", frase: "trocou a senha de {alvo} no painel do cliente", tipo: "alterou" },
