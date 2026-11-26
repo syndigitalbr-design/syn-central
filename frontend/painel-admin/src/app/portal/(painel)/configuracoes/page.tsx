@@ -23,7 +23,7 @@ const ABAS: [string, string][] = [
   ["plano", "Plano"],
 ];
 const botaoPequeno = "rounded-lg border border-linha-forte bg-superficie-2 px-3 py-1.5 text-xs font-medium text-tinta transition hover:border-[#3b82f6]";
-const subcartao = "flex items-center gap-4 rounded-xl border border-linha bg-superficie/80 p-4";
+const subcartao = "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-linha bg-superficie/80 p-4";
 
 /** Configurações do cliente (layout SYN). */
 export default async function ConfiguracoesCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -64,7 +64,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                     <LogoSyn tamanho="text-[14px]" />
                   )}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-24">
                   <p className="truncate text-[14px] font-semibold text-tinta">{cfg?.nome ?? c.clinicaNome}</p>
                   <p className="text-xs text-tinta-suave">{cfg?.nicho ? `Sua ${cfg.nicho.toLowerCase()} / empresa` : "Sua clínica / empresa"}</p>
                 </div>
@@ -81,7 +81,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               <h2 className="mb-3 text-[14px] font-semibold text-tinta">Horário de Atendimento</h2>
               <div className={subcartao}>
                 <Clock className="size-8 shrink-0 text-[#3b82f6]" strokeWidth={1.8} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-24">
                   {horarios.length === 0 ? (
                     <p className="text-[14px] font-semibold text-tinta">Todos os dias, o dia todo</p>
                   ) : (
@@ -102,7 +102,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           </div>
           <section className="cartao p-4">
             <div className={`${subcartao} justify-between`}>
-              <div>
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">Responder fora do horário</p>
                 <p className="mt-1 text-xs text-tinta-media">Ative para manter a IA respondendo mesmo fora do horário.</p>
               </div>
@@ -111,7 +111,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           </section>
           <section className="cartao p-4">
             <div className={`${subcartao} flex-wrap justify-between`}>
-              <div>
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">Tema do painel</p>
                 <p className="mt-1 text-xs text-tinta-media">Escuro ou claro, como ficar melhor para os seus olhos. Vale para este aparelho.</p>
               </div>
@@ -182,7 +182,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <section className="cartao p-4">
             <div className={subcartao}>
               <IconeWhatsapp className="size-12" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">WhatsApp</p>
                 <p className="text-xs text-tinta-suave">{cfg?.whatsapp === "conectado" ? `Conectado${cfg.numero ? ` · ${telefone(cfg.numero)}` : ""}` : "Desconectado"}</p>
               </div>
@@ -194,7 +194,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <section className="cartao p-4">
             <div className={subcartao}>
               <IconeInstagram className="size-12" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">Instagram</p>
                 <p className="text-xs text-tinta-suave">Em breve: a IA respondendo também as mensagens do Instagram.</p>
               </div>
@@ -208,7 +208,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <section className="cartao p-4">
             <div className={subcartao}>
               <Bot className="size-9 shrink-0 text-[#3b82f6]" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">{iaLigada ? "IA atendendo" : "IA desligada"}</p>
                 <p className="text-xs text-tinta-suave">
                   {iaLigada ? `Responde ${cfg?.esperaSegundos ? `${cfg.esperaSegundos} segundos depois` : "assim que"} da última mensagem do cliente.` : "A SYN liga a IA para você."}
@@ -222,7 +222,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <section className="cartao p-4">
             <div className={subcartao}>
               <MessageCircle className="size-9 shrink-0 text-[#3b82f6]" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">Follow-up com IA</p>
                 <p className="text-xs text-tinta-suave">
                   {cfg?.followupLigado ? `Ligado: retoma a conversa depois de ${cfg.followupHoras} h sem resposta (até ${cfg.followupMax}x).` : "Desligado."} Mais detalhes em Automações IA.
@@ -240,7 +240,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
         <section className="cartao p-4">
           <div className={subcartao}>
             <Smartphone className="size-9 shrink-0 text-[#3b82f6]" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-44">
               <p className="text-[14px] font-semibold text-tinta">Avisos para a sua equipe</p>
               <p className="text-xs text-tinta-suave">Quando um cliente pede para falar com uma pessoa, a SYN avisa a sua equipe no grupo combinado. Também dá para pausar a IA em qualquer conversa (Conversas → abrir a conversa → “Vou atender eu”).</p>
             </div>
@@ -253,7 +253,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
         <section className="cartao p-4">
           <div className={subcartao}>
             <Crown className="size-9 shrink-0 text-[#f5b301]" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-44">
               <p className="text-xs text-tinta-suave">Plano Atual</p>
               <p className="text-[18px] font-semibold text-tinta">{cfg?.plano?.trim() || "SYN"}</p>
               <p className="mt-1 text-xs text-tinta-suave">A mensalidade vence todo dia {cfg?.vencimentoDia ?? 10}.</p>

@@ -9,7 +9,10 @@ import { useEffect, useState } from "react";
 
 const semMovimento = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Número que sobe de 0 até o valor (só na primeira vez que aparece). */
+/**
+ * Número que sobe até o valor (só na primeira vez que aparece). Rápido (0,35 s) e saindo de 60% do
+ * valor, não do zero: no celular, uma contagem longa a partir do 0 parecia dado errado.
+ */
 export function Contador({ valor, casas = 0, sufixo = "" }: { valor: number; casas?: number; sufixo?: string }) {
   // durante a animação mostra o valor "andando"; fora dela, sempre o valor de verdade
   const [andando, setAndando] = useState<number | null>(null);
@@ -17,11 +20,12 @@ export function Contador({ valor, casas = 0, sufixo = "" }: { valor: number; cas
   useEffect(() => {
     if (semMovimento() || inicial === 0) return;
     const inicio = performance.now();
-    const dur = 900;
+    const dur = 350;
+    const de = 0.6;
     let id = 0;
     const passo = (t: number) => {
       const p = Math.min(1, (t - inicio) / dur);
-      setAndando(p < 1 ? inicial * (1 - Math.pow(1 - p, 3)) : null);
+      setAndando(p < 1 ? inicial * (de + (1 - de) * (1 - Math.pow(1 - p, 3))) : null);
       if (p < 1) id = requestAnimationFrame(passo);
     };
     id = requestAnimationFrame(passo);

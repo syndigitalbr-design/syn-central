@@ -96,7 +96,7 @@ export default async function ConversaCliente({ params }: { params: Promise<{ id
                 )}
                 <div className={`syn-bolha flex ${deles ? "justify-start" : "justify-end"}`}>
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[14px] shadow-[0_6px_20px_-14px_rgb(0_0_0/0.8)] sm:max-w-[70%] ${
+                    className={`min-w-0 max-w-[85%] rounded-2xl px-4 py-2.5 text-[14px] shadow-[0_6px_20px_-14px_rgb(0_0_0/0.8)] sm:max-w-[70%] ${
                       deles
                         ? "rounded-bl-md border border-linha bg-superficie-2 text-tinta"
                         : m.origem === "ia"
@@ -115,7 +115,8 @@ export default async function ConversaCliente({ params }: { params: Promise<{ id
                         )}
                       </p>
                     )}
-                    <p className="break-words whitespace-pre-wrap">{m.texto}</p>
+                    {/* wrap-anywhere: link ou palavra enorme (ex.: endereço do ERP) quebra dentro do balão no celular */}
+                    <p className="whitespace-pre-wrap wrap-anywhere">{m.texto}</p>
                     <p className="mt-0.5 text-right text-[10.5px] opacity-60">{hora(m.criadaEm)}</p>
                   </div>
                 </div>
