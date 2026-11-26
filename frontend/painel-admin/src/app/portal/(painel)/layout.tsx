@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Crown } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Crown, ShieldCheck } from "lucide-react";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
@@ -42,7 +42,20 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
           <ItensMenu />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:rounded-[22px] lg:border lg:border-linha lg:bg-[#080d20]/70 lg:p-7">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:rounded-[22px] lg:border lg:border-linha lg:bg-[#080d20]/70 lg:p-7">
+          {c.admin && (
+            <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#3b82f6]/50 bg-[#1d4ed8]/15 px-4 py-2.5 text-sm text-[#bfd3ff]">
+              <ShieldCheck aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                Modo administrador: você está vendo o painel de <b className="text-white">{c.clinicaNome}</b>.
+              </span>
+              <Link href="/escolher" className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6] px-3 py-1 text-xs font-semibold text-white hover:bg-[#2563eb]">
+                <ArrowLeftRight className="size-3.5" /> Trocar cliente
+              </Link>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

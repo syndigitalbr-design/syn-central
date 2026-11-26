@@ -415,6 +415,7 @@ do banco do PC em 23/11/2026.
 | `0032_painel_cliente.sql` | Tabelas `usuarios_cliente` (clinica_id, nome, e-mail único, senha com hash, bloqueio após 5 erros, último login, quem criou) e `sessoes_cliente` (token com hash, último uso; vale 30 dias sem usar). Login do painel do cliente, separado dos acessos da SYN. Só acrescenta |
 | `0033_foto_cliente.sql` | `usuarios_cliente.foto_url` (foto do perfil do cliente, como a dos acessos da SYN). Só acrescenta |
 | `0034_plano_e_fora_do_horario.sql` | `clinicas.plano` (nome do plano no painel do cliente; vazio = "SYN") e `clinica_regras.responder_fora_horario` (liga = a IA responde mesmo fora do horário; padrão desligado). Só acrescenta |
+| `0035_admins_painel_cliente.sql` | Tabelas `admins_painel_cliente` (login livre único, nome, senha com hash, bloqueio após 5 erros, último login, quem criou) e `sessoes_admin_painel_cliente` (token com hash, `clinica_id` = o cliente que ele está vendo, último uso). Administradores do painel do cliente, separados dos logins dos clientes e dos acessos do admin. Só acrescenta |
 | `0025_lancamento_recorrente.sql` | `lancamentos.recorrente` (repete todo mês: entra na previsão). Só acrescenta |
 | `0024_clientes_ordem.sql` | `clinicas.ordem` (posição arrastada em Clientes; vazio = depois, por nome). Só acrescenta |
 | `0023_fotos_contatos.sql` | `contatos.foto` e `foto_atualizada_em` (foto do WhatsApp do contato, buscada de minuto em minuto, validade 24 h). Só acrescenta |

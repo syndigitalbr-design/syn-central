@@ -246,6 +246,13 @@
       "when": 1795657902272,
       "tag": "0034_plano_e_fora_do_horario",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795660776177,
+      "tag": "0035_admins_painel_cliente",
+      "breakpoints": true
     }
   ]
 }

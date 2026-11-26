@@ -9,8 +9,8 @@ export function FormularioEntrarCliente() {
   return (
     <form action={enviar} className="space-y-4">
       <label className="block text-sm font-semibold">
-        E-mail
-        <input name="email" type="email" required autoComplete="email" className={campo} />
+        E-mail ou login
+        <input name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} className={campo} />
       </label>
       <label className="block text-sm font-semibold">
         Senha

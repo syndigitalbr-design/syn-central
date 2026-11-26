@@ -32,6 +32,7 @@ import { CampoFoto } from "@/components/campo-foto";
 import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
+import { AbaPainelCliente } from "./painel-cliente";
 import { guardarCoresAtuais, lerCores, lerPaletas, PADRAO } from "@/lib/tema";
 import { lerComportamento } from "@/lib/ia-contexto";
 import { coresDaEquipe } from "@/lib/cursores";
@@ -43,6 +44,7 @@ const ABAS = [
   ["apis", "APIs"],
   ["acessos", "Acessos"],
   ["aparencia", "Aparência"],
+  ["painel-cliente", "Painel do cliente"],
   ["listas", "Nichos e categorias"],
   ["comportamento", "Comportamento da IA"],
 ] as const;
@@ -130,6 +132,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
       {aba === "acessos" && <AbaAcessos eu={admin} />}
 
       {aba === "aparencia" && <AbaAparencia />}
+      {aba === "painel-cliente" && <AbaPainelCliente />}
       {aba === "listas" && <AbaListas />}
       {aba === "comportamento" && <AbaComportamento />}
     </>

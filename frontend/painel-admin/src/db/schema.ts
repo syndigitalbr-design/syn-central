@@ -703,6 +703,36 @@ export const sessoesCliente = pgTable("sessoes_cliente", {
   ultimoUso: quando("ultimo_uso"),
 });
 
+// ── Administradores do painel do cliente (26/11/2026) ──
+/**
+ * Login especial do painel do cliente (clientes.syngroup.online) que VÊ TODOS os clientes: entra,
+ * escolhe um cliente e vê o painel como ele vê. O login é livre (qualquer texto, até "."), criado
+ * pela SYN em Configurações → Painel do cliente. Separado dos logins dos clientes e dos acessos do admin.
+ */
+export const adminsPainelCliente = pgTable("admins_painel_cliente", {
+  id: id(),
+  login: text("login").notNull().unique(),
+  nome: text("nome").notNull(),
+  senhaHash: text("senha_hash").notNull(),
+  falhasLogin: integer("falhas_login").notNull().default(0),
+  bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
+  ultimoLoginEm: timestamp("ultimo_login_em", { withTimezone: true }),
+  criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+  criadoEm: quando("criado_em"),
+});
+
+/** Sessões desses administradores; `clinica_id` = o cliente que ele escolheu ver (vazio = ainda vai escolher). */
+export const sessoesAdminPainelCliente = pgTable("sessoes_admin_painel_cliente", {
+  id: id(),
+  adminPainelId: uuid("admin_painel_id")
+    .notNull()
+    .references(() => adminsPainelCliente.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+  criadaEm: quando("criada_em"),
+  ultimoUso: quando("ultimo_uso"),
+});
+
 // ── Google (25/11/2026) ──
 /**
  * Contas do Google conectadas ao painel. dono = "syn" (o Google da SYN: a agenda de todas as

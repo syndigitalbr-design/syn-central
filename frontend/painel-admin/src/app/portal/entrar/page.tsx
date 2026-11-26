@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ChartNoAxesColumn } from "lucide-react";
-import { clienteAtual } from "@/lib/cliente/sessao";
+import { adminPainelAtual, clienteAtual } from "@/lib/cliente/sessao";
 import { db } from "@/db";
 import { estiloPadraoClientes } from "@/lib/estilo";
 import { FaixasDiagonais, IconeInstagram, IconeWhatsapp, LogoSyn } from "../(painel)/ui";
@@ -9,6 +9,7 @@ import { FormularioEntrarCliente } from "./formulario";
 /** Login do painel do cliente (clientes.syngroup.online/entrar), no layout SYN. */
 export default async function EntrarCliente() {
   if (await clienteAtual()) redirect("/");
+  if (await adminPainelAtual()) redirect("/escolher");
   const estilo = await estiloPadraoClientes(await db());
   return (
     <main data-estilo={estilo} className="grid min-h-dvh gap-5 bg-papel p-4 lg:grid-cols-2 lg:p-5">
@@ -39,7 +40,7 @@ export default async function EntrarCliente() {
             <LogoSyn tamanho="text-[44px]" />
           </div>
           <h2 className="font-titulo text-[28px] font-semibold tracking-tight text-white">Entrar</h2>
-          <p className="mt-2 mb-8 text-sm text-tinta-suave">Use o e-mail e a senha que a SYN te enviou.</p>
+          <p className="mt-2 mb-8 text-sm text-tinta-suave">Use o e-mail (ou o login) e a senha que a SYN te enviou.</p>
           <FormularioEntrarCliente />
           <p className="mt-8 text-center text-xs text-tinta-suave">
             <a href="/privacidade" className="underline">

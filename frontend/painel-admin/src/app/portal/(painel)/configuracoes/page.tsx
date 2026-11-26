@@ -128,6 +128,14 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             </Formulario>
           </section>
 
+          {c.admin ? (
+            <form action={sairDoPainelCliente} className="cartao p-5">
+              <p className="mb-2 text-sm text-tinta-suave">Você está no modo administrador (login <b className="text-white">{c.email}</b>). Perfil e senha dele são cuidados no admin.</p>
+              <button type="submit" className="inline-flex items-center gap-2 text-sm font-semibold text-[#f87171] hover:underline">
+                <LogOut className="size-4" /> Sair deste aparelho
+              </button>
+            </form>
+          ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="cartao space-y-3 p-5">
               <h2 className="text-[14px] font-semibold text-white">Seu perfil</h2>
@@ -153,6 +161,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               </form>
             </section>
           </div>
+          )}
         </div>
       )}
 

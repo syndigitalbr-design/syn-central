@@ -11,6 +11,7 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 /** Nome e foto do próprio cliente (o e-mail de login só muda pelo admin). */
 export async function acaoPerfilCliente(_: Resultado, form: FormData): Promise<Resultado> {
   const c = await exigirCliente();
+  if (c.admin) return { erro: "No modo administrador não dá para mudar o perfil." };
   const foto = String(form.get("foto") ?? "");
   const r = await tentar("Perfil salvo.", async () =>
     atualizarPerfilCliente(await db(), c.usuarioId, { nome: String(form.get("nome") ?? ""), fotoUrl: foto === "manter" ? c.fotoUrl : foto || null }),
@@ -21,6 +22,7 @@ export async function acaoPerfilCliente(_: Resultado, form: FormData): Promise<R
 
 export async function acaoSenhaCliente(_: Resultado, form: FormData): Promise<Resultado> {
   const c = await exigirCliente();
+  if (c.admin) return { erro: "No modo administrador não dá para trocar a senha aqui." };
   const nova = String(form.get("nova") ?? "");
   if (nova !== String(form.get("repetir") ?? "")) return { erro: "As duas senhas novas não são iguais." };
   const token = (await cookies()).get(COOKIE_CLIENTE)?.value ?? "";
