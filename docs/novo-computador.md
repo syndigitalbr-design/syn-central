@@ -127,6 +127,8 @@ Tudo dentro de `frontend/painel-admin`:
 6. Testes: `npx vitest run <arquivo>` (só a parte mexida) ou `npx vitest run` (todos, demora uns
    minutos). Tipos: `npx next typegen && npx tsc --noEmit`. Estilo: `npx eslint <pasta>`.
 
+⚠️ **Cuidado com as chaves no painel do PC:** se alguém colou no painel do PC (Configurações → APIs) as chaves da **Evolution de produção**, testar no PC mexe na Evolution de verdade. Exemplo: abrir as **boas-vindas** do painel do cliente com um cliente de exemplo **cria uma instância real** `syn-<nome>` no servidor (aconteceu em 26/11/2026; as duas de teste foram apagadas com o ok do Matheus). Para testar telas sem mexer lá fora, deixe as chaves da Evolution vazias no PC ou use o "Pular por agora". Nunca apague nada na Evolution sem o ok de um sócio.
+
 O que é do PC **não vai** para o servidor: nem os dados, nem as chaves cadastradas no painel do PC.
 
 ## 6. Publicar (deploy), igual ao Matheus
