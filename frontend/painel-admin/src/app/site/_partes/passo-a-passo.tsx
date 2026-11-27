@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export type Passo = { titulo: string; texto: string; cena: ReactNode };
 
@@ -13,6 +13,9 @@ export type Passo = { titulo: string; texto: string; cena: ReactNode };
  * máximo uma vez por quadro (requestAnimationFrame). Cada passo é um cartão com o texto e o exemplo
  * lado a lado (no computador) ou um embaixo do outro (no celular), bem juntos.
  */
+/** Uma cor por passo (destaca cada um). */
+const CORES = ["#3b82f6", "#8b5cf6", "#06b6d4", "#22c55e", "#f59e0b"];
+
 export function PassoAPasso({ passos }: { passos: Passo[] }) {
   const lista = useRef<HTMLOListElement>(null);
   const trilho = useRef<HTMLSpanElement>(null);
@@ -57,17 +60,22 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
         <span ref={trilho} className="passo-trilho block h-full w-full rounded-full" style={{ transform: "scaleY(0)" }} />
       </span>
       {passos.map((p, i) => (
-        <li key={p.titulo} data-ativo={i < ativos ? "" : undefined} className="passo revelar relative pl-[64px] sm:pl-[76px]">
+        <li
+          key={p.titulo}
+          data-ativo={i < ativos ? "" : undefined}
+          style={{ "--cor-passo": CORES[i % CORES.length] } as CSSProperties}
+          className="passo revelar relative pl-[64px] sm:pl-[76px]"
+        >
           <span className="passo-bolinha absolute top-5 left-0 grid size-12 place-items-center rounded-full border-2 border-site-azul/30 bg-white font-site-titulo text-[18px] font-semibold text-site-azul shadow-[0_0_0_6px_#fff]">
             {i + 1}
           </span>
-          <div className="passo-cartao grid items-center gap-5 rounded-[22px] border border-site-linha bg-white p-5 sm:p-6 lg:gap-10 lg:p-7">
+          <div className="passo-cartao relative grid items-center gap-5 overflow-hidden rounded-[24px] p-5 sm:p-6 lg:gap-10 lg:p-8">
             <div>
-              <p className="text-[12.5px] font-semibold tracking-[0.12em] text-site-azul uppercase">
+              <p className="passo-rotulo inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12px] font-bold tracking-[0.12em] uppercase">
                 Passo {i + 1} de {passos.length}
               </p>
-              <h3 className="mt-2 text-[21px] font-semibold text-site-marinho sm:text-[24px]">{p.titulo}</h3>
-              <p className="mt-2.5 max-w-md text-[16px] leading-relaxed text-site-texto">{p.texto}</p>
+              <h3 className="mt-3 text-[21px] font-semibold text-white sm:text-[25px]">{p.titulo}</h3>
+              <p className="mt-2.5 max-w-md text-[16px] leading-relaxed text-[#b4bdd6]">{p.texto}</p>
             </div>
             <div>{p.cena}</div>
           </div>

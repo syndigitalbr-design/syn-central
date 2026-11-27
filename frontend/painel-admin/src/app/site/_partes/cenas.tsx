@@ -19,7 +19,7 @@ function Moldura({ rotulo, empresa = "Sua empresa", children }: { rotulo: string
         </span>
         <span className="rounded-full bg-[#ffd279]/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#ffd279] uppercase">{rotulo}</span>
       </div>
-      <div className="wa-fundo space-y-2 px-4 py-4">{children}</div>
+      <div className="wa-fundo flex h-[248px] flex-col justify-center gap-2 overflow-hidden px-4 py-4">{children}</div>
     </div>
   );
 }

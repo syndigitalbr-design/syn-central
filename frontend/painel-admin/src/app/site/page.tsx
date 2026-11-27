@@ -363,7 +363,13 @@ export default function SiteSyn() {
           className={`${secao} bg-site-fundo`}
         >
           <div className={`${caixa} revelar`}>
-            <Demonstracao />
+            <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-12">
+              <span aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-96 rounded-full bg-site-azul/15 blur-3xl" />
+              <span aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-[#00a884]/10 blur-3xl" />
+              <div className="relative">
+                <Demonstracao />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -379,8 +385,9 @@ export default function SiteSyn() {
               />
             </div>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
-            <div id="planos" className="mt-20 scroll-mt-28">
-              <ul className="grid items-stretch gap-6 md:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            <div id="planos" className="mt-16 scroll-mt-28 lg:-mx-6 xl:-mx-16">
+              <p className="mb-1 text-center text-[13px] font-medium text-site-texto md:hidden">Arraste para o lado para ver todos os planos →</p>
+              <ul className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
                 {PLANOS.map((p) => (
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
@@ -642,7 +649,7 @@ function CartaoPlano({ plano }: { plano: Plano }) {
   return (
     <li
       style={{ "--plano": v.cor, "--plano-claro": v.claro, "--plano-sombra": v.sombra } as CSSProperties}
-      className={`plano-card revelar relative flex flex-col rounded-[24px] bg-white p-7 sm:p-8 lg:p-6 xl:p-7 ${
+      className={`plano-card revelar relative flex w-[84%] max-w-[22rem] shrink-0 snap-center flex-col rounded-[24px] bg-white p-7 sm:p-8 md:w-auto md:max-w-none lg:p-6 xl:p-7 ${
         destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
       }`}
     >

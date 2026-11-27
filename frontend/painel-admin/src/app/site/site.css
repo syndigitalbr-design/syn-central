@@ -143,25 +143,6 @@ html:has(.site-syn) body {
   background-size: 14px 14px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:has(.site-syn) {
-    scroll-behavior: auto;
-  }
-  .revelar,
-  .bolha-entra,
-  .botao-site {
-    transition: none;
-    animation: none;
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-  .digitando span {
-    animation: none;
-    opacity: 0.6;
-  }
-}
-
 /* ═════════ 27/11/2026: navegação, neon, bordas vivas, foco nos problemas, passo a passo, WhatsApp ═════════ */
 
 /* menu: sublinhado azul que cresce e brilha na seção atual */
@@ -312,27 +293,23 @@ html:has(.site-syn) body {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  background: rgb(255 255 255 / 0.22);
-  -webkit-backdrop-filter: blur(0px);
-  backdrop-filter: blur(0px);
+  background: rgb(255 255 255 / 0.24);
+  /* o desfoque fica fixo; só a opacidade anima (barato para o computador: não trava) */
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   will-change: opacity;
-  /* ao sair do cartão espera um instante: passar de um cartão para o outro não pisca */
+  /* ao sair do cartão: some suave, sem pressa */
   transition:
-    opacity 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
-    -webkit-backdrop-filter 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
-    backdrop-filter 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
-    visibility 0s linear 0.67s;
+    opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 0.6s;
 }
 @media (hover: hover) and (pointer: fine) {
   .site-syn:has(.problema:hover) .veu-foco {
     visibility: visible;
-    -webkit-backdrop-filter: blur(1.2px);
-    backdrop-filter: blur(1.2px);
+    /* ao entrar: espera um pouco antes de começar e desfoca bem devagar */
     transition:
-      opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-      -webkit-backdrop-filter 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-      backdrop-filter 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-      visibility 0s;
+      opacity 1.1s cubic-bezier(0.33, 0, 0.2, 1) 0.45s,
+      visibility 0s linear 0.45s;
   }
 }
 
@@ -660,32 +637,92 @@ html:has(.site-syn) body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .link-menu[aria-current="true"]::after,
-  .botao-neon,
-  .frase-viva,
-  .plano-destaque,
-  .coroa,
-  .coroa::after {
-    animation: none;
+
+/* ═════════ 27/11/2026 (2ª rodada): selos do topo, passos escuros, área da simulação ═════════ */
+
+/* selos do topo ("Resposta na hora", "Atendimento 24 horas"): em destaque e flutuando */
+.selo-hero {
+  border: 1.5px solid transparent;
+  animation: flutua 4.5s ease-in-out infinite;
+}
+.selo-verde {
+  border-color: rgb(31 168 85 / 0.35);
+  box-shadow:
+    0 0 0 4px rgb(31 168 85 / 0.08),
+    0 18px 36px -16px rgb(31 168 85 / 0.55);
+}
+.selo-azul {
+  border-color: rgb(26 93 240 / 0.35);
+  box-shadow:
+    0 0 0 4px rgb(26 93 240 / 0.08),
+    0 18px 36px -16px rgb(26 93 240 / 0.55);
+  animation-delay: -2.2s;
+}
+@keyframes flutua {
+  50% {
+    transform: translateY(-7px);
   }
-  .coroa::after {
-    display: none;
+}
+
+/* passo a passo: cartões escuros, cada passo com a sua cor, todos do mesmo tamanho */
+.passo-cartao {
+  background:
+    radial-gradient(28rem 16rem at 0% 0%, color-mix(in srgb, var(--cor-passo, #3b82f6) 22%, transparent), transparent 70%),
+    linear-gradient(150deg, #141c3d, #0a0f24);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 24px 50px -32px rgb(10 15 36 / 0.8);
+}
+@media (min-width: 1024px) {
+  .passo-cartao {
+    min-height: 340px;
   }
-  .passo-trilho,
-  .veu-foco {
-    transition: none;
+}
+.passo[data-ativo] .passo-cartao {
+  border-color: color-mix(in srgb, var(--cor-passo, #3b82f6) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cor-passo, #3b82f6) 35%, transparent),
+    0 30px 60px -30px color-mix(in srgb, var(--cor-passo, #3b82f6) 70%, transparent);
+}
+.passo-rotulo {
+  color: var(--cor-passo, #3b82f6);
+  background: color-mix(in srgb, var(--cor-passo, #3b82f6) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor-passo, #3b82f6) 35%, transparent);
+}
+.passo .passo-bolinha {
+  color: var(--cor-passo, #3b82f6);
+  border-color: color-mix(in srgb, var(--cor-passo, #3b82f6) 40%, transparent);
+}
+.passo[data-ativo] .passo-bolinha {
+  background: var(--cor-passo, #3b82f6);
+  border-color: var(--cor-passo, #3b82f6);
+  color: #fff;
+  box-shadow:
+    0 0 0 6px #fff,
+    0 0 0 8px color-mix(in srgb, var(--cor-passo, #3b82f6) 30%, transparent),
+    0 0 24px color-mix(in srgb, var(--cor-passo, #3b82f6) 60%, transparent);
+}
+
+/* simulação: a área inteira em destaque (borda, profundidade e brilho) */
+.area-simulacao {
+  background: linear-gradient(160deg, #ffffff 0%, #f6f9ff 55%, #eef3ff 100%);
+  border: 1px solid rgb(26 93 240 / 0.18);
+  box-shadow:
+    0 0 0 6px rgb(26 93 240 / 0.04),
+    0 50px 90px -50px rgb(26 93 240 / 0.45),
+    inset 0 1px 0 #fff;
+}
+/* o botão de enviar "chama" quando já tem mensagem na caixa */
+.enviar-pisca {
+  animation: chama-enviar 1.4s ease-in-out infinite;
+}
+@keyframes chama-enviar {
+  50% {
+    box-shadow: 0 0 0 8px rgb(0 168 132 / 0.18);
   }
-  .resposta-caixa[data-ativa] .resposta-bolinha {
-    animation: none;
-  }
-  .borda-viva.revelar[data-visivel]::after {
-    transition: none;
-  }
-  .frase-viva {
-    background-size: 100% 100%;
-  }
-  .borda-viva::after {
-    transition: opacity 0.2s ease;
-  }
+}
+
+/* planos no celular: um ao lado do outro, arrastando (sem mexer na página) */
+.planos-trilho {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }

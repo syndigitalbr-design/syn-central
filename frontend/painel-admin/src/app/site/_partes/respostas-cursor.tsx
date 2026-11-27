@@ -7,8 +7,7 @@ import { Check } from "lucide-react";
  * As respostas da SYN com um "mouse" que marca uma caixa por vez (27/11/2026).
  * As bolinhas começam brancas (nada marcado). A seta vai até a bolinha da 1ª caixa e clica: ela
  * fica azul e continua azul. Depois a 2ª, depois a 3ª. Com as três marcadas, tudo volta a ficar
- * branco e a animação recomeça. Só anda quando a parte está na tela; quem pede menos movimento
- * vê as três já marcadas, paradas.
+ * branco e a animação recomeça. Só anda quando a parte está na tela.
  */
 export function RespostasComCursor({ itens }: { itens: string[] }) {
   const lista = useRef<HTMLUListElement>(null);
@@ -22,10 +21,6 @@ export function RespostasComCursor({ itens }: { itens: string[] }) {
   useEffect(() => {
     const ul = lista.current;
     if (!ul) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const t = setTimeout(() => setMarcadas(itens.length), 0);
-      return () => clearTimeout(t);
-    }
     let i = 0;
     let visivel = false;
     const timers: ReturnType<typeof setTimeout>[] = [];

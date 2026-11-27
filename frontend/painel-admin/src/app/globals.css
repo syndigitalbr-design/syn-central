@@ -313,7 +313,9 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  /* o site de vendas (.site-syn) anima sempre, a pedido do Matheus (27/11/2026): o Windows dele
+     está com "animações" desligado e o site ficava parado */
+  *:not(.site-syn):not(.site-syn *) {
     animation: none !important;
     transition: none !important;
   }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Check, CheckCheck, Clock3, EllipsisVertical, Phone, Video } from "lucide-react";
+import { ArrowLeft, Bot, Camera, Check, CheckCheck, Clock3, EllipsisVertical, Mic, Paperclip, Phone, Video } from "lucide-react";
 import { FotoPerfil } from "./foto-perfil";
 
 /**
  * A conversa do topo (exemplo ilustrativo): um cliente escreve à noite e a IA responde na hora.
  * Todas as mensagens já ocupam o seu espaço desde o começo (nada pula na tela); elas só aparecem
- * uma depois da outra, uma vez. Quem pediu menos movimento vê a conversa inteira parada.
+ * uma depois da outra, uma vez.
  */
 const MENSAGENS: { de: "cliente" | "ia"; texto: string; hora: string }[] = [
   {
@@ -43,10 +43,6 @@ export function ConversaHero() {
 
   useEffect(() => {
     const relogios: ReturnType<typeof setTimeout>[] = [];
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      relogios.push(setTimeout(() => setVisiveis(MENSAGENS.length), 0));
-      return () => relogios.forEach(clearTimeout);
-    }
     MENSAGENS.forEach((_, i) => {
       const d = DIGITANDO[i];
       if (d !== null) relogios.push(setTimeout(() => setDigitando(i), d));
@@ -69,6 +65,22 @@ export function ConversaHero() {
         {/* o celular: WhatsApp escuro, igual ao da simulação */}
         <div className="rounded-[34px] bg-[#0b0d0e] p-2.5 shadow-[0_40px_80px_-40px_rgb(11_20_26/0.8)]">
           <div className="overflow-hidden rounded-[26px] bg-[#0b141a]">
+            {/* barra de status do celular */}
+            <div aria-hidden className="flex items-center justify-between bg-[#202c33] px-5 pt-2 pb-0.5 text-[11.5px] font-semibold text-[#e9edef]">
+              <span>23:13</span>
+              <span className="mx-auto h-4 w-20 rounded-full bg-black/70" />
+              <span className="flex items-center gap-1.5">
+                <span className="flex items-end gap-[2px]">
+                  <span className="h-1.5 w-[3px] rounded-sm bg-current" />
+                  <span className="h-2 w-[3px] rounded-sm bg-current" />
+                  <span className="h-2.5 w-[3px] rounded-sm bg-current" />
+                  <span className="h-3 w-[3px] rounded-sm bg-current" />
+                </span>
+                <span className="relative h-2.5 w-5 rounded-[3px] border border-current p-[1px]">
+                  <span className="block h-full w-3/4 rounded-[1px] bg-current" />
+                </span>
+              </span>
+            </div>
             {/* topo da conversa */}
             <div className="flex items-center gap-2 bg-[#202c33] px-2.5 py-2 text-[#e9edef]">
               <ArrowLeft className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
@@ -89,7 +101,7 @@ export function ConversaHero() {
             </div>
 
             {/* mensagens */}
-            <ol className="wa-fundo space-y-2 px-3.5 py-4" aria-live="off">
+            <ol className="wa-fundo flex min-h-[400px] flex-col gap-2 px-3.5 py-4 sm:min-h-[430px]" aria-live="off">
               <li className="mx-auto mb-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">
                 HOJE
               </li>
@@ -141,29 +153,43 @@ export function ConversaHero() {
                 );
               })}
             </ol>
+            {/* barra de escrever (enfeite) */}
+            <div aria-hidden className="flex items-center gap-2 bg-[#0b141a] px-2 pt-1 pb-2.5">
+              <div className="flex min-h-10 flex-1 items-center gap-2 rounded-3xl bg-[#2a3942] px-3 text-[14px] text-[#8696a0]">
+                <span className="text-[17px] leading-none">☺</span>
+                <span className="flex-1">Mensagem</span>
+                <Paperclip className="size-4.5 -rotate-45" />
+                <Camera className="size-4.5" />
+              </div>
+              <span className="grid size-10 place-items-center rounded-full bg-[#00a884] text-[#0b141a]">
+                <Mic className="size-4.5" />
+              </span>
+            </div>
           </div>
         </div>
 
         {/* selos ao redor: o que a cena mostra */}
-        <div className="absolute -bottom-5 left-4 flex items-center gap-2 rounded-xl border border-site-linha bg-white px-3.5 py-2.5 shadow-[0_14px_30px_-18px_rgb(23_28_51/0.4)] sm:-left-8">
-          <span className="grid size-7 place-items-center rounded-lg bg-site-azul-claro text-site-azul">
-            <Clock3 className="size-4" strokeWidth={2.2} />
+        <div className="selo-hero selo-azul absolute -bottom-6 left-2 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-left-10">
+          <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_8px_18px_-8px_rgb(26_93_240/0.9)]">
+            <Clock3 className="size-5" strokeWidth={2.4} />
           </span>
-          <span className="text-[13px] font-semibold text-site-marinho">
-            Atendimento 24 horas
+          <span className="leading-tight">
+            <span className="block text-[15.5px] font-bold text-site-marinho">Atendimento 24 horas</span>
+            <span className="block text-[12.5px] text-site-texto">de dia, de noite e no feriado</span>
           </span>
         </div>
-        <div className="absolute -top-16 right-3 hidden items-center gap-2 rounded-xl border border-site-linha bg-white px-3.5 py-2.5 shadow-[0_14px_30px_-18px_rgb(23_28_51/0.4)] sm:flex lg:-right-6">
-          <span className="grid size-7 place-items-center rounded-lg bg-[#e8f8ee] text-site-whats">
-            <Check className="size-4" strokeWidth={2.4} />
+        <div className="selo-hero selo-verde absolute -top-7 right-2 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-top-9 lg:-right-10">
+          <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_8px_18px_-8px_rgb(31_168_85/0.9)]">
+            <Check className="size-5" strokeWidth={2.8} />
           </span>
-          <span className="text-[13px] font-semibold text-site-marinho">
-            Resposta na hora
+          <span className="leading-tight">
+            <span className="block text-[15.5px] font-bold text-site-marinho">Resposta na hora</span>
+            <span className="block text-[12.5px] text-site-texto">em segundos, sem fila</span>
           </span>
         </div>
       </div>
 
-      <figcaption className="mt-10 text-center text-[12.5px] text-site-texto">
+      <figcaption className="mt-12 text-center text-[12.5px] text-site-texto">
         Exemplo ilustrativo de conversa.
       </figcaption>
     </figure>

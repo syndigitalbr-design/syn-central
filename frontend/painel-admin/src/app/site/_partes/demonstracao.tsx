@@ -8,10 +8,15 @@ import {
   CheckCheck,
   EllipsisVertical,
   Lock,
+  Camera,
+  Mic,
+  Paperclip,
   Phone,
   Pizza,
   RotateCcw,
+  SendHorizontal,
   ShoppingBag,
+  Smile,
   Stethoscope,
   Video,
 } from "lucide-react";
@@ -20,7 +25,8 @@ import { FotoPerfil } from "./foto-perfil";
 
 /**
  * SIMULAÇÃO (27/11/2026): cópia do WhatsApp escuro, com o fundo de desenhos. O visitante é o
- * CLIENTE: toca numa mensagem pronta e ela é enviada na hora (não há caixa de escrever). A IA fica
+ * CLIENTE: toca numa mensagem pronta, ela vai para a caixa de escrever (que não deixa digitar) e
+ * ele clica em enviar, como no WhatsApp de verdade. A IA fica
  * 2 segundos "digitando…" (no balão e no topo, no lugar de "online") e responde; quando é o caso,
  * marca na agenda ou, "no dia seguinte", retoma a conversa sozinha (follow-up). Respostas
  * pré-programadas: nada é enviado a lugar nenhum.
@@ -47,6 +53,8 @@ export function Demonstracao() {
   const [digitando, setDigitando] = useState(false);
   // trava as mensagens prontas até a última resposta (inclusive o follow-up) chegar
   const [ocupado, setOcupado] = useState(false);
+  /** A mensagem pronta escolhida, já escrita na caixa, esperando o "enviar". */
+  const [escolhida, setEscolhida] = useState<CenarioDemo["perguntas"][number] | null>(null);
   const lista = useRef<HTMLDivElement>(null);
   const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -61,8 +69,7 @@ export function Demonstracao() {
   }, []);
 
   const depois = (ms: number, f: () => void) => {
-    const rapido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    relogios.current.push(setTimeout(f, rapido ? Math.min(ms, 200) : ms));
+    relogios.current.push(setTimeout(f, ms));
   };
 
   function trocar(id: string) {
@@ -74,11 +81,14 @@ export function Demonstracao() {
     setFeitas([]);
     setDigitando(false);
     setOcupado(false);
+    setEscolhida(null);
   }
 
-  /** Tocar numa mensagem pronta já envia (não há caixa de escrever). */
-  function enviar(pronta: CenarioDemo["perguntas"][number]) {
-    if (ocupado) return;
+  /** Clicar em "enviar" manda a mensagem que está na caixa. */
+  function enviar() {
+    const pronta = escolhida;
+    if (ocupado || !pronta) return;
+    setEscolhida(null);
     setOcupado(true);
     setItens((l) => [...l, { tipo: "eu", texto: pronta.pergunta, hora: horaAgora() }]);
     setFeitas((f) => [...f, pronta.pergunta]);
@@ -117,8 +127,8 @@ export function Demonstracao() {
           Experimente uma conversa
         </h2>
         <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-site-texto">
-          Aqui <b className="font-semibold text-site-marinho">você é o cliente</b>. Escolha um tipo de negócio e toque numa mensagem pronta para enviar. A IA responde sozinha,
-          como faria no WhatsApp da empresa.
+          Aqui <b className="font-semibold text-site-marinho">você é o cliente</b>. Escolha um tipo de negócio, toque numa mensagem pronta (ela vai para a caixa de texto) e clique
+          em enviar. A IA responde sozinha, como faria no WhatsApp da empresa.
         </p>
         <ul className="mt-5 space-y-2.5 text-[15px] text-site-texto">
           <li className="flex items-center gap-3">
@@ -251,15 +261,18 @@ export function Demonstracao() {
           <div className="border-t border-[#222d34] bg-[#111b21] px-3 pt-2.5 pb-3">
             {restantes.length > 0 ? (
               <>
-                <p className="mb-2 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para enviar:</p>
+                <p className="mb-2 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para escrever:</p>
                 <div className="flex flex-wrap gap-2">
                   {restantes.map((p) => (
                     <button
                       key={p.pergunta}
                       type="button"
                       disabled={ocupado}
-                      onClick={() => enviar(p)}
-                      className="max-w-full rounded-2xl border border-[#2a3942] bg-[#202c33] px-3 py-2 text-left text-[13px] leading-snug font-medium text-[#d1d7db] transition-[border-color,background-color,opacity,transform] duration-200 hover:border-[#00a884] hover:bg-[#00a884]/15 active:scale-[0.97] disabled:opacity-40"
+                      onClick={() => setEscolhida(p)}
+                      aria-pressed={escolhida?.pergunta === p.pergunta}
+                      className={`max-w-full rounded-2xl border px-3 py-2 text-left text-[13px] leading-snug font-medium transition-[border-color,background-color,opacity,transform] duration-200 hover:border-[#00a884] hover:bg-[#00a884]/15 active:scale-[0.97] disabled:opacity-40 ${
+                        escolhida?.pergunta === p.pergunta ? "border-[#00a884] bg-[#00a884]/20 text-[#e9edef]" : "border-[#2a3942] bg-[#202c33] text-[#d1d7db]"
+                      }`}
                     >
                       {p.efeito?.tipo === "agenda" && "📅 "}
                       {p.efeito?.tipo === "followup" && "🔔 "}
@@ -274,6 +287,36 @@ export function Demonstracao() {
               </button>
             )}
           </div>
+
+          {/* caixa de escrever: não deixa digitar; a mensagem tocada aparece aqui e o botão verde envia */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              enviar();
+            }}
+            className="flex items-end gap-2 bg-[#111b21] px-2 pt-1 pb-2.5"
+          >
+            <div className="flex min-h-11 flex-1 items-center gap-2 rounded-3xl bg-[#2a3942] px-3 text-[#8696a0]">
+              <Smile className="size-5 shrink-0" aria-hidden />
+              <input
+                readOnly
+                value={escolhida?.pergunta ?? ""}
+                placeholder="Toque numa mensagem acima"
+                aria-label="Mensagem (escolha uma das mensagens prontas)"
+                className="min-w-0 flex-1 cursor-default truncate bg-transparent py-2.5 text-[15px] text-[#e9edef] outline-none placeholder:text-[#8696a0]"
+              />
+              <Paperclip className="size-5 shrink-0 -rotate-45" aria-hidden />
+              {!escolhida && <Camera className="size-5 shrink-0" aria-hidden />}
+            </div>
+            <button
+              type="submit"
+              disabled={!escolhida || ocupado}
+              aria-label="Enviar"
+              className={`grid size-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-[#0b141a] transition-shadow disabled:cursor-default ${escolhida ? "enviar-pisca shadow-[0_0_0_4px_rgb(0_168_132/0.3)]" : ""}`}
+            >
+              {escolhida ? <SendHorizontal className="size-5" /> : <Mic className="size-5" />}
+            </button>
+          </form>
         </div>
       </div>
     </div>
