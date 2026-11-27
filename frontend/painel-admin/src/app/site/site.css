@@ -100,6 +100,7 @@ html:has(.site-syn) body {
   .revelar {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
@@ -281,12 +282,12 @@ html:has(.site-syn) body {
     transition:
       opacity 0.75s ease,
       filter 0.75s ease,
-      transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-      box-shadow 0.35s ease;
+      transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.5s ease;
   }
   .problema.revelar[data-visivel]:hover {
     z-index: 56;
-    transform: translateY(-6px) scale(1.035);
+    transform: translateY(-5px) scale(1.03);
     box-shadow: 0 30px 60px -28px rgb(229 72 77 / 0.45);
   }
   .site-syn:has(.problema:hover) .veu-foco {
@@ -299,10 +300,29 @@ html:has(.site-syn) body {
   z-index: 55;
   pointer-events: none;
   opacity: 0;
-  background: rgb(255 255 255 / 0.28);
-  -webkit-backdrop-filter: blur(2.5px);
-  backdrop-filter: blur(2.5px);
-  transition: opacity 0.35s ease;
+  visibility: hidden;
+  background: rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  will-change: opacity;
+  /* ao sair do cartão espera um instante: passar de um cartão para o outro não pisca */
+  transition:
+    opacity 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
+    -webkit-backdrop-filter 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
+    backdrop-filter 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.12s,
+    visibility 0s linear 0.67s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-syn:has(.problema:hover) .veu-foco {
+    visibility: visible;
+    -webkit-backdrop-filter: blur(1.2px);
+    backdrop-filter: blur(1.2px);
+    transition:
+      opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0s;
+  }
 }
 
 /* "Quando o assunto pede uma pessoa, a sua equipe assume." — negrito com marca-texto em loop */
@@ -338,8 +358,20 @@ html:has(.site-syn) body {
     box-shadow 0.35s ease,
     background-color 0.35s ease;
 }
+.resposta-caixa {
+  transform-origin: 34px 50%;
+}
+.resposta-bolinha {
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.3s ease;
+}
+.resposta-caixa[data-ativa] .resposta-bolinha {
+  transform: scale(0.9);
+  box-shadow: 0 0 0 5px rgb(26 93 240 / 0.18);
+}
 .resposta-caixa[data-ativa] {
-  transform: translateX(6px) scale(1.02);
+  transform: scale(1.02);
   background: #f3f7ff;
   box-shadow:
     0 0 0 2px #1a5df0,
@@ -378,13 +410,37 @@ html:has(.site-syn) body {
   }
 }
 
-/* passo a passo: o trilho se enche conforme a página desce */
+/* passo a passo: o trilho se enche conforme a página desce, liso (só transform, na GPU) */
+.passo-trilho {
+  background: linear-gradient(180deg, #1a5df0, #6f9bff);
+  box-shadow: 0 0 12px rgb(26 93 240 / 0.5);
+  transform-origin: top;
+  will-change: transform;
+  transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
 .passo-bolinha {
+  z-index: 1;
   transition:
-    background-color 0.4s ease,
-    color 0.4s ease,
-    box-shadow 0.4s ease,
-    transform 0.4s ease;
+    background-color 0.5s ease,
+    color 0.5s ease,
+    border-color 0.5s ease,
+    box-shadow 0.5s ease,
+    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (min-width: 1024px) {
+  /* texto à esquerda, exemplo à direita, todos os exemplos com a mesma largura */
+  .passo-cartao {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  }
+}
+.passo-cartao {
+  transition:
+    border-color 0.5s ease,
+    box-shadow 0.5s ease;
+}
+.passo[data-ativo] .passo-cartao {
+  border-color: rgb(26 93 240 / 0.28);
+  box-shadow: 0 22px 44px -30px rgb(26 93 240 / 0.45);
 }
 .passo[data-ativo] .passo-bolinha {
   background: #1a5df0;
@@ -435,11 +491,109 @@ html:has(.site-syn) body {
   display: none;
 }
 
+/* "O que muda no seu atendimento": a borda azul acompanha a curva dos cantos da grade.
+   A grade tem 24px de curva e 1px de borda, então os cantos de dentro têm 23px. */
+.grade-beneficios > li:first-child {
+  border-top-left-radius: 23px;
+  border-top-right-radius: 23px;
+}
+.grade-beneficios > li:last-child {
+  border-bottom-left-radius: 23px;
+  border-bottom-right-radius: 23px;
+}
+@media (min-width: 640px) {
+  .grade-beneficios > li:first-child {
+    border-top-right-radius: 0;
+  }
+  .grade-beneficios > li:nth-child(2) {
+    border-top-right-radius: 23px;
+  }
+  .grade-beneficios > li:nth-last-child(2) {
+    border-bottom-left-radius: 23px;
+  }
+  .grade-beneficios > li:last-child {
+    border-bottom-left-radius: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .grade-beneficios > li:nth-child(2) {
+    border-top-right-radius: 0;
+  }
+  .grade-beneficios > li:nth-child(3) {
+    border-top-right-radius: 23px;
+  }
+  .grade-beneficios > li:nth-last-child(2) {
+    border-bottom-left-radius: 0;
+  }
+  .grade-beneficios > li:nth-last-child(3) {
+    border-bottom-left-radius: 23px;
+  }
+}
+
+/* plano recomendado (ELITE): borda dourada, brilho suave e a coroa brilhando */
+.plano-destaque {
+  box-shadow:
+    0 0 0 4px rgb(245 179 1 / 0.14),
+    0 30px 60px -34px rgb(224 161 0 / 0.6);
+  animation: brilho-ouro 3.2s ease-in-out infinite;
+}
+@keyframes brilho-ouro {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(245 179 1 / 0.2),
+      0 0 28px rgb(245 179 1 / 0.35),
+      0 30px 60px -34px rgb(224 161 0 / 0.6);
+  }
+}
+.coroa {
+  overflow: hidden;
+  border: 2px solid #f5b301;
+  box-shadow: 0 0 18px rgb(245 179 1 / 0.55);
+  animation: coroa-pulsa 3.2s ease-in-out infinite;
+}
+.coroa svg {
+  filter: drop-shadow(0 0 4px rgb(255 211 77 / 0.9));
+}
+/* um reflexo de luz que atravessa a coroa */
+.coroa::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.95) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: reflexo 3.2s ease-in-out infinite;
+}
+@keyframes coroa-pulsa {
+  50% {
+    box-shadow: 0 0 30px rgb(245 179 1 / 0.85);
+  }
+}
+@keyframes reflexo {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  85%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .link-menu[aria-current="true"]::after,
   .botao-neon,
-  .frase-viva {
+  .frase-viva,
+  .plano-destaque,
+  .coroa,
+  .coroa::after {
     animation: none;
+  }
+  .coroa::after {
+    display: none;
+  }
+  .passo-trilho,
+  .veu-foco {
+    transition: none;
   }
   .frase-viva {
     background-size: 100% 100%;

@@ -65,6 +65,8 @@ export type Plano = {
   /** Recursos do plano. Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir". */
   recursos: string[];
   recomendado?: boolean;
+  /** Texto do botão do cartão (padrão: "Quero o <nome>"). */
+  textoBotao?: string;
 };
 
 export const PLANOS: Plano[] = [
@@ -81,7 +83,6 @@ export const PLANOS: Plano[] = [
     precoMensal: A_DEFINIR,
     descricao: "Para empresas que querem uma solução de atendimento mais completa.",
     recursos: [],
-    recomendado: true,
   },
   {
     id: "elite",
@@ -89,6 +90,15 @@ export const PLANOS: Plano[] = [
     precoMensal: A_DEFINIR,
     descricao: "Para empresas que precisam de uma estrutura mais robusta e personalizada.",
     recursos: [],
+    recomendado: true,
+  },
+  {
+    id: "personalizado",
+    nome: "SYN PERSONALIZADO",
+    precoMensal: A_DEFINIR,
+    descricao: "Para quem precisa de algo sob medida: montamos o plano junto com a sua empresa.",
+    recursos: [],
+    textoBotao: "Montar o meu plano",
   },
 ];
 
@@ -113,7 +123,7 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
   },
   {
     pergunta: "Quais são os planos disponíveis?",
-    resposta: "São três: SYN START, SYN PRO e SYN ELITE. Os valores e os detalhes de cada plano estão sendo finalizados. Fale com a gente para saber mais.",
+    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). Os valores e os detalhes de cada plano estão sendo finalizados. Fale com a gente para saber mais.",
   },
   {
     pergunta: "Posso personalizar o atendimento da minha empresa?",
@@ -128,7 +138,7 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
 
 /**
  * Demonstração (simulação): respostas pré-programadas, sem nenhum serviço real por trás.
- * O visitante é o CLIENTE: toca numa mensagem pronta (ela vai para a caixa de texto) e envia.
+ * O visitante é o CLIENTE: toca numa mensagem pronta e ela é enviada (não há caixa de escrever).
  * `efeito` mostra o que a SYN faz por trás: marcar na agenda ou retomar a conversa depois (follow-up).
  */
 export type EfeitoDemo =
@@ -142,10 +152,6 @@ export type CenarioDemo = {
   saudacao: string;
   perguntas: { pergunta: string; resposta: string; efeito?: EfeitoDemo }[];
 };
-
-/** Resposta para o que o visitante digitar à mão (fora das mensagens prontas). */
-export const RESPOSTA_LIVRE =
-  "Esta é só uma demonstração com respostas prontas. Na versão de verdade, a IA responderia com as informações da sua empresa. Toque numa das mensagens acima para ver mais!";
 
 export const DEMONSTRACAO: CenarioDemo[] = [
   {

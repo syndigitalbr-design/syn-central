@@ -9,7 +9,7 @@ import { IconeWhats } from "./comum";
 
 function Moldura({ rotulo, empresa = "Sua empresa", children }: { rotulo: string; empresa?: string; children: ReactNode }) {
   return (
-    <div aria-hidden className="passo-cena max-w-md overflow-hidden rounded-[20px] border border-[#1f2c33] bg-[#0b141a]">
+    <div aria-hidden className="passo-cena w-full max-w-md overflow-hidden rounded-[20px] border border-[#1f2c33] bg-[#0b141a]">
       <div className="flex items-center justify-between gap-3 bg-[#202c33] px-4 py-2.5">
         <span className="flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-full bg-[#00a884] text-white">

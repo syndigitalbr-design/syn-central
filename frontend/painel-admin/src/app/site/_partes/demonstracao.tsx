@@ -1,32 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   BellRing,
   CalendarCheck2,
-  Camera,
   CheckCheck,
   EllipsisVertical,
   Lock,
-  Mic,
-  Paperclip,
   Phone,
   Pizza,
   RotateCcw,
-  SendHorizontal,
   ShoppingBag,
-  Smile,
   Stethoscope,
   Video,
 } from "lucide-react";
-import { DEMONSTRACAO, RESPOSTA_LIVRE, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
+import { DEMONSTRACAO, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
+import { FotoPerfil } from "./foto-perfil";
 
 /**
  * SIMULAÇÃO (27/11/2026): cópia do WhatsApp escuro, com o fundo de desenhos. O visitante é o
- * CLIENTE: toca numa mensagem pronta (ela vai para a caixa de texto) e clica em enviar, como no
- * WhatsApp de verdade. A IA responde; quando é o caso, marca na agenda ou, "no dia seguinte",
- * retoma a conversa sozinha (follow-up). Respostas pré-programadas: nada é enviado a lugar nenhum.
+ * CLIENTE: toca numa mensagem pronta e ela é enviada na hora (não há caixa de escrever). A IA fica
+ * 2 segundos "digitando…" (no balão e no topo, no lugar de "online") e responde; quando é o caso,
+ * marca na agenda ou, "no dia seguinte", retoma a conversa sozinha (follow-up). Respostas
+ * pré-programadas: nada é enviado a lugar nenhum.
  */
 type Item =
   | { tipo: "eu"; texto: string; hora: string }
@@ -35,12 +32,8 @@ type Item =
   | { tipo: "pulo"; texto: string };
 
 const ICONES: Record<string, typeof Pizza> = { pizzaria: Pizza, odonto: Stethoscope, comercio: ShoppingBag };
-const iniciais = (nome: string) =>
-  nome
-    .split(" ")
-    .slice(-2)
-    .map((p) => p[0])
-    .join("");
+/** Quanto tempo a IA fica "digitando" antes de cada resposta (ms). */
+const DIGITANDO_MS = 2000;
 
 function horaAgora() {
   return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -51,22 +44,17 @@ export function Demonstracao() {
   const cenario: CenarioDemo = DEMONSTRACAO.find((c) => c.id === cenarioId) ?? DEMONSTRACAO[0];
   const [itens, setItens] = useState<Item[]>(() => [{ tipo: "ela", texto: cenario.saudacao, hora: "" }]);
   const [feitas, setFeitas] = useState<string[]>([]);
-  const [texto, setTexto] = useState("");
   const [digitando, setDigitando] = useState(false);
+  // trava as mensagens prontas até a última resposta (inclusive o follow-up) chegar
+  const [ocupado, setOcupado] = useState(false);
   const lista = useRef<HTMLDivElement>(null);
-  const campo = useRef<HTMLInputElement>(null);
   const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const fileira = useRef<HTMLDivElement>(null);
 
   // rola só a conversa (nunca a página) até a última mensagem
   useEffect(() => {
     const el = lista.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [itens, digitando]);
-  // a fileira de mensagens prontas volta para o começo quando muda
-  useEffect(() => {
-    fileira.current?.scrollTo({ left: 0, behavior: "smooth" });
-  }, [feitas, cenarioId]);
   useEffect(() => {
     const r = relogios.current;
     return () => r.forEach(clearTimeout);
@@ -84,37 +72,37 @@ export function Demonstracao() {
     setCenarioId(id);
     setItens([{ tipo: "ela", texto: novo.saudacao, hora: horaAgora() }]);
     setFeitas([]);
-    setTexto("");
     setDigitando(false);
+    setOcupado(false);
   }
 
-  function escolher(pergunta: string) {
-    if (digitando) return;
-    setTexto(pergunta);
-    campo.current?.focus({ preventScroll: true });
-  }
-
-  function enviar(e?: FormEvent) {
-    e?.preventDefault();
-    const msg = texto.trim();
-    if (!msg || digitando) return;
-    const pronta = cenario.perguntas.find((p) => p.pergunta === msg);
-    setTexto("");
-    setItens((l) => [...l, { tipo: "eu", texto: msg, hora: horaAgora() }]);
-    if (pronta) setFeitas((f) => [...f, pronta.pergunta]);
-    depois(450, () => setDigitando(true));
-    depois(1500, () => {
+  /** Tocar numa mensagem pronta já envia (não há caixa de escrever). */
+  function enviar(pronta: CenarioDemo["perguntas"][number]) {
+    if (ocupado) return;
+    setOcupado(true);
+    setItens((l) => [...l, { tipo: "eu", texto: pronta.pergunta, hora: horaAgora() }]);
+    setFeitas((f) => [...f, pronta.pergunta]);
+    const inicio = 350;
+    depois(inicio, () => setDigitando(true));
+    depois(inicio + DIGITANDO_MS, () => {
       setDigitando(false);
-      setItens((l) => [...l, { tipo: "ela", texto: pronta?.resposta ?? RESPOSTA_LIVRE, hora: horaAgora() }]);
-      const ef = pronta?.efeito;
-      if (ef?.tipo === "agenda") depois(700, () => setItens((l) => [...l, { tipo: "agenda", efeito: ef }]));
-      if (ef?.tipo === "followup") {
+      setItens((l) => [...l, { tipo: "ela", texto: pronta.resposta, hora: horaAgora() }]);
+      const ef = pronta.efeito;
+      if (ef?.tipo === "agenda") {
+        depois(700, () => {
+          setItens((l) => [...l, { tipo: "agenda", efeito: ef }]);
+          setOcupado(false);
+        });
+      } else if (ef?.tipo === "followup") {
         depois(1100, () => setItens((l) => [...l, { tipo: "pulo", texto: ef.depois }]));
-        depois(1900, () => setDigitando(true));
-        depois(3000, () => {
+        depois(1700, () => setDigitando(true));
+        depois(1700 + DIGITANDO_MS, () => {
           setDigitando(false);
+          setOcupado(false);
           setItens((l) => [...l, { tipo: "ela", texto: ef.mensagem, hora: ef.depois.split(", ").pop() ?? "", etiqueta: "Follow-up automático" }]);
         });
+      } else {
+        setOcupado(false);
       }
     });
   }
@@ -129,8 +117,8 @@ export function Demonstracao() {
           Experimente uma conversa
         </h2>
         <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-site-texto">
-          Aqui <b className="font-semibold text-site-marinho">você é o cliente</b>. Escolha um tipo de negócio, toque numa mensagem pronta (ela vai para a caixa de texto) e clique em enviar. A IA
-          responde sozinha, como faria no WhatsApp da empresa.
+          Aqui <b className="font-semibold text-site-marinho">você é o cliente</b>. Escolha um tipo de negócio e toque numa mensagem pronta para enviar. A IA responde sozinha,
+          como faria no WhatsApp da empresa.
         </p>
         <ul className="mt-5 space-y-2.5 text-[15px] text-site-texto">
           <li className="flex items-center gap-3">
@@ -184,12 +172,10 @@ export function Demonstracao() {
           {/* topo */}
           <div className="flex items-center gap-2 bg-[#202c33] px-2.5 py-2 text-[#e9edef]">
             <ArrowLeft className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
-            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[#6a7175] text-[12px] font-bold text-white">
-              {iniciais(cenario.contato)}
-            </span>
+            <FotoPerfil id={cenario.id} />
             <div className="min-w-0 flex-1 pl-1">
               <p className="truncate text-[15.5px] leading-tight font-medium">{cenario.contato}</p>
-              <p className="text-[12px] leading-tight text-[#8696a0]">{digitando ? "digitando…" : "online"}</p>
+              <p className={`text-[12px] leading-tight transition-colors ${digitando ? "text-[#00a884]" : "text-[#8696a0]"}`}>{digitando ? "digitando…" : "online"}</p>
             </div>
             <Video className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
             <Phone className="ml-2 size-[18px] shrink-0 text-[#aebac1]" aria-hidden />
@@ -261,21 +247,19 @@ export function Demonstracao() {
             )}
           </div>
 
-          {/* mensagens prontas: tocar escreve na caixa de texto */}
-          <div className="border-t border-[#222d34] bg-[#111b21] px-3 pt-2.5 pb-1">
+          {/* mensagens prontas: tocar já envia. Elas quebram linha, então todas aparecem inteiras */}
+          <div className="border-t border-[#222d34] bg-[#111b21] px-3 pt-2.5 pb-3">
             {restantes.length > 0 ? (
               <>
-                <p className="mb-1.5 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para escrever:</p>
-                <div ref={fileira} className="wa-sem-barra -mx-3 flex gap-2 overflow-x-auto px-3 pb-2">
+                <p className="mb-2 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para enviar:</p>
+                <div className="flex flex-wrap gap-2">
                   {restantes.map((p) => (
                     <button
                       key={p.pergunta}
                       type="button"
-                      disabled={digitando}
-                      onClick={() => escolher(p.pergunta)}
-                      className={`shrink-0 rounded-full border px-3 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                        texto === p.pergunta ? "border-[#00a884] bg-[#00a884]/20 text-[#e9edef]" : "border-[#2a3942] bg-[#202c33] text-[#d1d7db] hover:border-[#00a884]"
-                      }`}
+                      disabled={ocupado}
+                      onClick={() => enviar(p)}
+                      className="max-w-full rounded-2xl border border-[#2a3942] bg-[#202c33] px-3 py-2 text-left text-[13px] leading-snug font-medium text-[#d1d7db] transition-[border-color,background-color,opacity,transform] duration-200 hover:border-[#00a884] hover:bg-[#00a884]/15 active:scale-[0.97] disabled:opacity-40"
                     >
                       {p.efeito?.tipo === "agenda" && "📅 "}
                       {p.efeito?.tipo === "followup" && "🔔 "}
@@ -285,37 +269,11 @@ export function Demonstracao() {
                 </div>
               </>
             ) : (
-              <button type="button" onClick={() => trocar(cenario.id)} className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#00a884]">
+              <button type="button" onClick={() => trocar(cenario.id)} disabled={ocupado} className="flex min-h-10 items-center gap-2 text-[13px] font-semibold text-[#00a884] disabled:opacity-40">
                 <RotateCcw className="size-4" /> Recomeçar a conversa
               </button>
             )}
           </div>
-
-          {/* barra de escrever */}
-          <form onSubmit={enviar} className="flex items-end gap-2 bg-[#111b21] px-2 pt-1 pb-2.5">
-            <div className="flex min-h-11 flex-1 items-center gap-2 rounded-3xl bg-[#2a3942] px-3 text-[#8696a0]">
-              <Smile className="size-5 shrink-0" aria-hidden />
-              <input
-                ref={campo}
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                placeholder="Mensagem"
-                aria-label="Mensagem"
-                maxLength={200}
-                className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-[#e9edef] outline-none placeholder:text-[#8696a0]"
-              />
-              <Paperclip className="size-5 shrink-0 -rotate-45" aria-hidden />
-              {!texto && <Camera className="size-5 shrink-0" aria-hidden />}
-            </div>
-            <button
-              type="submit"
-              disabled={!texto.trim() || digitando}
-              aria-label="Enviar"
-              className={`grid size-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-[#0b141a] transition-shadow ${texto.trim() ? "shadow-[0_0_0_4px_rgb(0_168_132/0.3)]" : ""} disabled:cursor-default`}
-            >
-              {texto.trim() ? <SendHorizontal className="size-5" /> : <Mic className="size-5" />}
-            </button>
-          </form>
         </div>
       </div>
     </div>

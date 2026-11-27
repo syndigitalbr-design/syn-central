@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTATO, DEMONSTRACAO, linkWhatsapp, MENSAGENS, PLANOS } from "./conteudo";
+import { CONTATO, DEMONSTRACAO, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS } from "./conteudo";
 
 describe("site: link do WhatsApp comercial", () => {
   it("sem número cadastrado, usa o link curto (sem mensagem pronta)", () => {
@@ -13,8 +13,8 @@ describe("site: link do WhatsApp comercial", () => {
   });
 
   it("nenhum preço inventado: plano sem preço fica null até os sócios definirem", () => {
-    expect(PLANOS.map((p) => p.nome)).toEqual(["SYN START", "SYN PRO", "SYN ELITE"]);
-    expect(PLANOS.filter((p) => p.recomendado).map((p) => p.id)).toEqual(["pro"]);
+    expect(PLANOS.map((p) => p.nome)).toEqual(["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"]);
+    expect(PLANOS.filter((p) => p.recomendado).map((p) => p.id)).toEqual(["elite"]);
   });
 
   it("simulação: cada negócio mostra um exemplo de agenda e um de follow-up", () => {
@@ -23,6 +23,11 @@ describe("site: link do WhatsApp comercial", () => {
       expect(tipos, c.nome).toContain("agenda");
       expect(tipos, c.nome).toContain("followup");
     }
+  });
+
+  it("FAQ fala dos quatro planos", () => {
+    const r = PERGUNTAS.find((p) => p.pergunta.startsWith("Quais são os planos"))?.resposta ?? "";
+    for (const p of PLANOS) expect(r).toContain(p.nome);
   });
 
   it("contato do rodapé: e-mail e telefone", () => {

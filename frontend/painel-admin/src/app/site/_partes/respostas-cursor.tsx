@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 
 /**
- * As respostas da SYN com um "mouse" que vai em cada caixa e clica, uma por vez, em loop
+ * As respostas da SYN com um "mouse" que vai até a bolinha azul de cada caixa e clica, uma por vez, em loop
  * (27/11/2026). Só anda quando a parte está na tela; quem pede menos movimento vê tudo parado.
  */
 export function RespostasComCursor({ itens }: { itens: string[] }) {
@@ -26,9 +26,14 @@ export function RespostasComCursor({ itens }: { itens: string[] }) {
       const caixas = ul.querySelectorAll<HTMLElement>("li");
       const alvo = caixas[i % caixas.length];
       if (!alvo) return;
-      // o mouse vai para a direita da caixa, no meio da altura
+      // a ponta da seta vai para o meio da bolinha azul da caixa (a seta tem a ponta em ~4,3 px
+      // dentro do desenho de 28 px). As medidas são em relação à lista (a <ul> é "relative").
+      const bolinha = alvo.querySelector<HTMLElement>(".resposta-bolinha") ?? alvo;
       setAtiva(null);
-      setPos({ x: alvo.offsetLeft + alvo.offsetWidth * 0.78, y: alvo.offsetTop + alvo.offsetHeight * 0.55 });
+      setPos({
+        x: bolinha.offsetLeft + bolinha.offsetWidth / 2 - 4,
+        y: bolinha.offsetTop + bolinha.offsetHeight / 2 - 3,
+      });
       timers.push(
         setTimeout(() => {
           setClicou(true);
@@ -70,7 +75,7 @@ export function RespostasComCursor({ itens }: { itens: string[] }) {
             data-ativa={ativa === i ? "" : undefined}
             className="resposta-caixa flex items-start gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgb(23_28_51/0.05)]"
           >
-            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-site-azul text-white">
+            <span className="resposta-bolinha mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-site-azul text-white">
               <Check className="size-4" strokeWidth={2.6} />
             </span>
             <span className="text-[16px] leading-relaxed font-medium text-site-marinho">{r}</span>

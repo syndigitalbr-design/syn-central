@@ -1,6 +1,7 @@
 import {
   Check,
   Clock,
+  Crown,
   Cpu,
   Gauge,
   Handshake,
@@ -283,7 +284,7 @@ export default function SiteSyn() {
                 texto="Benefícios que aparecem desde a primeira conversa."
               />
             </div>
-            <ul className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-site-linha bg-site-linha sm:grid-cols-2 lg:mt-7 lg:grid-cols-3">
+            <ul className="grade-beneficios mt-12 grid gap-px overflow-hidden rounded-[24px] border border-site-linha bg-site-linha sm:grid-cols-2 lg:mt-7 lg:grid-cols-3">
               {BENEFICIOS.map(({ icone: Icone, titulo, texto }) => (
                 <li
                   key={titulo}
@@ -362,7 +363,7 @@ export default function SiteSyn() {
         </section>
 
         {/* ───────── PLANOS ───────── */}
-        <section id="planos" aria-labelledby="titulo-planos" className={secao}>
+        <section aria-labelledby="titulo-planos" className={secao}>
           <div className={caixa}>
             <div className="revelar">
               <TituloSecao
@@ -372,11 +373,14 @@ export default function SiteSyn() {
                 texto="Assinatura mensal. Valores e recursos de cada plano estão sendo finalizados: fale com a gente e saiba qual combina com a sua empresa."
               />
             </div>
-            <ul className="mt-14 grid items-stretch gap-6 lg:grid-cols-3 lg:gap-7">
-              {PLANOS.map((p) => (
-                <CartaoPlano key={p.id} plano={p} />
-              ))}
-            </ul>
+            {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
+            <div id="planos" className="mt-20 scroll-mt-28">
+              <ul className="grid items-stretch gap-6 md:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+                {PLANOS.map((p) => (
+                  <CartaoPlano key={p.id} plano={p} />
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -622,20 +626,19 @@ function CartaoPlano({ plano }: { plano: Plano }) {
   const destaque = !!plano.recomendado;
   return (
     <li
-      className={`revelar relative flex flex-col rounded-[24px] bg-white p-7 sm:p-8 ${
-        destaque
-          ? "border-2 border-site-azul shadow-[0_30px_60px_-34px_rgb(26_93_240/0.55)] lg:-my-3 lg:py-11"
-          : "border border-site-linha"
+      className={`revelar relative flex flex-col rounded-[24px] bg-white p-7 sm:p-8 lg:p-6 xl:p-7 ${
+        destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
       }`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[20px] font-semibold text-site-marinho">
-          {plano.nome}
-        </h3>
+      {destaque && (
+        <span aria-hidden className="coroa absolute -top-6 left-1/2 grid size-12 -translate-x-1/2 place-items-center rounded-full bg-white">
+          <Crown className="size-7 text-[#e0a100]" fill="#ffd34d" strokeWidth={1.8} />
+        </span>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[19px] font-semibold text-site-marinho lg:text-[17px] xl:text-[18px]">{plano.nome}</h3>
         {destaque && (
-          <span className="rounded-full bg-site-azul-claro px-3 py-1 text-[12.5px] font-semibold text-site-azul">
-            Recomendado
-          </span>
+          <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">Recomendado</span>
         )}
       </div>
       <p className="mt-3 min-h-[3.2em] text-[15.5px] leading-relaxed text-site-texto">
@@ -696,7 +699,7 @@ function CartaoPlano({ plano }: { plano: Plano }) {
         variante={destaque ? "primario" : "secundario"}
         className="mt-8 w-full"
       >
-        Quero o {plano.nome}
+        {plano.textoBotao ?? `Quero o ${plano.nome}`}
       </Botao>
     </li>
   );

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, CheckCheck, Clock3 } from "lucide-react";
+import { ArrowLeft, Bot, Check, CheckCheck, Clock3, EllipsisVertical, Phone, Video } from "lucide-react";
+import { FotoPerfil } from "./foto-perfil";
 
 /**
  * A conversa do topo (exemplo ilustrativo): um cliente escreve à noite e a IA responde na hora.
@@ -33,8 +34,8 @@ const MENSAGENS: { de: "cliente" | "ia"; texto: string; hora: string }[] = [
   },
 ];
 /** Quando cada mensagem aparece (ms) e quando a IA está "digitando" antes da sua. */
-const TEMPOS = [500, 2100, 3300, 4900];
-const DIGITANDO = [null, 1100, null, 3900];
+const TEMPOS = [500, 3100, 4300, 6900];
+const DIGITANDO = [null, 1100, null, 4900];
 
 export function ConversaHero() {
   const [visiveis, setVisiveis] = useState(0);
@@ -65,32 +66,33 @@ export function ConversaHero() {
       aria-label="Exemplo ilustrativo de uma conversa no WhatsApp atendida pela IA da SYN"
     >
       <div className="relative">
-        <div className="sombra-corte">
-          <div className="corte relative overflow-hidden rounded-[22px] bg-white [--corte:28px]">
+        {/* o celular: WhatsApp escuro, igual ao da simulação */}
+        <div className="rounded-[34px] bg-[#0b0d0e] p-2.5 shadow-[0_40px_80px_-40px_rgb(11_20_26/0.8)]">
+          <div className="overflow-hidden rounded-[26px] bg-[#0b141a]">
             {/* topo da conversa */}
-            <div className="flex items-center gap-3 border-b border-site-linha bg-white px-5 py-4">
-              <span
-                aria-hidden
-                className="grid size-10 place-items-center rounded-full bg-[#fff1e6] text-[13px] font-bold text-[#c2410c]"
-              >
-                BM
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-site-marinho">
+            <div className="flex items-center gap-2 bg-[#202c33] px-2.5 py-2 text-[#e9edef]">
+              <ArrowLeft className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
+              <FotoPerfil id="pizzaria" />
+              <div className="min-w-0 flex-1 pl-1">
+                <p className="truncate text-[15.5px] leading-tight font-medium">
                   Pizzaria Bella Massa
                 </p>
-                <p className="flex items-center gap-1.5 text-[12.5px] text-site-whats">
-                  <span className="size-1.5 rounded-full bg-site-whats" />{" "}
-                  online agora
+                <p
+                  className={`text-[12px] leading-tight transition-colors ${digitando !== null ? "text-[#00a884]" : "text-[#8696a0]"}`}
+                >
+                  {digitando !== null ? "digitando…" : "online"}
                 </p>
               </div>
+              <Video className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
+              <Phone className="ml-2 size-[18px] shrink-0 text-[#aebac1]" aria-hidden />
+              <EllipsisVertical className="ml-1 size-5 shrink-0 text-[#aebac1]" aria-hidden />
             </div>
 
             {/* mensagens */}
-            <ol
-              className="fundo-conversa space-y-2.5 px-4 py-5 sm:px-5"
-              aria-live="off"
-            >
+            <ol className="wa-fundo space-y-2 px-3.5 py-4" aria-live="off">
+              <li className="mx-auto mb-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">
+                HOJE
+              </li>
               {MENSAGENS.map((m, i) => {
                 const mostrar = i < visiveis;
                 const ia = m.de === "ia";
@@ -103,35 +105,34 @@ export function ConversaHero() {
                       {/* "digitando…" aparece no lugar da bolha, antes dela */}
                       {digitando === i && (
                         <span
-                          className="digitando absolute top-0 left-0 inline-flex gap-1 rounded-2xl rounded-tl-md bg-white px-3.5 py-3 shadow-sm"
+                          data-lado="ela"
+                          className="wa-bolha digitando absolute top-0 left-0 inline-flex gap-1 rounded-lg rounded-tl-none bg-[#202c33] px-3.5 py-3"
                           aria-hidden
                         >
-                          <span className="size-1.5 rounded-full bg-site-texto" />
-                          <span className="size-1.5 rounded-full bg-site-texto" />
-                          <span className="size-1.5 rounded-full bg-site-texto" />
+                          <span className="size-1.5 rounded-full bg-[#8696a0]" />
+                          <span className="size-1.5 rounded-full bg-[#8696a0]" />
+                          <span className="size-1.5 rounded-full bg-[#8696a0]" />
                         </span>
                       )}
                       <div
-                        className={`rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-snug shadow-[0_1px_1px_rgb(23_28_51/0.06)] transition-[opacity,transform] duration-300 ${
-                          ia
-                            ? "rounded-tl-md bg-white text-site-marinho"
-                            : "rounded-tr-md bg-[#d9fdd3] text-[#14261b]"
+                        data-lado={ia ? "ela" : "eu"}
+                        className={`wa-bolha relative rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] transition-[opacity,transform] duration-300 ${
+                          ia ? "rounded-tl-none bg-[#202c33]" : "rounded-tr-none bg-[#005c4b]"
                         } ${mostrar ? "opacity-100" : "translate-y-1.5 opacity-0"}`}
                       >
                         {ia && (
-                          <span className="mb-1 flex items-center gap-1 text-[11.5px] font-semibold text-site-azul">
+                          <span className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#53bdeb]">
                             <Bot className="size-3.5" strokeWidth={2.2} />{" "}
                             Respondido pela IA
                           </span>
                         )}
                         {m.texto}
-                        <span className="mt-1 flex items-center justify-end gap-1 text-[11px] text-site-texto/80">
+                        <span
+                          className={`float-right mt-1.5 ml-2 flex items-center gap-0.5 text-[10.5px] ${ia ? "text-[#8696a0]" : "text-[#ffffff99]"}`}
+                        >
                           {m.hora}
                           {!ia && (
-                            <CheckCheck
-                              className="size-3.5 text-[#53bdeb]"
-                              strokeWidth={2.2}
-                            />
+                            <CheckCheck className="size-3.5 text-[#53bdeb]" strokeWidth={2.2} />
                           )}
                         </span>
                       </div>
@@ -152,7 +153,7 @@ export function ConversaHero() {
             Atendimento 24 horas
           </span>
         </div>
-        <div className="absolute -top-4 right-3 hidden items-center gap-2 rounded-xl border border-site-linha bg-white px-3.5 py-2.5 shadow-[0_14px_30px_-18px_rgb(23_28_51/0.4)] sm:flex lg:-right-6">
+        <div className="absolute -top-16 right-3 hidden items-center gap-2 rounded-xl border border-site-linha bg-white px-3.5 py-2.5 shadow-[0_14px_30px_-18px_rgb(23_28_51/0.4)] sm:flex lg:-right-6">
           <span className="grid size-7 place-items-center rounded-lg bg-[#e8f8ee] text-site-whats">
             <Check className="size-4" strokeWidth={2.4} />
           </span>
