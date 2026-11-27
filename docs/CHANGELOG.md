@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 27/11/2026
+
+- **site** — O site de vendas ficou mais vivo. O menu acompanha a página e sublinha em azul a parte em que você está; "Ver planos" virou um botão separado; os botões do topo ganharam brilho neon. Ao passar o mouse num problema, ele ganha uma borda vermelha e o resto do site fica levemente borrado. O "Como funciona" tem agora 5 passos, com a IA marcando na agenda e retomando a conversa, e uma barra que mostra em que passo você está. A simulação virou uma cópia do WhatsApp escuro: você é o cliente, toca numa mensagem pronta e clica em enviar. No rodapé entraram o e-mail e o telefone. Ver em syngroup.online
+
 ## 26/11/2026
 
 - **painel** — O **login de um cliente** agora só se cria dentro do próprio cliente (Clientes → cliente → aba Acesso do cliente). Em Configurações → Painel do cliente fica a lista de quem tem login, com o botão Gerenciar. O **administrador do painel do cliente** mudou para Configurações → **Acessos** e agora é **um só**: vocês dois entram com o mesmo login, até ao mesmo tempo. Só o dono cria, troca o login, troca a senha ou remove. Ver em admin.syngroup.online/configuracoes?aba=acessos

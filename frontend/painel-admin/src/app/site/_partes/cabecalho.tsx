@@ -5,9 +5,39 @@ import { linkWhatsapp, MENSAGENS, NAVEGACAO } from "@/lib/site/conteudo";
 import { Botao, IconeWhats, Logo } from "./comum";
 
 /**
- * Cabeçalho fixo e baixo (64px). No computador: menu na linha. No celular: botão de menu que abre
- * a lista por cima da página (fecha ao escolher, ao tocar fora, com Esc e ao alargar a tela).
+ * Cabeçalho fixo e baixo (64px), acompanha a página inteira. No computador: menu na linha, com a
+ * seção atual sublinhada em azul (o sublinhado cresce e brilha) e "Planos" num botão separado. No
+ * celular: botão de menu que abre a lista por cima da página (fecha ao escolher, ao tocar fora,
+ * com Esc e ao alargar a tela).
  */
+
+/** Qual seção está na tela agora: a última cujo topo já passou de ~35% da altura da janela. */
+function useSecaoAtual(ids: string[]) {
+  const [atual, setAtual] = useState(ids[0]);
+  useEffect(() => {
+    const calcular = () => {
+      const linha = window.innerHeight * 0.35;
+      let achou = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= linha) achou = id;
+      }
+      // no fim da página, a última seção
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) achou = ids[ids.length - 1];
+      setAtual(achou);
+    };
+    calcular();
+    window.addEventListener("scroll", calcular, { passive: true });
+    window.addEventListener("resize", calcular);
+    return () => {
+      window.removeEventListener("scroll", calcular);
+      window.removeEventListener("resize", calcular);
+    };
+  }, [ids]);
+  return atual;
+}
+
+const IDS = NAVEGACAO.map((n) => n.id);
 export function Cabecalho() {
   const [aberto, setAberto] = useState(false);
   const [rolou, setRolou] = useState(false);
@@ -36,6 +66,7 @@ export function Cabecalho() {
   }, [aberto]);
 
   const whats = linkWhatsapp(MENSAGENS.geral);
+  const atual = useSecaoAtual(IDS);
 
   return (
     <header
@@ -57,11 +88,14 @@ export function Cabecalho() {
 
         <nav aria-label="Seções do site" className="hidden lg:block">
           <ul className="flex items-center gap-1">
-            {NAVEGACAO.map((item) => (
+            {NAVEGACAO.filter((item) => item.id !== "planos").map((item) => (
               <li key={item.id}>
                 <a
                   href={`#${item.id}`}
-                  className="rounded-lg px-3 py-2 text-[14.5px] font-medium text-site-texto transition-colors hover:text-site-marinho"
+                  aria-current={atual === item.id ? "true" : undefined}
+                  className={`link-menu block rounded-lg px-3 py-2 text-[14.5px] font-medium transition-colors hover:text-site-marinho ${
+                    atual === item.id ? "text-site-marinho" : "text-site-texto"
+                  }`}
                 >
                   {item.nome}
                 </a>
@@ -71,6 +105,13 @@ export function Cabecalho() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <a
+            href="#planos"
+            aria-current={atual === "planos" ? "true" : undefined}
+            className="botao-site botao-planos hidden min-h-10 items-center rounded-lg px-4 text-[14px] font-semibold lg:inline-flex"
+          >
+            Ver planos
+          </a>
           <Botao
             href={whats}
             externo
@@ -115,8 +156,12 @@ export function Cabecalho() {
                 <a
                   href={`#${item.id}`}
                   onClick={() => setAberto(false)}
-                  className="flex min-h-13 items-center rounded-xl px-3 text-[19px] font-medium text-site-marinho transition-colors hover:bg-site-fundo"
+                  aria-current={atual === item.id ? "true" : undefined}
+                  className={`flex min-h-13 items-center gap-3 rounded-xl px-3 text-[19px] font-medium transition-colors hover:bg-site-fundo ${
+                    item.id === "planos" ? "botao-planos my-1" : atual === item.id ? "text-site-azul" : "text-site-marinho"
+                  }`}
                 >
+                  {atual === item.id && item.id !== "planos" && <span aria-hidden className="h-5 w-[3px] rounded-full bg-site-azul" />}
                   {item.nome}
                 </a>
               </li>

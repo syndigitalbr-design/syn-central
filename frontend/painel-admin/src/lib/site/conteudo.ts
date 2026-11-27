@@ -28,8 +28,11 @@ export const CONTATO = {
   whatsappLinkCurto: "https://wa.me/message/IPNLU6GIJZINP1",
   instagram: "https://www.instagram.com/syngroup_/",
   instagramUsuario: "@syngroup_",
-  /** E-mail comercial: ainda não informado (fica fora do site enquanto for null). */
-  email: A_DEFINIR as string | null,
+  /** E-mail comercial (rodapé). */
+  email: "syndigital.br@gmail.com" as string | null,
+  /** Telefone de contato (rodapé), como aparece e só dígitos com DDI (para o link). */
+  telefone: "(15) 99100-0380",
+  telefoneDigitos: "5515991000380",
 };
 
 /** Link do WhatsApp comercial com a mensagem pronta (quando há número cadastrado). */
@@ -123,25 +126,46 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
   },
 ];
 
-/** Demonstração (simulação): respostas pré-programadas, sem nenhum serviço real por trás. */
+/**
+ * Demonstração (simulação): respostas pré-programadas, sem nenhum serviço real por trás.
+ * O visitante é o CLIENTE: toca numa mensagem pronta (ela vai para a caixa de texto) e envia.
+ * `efeito` mostra o que a SYN faz por trás: marcar na agenda ou retomar a conversa depois (follow-up).
+ */
+export type EfeitoDemo =
+  | { tipo: "agenda"; titulo: string; quando: string; onde: string }
+  | { tipo: "followup"; depois: string; mensagem: string };
+
 export type CenarioDemo = {
   id: string;
   nome: string;
   contato: string;
   saudacao: string;
-  perguntas: { pergunta: string; resposta: string }[];
+  perguntas: { pergunta: string; resposta: string; efeito?: EfeitoDemo }[];
 };
+
+/** Resposta para o que o visitante digitar à mão (fora das mensagens prontas). */
+export const RESPOSTA_LIVRE =
+  "Esta é só uma demonstração com respostas prontas. Na versão de verdade, a IA responderia com as informações da sua empresa. Toque numa das mensagens acima para ver mais!";
 
 export const DEMONSTRACAO: CenarioDemo[] = [
   {
     id: "pizzaria",
     nome: "Pizzaria",
     contato: "Pizzaria Bella Massa",
-    saudacao: "Olá! Aqui é o atendimento da Pizzaria Bella Massa. Como posso ajudar?",
+    saudacao: "Olá! Aqui é o atendimento da Pizzaria Bella Massa 🍕 Como posso ajudar?",
     perguntas: [
       { pergunta: "Vocês estão abertos agora?", resposta: "Estamos sim! Hoje atendemos até as 23h, tanto para entrega quanto para retirada." },
+      {
+        pergunta: "Quero reservar uma mesa para 4 no sábado, às 20h",
+        resposta: "Prontinho! Sua mesa para 4 pessoas está reservada para sábado às 20h. Te esperamos!",
+        efeito: { tipo: "agenda", titulo: "Reserva: mesa para 4 pessoas", quando: "Sábado, 20:00", onde: "Google Agenda da pizzaria" },
+      },
+      {
+        pergunta: "Vou ver com o pessoal e te falo",
+        resposta: "Combinado! Fico no aguardo 😉",
+        efeito: { tipo: "followup", depois: "No dia seguinte, 18:00", mensagem: "Oi! Conseguiu ver com o pessoal? Hoje à noite ainda tenho mesa livre. Quer que eu já reserve para vocês?" },
+      },
       { pergunta: "Qual o sabor mais pedido?", resposta: "A campeã da casa é a de calabresa com cebola roxa. Quer que eu te mande o cardápio completo?" },
-      { pergunta: "Vocês entregam no meu bairro?", resposta: "Me diga o seu bairro que eu confiro na hora a área de entrega e a taxa para você." },
     ],
   },
   {
@@ -150,8 +174,17 @@ export const DEMONSTRACAO: CenarioDemo[] = [
     contato: "Clínica Sorriso Vivo",
     saudacao: "Olá! Você está falando com a Clínica Sorriso Vivo. Em que posso ajudar?",
     perguntas: [
-      { pergunta: "Quero marcar uma avaliação", resposta: "Claro! Temos horários na quinta às 9h e às 14h30. Qual fica melhor para você?" },
       { pergunta: "Vocês fazem clareamento?", resposta: "Fazemos sim. O primeiro passo é uma avaliação com a dentista, que indica o melhor tipo de clareamento para você." },
+      {
+        pergunta: "Quero marcar uma avaliação na quinta de manhã",
+        resposta: "Marquei sua avaliação para quinta às 9h. Um dia antes eu te mando um lembrete por aqui.",
+        efeito: { tipo: "agenda", titulo: "Avaliação: novo paciente", quando: "Quinta, 09:00", onde: "Agenda do painel da clínica" },
+      },
+      {
+        pergunta: "Vou pensar e te aviso",
+        resposta: "Sem problema! Qualquer dúvida, é só chamar.",
+        efeito: { tipo: "followup", depois: "2 dias depois, 10:00", mensagem: "Oi! Passando para saber se você quer garantir a sua avaliação. Ainda tenho horário na quinta às 9h 😊" },
+      },
       { pergunta: "Qual o horário de atendimento?", resposta: "Atendemos de segunda a sexta, das 8h às 18h, e aos sábados das 8h às 12h." },
     ],
   },
@@ -161,8 +194,17 @@ export const DEMONSTRACAO: CenarioDemo[] = [
     contato: "Loja Ponto Certo",
     saudacao: "Oi! Aqui é a Loja Ponto Certo. Como posso te ajudar hoje?",
     perguntas: [
-      { pergunta: "Tem esse produto em estoque?", resposta: "Me manda o nome ou uma foto do produto que eu confiro a disponibilidade para você." },
       { pergunta: "Quais as formas de pagamento?", resposta: "Aceitamos Pix, cartão de crédito e de débito. No crédito, dá para parcelar." },
+      {
+        pergunta: "Posso retirar o tênis amanhã às 15h?",
+        resposta: "Pode sim! Separei o seu tênis e deixei a retirada marcada para amanhã às 15h.",
+        efeito: { tipo: "agenda", titulo: "Retirada na loja: tênis separado", quando: "Amanhã, 15:00", onde: "Google Agenda da loja" },
+      },
+      {
+        pergunta: "Vou pensar e volto depois",
+        resposta: "Tranquilo! Estou por aqui quando quiser.",
+        efeito: { tipo: "followup", depois: "No dia seguinte, 11:00", mensagem: "Oi! O tênis que você viu ainda está disponível no seu número. Quer que eu separe para você?" },
+      },
       { pergunta: "Quero falar com um vendedor", resposta: "Combinado! Já chamei alguém da equipe de vendas, que continua a conversa com você por aqui." },
     ],
   },

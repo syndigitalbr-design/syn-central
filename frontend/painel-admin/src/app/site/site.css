@@ -78,13 +78,18 @@ html:has(.site-syn) body {
   transform: translateY(0) scale(0.98);
 }
 
-/* seções que aparecem ao rolar (discreto: 12px e opacidade) */
+/* tudo aparece ao rolar: sobe, ganha nitidez e cor (27/11/2026: mais presente) */
 .revelar {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(26px) scale(0.985);
+  filter: blur(4px);
   transition:
-    opacity 0.6s ease,
-    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    opacity 0.75s ease,
+    filter 0.75s ease,
+    transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.revelar[data-visivel] {
+  filter: none;
 }
 .revelar[data-visivel] {
   opacity: 1;
@@ -148,9 +153,298 @@ html:has(.site-syn) body {
     animation: none;
     opacity: 1;
     transform: none;
+    filter: none;
   }
   .digitando span {
     animation: none;
     opacity: 0.6;
+  }
+}
+
+/* ═════════ 27/11/2026: navegação, neon, bordas vivas, foco nos problemas, passo a passo, WhatsApp ═════════ */
+
+/* menu: sublinhado azul que cresce e brilha na seção atual */
+.link-menu {
+  position: relative;
+}
+.link-menu::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #1a5df0, #6f9bff, #1a5df0);
+  background-size: 200% 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.link-menu:hover::after {
+  transform: scaleX(0.45);
+}
+.link-menu[aria-current="true"]::after {
+  transform: scaleX(1);
+  animation: brilho-linha 2.6s linear infinite;
+  box-shadow: 0 0 10px rgb(26 93 240 / 0.45);
+}
+@keyframes brilho-linha {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* botões em destaque (neon azul, sem perder o estilo do site) */
+.botao-neon {
+  box-shadow:
+    0 0 0 1px rgb(26 93 240 / 0.55),
+    0 0 18px rgb(26 93 240 / 0.45),
+    0 10px 24px -10px rgb(26 93 240 / 0.8);
+  animation: respira-neon 3s ease-in-out infinite;
+}
+.botao-neon-sec {
+  border: 1.5px solid #1a5df0 !important;
+  color: #1a5df0 !important;
+  box-shadow:
+    0 0 14px rgb(26 93 240 / 0.28),
+    inset 0 0 10px rgb(26 93 240 / 0.08);
+}
+.botao-neon-sec:hover {
+  background: #edf2fe !important;
+  box-shadow:
+    0 0 22px rgb(26 93 240 / 0.45),
+    inset 0 0 12px rgb(26 93 240 / 0.12);
+}
+@keyframes respira-neon {
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(26 93 240 / 0.75),
+      0 0 28px rgb(26 93 240 / 0.6),
+      0 10px 24px -10px rgb(26 93 240 / 0.8);
+  }
+}
+
+/* "Planos" separado no menu: chama a atenção sem roubar a cena */
+.botao-planos {
+  border: 1.5px solid rgb(26 93 240 / 0.55);
+  color: #1a5df0;
+  background: #fff;
+  box-shadow: 0 0 12px rgb(26 93 240 / 0.18);
+}
+.botao-planos:hover,
+.botao-planos[aria-current="true"] {
+  background: #edf2fe;
+  box-shadow: 0 0 18px rgb(26 93 240 / 0.35);
+}
+
+/* borda que se desenha em volta (vermelha nos problemas, azul nos benefícios) — só com mouse */
+@property --volta {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+.borda-viva {
+  position: relative;
+}
+.borda-viva::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from 210deg, var(--cor-borda, #1a5df0) var(--volta), transparent var(--volta));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    --volta 0.75s cubic-bezier(0.3, 0.6, 0.2, 1),
+    opacity 0.2s ease;
+}
+.borda-vermelha {
+  --cor-borda: #e5484d;
+}
+.borda-azul {
+  --cor-borda: #1a5df0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .borda-viva:hover::after {
+    --volta: 100%;
+    opacity: 1;
+  }
+  /* problemas: o cartão sobe por cima de um véu que deixa o resto do site levemente borrado */
+  .problema {
+    transition:
+      opacity 0.75s ease,
+      filter 0.75s ease,
+      transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.35s ease;
+  }
+  .problema.revelar[data-visivel]:hover {
+    z-index: 56;
+    transform: translateY(-6px) scale(1.035);
+    box-shadow: 0 30px 60px -28px rgb(229 72 77 / 0.45);
+  }
+  .site-syn:has(.problema:hover) .veu-foco {
+    opacity: 1;
+  }
+}
+.veu-foco {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  opacity: 0;
+  background: rgb(255 255 255 / 0.28);
+  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2.5px);
+  transition: opacity 0.35s ease;
+}
+
+/* "Quando o assunto pede uma pessoa, a sua equipe assume." — negrito com marca-texto em loop */
+.frase-viva {
+  font-weight: 700;
+  color: #171c33;
+  background-image: linear-gradient(transparent 58%, rgb(26 93 240 / 0.2) 58%, rgb(26 93 240 / 0.2) 92%, transparent 92%);
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: marca-texto 5.5s ease-in-out infinite;
+}
+@keyframes marca-texto {
+  0%,
+  8% {
+    background-size: 0% 100%;
+  }
+  38%,
+  86% {
+    background-size: 100% 100%;
+  }
+  100% {
+    background-size: 0% 100%;
+    background-position: right;
+  }
+}
+
+/* respostas da SYN: o "mouse" escolhendo uma caixa por vez */
+.resposta-caixa {
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.35s ease,
+    background-color 0.35s ease;
+}
+.resposta-caixa[data-ativa] {
+  transform: translateX(6px) scale(1.02);
+  background: #f3f7ff;
+  box-shadow:
+    0 0 0 2px #1a5df0,
+    0 16px 30px -18px rgb(26 93 240 / 0.6);
+}
+.cursor-demo {
+  transition: transform 0.75s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.cursor-demo[data-clicou] svg {
+  animation: clique 0.35s ease;
+}
+@keyframes clique {
+  50% {
+    transform: scale(0.82);
+  }
+}
+.cursor-demo[data-clicou]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgb(26 93 240 / 0.6);
+  animation: onda 0.6s ease-out forwards;
+}
+@keyframes onda {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* passo a passo: o trilho se enche conforme a página desce */
+.passo-bolinha {
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease,
+    box-shadow 0.4s ease,
+    transform 0.4s ease;
+}
+.passo[data-ativo] .passo-bolinha {
+  background: #1a5df0;
+  color: #fff;
+  border-color: #1a5df0;
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 6px #fff,
+    0 0 0 8px rgb(26 93 240 / 0.25),
+    0 0 22px rgb(26 93 240 / 0.45);
+}
+.passo-cena {
+  transition: box-shadow 0.6s ease;
+}
+.passo[data-ativo] .passo-cena {
+  box-shadow: 0 26px 50px -26px rgb(11 20 26 / 0.55);
+}
+
+/* WhatsApp escuro (igual ao do celular), com o fundo de desenhos */
+.wa-fundo {
+  background-color: #0b141a;
+  background-image: url("/marca/fundo-whatsapp.png");
+  background-size: 308px 403px;
+  background-repeat: repeat;
+}
+.wa-bolha[data-lado="eu"]::before,
+.wa-bolha[data-lado="ela"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+}
+.wa-bolha[data-lado="eu"]::before {
+  right: -7px;
+  background: #005c4b;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.wa-bolha[data-lado="ela"]::before {
+  left: -7px;
+  background: #202c33;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.wa-sem-barra {
+  scrollbar-width: none;
+}
+.wa-sem-barra::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-menu[aria-current="true"]::after,
+  .botao-neon,
+  .frase-viva {
+    animation: none;
+  }
+  .frase-viva {
+    background-size: 100% 100%;
+  }
+  .borda-viva::after {
+    transition: opacity 0.2s ease;
   }
 }

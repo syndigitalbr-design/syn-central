@@ -36,6 +36,9 @@ import { ConversaHero } from "./_partes/conversa-hero";
 import { Demonstracao } from "./_partes/demonstracao";
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
+import { CenaAgenda, CenaFollowup, CenaIa, CenaMensagem, CenaResposta } from "./_partes/cenas";
+import { PassoAPasso } from "./_partes/passo-a-passo";
+import { RespostasComCursor } from "./_partes/respostas-cursor";
 
 /**
  * SITE DE VENDAS DA SYN (syngroup.online). Textos e dados editáveis: src/lib/site/conteudo.ts.
@@ -156,6 +159,8 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
+      {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
+      <div aria-hidden className="veu-foco" />
 
       <main id="conteudo">
         {/* ───────── HERO ───────── */}
@@ -193,8 +198,10 @@ export default function SiteSyn() {
                 agilidade para seus clientes.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Botao href="#solucoes">Conheça nossas soluções</Botao>
-                <Botao href="#planos" variante="secundario">
+                <Botao href="#solucoes" className="botao-neon">
+                  Conheça nossas soluções
+                </Botao>
+                <Botao href="#planos" variante="secundario" className="botao-neon-sec">
                   Conheça nossos planos
                 </Botao>
               </div>
@@ -227,7 +234,7 @@ export default function SiteSyn() {
               {PROBLEMAS.map(({ icone: Icone, titulo, texto }, i) => (
                 <li
                   key={titulo}
-                  className="revelar rounded-2xl border border-site-linha bg-white p-6 sm:p-7"
+                  className="revelar problema borda-viva borda-vermelha rounded-2xl border border-site-linha bg-white p-6 sm:p-7"
                   style={{ transitionDelay: `${i * 70}ms` }}
                 >
                   <Icone className="size-6 text-[#d1495b]" strokeWidth={1.8} />
@@ -253,25 +260,11 @@ export default function SiteSyn() {
                     A IA da SYN atende pelo WhatsApp da sua empresa. Ela entende
                     o que o cliente escreveu, responde com as informações do seu
                     negócio e mantém a conversa andando, de dia, de noite e no
-                    fim de semana. Quando o assunto pede uma pessoa, a sua
-                    equipe assume.
+                    fim de semana.{" "}
+                    <span className="frase-viva">Quando o assunto pede uma pessoa, a sua equipe assume.</span>
                   </p>
                 </div>
-                <ul className="grid content-center gap-3">
-                  {RESPOSTAS.map((r) => (
-                    <li
-                      key={r}
-                      className="flex items-start gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgb(23_28_51/0.05)]"
-                    >
-                      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-site-azul text-white">
-                        <Check className="size-4" strokeWidth={2.6} />
-                      </span>
-                      <span className="text-[16px] leading-relaxed font-medium text-site-marinho">
-                        {r}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <RespostasComCursor itens={RESPOSTAS} />
               </div>
             </div>
           </div>
@@ -283,18 +276,18 @@ export default function SiteSyn() {
           className={`${secao} pt-0 sm:pt-0`}
         >
           <div className={caixa}>
-            <div className="revelar">
+            <div className="revelar lg:pt-14">
               <TituloSecao
                 id="titulo-beneficios"
                 titulo="O que muda no seu atendimento"
                 texto="Benefícios que aparecem desde a primeira conversa."
               />
             </div>
-            <ul className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-site-linha bg-site-linha sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-site-linha bg-site-linha sm:grid-cols-2 lg:mt-7 lg:grid-cols-3">
               {BENEFICIOS.map(({ icone: Icone, titulo, texto }) => (
                 <li
                   key={titulo}
-                  className="revelar group bg-white p-7 transition-colors hover:bg-[#fafbff] sm:p-8"
+                  className="revelar borda-viva borda-azul group bg-white p-7 transition-colors hover:bg-[#fafbff] sm:p-8"
                 >
                   <span className="grid size-12 place-items-center rounded-xl bg-site-azul-claro text-site-azul transition-transform duration-300 group-hover:-translate-y-0.5">
                     <Icone className="size-6" strokeWidth={1.8} />
@@ -322,53 +315,38 @@ export default function SiteSyn() {
               <TituloSecao
                 id="titulo-como"
                 titulo="Como funciona"
-                texto="Três passos, do primeiro “oi” do cliente até a resposta. Sem nada técnico do seu lado."
+                texto="Cinco passos, do primeiro “oi” do cliente até o horário marcado. Sem nada técnico do seu lado."
               />
             </div>
-            <ol className="relative mt-14 grid gap-12 lg:grid-cols-3 lg:gap-8">
-              {/* linha que liga os passos */}
-              <span
-                aria-hidden
-                className="absolute top-6 bottom-6 left-6 w-px bg-gradient-to-b from-site-azul/40 via-site-azul/20 to-transparent lg:top-6 lg:right-[16%] lg:bottom-auto lg:left-[16%] lg:h-px lg:w-auto lg:bg-gradient-to-r"
-              />
-              {[
+            <PassoAPasso
+              passos={[
                 {
                   titulo: "O cliente chama no WhatsApp",
-                  texto:
-                    "Ele escreve para o número da sua empresa, como sempre fez.",
+                  texto: "Ele manda mensagem para o número da sua empresa, como sempre fez. Para ele, nada muda.",
                   cena: <CenaMensagem />,
                 },
                 {
-                  titulo: "A IA entende e responde",
-                  texto:
-                    "A inteligência artificial interpreta a mensagem e responde com as informações do seu negócio.",
+                  titulo: "A IA entende o pedido",
+                  texto: "A inteligência artificial lê a mensagem, entende o que o cliente quer e busca as informações do seu negócio.",
                   cena: <CenaIa />,
                 },
                 {
-                  titulo: "Sua empresa ganha agilidade",
-                  texto:
-                    "O cliente é atendido na hora e a sua equipe acompanha tudo, entrando quando precisar.",
+                  titulo: "A resposta chega na hora",
+                  texto: "O cliente é atendido em segundos, a qualquer hora. A sua equipe acompanha tudo e entra na conversa quando quiser.",
                   cena: <CenaResposta />,
                 },
-              ].map((p, i) => (
-                <li
-                  key={p.titulo}
-                  className="revelar relative pl-16 lg:pl-0"
-                  style={{ transitionDelay: `${i * 90}ms` }}
-                >
-                  <span className="absolute top-0 left-0 grid size-12 place-items-center rounded-full border border-site-azul/25 bg-white font-site-titulo text-[17px] font-semibold text-site-azul shadow-[0_0_0_6px_#fff] lg:relative">
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-1 text-[20px] font-semibold text-site-marinho lg:mt-6">
-                    {p.titulo}
-                  </h3>
-                  <p className="mt-2 max-w-sm text-[15.5px] leading-relaxed text-site-texto">
-                    {p.texto}
-                  </p>
-                  <div className="mt-6">{p.cena}</div>
-                </li>
-              ))}
-            </ol>
+                {
+                  titulo: "A IA marca na sua agenda",
+                  texto: "Quando o cliente quer um horário, a IA confere o que está livre e já marca: no Google Agenda da sua empresa ou na agenda do painel da SYN.",
+                  cena: <CenaAgenda />,
+                },
+                {
+                  titulo: "A IA retoma a conversa na hora certa",
+                  texto: "Se o cliente some, a IA volta a falar com ele no dia e no horário certos, com uma mensagem gentil, para a venda não esfriar.",
+                  cena: <CenaFollowup />,
+                },
+              ]}
+            />
           </div>
         </section>
 
@@ -580,6 +558,14 @@ export default function SiteSyn() {
                   {CONTATO.instagramUsuario}
                 </a>
               </li>
+              <li>
+                <a
+                  href={`tel:+${CONTATO.telefoneDigitos}`}
+                  className="text-site-texto transition-colors hover:text-site-azul"
+                >
+                  {CONTATO.telefone}
+                </a>
+              </li>
               {CONTATO.email && (
                 <li>
                   <a
@@ -713,66 +699,5 @@ function CartaoPlano({ plano }: { plano: Plano }) {
         Quero o {plano.nome}
       </Botao>
     </li>
-  );
-}
-
-/* ── cenas pequenas do "Como funciona" (só ilustração) ── */
-
-function CenaMensagem() {
-  return (
-    <div
-      aria-hidden
-      className="fundo-conversa max-w-sm rounded-2xl border border-site-linha p-4"
-    >
-      <div className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-md bg-[#d9fdd3] px-3.5 py-2.5 text-[14px] text-[#14261b] shadow-[0_1px_1px_rgb(23_28_51/0.06)]">
-        Oi! Vocês abrem amanhã de manhã?
-        <span className="mt-1 block text-right text-[11px] text-site-texto/80">
-          07:48
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function CenaIa() {
-  return (
-    <div
-      aria-hidden
-      className="max-w-sm rounded-2xl border border-site-linha bg-white p-4"
-    >
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-site-marinho">
-        <span className="grid size-6 place-items-center rounded-md bg-site-azul text-white">
-          <Cpu className="size-3.5" strokeWidth={2.2} />
-        </span>
-        A IA entendeu:
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {["Horário de funcionamento", "Amanhã", "Manhã"].map((t) => (
-          <span
-            key={t}
-            className="rounded-full bg-site-azul-claro px-3 py-1 text-[12.5px] font-medium text-site-azul"
-          >
-            {t}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CenaResposta() {
-  return (
-    <div
-      aria-hidden
-      className="fundo-conversa max-w-sm rounded-2xl border border-site-linha p-4"
-    >
-      <div className="w-fit max-w-[92%] rounded-2xl rounded-tl-md bg-white px-3.5 py-2.5 text-[14px] text-site-marinho shadow-[0_1px_1px_rgb(23_28_51/0.06)]">
-        Bom dia! Abrimos amanhã às 8h. Quer que eu já reserve um horário para
-        você?
-        <span className="mt-1 block text-right text-[11px] text-site-texto/80">
-          07:48
-        </span>
-      </div>
-    </div>
   );
 }

@@ -1,215 +1,321 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Bot, RotateCcw } from "lucide-react";
-import { DEMONSTRACAO } from "@/lib/site/conteudo";
-
-type Mensagem = { de: "cliente" | "ia"; texto: string };
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  BellRing,
+  CalendarCheck2,
+  Camera,
+  CheckCheck,
+  EllipsisVertical,
+  Lock,
+  Mic,
+  Paperclip,
+  Phone,
+  Pizza,
+  RotateCcw,
+  SendHorizontal,
+  ShoppingBag,
+  Smile,
+  Stethoscope,
+  Video,
+} from "lucide-react";
+import { DEMONSTRACAO, RESPOSTA_LIVRE, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
 
 /**
- * Demonstração (SIMULAÇÃO): o visitante escolhe um tipo de negócio e toca nas perguntas; as
- * respostas são as pré-programadas em lib/site/conteudo.ts. Não fala com nenhum serviço de verdade.
+ * SIMULAÇÃO (27/11/2026): cópia do WhatsApp escuro, com o fundo de desenhos. O visitante é o
+ * CLIENTE: toca numa mensagem pronta (ela vai para a caixa de texto) e clica em enviar, como no
+ * WhatsApp de verdade. A IA responde; quando é o caso, marca na agenda ou, "no dia seguinte",
+ * retoma a conversa sozinha (follow-up). Respostas pré-programadas: nada é enviado a lugar nenhum.
  */
+type Item =
+  | { tipo: "eu"; texto: string; hora: string }
+  | { tipo: "ela"; texto: string; hora: string; etiqueta?: string }
+  | { tipo: "agenda"; efeito: Extract<EfeitoDemo, { tipo: "agenda" }> }
+  | { tipo: "pulo"; texto: string };
+
+const ICONES: Record<string, typeof Pizza> = { pizzaria: Pizza, odonto: Stethoscope, comercio: ShoppingBag };
+const iniciais = (nome: string) =>
+  nome
+    .split(" ")
+    .slice(-2)
+    .map((p) => p[0])
+    .join("");
+
+function horaAgora() {
+  return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
 export function Demonstracao() {
   const [cenarioId, setCenarioId] = useState(DEMONSTRACAO[0].id);
-  const cenario =
-    DEMONSTRACAO.find((c) => c.id === cenarioId) ?? DEMONSTRACAO[0];
-  const [mensagens, setMensagens] = useState<Mensagem[]>([
-    { de: "ia", texto: cenario.saudacao },
-  ]);
+  const cenario: CenarioDemo = DEMONSTRACAO.find((c) => c.id === cenarioId) ?? DEMONSTRACAO[0];
+  const [itens, setItens] = useState<Item[]>(() => [{ tipo: "ela", texto: cenario.saudacao, hora: "" }]);
   const [feitas, setFeitas] = useState<string[]>([]);
+  const [texto, setTexto] = useState("");
   const [digitando, setDigitando] = useState(false);
-  const lista = useRef<HTMLOListElement>(null);
-  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
+  const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const fileira = useRef<HTMLDivElement>(null);
 
-  // rola só a caixa da conversa (nunca a página) até a última mensagem
+  // rola só a conversa (nunca a página) até a última mensagem
   useEffect(() => {
     const el = lista.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [mensagens, digitando]);
+  }, [itens, digitando]);
+  // a fileira de mensagens prontas volta para o começo quando muda
+  useEffect(() => {
+    fileira.current?.scrollTo({ left: 0, behavior: "smooth" });
+  }, [feitas, cenarioId]);
+  useEffect(() => {
+    const r = relogios.current;
+    return () => r.forEach(clearTimeout);
+  }, []);
 
-  useEffect(
-    () => () => void (relogio.current && clearTimeout(relogio.current)),
-    [],
-  );
+  const depois = (ms: number, f: () => void) => {
+    const rapido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    relogios.current.push(setTimeout(f, rapido ? Math.min(ms, 200) : ms));
+  };
 
   function trocar(id: string) {
-    if (relogio.current) clearTimeout(relogio.current);
+    relogios.current.forEach(clearTimeout);
+    relogios.current = [];
     const novo = DEMONSTRACAO.find((c) => c.id === id) ?? DEMONSTRACAO[0];
     setCenarioId(id);
-    setMensagens([{ de: "ia", texto: novo.saudacao }]);
+    setItens([{ tipo: "ela", texto: novo.saudacao, hora: horaAgora() }]);
     setFeitas([]);
+    setTexto("");
     setDigitando(false);
   }
 
-  function perguntar(pergunta: string, resposta: string) {
+  function escolher(pergunta: string) {
     if (digitando) return;
-    setFeitas((f) => [...f, pergunta]);
-    setMensagens((m) => [...m, { de: "cliente", texto: pergunta }]);
-    setDigitando(true);
-    const espera = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? 0
-      : 900;
-    relogio.current = setTimeout(() => {
-      setDigitando(false);
-      setMensagens((m) => [...m, { de: "ia", texto: resposta }]);
-    }, espera);
+    setTexto(pergunta);
+    campo.current?.focus({ preventScroll: true });
   }
 
-  const restantes = cenario.perguntas.filter(
-    (p) => !feitas.includes(p.pergunta),
-  );
+  function enviar(e?: FormEvent) {
+    e?.preventDefault();
+    const msg = texto.trim();
+    if (!msg || digitando) return;
+    const pronta = cenario.perguntas.find((p) => p.pergunta === msg);
+    setTexto("");
+    setItens((l) => [...l, { tipo: "eu", texto: msg, hora: horaAgora() }]);
+    if (pronta) setFeitas((f) => [...f, pronta.pergunta]);
+    depois(450, () => setDigitando(true));
+    depois(1500, () => {
+      setDigitando(false);
+      setItens((l) => [...l, { tipo: "ela", texto: pronta?.resposta ?? RESPOSTA_LIVRE, hora: horaAgora() }]);
+      const ef = pronta?.efeito;
+      if (ef?.tipo === "agenda") depois(700, () => setItens((l) => [...l, { tipo: "agenda", efeito: ef }]));
+      if (ef?.tipo === "followup") {
+        depois(1100, () => setItens((l) => [...l, { tipo: "pulo", texto: ef.depois }]));
+        depois(1900, () => setDigitando(true));
+        depois(3000, () => {
+          setDigitando(false);
+          setItens((l) => [...l, { tipo: "ela", texto: ef.mensagem, hora: ef.depois.split(", ").pop() ?? "", etiqueta: "Follow-up automático" }]);
+        });
+      }
+    });
+  }
+
+  const restantes = cenario.perguntas.filter((p) => !feitas.includes(p.pergunta));
 
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[1fr_440px] lg:items-center lg:gap-16">
-      <div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#f5c46b] bg-[#fff8e8] px-3 py-1 text-[13px] font-semibold text-[#8a5a00]">
-          Simulação
-        </span>
-        <h2
-          id="titulo-demonstracao"
-          className="mt-4 text-[28px] font-semibold text-site-marinho sm:text-[36px] lg:text-[42px]"
-        >
+    <div className="grid items-start gap-10 lg:grid-cols-[1fr_420px] lg:gap-16">
+      <div className="lg:pt-2">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#f5c46b] bg-[#fff8e8] px-3 py-1 text-[13px] font-semibold text-[#8a5a00]">Simulação</span>
+        <h2 id="titulo-demonstracao" className="mt-4 text-[28px] font-semibold text-site-marinho sm:text-[36px] lg:text-[42px]">
           Experimente uma conversa
         </h2>
         <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-site-texto">
-          Escolha um tipo de negócio e toque nas perguntas para ver como a IA
-          poderia responder. É uma demonstração com respostas de exemplo,
-          pré-programadas: nada aqui é enviado para nenhum lugar.
+          Aqui <b className="font-semibold text-site-marinho">você é o cliente</b>. Escolha um tipo de negócio, toque numa mensagem pronta (ela vai para a caixa de texto) e clique em enviar. A IA
+          responde sozinha, como faria no WhatsApp da empresa.
         </p>
+        <ul className="mt-5 space-y-2.5 text-[15px] text-site-texto">
+          <li className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e7f6ec] text-[#1e8e3e]">
+              <CalendarCheck2 className="size-4.5" />
+            </span>
+            <span>
+              Peça um horário 📅 e veja a IA <b className="font-semibold text-site-marinho">marcar na agenda</b>.
+            </span>
+          </li>
+          <li className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-site-azul-claro text-site-azul">
+              <BellRing className="size-4.5" />
+            </span>
+            <span>
+              Diga que vai pensar 🔔 e veja a IA <b className="font-semibold text-site-marinho">retomar a conversa depois</b>.
+            </span>
+          </li>
+        </ul>
+        <p className="mt-4 text-[13.5px] text-site-texto/80">Demonstração com respostas de exemplo: nada aqui é enviado para nenhum lugar.</p>
 
-        <div
-          role="tablist"
-          aria-label="Tipo de negócio"
-          className="mt-8 inline-flex flex-wrap gap-1 rounded-2xl border border-site-linha bg-site-fundo p-1"
-        >
-          {DEMONSTRACAO.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={c.id === cenarioId}
-              aria-controls="conversa-demo"
-              onClick={() => trocar(c.id)}
-              className={`botao-site min-h-11 rounded-xl px-4 text-[14.5px] font-semibold ${
-                c.id === cenarioId
-                  ? "bg-white text-site-marinho shadow-[0_2px_8px_-2px_rgb(23_28_51/0.18)]"
-                  : "text-site-texto hover:text-site-marinho"
-              }`}
-            >
-              {c.nome}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Tipo de negócio" className="mt-8 grid grid-cols-3 gap-2.5 sm:max-w-md">
+          {DEMONSTRACAO.map((c) => {
+            const Icone = ICONES[c.id] ?? ShoppingBag;
+            const sel = c.id === cenarioId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={sel}
+                aria-controls="conversa-demo"
+                onClick={() => trocar(c.id)}
+                className={`botao-site flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-2 text-[14.5px] font-semibold ${
+                  sel
+                    ? "border-site-azul bg-site-azul text-white shadow-[0_0_0_4px_rgb(26_93_240/0.15),0_14px_28px_-14px_rgb(26_93_240/0.9)]"
+                    : "border-site-azul/35 bg-white text-site-marinho hover:border-site-azul hover:bg-site-azul-claro"
+                }`}
+              >
+                <Icone className="size-6" strokeWidth={1.9} />
+                {c.nome}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* o "celular" */}
-      <div className="sombra-corte w-full">
-        <div
-          id="conversa-demo"
-          role="tabpanel"
-          aria-labelledby="titulo-demonstracao"
-          className="corte-base w-full overflow-hidden rounded-[22px] bg-white [--corte:26px]"
-        >
-          <div className="flex items-center gap-3 bg-[#0b6b5d] px-4 py-3.5 text-white">
-            <span
-              aria-hidden
-              className="grid size-9 place-items-center rounded-full bg-white/20 text-[12px] font-bold"
-            >
-              {cenario.contato
-                .split(" ")
-                .slice(-2)
-                .map((p) => p[0])
-                .join("")}
+      {/* o celular: WhatsApp escuro */}
+      <div className="mx-auto w-full max-w-[420px] rounded-[34px] bg-[#0b0d0e] p-2.5 shadow-[0_40px_80px_-40px_rgb(11_20_26/0.8)]">
+        <div id="conversa-demo" role="tabpanel" aria-labelledby="titulo-demonstracao" className="flex h-[620px] max-h-[80dvh] flex-col overflow-hidden rounded-[26px] bg-[#0b141a]">
+          {/* topo */}
+          <div className="flex items-center gap-2 bg-[#202c33] px-2.5 py-2 text-[#e9edef]">
+            <ArrowLeft className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[#6a7175] text-[12px] font-bold text-white">
+              {iniciais(cenario.contato)}
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-semibold">
-                {cenario.contato}
-              </p>
-              <p className="text-[12px] text-white/75">
-                {digitando ? "digitando…" : "online"}
-              </p>
+            <div className="min-w-0 flex-1 pl-1">
+              <p className="truncate text-[15.5px] leading-tight font-medium">{cenario.contato}</p>
+              <p className="text-[12px] leading-tight text-[#8696a0]">{digitando ? "digitando…" : "online"}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => trocar(cenario.id)}
-              className="grid size-10 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/15 hover:text-white"
-              aria-label="Recomeçar a conversa"
-            >
-              <RotateCcw className="size-4.5" />
+            <Video className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
+            <Phone className="ml-2 size-[18px] shrink-0 text-[#aebac1]" aria-hidden />
+            <button type="button" onClick={() => trocar(cenario.id)} aria-label="Recomeçar a conversa" className="grid size-9 shrink-0 place-items-center rounded-full text-[#aebac1] hover:bg-white/10">
+              <RotateCcw className="size-[18px]" />
             </button>
+            <EllipsisVertical className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
           </div>
 
-          <ol
-            ref={lista}
-            aria-live="polite"
-            className="fundo-conversa h-[340px] space-y-2.5 overflow-y-auto overscroll-contain px-4 py-5"
-          >
-            {mensagens.map((m, i) => (
-              <li
-                key={`${cenario.id}-${i}`}
-                className={`bolha-entra flex ${m.de === "ia" ? "justify-start" : "justify-end"}`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-snug shadow-[0_1px_1px_rgb(23_28_51/0.06)] ${
-                    m.de === "ia"
-                      ? "rounded-tl-md bg-white text-site-marinho"
-                      : "rounded-tr-md bg-[#d9fdd3] text-[#14261b]"
-                  }`}
-                >
-                  {m.de === "ia" && (
-                    <span className="mb-1 flex items-center gap-1 text-[11.5px] font-semibold text-site-azul">
-                      <Bot className="size-3.5" strokeWidth={2.2} /> IA da SYN
+          {/* conversa */}
+          <div ref={lista} aria-live="polite" className="wa-fundo wa-sem-barra flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-3.5 py-3">
+            <p className="mx-auto mb-2 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">HOJE</p>
+            <p className="mx-auto mb-3 flex max-w-[92%] items-start gap-1.5 rounded-lg bg-[#182229] px-3 py-1.5 text-center text-[11.5px] leading-snug text-[#ffd279]">
+              <Lock className="mt-0.5 size-3 shrink-0" /> Simulação: as respostas são de exemplo e nada é enviado para nenhum lugar.
+            </p>
+            {itens.map((m, i) => {
+              if (m.tipo === "pulo") {
+                return (
+                  <p key={i} className="bolha-entra mx-auto my-3 flex w-fit items-center gap-1.5 rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-semibold text-[#53bdeb]">
+                    <BellRing className="size-3.5" /> {m.texto.toUpperCase()}
+                  </p>
+                );
+              }
+              if (m.tipo === "agenda") {
+                return (
+                  <div key={i} className="bolha-entra mx-auto my-2 w-[88%] rounded-xl bg-white p-3 shadow-[0_12px_30px_-14px_rgb(0_0_0/0.8)]">
+                    <p className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-wide text-[#1e8e3e] uppercase">
+                      <CalendarCheck2 className="size-4" /> Marcado na agenda
+                    </p>
+                    <p className="mt-1 text-[14.5px] font-semibold text-site-marinho">{m.efeito.titulo}</p>
+                    <p className="text-[13px] text-site-texto">
+                      {m.efeito.quando} · {m.efeito.onde}
+                    </p>
+                    <p className="mt-1.5 text-[11px] text-site-texto/80">A IA marcou sozinha, sem ninguém da equipe.</p>
+                  </div>
+                );
+              }
+              const eu = m.tipo === "eu";
+              return (
+                <div key={i} className={`bolha-entra flex ${eu ? "justify-end" : "justify-start"}`}>
+                  <div
+                    data-lado={eu ? "eu" : "ela"}
+                    className={`wa-bolha relative max-w-[82%] rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] ${
+                      eu ? "rounded-tr-none bg-[#005c4b]" : "rounded-tl-none bg-[#202c33]"
+                    }`}
+                  >
+                    {m.tipo === "ela" && m.etiqueta && (
+                      <span className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#53bdeb]">
+                        <BellRing className="size-3" /> {m.etiqueta}
+                      </span>
+                    )}
+                    <span className="break-words whitespace-pre-wrap">{m.texto}</span>
+                    <span className={`float-right mt-1.5 ml-2 flex items-center gap-0.5 text-[10.5px] ${eu ? "text-[#ffffff99]" : "text-[#8696a0]"}`}>
+                      {m.hora}
+                      {eu && <CheckCheck className="size-3.5 text-[#53bdeb]" />}
                     </span>
-                  )}
-                  {m.texto}
+                  </div>
                 </div>
-              </li>
-            ))}
+              );
+            })}
             {digitando && (
-              <li
-                className="flex justify-start"
-                aria-label="A IA está digitando"
-              >
-                <span className="digitando inline-flex gap-1 rounded-2xl rounded-tl-md bg-white px-3.5 py-3 shadow-sm">
-                  <span className="size-1.5 rounded-full bg-site-texto" />
-                  <span className="size-1.5 rounded-full bg-site-texto" />
-                  <span className="size-1.5 rounded-full bg-site-texto" />
+              <div className="flex justify-start" aria-label="A empresa está digitando">
+                <span data-lado="ela" className="wa-bolha digitando relative inline-flex gap-1 rounded-lg rounded-tl-none bg-[#202c33] px-3.5 py-3">
+                  <span className="size-1.5 rounded-full bg-[#8696a0]" />
+                  <span className="size-1.5 rounded-full bg-[#8696a0]" />
+                  <span className="size-1.5 rounded-full bg-[#8696a0]" />
                 </span>
-              </li>
+              </div>
             )}
-          </ol>
+          </div>
 
-          <div className="border-t border-site-linha bg-white p-4">
+          {/* mensagens prontas: tocar escreve na caixa de texto */}
+          <div className="border-t border-[#222d34] bg-[#111b21] px-3 pt-2.5 pb-1">
             {restantes.length > 0 ? (
               <>
-                <p className="mb-2.5 text-[12.5px] font-medium text-site-texto">
-                  Toque numa pergunta:
-                </p>
-                <div className="flex flex-wrap gap-2">
+                <p className="mb-1.5 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para escrever:</p>
+                <div ref={fileira} className="wa-sem-barra -mx-3 flex gap-2 overflow-x-auto px-3 pb-2">
                   {restantes.map((p) => (
                     <button
                       key={p.pergunta}
                       type="button"
                       disabled={digitando}
-                      onClick={() => perguntar(p.pergunta, p.resposta)}
-                      className="botao-site min-h-10 rounded-full border border-site-azul/30 bg-site-azul-claro px-4 text-left text-[14px] font-medium text-site-azul hover:border-site-azul disabled:opacity-50"
+                      onClick={() => escolher(p.pergunta)}
+                      className={`shrink-0 rounded-full border px-3 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                        texto === p.pergunta ? "border-[#00a884] bg-[#00a884]/20 text-[#e9edef]" : "border-[#2a3942] bg-[#202c33] text-[#d1d7db] hover:border-[#00a884]"
+                      }`}
                     >
+                      {p.efeito?.tipo === "agenda" && "📅 "}
+                      {p.efeito?.tipo === "followup" && "🔔 "}
                       {p.pergunta}
                     </button>
                   ))}
                 </div>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => trocar(cenario.id)}
-                className="botao-site flex min-h-10 items-center gap-2 text-[14px] font-semibold text-site-azul"
-              >
+              <button type="button" onClick={() => trocar(cenario.id)} className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#00a884]">
                 <RotateCcw className="size-4" /> Recomeçar a conversa
               </button>
             )}
           </div>
+
+          {/* barra de escrever */}
+          <form onSubmit={enviar} className="flex items-end gap-2 bg-[#111b21] px-2 pt-1 pb-2.5">
+            <div className="flex min-h-11 flex-1 items-center gap-2 rounded-3xl bg-[#2a3942] px-3 text-[#8696a0]">
+              <Smile className="size-5 shrink-0" aria-hidden />
+              <input
+                ref={campo}
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                placeholder="Mensagem"
+                aria-label="Mensagem"
+                maxLength={200}
+                className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-[#e9edef] outline-none placeholder:text-[#8696a0]"
+              />
+              <Paperclip className="size-5 shrink-0 -rotate-45" aria-hidden />
+              {!texto && <Camera className="size-5 shrink-0" aria-hidden />}
+            </div>
+            <button
+              type="submit"
+              disabled={!texto.trim() || digitando}
+              aria-label="Enviar"
+              className={`grid size-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-[#0b141a] transition-shadow ${texto.trim() ? "shadow-[0_0_0_4px_rgb(0_168_132/0.3)]" : ""} disabled:cursor-default`}
+            >
+              {texto.trim() ? <SendHorizontal className="size-5" /> : <Mic className="size-5" />}
+            </button>
+          </form>
         </div>
       </div>
     </div>
