@@ -29,7 +29,7 @@ const MENSAGENS: { de: "cliente" | "ia"; texto: string; hora: string }[] = [
   {
     de: "ia",
     texto:
-      "Anotado! Me passa o endereço que eu confirmo a taxa e o tempo de entrega.",
+      "Anotado! Me passa o seu nome e endereço que eu confirmo o quanto ficou com a taxa e o tempo de entrega.",
     hora: "23:13",
   },
 ];

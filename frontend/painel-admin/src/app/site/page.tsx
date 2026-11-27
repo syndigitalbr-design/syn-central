@@ -1,7 +1,10 @@
+import type { CSSProperties } from "react";
 import {
   Check,
+  ArrowRight,
   Clock,
   Crown,
+  Gem,
   Cpu,
   Gauge,
   Handshake,
@@ -9,6 +12,8 @@ import {
   MessageCircleMore,
   PhoneMissed,
   Repeat2,
+  Rocket,
+  SlidersHorizontal,
   Sparkles,
   Target,
   TrendingUp,
@@ -284,7 +289,7 @@ export default function SiteSyn() {
                 texto="Benefícios que aparecem desde a primeira conversa."
               />
             </div>
-            <ul className="grade-beneficios mt-12 grid gap-px overflow-hidden rounded-[24px] border border-site-linha bg-site-linha sm:grid-cols-2 lg:mt-7 lg:grid-cols-3">
+            <ul className="grade-beneficios mt-12 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:mt-7 lg:grid-cols-3 lg:gap-px lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-site-linha lg:bg-site-linha">
               {BENEFICIOS.map(({ icone: Icone, titulo, texto }) => (
                 <li
                   key={titulo}
@@ -622,85 +627,122 @@ export default function SiteSyn() {
   );
 }
 
+/** Identidade visual de cada plano: ícone, cor e o "nível" (barrinhas). Só aparência. */
+const VISUAL_PLANO: Record<string, { icone: typeof Check; cor: string; claro: string; sombra: string; nivel: number | null }> = {
+  start: { icone: Rocket, cor: "#0f9f9a", claro: "#e3f6f5", sombra: "rgb(15 159 154 / 0.35)", nivel: 1 },
+  pro: { icone: TrendingUp, cor: "#1a5df0", claro: "#edf2fe", sombra: "rgb(26 93 240 / 0.35)", nivel: 2 },
+  elite: { icone: Gem, cor: "#d99a00", claro: "#fff4cc", sombra: "rgb(224 161 0 / 0.4)", nivel: 3 },
+  personalizado: { icone: SlidersHorizontal, cor: "#6d4aff", claro: "#f1edff", sombra: "rgb(109 74 255 / 0.35)", nivel: null },
+};
+
 function CartaoPlano({ plano }: { plano: Plano }) {
   const destaque = !!plano.recomendado;
+  const v = VISUAL_PLANO[plano.id] ?? VISUAL_PLANO.pro;
+  const Icone = v.icone;
   return (
     <li
-      className={`revelar relative flex flex-col rounded-[24px] bg-white p-7 sm:p-8 lg:p-6 xl:p-7 ${
+      style={{ "--plano": v.cor, "--plano-claro": v.claro, "--plano-sombra": v.sombra } as CSSProperties}
+      className={`plano-card revelar relative flex flex-col rounded-[24px] bg-white p-7 sm:p-8 lg:p-6 xl:p-7 ${
         destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
       }`}
     >
+      {/* fundo: brilho da cor do plano e a diagonal do N da logo, bem clarinhos */}
+      <span aria-hidden className="plano-deco pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <svg viewBox="0 0 120 120" className="plano-diagonal absolute -top-10 -right-16 size-40">
+          <path d="M28 0H62L120 92V120H96Z" fill="var(--plano)" />
+        </svg>
+      </span>
       {destaque && (
-        <span aria-hidden className="coroa absolute -top-6 left-1/2 grid size-12 -translate-x-1/2 place-items-center rounded-full bg-white">
+        <span aria-hidden className="coroa absolute -top-6 left-1/2 z-10 grid size-12 -translate-x-1/2 place-items-center rounded-full bg-white">
           <Crown className="size-7 text-[#e0a100]" fill="#ffd34d" strokeWidth={1.8} />
         </span>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[19px] font-semibold text-site-marinho lg:text-[17px] xl:text-[18px]">{plano.nome}</h3>
-        {destaque && (
+
+      <div className="relative flex items-start justify-between gap-3">
+        <span className="plano-icone grid size-12 place-items-center rounded-2xl">
+          <Icone className="size-6" strokeWidth={1.9} />
+        </span>
+        {destaque ? (
           <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">Recomendado</span>
+        ) : (
+          <Nivel nivel={v.nivel} />
         )}
       </div>
-      <p className="mt-3 min-h-[3.2em] text-[15.5px] leading-relaxed text-site-texto">
-        {plano.descricao}
-      </p>
 
-      <div className="mt-7 border-t border-site-linha pt-6">
+      <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">{plano.selo}</p>
+      <h3 className="relative mt-1 text-[21px] font-semibold text-site-marinho lg:text-[17.5px] xl:text-[19px]">{plano.nome}</h3>
+      <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
+
+      <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
         {plano.precoMensal === null ? (
           <>
-            <p className="font-site-titulo text-[21px] font-semibold text-site-marinho">
-              Valor a definir
-            </p>
-            <p className="mt-1 text-[13.5px] text-site-texto">
-              Preço mensal em definição
-            </p>
+            <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor a definir</p>
+            <p className="mt-0.5 text-[13px] text-site-texto">Preço mensal em definição</p>
           </>
         ) : (
           <p className="font-site-titulo text-site-marinho">
-            <span className="text-[15px] align-top">R$ </span>
-            <span className="text-[40px] font-semibold tracking-tight">
-              {plano.precoMensal.toLocaleString("pt-BR")}
-            </span>
+            <span className="align-top text-[15px]">R$ </span>
+            <span className="text-[40px] font-semibold tracking-tight">{plano.precoMensal.toLocaleString("pt-BR")}</span>
             <span className="text-[15px] text-site-texto">/mês</span>
           </p>
         )}
       </div>
 
-      <div className="mt-6 flex-1">
+      <div className="relative mt-5 flex-1">
         {plano.recursos.length > 0 ? (
           <ul className="space-y-3">
             {plano.recursos.map((r) => (
-              <li
-                key={r}
-                className="flex gap-3 text-[15.5px] text-site-marinho"
-              >
-                <Check
-                  className="mt-0.5 size-5 shrink-0 text-site-azul"
-                  strokeWidth={2.2}
-                />{" "}
-                {r}
+              <li key={r} className="flex gap-3 text-[15.5px] text-site-marinho">
+                <Check className="mt-0.5 size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="flex items-center gap-3 rounded-xl border border-dashed border-site-linha px-4 py-3.5 text-[14.5px] text-site-texto">
-            <MessageCircleMore
-              className="size-5 shrink-0 text-site-texto/70"
-              strokeWidth={1.8}
-            />
+          <p className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--plano)]/30 px-4 py-3 text-[14px] text-site-texto">
+            <MessageCircleMore className="size-5 shrink-0 text-[var(--plano)]" strokeWidth={1.8} />
             Lista de recursos em definição
           </p>
         )}
       </div>
 
-      <Botao
-        href={linkWhatsapp(MENSAGENS.plano(plano.nome))}
-        externo
-        variante={destaque ? "primario" : "secundario"}
-        className="mt-8 w-full"
-      >
-        {plano.textoBotao ?? `Quero o ${plano.nome}`}
-      </Botao>
+      {destaque ? (
+        <Botao href={linkWhatsapp(MENSAGENS.plano(plano.nome))} externo className="relative mt-7 w-full">
+          {plano.textoBotao ?? `Quero o ${plano.nome}`}
+        </Botao>
+      ) : (
+        <a
+          href={linkWhatsapp(MENSAGENS.plano(plano.nome))}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="plano-botao botao-site relative mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-semibold whitespace-nowrap lg:text-[14.5px]"
+        >
+          {plano.textoBotao ?? `Quero o ${plano.nome}`}
+          <ArrowRight className="plano-seta size-4.5 shrink-0 lg:max-xl:hidden" strokeWidth={2.2} />
+        </a>
+      )}
     </li>
+  );
+}
+
+/** Barrinhas de "estrutura" (1 a 3). Sem nível (plano sob medida): um selo "do seu jeito". */
+function Nivel({ nivel }: { nivel: number | null }) {
+  if (nivel === null) {
+    return (
+      <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">Do seu jeito</span>
+    );
+  }
+  return (
+    <span className="mt-1.5 flex flex-col items-end gap-1" title={`Estrutura: ${nivel} de 3`}>
+      <span className="flex items-end gap-1" aria-hidden>
+        {[1, 2, 3].map((n) => (
+          <span
+            key={n}
+            className={`w-1.5 rounded-full ${n <= nivel ? "bg-[var(--plano)]" : "bg-site-linha"}`}
+            style={{ height: `${6 + n * 5}px` }}
+          />
+        ))}
+      </span>
+      <span className="text-[10.5px] font-semibold tracking-wide text-site-texto/80 uppercase">Estrutura</span>
+    </span>
   );
 }

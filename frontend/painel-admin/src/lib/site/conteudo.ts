@@ -65,6 +65,8 @@ export type Plano = {
   /** Recursos do plano. Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir". */
   recursos: string[];
   recomendado?: boolean;
+  /** Frase curta no topo do cartão (ex.: "Para começar"). */
+  selo: string;
   /** Texto do botão do cartão (padrão: "Quero o <nome>"). */
   textoBotao?: string;
 };
@@ -73,6 +75,7 @@ export const PLANOS: Plano[] = [
   {
     id: "start",
     nome: "SYN START",
+    selo: "Para começar",
     precoMensal: A_DEFINIR,
     descricao: "Para pequenos negócios que estão começando a automatizar o atendimento.",
     recursos: [],
@@ -80,6 +83,7 @@ export const PLANOS: Plano[] = [
   {
     id: "pro",
     nome: "SYN PRO",
+    selo: "Para crescer",
     precoMensal: A_DEFINIR,
     descricao: "Para empresas que querem uma solução de atendimento mais completa.",
     recursos: [],
@@ -87,6 +91,7 @@ export const PLANOS: Plano[] = [
   {
     id: "elite",
     nome: "SYN ELITE",
+    selo: "O mais completo",
     precoMensal: A_DEFINIR,
     descricao: "Para empresas que precisam de uma estrutura mais robusta e personalizada.",
     recursos: [],
@@ -95,6 +100,7 @@ export const PLANOS: Plano[] = [
   {
     id: "personalizado",
     nome: "SYN PERSONALIZADO",
+    selo: "Sob medida",
     precoMensal: A_DEFINIR,
     descricao: "Para quem precisa de algo sob medida: montamos o plano junto com a sua empresa.",
     recursos: [],

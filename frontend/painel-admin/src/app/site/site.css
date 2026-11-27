@@ -266,6 +266,17 @@ html:has(.site-syn) body {
     --volta 0.75s cubic-bezier(0.3, 0.6, 0.2, 1),
     opacity 0.2s ease;
 }
+/* celular e tablet (sem mouse ou tela menor que 1024px): a borda fica sempre, e se desenha
+   sozinha quando o cartão aparece na tela. No computador continua só ao passar o mouse. */
+@media (max-width: 1023px), (hover: none) {
+  .borda-viva.revelar[data-visivel]::after {
+    --volta: 100%;
+    opacity: 1;
+    transition:
+      --volta 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) 0.25s,
+      opacity 0.3s ease 0.25s;
+  }
+}
 .borda-vermelha {
   --cor-borda: #e5484d;
 }
@@ -362,13 +373,33 @@ html:has(.site-syn) body {
   transform-origin: 34px 50%;
 }
 .resposta-bolinha {
+  background: #fff;
+  color: transparent;
+  box-shadow: inset 0 0 0 2px #c9d3e6;
   transition:
-    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
-    box-shadow 0.3s ease;
+    background-color 0.35s ease,
+    color 0.35s ease,
+    box-shadow 0.35s ease,
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.resposta-caixa[data-marcada] .resposta-bolinha {
+  background: #1a5df0;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #1a5df0;
 }
 .resposta-caixa[data-ativa] .resposta-bolinha {
-  transform: scale(0.9);
-  box-shadow: 0 0 0 5px rgb(26 93 240 / 0.18);
+  animation: bolinha-marca 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow:
+    inset 0 0 0 2px #1a5df0,
+    0 0 0 5px rgb(26 93 240 / 0.18);
+}
+@keyframes bolinha-marca {
+  40% {
+    transform: scale(0.82);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 .resposta-caixa[data-ativa] {
   transform: scale(1.02);
@@ -491,42 +522,92 @@ html:has(.site-syn) body {
   display: none;
 }
 
-/* "O que muda no seu atendimento": a borda azul acompanha a curva dos cantos da grade.
-   A grade tem 24px de curva e 1px de borda, então os cantos de dentro têm 23px. */
-.grade-beneficios > li:first-child {
-  border-top-left-radius: 23px;
-  border-top-right-radius: 23px;
-}
-.grade-beneficios > li:last-child {
-  border-bottom-left-radius: 23px;
-  border-bottom-right-radius: 23px;
-}
-@media (min-width: 640px) {
-  .grade-beneficios > li:first-child {
-    border-top-right-radius: 0;
-  }
-  .grade-beneficios > li:nth-child(2) {
-    border-top-right-radius: 23px;
-  }
-  .grade-beneficios > li:nth-last-child(2) {
-    border-bottom-left-radius: 23px;
-  }
-  .grade-beneficios > li:last-child {
-    border-bottom-left-radius: 0;
-  }
+/* "O que muda no seu atendimento": no celular e tablet, cartões separados com curva de 20px.
+   No computador, a grade única (24px de curva e 1px de borda, então os cantos de dentro têm 23px)
+   e a borda azul acompanha a curva dos cantos. */
+.grade-beneficios > li {
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgb(23 28 51 / 0.05);
 }
 @media (min-width: 1024px) {
-  .grade-beneficios > li:nth-child(2) {
-    border-top-right-radius: 0;
+  .grade-beneficios > li {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .grade-beneficios > li:first-child {
+    border-top-left-radius: 23px;
   }
   .grade-beneficios > li:nth-child(3) {
     border-top-right-radius: 23px;
   }
-  .grade-beneficios > li:nth-last-child(2) {
-    border-bottom-left-radius: 0;
-  }
   .grade-beneficios > li:nth-last-child(3) {
     border-bottom-left-radius: 23px;
+  }
+  .grade-beneficios > li:last-child {
+    border-bottom-right-radius: 23px;
+  }
+}
+
+/* cartões dos planos: cada um com a sua cor (--plano), ícone, brilho e a diagonal da logo */
+.plano-icone {
+  background: var(--plano-claro);
+  color: var(--plano);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.plano-deco {
+  background: radial-gradient(120% 70% at 100% 0%, var(--plano-claro), transparent 60%);
+}
+.plano-diagonal {
+  opacity: 0.07;
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.6s ease;
+}
+.plano-preco {
+  background: linear-gradient(135deg, var(--plano-claro), rgb(255 255 255 / 0));
+  box-shadow: inset 0 0 0 1px rgb(23 28 51 / 0.05);
+}
+.plano-botao {
+  color: var(--plano);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--plano);
+}
+.plano-botao:hover {
+  color: #fff;
+  background: var(--plano);
+  box-shadow:
+    inset 0 0 0 1.5px var(--plano),
+    0 12px 24px -12px var(--plano-sombra);
+}
+.plano-seta {
+  transition: transform 0.25s ease;
+}
+.plano-botao:hover .plano-seta {
+  transform: translateX(3px);
+}
+.plano-card {
+  transition:
+    opacity 0.75s ease,
+    filter 0.75s ease,
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.45s ease,
+    border-color 0.45s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .plano-card.revelar[data-visivel]:hover {
+    transform: translateY(-6px);
+  }
+  .plano-card:not(.plano-destaque):hover {
+    border-color: var(--plano);
+    box-shadow: 0 30px 60px -30px var(--plano-sombra);
+  }
+  .plano-card:hover .plano-icone {
+    transform: rotate(-6deg) scale(1.08);
+  }
+  .plano-card:hover .plano-diagonal {
+    opacity: 0.12;
+    transform: translate(-10px, 6px);
   }
 }
 
@@ -593,6 +674,12 @@ html:has(.site-syn) body {
   }
   .passo-trilho,
   .veu-foco {
+    transition: none;
+  }
+  .resposta-caixa[data-ativa] .resposta-bolinha {
+    animation: none;
+  }
+  .borda-viva.revelar[data-visivel]::after {
     transition: none;
   }
   .frase-viva {
