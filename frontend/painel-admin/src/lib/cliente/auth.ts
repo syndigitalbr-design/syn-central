@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, lt, ne } from "drizzle-orm";
+import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { adminsPainelCliente, clinicas, sessoesAdminPainelCliente, sessoesCliente, usuariosCliente } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -105,11 +105,14 @@ export async function entrarCliente(db: Db, login: string, senha: string, agora 
   const tabela = u ? usuariosCliente : adminsPainelCliente;
   if (conta.bloqueadoAte && conta.bloqueadoAte > agora) return { ok: false, motivo: "bloqueado" };
   if (!(await verificarSenha(senha, conta.senhaHash))) {
-    const bloquear = conta.falhasLogin + 1 >= MAX_FALHAS;
-    await db
+    // soma o erro NO BANCO (auditoria 27/11/2026): tentativas ao mesmo tempo não passam do limite
+    const [r] = await db
       .update(tabela)
-      .set(bloquear ? { falhasLogin: 0, bloqueadoAte: new Date(agora.getTime() + BLOQUEIO_MS) } : { falhasLogin: conta.falhasLogin + 1 })
-      .where(eq(tabela.id, conta.id));
+      .set({ falhasLogin: sql`${tabela.falhasLogin} + 1` })
+      .where(eq(tabela.id, conta.id))
+      .returning({ falhas: tabela.falhasLogin });
+    const bloquear = (r?.falhas ?? 0) >= MAX_FALHAS;
+    if (bloquear) await db.update(tabela).set({ falhasLogin: 0, bloqueadoAte: new Date(agora.getTime() + BLOQUEIO_MS) }).where(eq(tabela.id, conta.id));
     return { ok: false, motivo: bloquear ? "bloqueado" : "invalido" };
   }
   const token = randomBytes(32).toString("base64url");

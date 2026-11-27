@@ -1,6 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { comLimiteDeLogin, ipDe, MSG_RECUSA_LOGIN } from "@/lib/seguranca/limite-login";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { COOKIE_CLIENTE, entrarCliente, sairCliente } from "@/lib/cliente/auth";
@@ -10,7 +11,10 @@ import { escolherClinicaAdminPainel } from "@/lib/cliente/admin-painel";
 export type EstadoEntrarCliente = { erro?: string } | null;
 
 export async function entrarNoPainelCliente(_: EstadoEntrarCliente, form: FormData): Promise<EstadoEntrarCliente> {
-  const r = await entrarCliente(await db(), String(form.get("email") ?? ""), String(form.get("senha") ?? ""));
+  // limite por IP e de logins ao mesmo tempo (auditoria 27/11/2026)
+  const lim = await comLimiteDeLogin(ipDe(await headers()), async () => entrarCliente(await db(), String(form.get("email") ?? ""), String(form.get("senha") ?? "")));
+  if (!lim.ok) return { erro: MSG_RECUSA_LOGIN[lim.motivo] };
+  const r = lim.valor;
   if (!r.ok) {
     return { erro: r.motivo === "bloqueado" ? "Acesso bloqueado por 15 minutos depois de várias tentativas erradas. Tente de novo mais tarde." : "Login ou senha incorretos." };
   }

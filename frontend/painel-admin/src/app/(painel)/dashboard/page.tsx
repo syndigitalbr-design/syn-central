@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { gerarMensalidades, mesDe } from "@/lib/financeiro";
 import { nomesDasOpcoes } from "@/lib/opcoes";
 import { reais } from "@/lib/formato";
@@ -53,6 +54,8 @@ function Variacao({ atual, anterior, menorMelhor = false }: { atual: number; ant
 }
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const sp = await searchParams;
   const hoje = hojeBrasilia(new Date());
   const livre = lerPeriodo(sp.de, sp.ate);

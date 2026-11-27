@@ -2,6 +2,7 @@ import { Formulario } from "@/components/formulario";
 import { QuadroMontagem } from "@/components/montagem";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { apagarDeVezAcao, restaurarClinicaAcao, tentarDeNovoAcao } from "@/app/(painel)/clinicas/acoes";
 import { nomesDasOpcoes } from "@/lib/opcoes";
 import { dataHora } from "@/lib/formato";
@@ -11,6 +12,8 @@ const diasAte = (d: Date | null) => (d ? Math.max(0, Math.ceil((d.getTime() - Da
 
 /** Clínicas excluídas: ficam 30 dias aqui (dá para restaurar) e depois são apagadas de vez. */
 export default async function Lixeira() {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const banco = await db();
   const nomeArea = (await nomesDasOpcoes(banco)).area;
   limparLixeiraDeVezEmQuando(banco);

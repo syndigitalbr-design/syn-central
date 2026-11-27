@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { admins, sessoes } from "@/db/schema";
 import type { Db } from "@/db";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -18,16 +18,20 @@ const novoToken = () => randomBytes(32).toString("base64url");
 // hash "falso" para gastar o mesmo tempo quando o e-mail não existe
 let hashFalso: Promise<string> | undefined;
 
-async function registrarFalha(db: Db, adminId: string, falhas: number, agora: Date) {
-  const bloquear = falhas + 1 >= MAX_FALHAS;
-  await db
+/**
+ * Soma o erro NO BANCO (AUDITORIA 27/11/2026): antes lia o número, somava 1 e gravava; várias
+ * tentativas ao mesmo tempo liam o mesmo número e passavam do limite de 5.
+ */
+async function registrarFalha(db: Db, adminId: string, agora: Date) {
+  const [r] = await db
     .update(admins)
-    .set(
-      bloquear
-        ? { falhasLogin: 0, bloqueadoAte: new Date(agora.getTime() + BLOQUEIO_MS) }
-        : { falhasLogin: falhas + 1 },
-    )
-    .where(eq(admins.id, adminId));
+    .set({ falhasLogin: sql`${admins.falhasLogin} + 1` })
+    .where(eq(admins.id, adminId))
+    .returning({ falhas: admins.falhasLogin });
+  const bloquear = (r?.falhas ?? 0) >= MAX_FALHAS;
+  if (bloquear) {
+    await db.update(admins).set({ falhasLogin: 0, bloqueadoAte: new Date(agora.getTime() + BLOQUEIO_MS) }).where(eq(admins.id, adminId));
+  }
   return bloquear;
 }
 
@@ -59,7 +63,7 @@ export async function entrarComSenha(
   }
 
   if (!(await verificarSenha(senha, a.senhaHash))) {
-    const bloqueou = await registrarFalha(db, a.id, a.falhasLogin, agora);
+    const bloqueou = await registrarFalha(db, a.id, agora);
     await registrarAuditoria(db, { adminId: a.id, acao: "login.senha", alvo, sucesso: false });
     return { ok: false, motivo: bloqueou ? "bloqueado" : "invalido" };
   }

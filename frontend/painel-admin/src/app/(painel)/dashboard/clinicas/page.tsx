@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { gerarMensalidades, mesDe } from "@/lib/financeiro";
 import { financeiroPorClinica, iaPorCliente } from "@/lib/financeiro-clinica";
 import { reais } from "@/lib/formato";
@@ -8,6 +9,8 @@ import { dataBr, SeloSituacao } from "./situacao";
 
 /** Financeiro por clínica (item H da lista A–L): uma linha por clínica; clicar abre o mês a mês. */
 export default async function FinanceiroPorClinica() {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const banco = await db();
   await gerarMensalidades(banco, mesDe(new Date()));
   const [lista, ia] = await Promise.all([financeiroPorClinica(banco), iaPorCliente(banco)]);

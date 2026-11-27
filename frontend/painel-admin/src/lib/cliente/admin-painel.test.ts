@@ -26,11 +26,17 @@ beforeEach(async () => {
 });
 
 describe("administrador do painel do cliente", () => {
+  it("senha de no mínimo 12 caracteres: ele vê todos os clientes (auditoria 27/11/2026)", async () => {
+    await expect(criarAdminPainel(db, null, { nome: "M", login: "m", senha: "curta12345" })).rejects.toThrow(/12 caracteres/);
+    const id = await criarAdminPainel(db, null, { nome: "M", login: "m", senha: "segredo-forte-123" });
+    await expect(redefinirSenhaAdminPainel(db, null, id, "curta12345")).rejects.toThrow(/12 caracteres/);
+  });
+
   it("login livre (até '.'), entra, escolhe o cliente, vê como ele e troca de cliente", async () => {
-    await criarAdminPainel(db, null, { nome: "Matheus", login: " . ", senha: "segredo123" });
+    await criarAdminPainel(db, null, { nome: "Matheus", login: " . ", senha: "segredo-forte-123" });
     expect((await listarAdminsPainel(db)).map((a) => a.login)).toEqual(["."]);
 
-    const r = await entrarCliente(db, ".", "segredo123");
+    const r = await entrarCliente(db, ".", "segredo-forte-123");
     expect(r.ok).toBe(true);
     const token = r.ok ? r.token : "";
     // ainda não escolheu: não é um cliente logado, mas é um administrador
@@ -46,9 +52,9 @@ describe("administrador do painel do cliente", () => {
 
   it("senha errada não entra; login repetido ou igual a e-mail de cliente é recusado; trocar a senha e remover derrubam a sessão", async () => {
     await criarAcessoCliente(db, null, alfa, { nome: "Ana", email: "ana@alfa.test", senha: "senhaAna123" });
-    const id = await criarAdminPainel(db, null, { nome: "Breno", login: "breno", senha: "segredo123" });
+    const id = await criarAdminPainel(db, null, { nome: "Breno", login: "breno", senha: "segredo-forte-123" });
     // só pode haver UM administrador
-    await expect(criarAdminPainel(db, null, { nome: "X", login: "outro", senha: "segredo123" })).rejects.toThrow(/Só pode haver um/);
+    await expect(criarAdminPainel(db, null, { nome: "X", login: "outro", senha: "segredo-forte-123" })).rejects.toThrow(/Só pode haver um/);
     // trocar o login: não pode repetir o e-mail de um cliente, nem ficar vazio
     await expect(alterarLoginAdminPainel(db, null, id, { login: "ana@alfa.test" })).rejects.toThrow(/já existe/);
     await expect(alterarLoginAdminPainel(db, null, id, { login: "  " })).rejects.toThrow(/login/);
@@ -58,25 +64,25 @@ describe("administrador do painel do cliente", () => {
 
     expect((await entrarCliente(db, "breno", "errada!!")).ok).toBe(false);
     // os dois sócios entram com o MESMO login, ao mesmo tempo
-    const r = await entrarCliente(db, "breno", "segredo123");
-    const outro = await entrarCliente(db, "breno", "segredo123");
+    const r = await entrarCliente(db, "breno", "segredo-forte-123");
+    const outro = await entrarCliente(db, "breno", "segredo-forte-123");
     expect(r.ok && outro.ok).toBe(true);
     const token = r.ok ? r.token : "";
     await alterarLoginAdminPainel(db, null, id, { login: "Syn" });
     expect((await adminDoPainel(db))?.login).toBe("syn");
     await alterarLoginAdminPainel(db, null, id, { login: "breno" });
     await escolherClinicaAdminPainel(db, token, alfa);
-    await redefinirSenhaAdminPainel(db, null, id, "novaSenha123");
+    await redefinirSenhaAdminPainel(db, null, id, "novaSenha-forte-123");
     expect(await sessaoCliente(db, token)).toBeNull();
-    const r2 = await entrarCliente(db, "breno", "novaSenha123");
+    const r2 = await entrarCliente(db, "breno", "novaSenha-forte-123");
     expect(r2.ok).toBe(true);
     await removerAdminPainel(db, null, id);
     expect(await clinicaDoAdminPainel(db, r2.ok ? r2.token : "")).toBeNull();
-    expect((await entrarCliente(db, "breno", "novaSenha123")).ok).toBe(false);
+    expect((await entrarCliente(db, "breno", "novaSenha-forte-123")).ok).toBe(false);
   });
 
   it("e-mail de cliente não pode ser igual a um login de administrador", async () => {
-    await criarAdminPainel(db, null, { nome: "M", login: "dono@syn.test", senha: "segredo123" });
+    await criarAdminPainel(db, null, { nome: "M", login: "dono@syn.test", senha: "segredo-forte-123" });
     await expect(criarAcessoCliente(db, null, alfa, { nome: "Ana", email: "dono@syn.test", senha: "senhaAna123" })).rejects.toThrow(/já/);
   });
 

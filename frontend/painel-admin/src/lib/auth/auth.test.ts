@@ -53,6 +53,12 @@ describe("login", () => {
     expect((await entrarComSenha(db, EMAIL, SENHA, mais(T0, 16 * MIN))).ok).toBe(true);
   });
 
+  it("8 senhas erradas AO MESMO TEMPO também bloqueiam (o erro é somado no banco; auditoria 27/11/2026)", async () => {
+    const r = await Promise.all(Array.from({ length: 8 }, () => entrarComSenha(db, EMAIL, "errada", T0)));
+    expect(r.some((x) => !x.ok && x.motivo === "bloqueado")).toBe(true);
+    expect(await entrarComSenha(db, EMAIL, SENHA, mais(T0, MIN))).toEqual({ ok: false, motivo: "bloqueado" });
+  });
+
   it("login certo zera o contador de erros", async () => {
     for (let i = 0; i < 4; i++) await entrarComSenha(db, EMAIL, "errada", T0);
     await logar();

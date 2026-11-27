@@ -1,7 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const hostDe = (req: NextRequest) =>
-  (req.headers.get("x-forwarded-host")?.split(",")[0].trim() || req.headers.get("host") || req.nextUrl.host || "").toLowerCase();
+/** Endereço interno (localhost, IP ou nome de serviço sem ponto, ex.: agenciadeia_syn-central:3000). */
+const ehInterno = (h: string) => !h || /^(localhost|127\.|\[?::1\]?|\d+\.\d+\.\d+\.\d+)(:|$)/.test(h) || !h.replace(/:\d+$/, "").includes(".");
+
+/**
+ * Qual endereço o navegador usou. Vale o `host` (AUDITORIA 27/11/2026): o `X-Forwarded-Host` pode
+ * vir escrito por quem faz o pedido (ex.: abrir o admin pelo endereço clientes.). Ele só é usado
+ * quando o `host` é o endereço interno do servidor.
+ */
+const hostDe = (req: NextRequest) => {
+  const host = (req.headers.get("host") || "").toLowerCase();
+  if (!ehInterno(host)) return host;
+  return (req.headers.get("x-forwarded-host")?.split(",")[0].trim() || host || req.nextUrl.host || "").toLowerCase();
+};
 
 /**
  * Endereço com o nome que o navegador usou (ex.: admin.syngroup.online). Atrás do Easypanel,

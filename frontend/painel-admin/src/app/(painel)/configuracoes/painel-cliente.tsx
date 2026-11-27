@@ -4,7 +4,7 @@ import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { adminDoPainel, listarTodosAcessosCliente } from "@/lib/cliente/admin-painel";
-import { SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
+import { SENHA_MINIMA_ADMIN_PAINEL } from "@/lib/cliente/admin-painel";
 import { suporteSyn } from "@/lib/cliente/recursos";
 import { dataHora, telefone } from "@/lib/formato";
 import { acaoCriarAdminPainel, acaoLoginAdminPainel, acaoRemoverAdminPainel, acaoSenhaAdminPainel, acaoSuporteSyn } from "./acoes-painel-cliente";
@@ -107,7 +107,7 @@ export async function CartaoAdminPainelCliente({ souDono }: { souDono: boolean }
               <details>
                 <summary className="cursor-pointer font-bold underline">Trocar a senha</summary>
                 <Formulario acao={acaoSenhaAdminPainel.bind(null, a.id)} textoBotao="Salvar senha" variante="secundario" className="mt-2 flex flex-wrap items-end gap-2">
-                  <Campo rotulo="Nova senha" name="senha" type="text" minLength={SENHA_MINIMA_CLIENTE} required autoComplete="off" />
+                  <Campo rotulo="Nova senha" name="senha" type="text" minLength={SENHA_MINIMA_ADMIN_PAINEL} required autoComplete="off" />
                 </Formulario>
               </details>
               <Formulario
@@ -126,7 +126,7 @@ export async function CartaoAdminPainelCliente({ souDono }: { souDono: boolean }
       ) : souDono ? (
         <Formulario acao={acaoCriarAdminPainel} textoBotao="Criar o administrador" className="space-y-3">
           <Campo rotulo="Login" name="login" required maxLength={60} autoComplete="off" placeholder="qualquer coisa, até ." />
-          <Campo rotulo="Senha" name="senha" type="text" minLength={SENHA_MINIMA_CLIENTE} required autoComplete="off" ajuda={`Mínimo ${SENHA_MINIMA_CLIENTE} caracteres: ele vê todos os clientes.`} />
+          <Campo rotulo="Senha" name="senha" type="text" minLength={SENHA_MINIMA_ADMIN_PAINEL} required autoComplete="off" ajuda={`Mínimo ${SENHA_MINIMA_ADMIN_PAINEL} caracteres: ele vê todos os clientes.`} />
           <Campo rotulo="Nome (opcional)" name="nome" maxLength={60} placeholder="ex.: SYN" />
         </Formulario>
       ) : (

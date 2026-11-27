@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Formulario } from "@/components/formulario";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { financeiroPorClinica, mesesDaClinica } from "@/lib/financeiro-clinica";
 import { reais } from "@/lib/formato";
 import { acaoMarcarPago, acaoVencimento } from "../acoes";
@@ -10,6 +11,8 @@ import { dataBr, SeloSituacao } from "../situacao";
 
 /** Mês a mês de uma clínica: marcar mensalidade como paga e mudar o dia do vencimento. */
 export default async function FinanceiroDaClinica({ params }: PageProps<"/dashboard/clinicas/[id]">) {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const { id } = await params;
   const banco = await db();
   const c = (await financeiroPorClinica(banco)).find((x) => x.id === id);

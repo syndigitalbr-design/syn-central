@@ -8,7 +8,10 @@
 1. **Cloudflare Access** (a ligar): antes da tela de login, a Cloudflare pede o e-mail e manda um
    código. Só e-mails da lista passam. Precisa da **nuvem laranja** no registro `admin`.
 2. **Login do painel**: e-mail + senha. Não existe cadastro pela tela.
-3. **Cada tela e cada ação** confere o login no banco de novo (não confia só no cookie).
+3. **Cada tela e cada ação** confere o login no banco de novo (não confia só no cookie). Na
+   **própria tela**, não só no `layout.tsx`: o Next.js pode montar só a tela sem rodar o layout de
+   novo (auditoria 27/11/2026). O teste `src/app/telas-protegidas.test.ts` falha se alguma tela
+   do admin ou do painel do cliente ficar sem essa conferência.
 4. **Auditoria**: tudo fica registrado, inclusive tentativas de login erradas.
 
 ## Login
@@ -22,6 +25,12 @@
 - E-mail que não existe leva o mesmo tempo para responder que um e-mail certo (para ninguém
   descobrir quais e-mails existem).
 - Senha mínima: **10 caracteres**.
+- **Limite por aparelho (auditoria 27/11/2026, `src/lib/seguranca/limite-login.ts`):** no máximo
+  **20 tentativas de entrar por IP a cada 15 minutos** (admin e painel do cliente) e no máximo
+  **4 senhas conferidas ao mesmo tempo** (cada conferência usa ~32 MB de memória; uma enxurrada
+  de tentativas derrubaria a VPS). O erro de senha é somado direto no banco, então tentativas ao
+  mesmo tempo não passam do limite de 5. O IP vem do `cf-connecting-ip` da Cloudflare. Recomendado
+  também: regra de *Rate limiting* na Cloudflare para `/entrar`.
 
 ## Como a senha é guardada
 
@@ -41,7 +50,11 @@ para dificultar quem tentar adivinhar). Formato na coluna `admins.senha_hash`:
   (Servidor, "quem está online") **não** contam como uso.
 - "Sair dos outros aparelhos" apaga todas as suas sessões menos a atual.
 - O `proxy.ts` (porteiro) manda para `/entrar` quem chega sem o cookie, menos em `/entrar`,
-  `/api/saude` e `/api/local`.
+  `/api/saude` e `/api/local`. Ele só olha se o cookie **existe**; quem confere se vale é a tela.
+- **Qual painel abre** (admin, cliente ou site) é decidido pelo cabeçalho `host`. O
+  `X-Forwarded-Host` só vale quando o `host` é o endereço interno do servidor: antes, quem
+  escrevesse esse cabeçalho conseguia abrir o login do admin pelo endereço `clientes.`, sem passar
+  pela Cloudflare Access (auditoria 27/11/2026).
 
 ## Dono e acessos
 

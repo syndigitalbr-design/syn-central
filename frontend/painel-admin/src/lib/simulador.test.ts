@@ -8,6 +8,7 @@ import { custoUsd, dolaresParaCampo, lerDolares } from "./ia-modelos";
 import { salvarChave } from "./integracoes/chaves";
 import { descartarRascunho, listarVersoes, publicarPrompt, salvarRascunho } from "./prompt-versoes";
 import { montarPedidoIa, simular, type ClienteIa } from "./simulador";
+import { BLOCO_SEGURANCA } from "./ia-contexto";
 
 process.env.APP_SECRET_KEY ??= Buffer.alloc(32, 7).toString("base64");
 
@@ -87,7 +88,10 @@ describe("simulador (Claude direto pelo painel)", () => {
     expect(r).toMatchObject({ ok: true, resposta: "Abrimos sábado das 8h às 12h.", tokensEntrada: 2000, tokensSaida: 200 });
     expect(r.ok && r.custoUsd).toBeCloseTo(custoUsd("claude-haiku-5-5", 2000, 200)!, 10);
     expect(f.criar).toHaveBeenCalledWith("sk-ant-teste");
-    expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", system: "Você é a Bia." });
+    // a regra fixa de segurança vai antes; o prompt, intacto, por último
+    expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5" });
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system.at(-1)).toMatchObject({ text: "Você é a Bia." });
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system[0]).toMatchObject({ text: BLOCO_SEGURANCA });
     expect(await db.select().from(contatos)).toHaveLength(0);
     expect(await db.select().from(mensagens)).toHaveLength(0);
     expect(await db.select().from(custosIa)).toHaveLength(0);
@@ -101,10 +105,10 @@ describe("simulador (Claude direto pelo painel)", () => {
     const semModelo = await preparar({ modelo: "" });
     expect(await simular(semModelo.db, semModelo.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/Escolha o modelo/) });
     expect(f.create).not.toHaveBeenCalled();
-    // prompt vazio (IA "crua"): vai sem system
+    // prompt vazio (IA "crua"): vai só a regra fixa de segurança (auditoria 27/11/2026)
     const crua = await preparar();
     await simular(crua.db, crua.id, { ...p, prompt: "" }, f.criar);
-    expect(f.create.mock.calls[0][0]).not.toHaveProperty("system");
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toEqual([{ type: "text", text: BLOCO_SEGURANCA, cache_control: { type: "ephemeral" } }]);
   });
 
   it("recusa e erros da Anthropic viram frases em português", async () => {

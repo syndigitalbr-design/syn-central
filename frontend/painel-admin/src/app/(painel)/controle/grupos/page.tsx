@@ -3,6 +3,7 @@ import { MessageCircle } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicas } from "@/db/schema";
 import { FUNCOES_GRUPO, listarGruposDoPainel, origensDeGrupo } from "@/lib/controle-whatsapp";
 import { acaoCriarGrupo, acaoDesligarGrupo, acaoEditarGrupo, acaoLigarGrupo, acaoListarGruposDoNumero } from "../whatsapp-acoes";
@@ -15,6 +16,8 @@ const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2";
  * ou de um cliente), ligar um que já existe, escolher a função e o cliente de cada um.
  */
 export default async function GruposControle() {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const banco = await db();
   const [grupos, origens, clientes] = await Promise.all([
     listarGruposDoPainel(banco),

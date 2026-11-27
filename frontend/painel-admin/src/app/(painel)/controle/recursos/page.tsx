@@ -2,6 +2,7 @@ import { asc, isNull } from "drizzle-orm";
 import { MessageCircle, Send, Smartphone, Workflow } from "lucide-react";
 import { Painel, Sinal } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { recursosControle } from "@/db/schema";
 
 const TIPO = {
@@ -13,6 +14,8 @@ const TIPO = {
 
 /** Recursos do Controle (só leitura por enquanto: criar/editar chega na fase 4). */
 export default async function RecursosControle() {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const lista = await (await db())
     .select()
     .from(recursosControle)

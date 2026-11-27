@@ -67,4 +67,20 @@ describe("porteiro: site de vendas (syngroup.online)", () => {
     expect(proxy(pedido("https://admin.syngroup.online/site", "syn_sessao=x")).status).toBe(404);
     expect(destino(proxy(pedido("https://clientes.syngroup.online/site", "syn_cliente=abc")))).toContain("/portal/site");
   });
+
+  it("AUDITORIA: X-Forwarded-Host escrito por quem pede não troca de painel; só vale com host interno", () => {
+    const forjado = (url: string, host: string, xfh: string, cookie?: string) => {
+      const h = new Headers({ host, "x-forwarded-host": xfh });
+      if (cookie) h.set("cookie", cookie);
+      return proxy(new NextRequest(url, { headers: h }));
+    };
+    // pelo clientes., pedindo o admin: continua no painel do cliente
+    const r = forjado("https://clientes.syngroup.online/inicio", "clientes.syngroup.online", "admin.syngroup.online");
+    expect(destino(r)).toBe("https://clientes.syngroup.online/entrar");
+    // pelo site, pedindo o admin: continua no site
+    expect(destino(forjado("https://syngroup.online/entrar", "syngroup.online", "admin.syngroup.online"))).toContain("/site/entrar");
+    // atrás do servidor (host interno), o X-Forwarded-Host continua valendo
+    expect(destino(forjado("http://localhost:3000/conversas", "localhost:3000", "clientes.syngroup.online", "syn_cliente=abc"))).toContain("/portal/conversas");
+    expect(destino(forjado("http://agenciadeia_syn-central:3000/x", "agenciadeia_syn-central:3000", "syngroup.online"))).toContain("/site/x");
+  });
 });

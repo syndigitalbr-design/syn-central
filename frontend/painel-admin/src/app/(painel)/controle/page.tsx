@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { PainelConversas } from "@/components/conversas/painel-conversas";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { recursosComConversas } from "@/lib/conversas";
 
 const TIPO = { grupo_whatsapp: "Grupo WhatsApp", grupo_telegram: "Grupo Telegram", instancia: "Instância", automacao: "Automação" } as const;
 
 /** Conversas do Controle: escolhe o recurso (ex.: grupo "SYN | Teste IA") e lê as mensagens. */
 export default async function ConversasControle({ searchParams }: PageProps<"/controle">) {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const { r, c } = await searchParams;
   const recursos = await recursosComConversas(await db());
   // abre primeiro um grupo do WhatsApp (é onde as conversas do Controle acontecem)

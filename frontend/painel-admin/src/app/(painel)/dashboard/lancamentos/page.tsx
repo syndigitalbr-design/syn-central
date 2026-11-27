@@ -4,6 +4,7 @@ import { CampoDinheiro } from "@/components/campo-dinheiro";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { nomesDasOpcoes } from "@/lib/opcoes";
 import { listarClinicas } from "@/lib/clinicas";
 import { diaDe, listarLancamentos, mesDe, somarMeses } from "@/lib/financeiro";
@@ -31,6 +32,8 @@ function variacao(atual: number, antes: number) {
 }
 
 export default async function Lancamentos({ searchParams }: PageProps<"/dashboard/lancamentos">) {
+  // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
+  await exigirAdmin();
   const sp = await searchParams;
   const mes = mesDaUrl(sp.mes);
   const filtro = FILTROS.some(([k]) => k === sp.ver) ? String(sp.ver) : "todos";

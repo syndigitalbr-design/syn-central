@@ -3,7 +3,10 @@ import type { Db } from "@/db";
 import { adminsPainelCliente, clinicas, sessoesAdminPainelCliente, usuariosCliente } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { hashSenha } from "@/lib/seguranca/senha";
-import { hashToken, normalizar, SENHA_MINIMA_CLIENTE, VALIDADE_MS } from "./auth";
+import { hashToken, normalizar, VALIDADE_MS } from "./auth";
+
+/** Ele vê TODOS os clientes: senha mais longa que a de um cliente (8). Auditoria 27/11/2026. */
+export const SENHA_MINIMA_ADMIN_PAINEL = 12;
 
 /**
  * ADMINISTRADORES DO PAINEL DO CLIENTE (26/11/2026). Entram em clientes.syngroup.online com um login
@@ -40,7 +43,7 @@ export async function criarAdminPainel(db: Db, adminId: string | null, d: { nome
   }
   const login = await loginValido(db, d.login);
   const nome = d.nome.trim() || login;
-  if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres (ele vê todos os clientes).`);
+  if (d.senha.length < SENHA_MINIMA_ADMIN_PAINEL) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_ADMIN_PAINEL} caracteres (ele vê todos os clientes).`);
   const [a] = await db
     .insert(adminsPainelCliente)
     .values({ login, nome, senhaHash: await hashSenha(d.senha), criadoPor: adminId })
@@ -73,7 +76,7 @@ export async function alterarLoginAdminPainel(db: Db, adminId: string | null, id
 
 /** Nova senha (ele sai de todos os aparelhos). */
 export async function redefinirSenhaAdminPainel(db: Db, adminId: string | null, id: string, senha: string) {
-  if (senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  if (senha.length < SENHA_MINIMA_ADMIN_PAINEL) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_ADMIN_PAINEL} caracteres (ele vê todos os clientes).`);
   const a = await umAdmin(db, id);
   await db.update(adminsPainelCliente).set({ senhaHash: await hashSenha(senha), falhasLogin: 0, bloqueadoAte: null }).where(eq(adminsPainelCliente.id, id));
   await db.delete(sessoesAdminPainelCliente).where(eq(sessoesAdminPainelCliente.adminPainelId, id));
