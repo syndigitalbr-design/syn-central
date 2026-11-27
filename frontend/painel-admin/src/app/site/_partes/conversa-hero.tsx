@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Bot, Camera, Check, CheckCheck, Clock3, EllipsisVertical, Mic, Paperclip, Phone, Video } from "lucide-react";
 import { FotoPerfil } from "./foto-perfil";
 
@@ -40,9 +40,33 @@ const DIGITANDO = [null, 1100, null, 4900];
 export function ConversaHero() {
   const [visiveis, setVisiveis] = useState(0);
   const [digitando, setDigitando] = useState<number | null>(null);
+  // a conversa toca de novo toda vez que o topo volta para a tela
+  const [rodada, setRodada] = useState(0);
+  const figura = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const el = figura.current;
+    if (!el) return;
+    let fora = false;
+    const obs = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) fora = true;
+      else if (fora) {
+        fora = false;
+        setRodada((r) => r + 1);
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     const relogios: ReturnType<typeof setTimeout>[] = [];
+    relogios.push(
+      setTimeout(() => {
+        setVisiveis(0);
+        setDigitando(null);
+      }, 0),
+    );
     MENSAGENS.forEach((_, i) => {
       const d = DIGITANDO[i];
       if (d !== null) relogios.push(setTimeout(() => setDigitando(i), d));
@@ -54,10 +78,11 @@ export function ConversaHero() {
       );
     });
     return () => relogios.forEach(clearTimeout);
-  }, []);
+  }, [rodada]);
 
   return (
     <figure
+      ref={figura}
       className="relative mx-auto w-full max-w-105"
       aria-label="Exemplo ilustrativo de uma conversa no WhatsApp atendida pela IA da SYN"
     >
@@ -169,7 +194,7 @@ export function ConversaHero() {
         </div>
 
         {/* selos ao redor: o que a cena mostra */}
-        <div className="selo-hero selo-azul absolute -bottom-6 left-2 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-left-10">
+        <div className="selo-hero selo-azul absolute right-0 bottom-20 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-right-6 lg:-right-6 xl:-right-16 2xl:-right-28">
           <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_8px_18px_-8px_rgb(26_93_240/0.9)]">
             <Clock3 className="size-5" strokeWidth={2.4} />
           </span>
@@ -178,7 +203,7 @@ export function ConversaHero() {
             <span className="block text-[12.5px] text-site-texto">de dia, de noite e no feriado</span>
           </span>
         </div>
-        <div className="selo-hero selo-verde absolute -top-7 right-2 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-top-9 lg:-right-10">
+        <div className="selo-hero selo-verde absolute top-24 left-0 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-left-6 lg:-left-10 xl:-left-44 2xl:-left-52">
           <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_8px_18px_-8px_rgb(31_168_85/0.9)]">
             <Check className="size-5" strokeWidth={2.8} />
           </span>

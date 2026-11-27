@@ -319,12 +319,13 @@ export default function SiteSyn() {
         <section
           id="como-funciona"
           aria-labelledby="titulo-como"
-          className={`${secao} secao-escura`}
+          className="secao-whats scroll-mt-0 pt-14 pb-20 sm:pt-16 sm:pb-28"
         >
           <div className={caixa}>
             <div className="revelar">
               <TituloSecao
                 claro
+                centro
                 id="titulo-como"
                 titulo="Como funciona"
                 texto="Cinco passos, do primeiro “oi” do cliente até o horário marcado. Sem nada técnico do seu lado."

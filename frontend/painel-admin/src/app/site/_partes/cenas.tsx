@@ -1,25 +1,15 @@
 import type { ReactNode } from "react";
 import { BellRing, CalendarCheck2, CheckCheck, Cpu } from "lucide-react";
-import { IconeWhats } from "./comum";
 
 /**
  * Exemplos do "Como funciona" (27/11/2026): no visual do WhatsApp escuro (o mesmo da simulação),
  * com a etiqueta "Exemplo" para ninguém confundir com o texto do site. Só ilustração.
  */
 
-function Moldura({ rotulo, empresa = "Sua empresa", children }: { rotulo: string; empresa?: string; children: ReactNode }) {
+function Moldura({ children }: { children: ReactNode }) {
   return (
-    <div aria-hidden className="passo-cena w-full max-w-md overflow-hidden rounded-[20px] border border-[#1f2c33] bg-[#0b141a]">
-      <div className="flex items-center justify-between gap-3 bg-[#202c33] px-4 py-2.5">
-        <span className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-full bg-[#00a884] text-white">
-            <IconeWhats className="size-4" />
-          </span>
-          <span className="text-[14px] font-medium text-[#e9edef]">{empresa}</span>
-        </span>
-        <span className="rounded-full bg-[#ffd279]/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#ffd279] uppercase">{rotulo}</span>
-      </div>
-      <div className="wa-fundo flex h-[300px] flex-col justify-center gap-2 overflow-hidden px-4 py-4">{children}</div>
+    <div aria-hidden className="passo-cena flex min-h-[250px] flex-col justify-center gap-2">
+      {children}
     </div>
   );
 }
@@ -58,7 +48,7 @@ const Aviso = ({ children }: { children: ReactNode }) => (
 
 export function CenaMensagem() {
   return (
-    <Moldura rotulo="Exemplo">
+    <Moldura>
       <Aviso>HOJE</Aviso>
       <Eu texto="Oi, boa noite! 😊" h="21:47" />
       <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
@@ -69,7 +59,7 @@ export function CenaMensagem() {
 
 export function CenaIa() {
   return (
-    <Moldura rotulo="Por dentro da IA">
+    <Moldura>
       <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
       <div className="mt-3 rounded-xl border border-[#2a3942] bg-[#111b21]/95 p-3.5">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-[#e9edef]">
@@ -100,7 +90,7 @@ export function CenaIa() {
 
 export function CenaResposta() {
   return (
-    <Moldura rotulo="Exemplo">
+    <Moldura>
       <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
       <Ela texto="Boa noite! Abrimos amanhã às 8h ☀️ Tenho horário às 8h30, 9h e 10h. Qual fica melhor para você?" h="21:48" />
       <Eu texto="Às 9h, por favor!" h="21:49" />
@@ -110,7 +100,7 @@ export function CenaResposta() {
 
 export function CenaAgenda() {
   return (
-    <Moldura rotulo="Exemplo">
+    <Moldura>
       <Ela texto="Prontinho! Reservei amanhã às 9h para você ✅ Te mando um lembrete uma hora antes." h="21:49" />
       <div className="mt-3 rounded-xl bg-white p-3.5 shadow-[0_12px_30px_-14px_rgb(0_0_0/0.7)]">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-[#1e8e3e]">
@@ -130,7 +120,7 @@ export function CenaAgenda() {
 
 export function CenaFollowup() {
   return (
-    <Moldura rotulo="Exemplo">
+    <Moldura>
       <Aviso>ONTEM</Aviso>
       <Ela texto="Temos horário amanhã às 9h ou às 14h. Quer que eu reserve?" h="18:09" />
       <Eu texto="Vou pensar e te aviso" h="18:10" />

@@ -895,3 +895,91 @@ html:has(.site-syn) body {
 .fileira-sugestoes {
   cursor: grab;
 }
+
+/* ═════════ 27/11/2026 (4ª rodada) ═════════ */
+
+/* Como funciona com cara de WhatsApp: o fundo de desenhos na seção inteira, escurecido */
+.secao-whats {
+  background-color: #0b141a;
+  background-image:
+    linear-gradient(180deg, rgb(11 20 26 / 0.9), rgb(11 20 26 / 0.82) 40%, rgb(11 20 26 / 0.94)),
+    url("/marca/fundo-whatsapp.png");
+  background-size:
+    100% 100%,
+    308px 403px;
+  color: #fff;
+}
+.secao-whats .passo-cartao {
+  background: #0b141a;
+  border: 1px solid #222d34;
+  box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.9);
+  min-height: 0;
+}
+.secao-whats .passo[data-ativo] .passo-cartao {
+  border-color: rgb(0 168 132 / 0.45);
+  box-shadow:
+    0 0 0 1px rgb(0 168 132 / 0.25),
+    0 30px 60px -30px rgb(0 168 132 / 0.35);
+}
+.secao-whats .passo-trilho {
+  background: linear-gradient(180deg, #00a884, #25d366);
+  box-shadow: 0 0 12px rgb(0 168 132 / 0.6);
+}
+.secao-whats .passo .passo-bolinha {
+  background: #111b21;
+  color: #00a884;
+  border-color: rgb(0 168 132 / 0.4);
+  box-shadow: 0 0 0 6px #0b141a;
+}
+.secao-whats .passo[data-ativo] .passo-bolinha {
+  background: #00a884;
+  border-color: #00a884;
+  color: #fff;
+  box-shadow:
+    0 0 0 6px #0b141a,
+    0 0 0 8px rgb(0 168 132 / 0.3),
+    0 0 24px rgb(0 168 132 / 0.6);
+}
+.passo-avatar {
+  background: var(--cor-passo, #00a884);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.08);
+}
+.secao-whats .passo-cena {
+  box-shadow: none !important;
+}
+
+/* "O que muda no seu atendimento": a borda azul também aparece com fade (sem desenhar em círculo) */
+.borda-azul.borda-viva::after {
+  background: none;
+  padding: 0;
+  -webkit-mask: none;
+  mask: none;
+  inset: -1px;
+  border: 2px solid #1a5df0;
+  filter: blur(7px);
+  opacity: 0;
+  transition:
+    opacity 0.65s ease,
+    filter 0.65s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .borda-azul.borda-viva:hover::after {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@media (max-width: 1023px), (hover: none) {
+  .borda-azul.borda-viva.revelar[data-visivel]::after {
+    opacity: 1;
+    filter: blur(0);
+    transition-delay: 0.35s;
+  }
+}
+
+/* planos no computador: cada um com a sua borda (o ELITE já tem a dourada) */
+@media (min-width: 768px) {
+  .plano-card:not(.plano-destaque) {
+    border: 2px solid color-mix(in srgb, var(--plano) 42%, transparent) !important;
+    box-shadow: 0 22px 44px -32px var(--plano-sombra);
+  }
+}

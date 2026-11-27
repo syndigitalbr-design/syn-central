@@ -71,11 +71,15 @@ export function Cabecalho() {
   const [nosPlanos, setNosPlanos] = useState(false);
   useEffect(() => {
     const conferir = () => {
-      const el = document.getElementById("planos");
-      if (!el) return;
-      const r = el.getBoundingClientRect();
       const h = window.innerHeight;
-      setNosPlanos(r.top < h * 0.55 && r.bottom > h * 0.35);
+      // some nos planos e no "Como funciona" (mais destaque e mais imersão)
+      const dentro = ["planos", "como-funciona"].some((id) => {
+        const el = document.getElementById(id);
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.top < h * 0.55 && r.bottom > h * 0.35;
+      });
+      setNosPlanos(dentro);
     };
     conferir();
     window.addEventListener("scroll", conferir, { passive: true });
