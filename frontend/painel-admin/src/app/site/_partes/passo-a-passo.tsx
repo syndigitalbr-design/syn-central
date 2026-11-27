@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-export type Passo = { titulo: string; texto: string; cena: ReactNode };
+export type Passo = { titulo: string; texto: string; cena: ReactNode; destaques?: string[] };
 
 /**
  * "Como funciona" como passo a passo (27/11/2026): um trilho à esquerda que se enche de azul
@@ -55,7 +55,7 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
   return (
     <ol ref={lista} className="relative mt-12 space-y-6 sm:space-y-8">
       {/* o trilho (cinza) e o quanto já foi percorrido (azul) */}
-      <span aria-hidden className="absolute top-6 bottom-6 left-[22px] w-1 rounded-full bg-site-linha" />
+      <span aria-hidden className="absolute top-6 bottom-6 left-[22px] w-1 rounded-full bg-white/10" />
       <span aria-hidden className="absolute top-6 bottom-6 left-[22px] w-1 overflow-hidden rounded-full">
         <span ref={trilho} className="passo-trilho block h-full w-full rounded-full" style={{ transform: "scaleY(0)" }} />
       </span>
@@ -66,16 +66,28 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
           style={{ "--cor-passo": CORES[i % CORES.length] } as CSSProperties}
           className="passo revelar relative pl-[64px] sm:pl-[76px]"
         >
-          <span className="passo-bolinha absolute top-5 left-0 grid size-12 place-items-center rounded-full border-2 border-site-azul/30 bg-white font-site-titulo text-[18px] font-semibold text-site-azul shadow-[0_0_0_6px_#fff]">
+          <span className="passo-bolinha absolute top-5 left-0 grid size-12 place-items-center rounded-full border-2 border-site-azul/30 bg-[#0d1430] font-site-titulo text-[18px] font-semibold text-site-azul shadow-[0_0_0_6px_#0a0f26]">
             {i + 1}
           </span>
           <div className="passo-cartao relative grid items-center gap-5 overflow-hidden rounded-[24px] p-5 sm:p-6 lg:gap-10 lg:p-8">
+            <span aria-hidden className="passo-numero-fundo pointer-events-none absolute -bottom-10 left-2 font-site-titulo text-[170px] leading-none font-bold select-none max-lg:hidden">
+              0{i + 1}
+            </span>
             <div>
               <p className="passo-rotulo inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12px] font-bold tracking-[0.12em] uppercase">
                 Passo {i + 1} de {passos.length}
               </p>
               <h3 className="mt-3 text-[21px] font-semibold text-white sm:text-[25px]">{p.titulo}</h3>
               <p className="mt-2.5 max-w-md text-[16px] leading-relaxed text-[#b4bdd6]">{p.texto}</p>
+              {p.destaques && (
+                <ul className="mt-5 flex flex-wrap gap-2">
+                  {p.destaques.map((d) => (
+                    <li key={d} className="passo-destaque rounded-full px-3 py-1.5 text-[13px] font-medium">
+                      ✓ {d}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div>{p.cena}</div>
           </div>

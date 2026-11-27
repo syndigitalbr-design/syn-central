@@ -726,3 +726,172 @@ html:has(.site-syn) body {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* ═════════ 27/11/2026 (3ª rodada) ═════════ */
+
+/* Soluções: a borda NÃO se desenha em círculo. Aparece de uma vez, com fade, saindo do desfocado
+   para o nítido; a borda clarinha do cartão fica levemente avermelhada. */
+.problema.borda-viva::after {
+  background: none;
+  padding: 0;
+  -webkit-mask: none;
+  mask: none;
+  inset: -1px;
+  border: 2px solid #e5484d;
+  filter: blur(7px);
+  opacity: 0;
+  transition:
+    opacity 0.65s ease,
+    filter 0.65s ease;
+}
+.problema {
+  transition:
+    opacity 0.75s ease,
+    filter 0.75s ease,
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.65s ease,
+    border-color 0.65s ease !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .problema.revelar[data-visivel]:hover {
+    border-color: rgb(229 72 77 / 0.32);
+  }
+  .problema.borda-viva:hover::after {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@media (max-width: 1023px), (hover: none) {
+  /* celular: a borda vermelha entra do mesmo jeito (fade + desfoque) quando o cartão aparece */
+  .problema.borda-viva.revelar[data-visivel]::after {
+    opacity: 1;
+    filter: blur(0);
+    transition-delay: 0.35s;
+  }
+  .problema.revelar[data-visivel] {
+    border-color: rgb(229 72 77 / 0.25);
+  }
+}
+
+/* Como funciona: a seção inteira escura */
+.secao-escura {
+  background:
+    radial-gradient(60rem 30rem at 85% 0%, rgb(26 93 240 / 0.22), transparent 60%),
+    radial-gradient(50rem 30rem at 0% 100%, rgb(139 92 246 / 0.16), transparent 60%),
+    linear-gradient(180deg, #070b1c, #0a1030);
+  color: #fff;
+}
+.secao-escura .passo-cartao {
+  background:
+    radial-gradient(28rem 16rem at 0% 0%, color-mix(in srgb, var(--cor-passo, #3b82f6) 24%, transparent), transparent 70%),
+    linear-gradient(150deg, #19234d, #0d1330);
+  border-color: rgb(255 255 255 / 0.1);
+}
+.secao-escura .passo[data-ativo] .passo-bolinha {
+  box-shadow:
+    0 0 0 6px #0a0f26,
+    0 0 0 8px color-mix(in srgb, var(--cor-passo, #3b82f6) 35%, transparent),
+    0 0 26px color-mix(in srgb, var(--cor-passo, #3b82f6) 70%, transparent);
+}
+.passo-destaque {
+  color: color-mix(in srgb, var(--cor-passo, #3b82f6) 70%, #fff);
+  background: color-mix(in srgb, var(--cor-passo, #3b82f6) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cor-passo, #3b82f6) 30%, transparent);
+}
+.passo-numero-fundo {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--cor-passo, #3b82f6) 22%, transparent);
+}
+@media (min-width: 1024px) {
+  .secao-escura .passo-cartao {
+    min-height: 380px;
+  }
+}
+
+/* menu some quando os planos estão na tela (mais destaque para eles) */
+.cabecalho-site {
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+.cabecalho-site[data-escondido] {
+  transform: translateY(-105%);
+}
+
+/* planos na tela estreita: o cartão do meio ganha a borda da cor dele */
+@media (max-width: 767px) {
+  .planos-trilho > li {
+    transition:
+      transform 0.35s ease,
+      box-shadow 0.35s ease,
+      border-color 0.35s ease;
+  }
+  .planos-trilho > li[data-centro] {
+    border-color: var(--plano) !important;
+    box-shadow:
+      0 0 0 2px var(--plano),
+      0 24px 46px -26px var(--plano-sombra);
+  }
+  .planos-trilho > li:not([data-centro]) {
+    transform: scale(0.97);
+  }
+}
+.planos-trilho {
+  cursor: grab;
+}
+
+/* promoção: preço cheio riscado em vermelho, o com desconto e o "-x%" */
+.preco-riscado {
+  color: #e5484d;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.selo-desconto {
+  background: linear-gradient(135deg, #ff4d5e, #e5484d);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgb(229 72 77 / 0.8);
+}
+.faixa-promo {
+  background: linear-gradient(90deg, #fff1f2, #fff8e6);
+  border: 1px solid rgb(229 72 77 / 0.25);
+}
+.faixa-promo .ponto {
+  animation: ponto-vivo 1.6s ease-in-out infinite;
+}
+@keyframes ponto-vivo {
+  50% {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+}
+
+/* ELITE: brilho dourado mais forte ao passar o mouse e o nome em ouro */
+.texto-ouro {
+  background: linear-gradient(90deg, #b47b00, #f5c542, #fff1b8, #f5c542, #b47b00);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ouro-corre 3.2s linear infinite;
+}
+@keyframes ouro-corre {
+  to {
+    background-position: -250% 0;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .plano-destaque.revelar[data-visivel]:hover {
+    transform: translateY(-8px) scale(1.025);
+    box-shadow:
+      0 0 0 3px rgb(245 179 1 / 0.35),
+      0 0 46px rgb(245 179 1 / 0.45),
+      0 40px 70px -30px rgb(224 161 0 / 0.6);
+  }
+}
+
+/* sugestões da simulação: uma fileira só, que arrasta (dedo e mouse) */
+.fileira-sugestoes {
+  cursor: grab;
+}

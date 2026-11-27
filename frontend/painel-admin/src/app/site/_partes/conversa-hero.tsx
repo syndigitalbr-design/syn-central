@@ -189,7 +189,7 @@ export function ConversaHero() {
         </div>
       </div>
 
-      <figcaption className="mt-12 text-center text-[12.5px] text-site-texto">
+      <figcaption className="mt-12 text-center lg:absolute lg:inset-x-0 lg:-bottom-12 lg:mt-0 text-[12.5px] text-site-texto">
         Exemplo ilustrativo de conversa.
       </figcaption>
     </figure>

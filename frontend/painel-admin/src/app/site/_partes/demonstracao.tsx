@@ -21,6 +21,7 @@ import {
   Video,
 } from "lucide-react";
 import { DEMONSTRACAO, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
+import { useArrastarComMouse } from "./arrastar";
 import { FotoPerfil } from "./foto-perfil";
 
 /**
@@ -56,6 +57,8 @@ export function Demonstracao() {
   /** A mensagem pronta escolhida, já escrita na caixa, esperando o "enviar". */
   const [escolhida, setEscolhida] = useState<CenarioDemo["perguntas"][number] | null>(null);
   const lista = useRef<HTMLDivElement>(null);
+  const fileira = useRef<HTMLDivElement>(null);
+  useArrastarComMouse(fileira);
   const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // rola só a conversa (nunca a página) até a última mensagem
@@ -261,8 +264,11 @@ export function Demonstracao() {
           <div className="border-t border-[#222d34] bg-[#111b21] px-3 pt-2.5 pb-3">
             {restantes.length > 0 ? (
               <>
-                <p className="mb-2 text-[11.5px] font-medium text-[#8696a0]">Toque numa mensagem para escrever:</p>
-                <div className="flex flex-wrap gap-2">
+                <p className="mb-2 flex items-center justify-between text-[11.5px] font-medium text-[#8696a0]">
+                  <span>Toque numa mensagem para escrever:</span>
+                  <span aria-hidden>arraste ↔</span>
+                </p>
+                <div ref={fileira} className="fileira-sugestoes wa-sem-barra -mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
                   {restantes.map((p) => (
                     <button
                       key={p.pergunta}
@@ -270,7 +276,7 @@ export function Demonstracao() {
                       disabled={ocupado}
                       onClick={() => setEscolhida(p)}
                       aria-pressed={escolhida?.pergunta === p.pergunta}
-                      className={`max-w-full rounded-2xl border px-3 py-2 text-left text-[13px] leading-snug font-medium transition-[border-color,background-color,opacity,transform] duration-200 hover:border-[#00a884] hover:bg-[#00a884]/15 active:scale-[0.97] disabled:opacity-40 ${
+                      className={`shrink-0 rounded-full border px-3.5 py-2 text-left text-[13px] leading-snug font-medium whitespace-nowrap transition-[border-color,background-color,opacity,transform] duration-200 hover:border-[#00a884] hover:bg-[#00a884]/15 active:scale-[0.97] disabled:opacity-40 ${
                         escolhida?.pergunta === p.pergunta ? "border-[#00a884] bg-[#00a884]/20 text-[#e9edef]" : "border-[#2a3942] bg-[#202c33] text-[#d1d7db]"
                       }`}
                     >

@@ -28,6 +28,9 @@ import {
   MENSAGENS,
   NAVEGACAO,
   PLANOS,
+  PROMOCAO,
+  descontoPercentual,
+  reais,
   type Plano,
 } from "@/lib/site/conteudo";
 import { Cabecalho } from "./_partes/cabecalho";
@@ -42,6 +45,8 @@ import { ConversaHero } from "./_partes/conversa-hero";
 import { Demonstracao } from "./_partes/demonstracao";
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
+import { ConfeteElite } from "./_partes/confete";
+import { TrilhoPlanos } from "./_partes/trilho-planos";
 import { CenaAgenda, CenaFollowup, CenaIa, CenaMensagem, CenaResposta } from "./_partes/cenas";
 import { PassoAPasso } from "./_partes/passo-a-passo";
 import { RespostasComCursor } from "./_partes/respostas-cursor";
@@ -173,7 +178,7 @@ export default function SiteSyn() {
         <section
           id="inicio"
           aria-labelledby="titulo-hero"
-          className="relative scroll-mt-16 overflow-hidden pt-28 pb-20 sm:pt-36 sm:pb-28"
+          className="relative scroll-mt-16 overflow-hidden pt-24 pb-20 sm:pt-28 sm:pb-24 lg:flex lg:min-h-[100svh] lg:items-center lg:pt-[4.5rem] lg:pb-8"
         >
           {/* a diagonal do N da logo, bem clara, atrás da cena */}
           <svg
@@ -185,7 +190,7 @@ export default function SiteSyn() {
             <path d="M120 0H330L600 470V700H520L120 0Z" fill="#edf2fe" />
           </svg>
           <div
-            className={`${caixa} relative grid items-center gap-16 lg:grid-cols-[1.2fr_1fr] lg:gap-12`}
+            className={`${caixa} relative grid items-center gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
           >
             <div>
               <p className="text-[12.5px] font-semibold tracking-[0.14em] text-site-azul">
@@ -314,11 +319,12 @@ export default function SiteSyn() {
         <section
           id="como-funciona"
           aria-labelledby="titulo-como"
-          className={`${secao} border-t border-site-linha`}
+          className={`${secao} secao-escura`}
         >
           <div className={caixa}>
             <div className="revelar">
               <TituloSecao
+                claro
                 id="titulo-como"
                 titulo="Como funciona"
                 texto="Cinco passos, do primeiro “oi” do cliente até o horário marcado. Sem nada técnico do seu lado."
@@ -328,26 +334,31 @@ export default function SiteSyn() {
               passos={[
                 {
                   titulo: "O cliente chama no WhatsApp",
+                  destaques: ["Mesmo número da sua empresa", "Nada novo para o cliente instalar"],
                   texto: "Ele manda mensagem para o número da sua empresa, como sempre fez. Para ele, nada muda.",
                   cena: <CenaMensagem />,
                 },
                 {
                   titulo: "A IA entende o pedido",
+                  destaques: ["Entende o jeito de cada um escrever", "Usa as informações do seu negócio"],
                   texto: "A inteligência artificial lê a mensagem, entende o que o cliente quer e busca as informações do seu negócio.",
                   cena: <CenaIa />,
                 },
                 {
                   titulo: "A resposta chega na hora",
+                  destaques: ["Em segundos, 24 horas", "Sua equipe vê tudo no painel"],
                   texto: "O cliente é atendido em segundos, a qualquer hora. A sua equipe acompanha tudo e entra na conversa quando quiser.",
                   cena: <CenaResposta />,
                 },
                 {
                   titulo: "A IA marca na sua agenda",
+                  destaques: ["Google Agenda", "Agenda do painel SYN", "Lembrete antes do horário"],
                   texto: "Quando o cliente quer um horário, a IA confere o que está livre e já marca: no Google Agenda da sua empresa ou na agenda do painel da SYN.",
                   cena: <CenaAgenda />,
                 },
                 {
                   titulo: "A IA retoma a conversa na hora certa",
+                  destaques: ["No dia e na hora certos", "Para quando o cliente responde"],
                   texto: "Se o cliente some, a IA volta a falar com ele no dia e no horário certos, com uma mensagem gentil, para a venda não esfriar.",
                   cena: <CenaFollowup />,
                 },
@@ -385,13 +396,20 @@ export default function SiteSyn() {
               />
             </div>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
-            <div id="planos" className="mt-16 scroll-mt-28 lg:-mx-6 xl:-mx-16">
+            {PROMOCAO.ativa && (
+              <p className="faixa-promo revelar mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-center text-[14px] font-semibold text-[#b42330]">
+                <span className="ponto size-2 rounded-full bg-[#e5484d]" aria-hidden />
+                🎉 {PROMOCAO.nome}
+                <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
+              </p>
+            )}
+            <div id="planos" className="mt-12 scroll-mt-10 lg:-mx-6 xl:-mx-16">
               <p className="mb-1 text-center text-[13px] font-medium text-site-texto md:hidden">Arraste para o lado para ver todos os planos →</p>
-              <ul className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
+              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
                 {PLANOS.map((p) => (
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
-              </ul>
+              </TrilhoPlanos>
             </div>
           </div>
         </section>
@@ -677,21 +695,34 @@ function CartaoPlano({ plano }: { plano: Plano }) {
       </div>
 
       <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">{plano.selo}</p>
-      <h3 className="relative mt-1 text-[21px] font-semibold text-site-marinho lg:text-[17.5px] xl:text-[19px]">{plano.nome}</h3>
+      <h3 className={`relative mt-1 text-[21px] font-semibold lg:text-[17.5px] xl:text-[19px] ${destaque ? "texto-ouro font-bold" : "text-site-marinho"}`}>{plano.nome}</h3>
+      {destaque && <ConfeteElite />}
       <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
 
       <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
         {plano.precoMensal === null ? (
           <>
-            <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor a definir</p>
-            <p className="mt-0.5 text-[13px] text-site-texto">Preço mensal em definição</p>
+            <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor sob consulta</p>
+            <p className="mt-0.5 text-[13px] text-site-texto">Montado junto com a sua empresa</p>
           </>
         ) : (
-          <p className="font-site-titulo text-site-marinho">
-            <span className="align-top text-[15px]">R$ </span>
-            <span className="text-[40px] font-semibold tracking-tight">{plano.precoMensal.toLocaleString("pt-BR")}</span>
-            <span className="text-[15px] text-site-texto">/mês</span>
-          </p>
+          <>
+            {plano.precoCheio && (
+              <p className="flex items-center justify-between gap-2">
+                <span className="preco-riscado text-[14.5px] font-semibold">R$ {reais(plano.precoCheio)}</span>
+                <span className="selo-desconto rounded-full px-2.5 py-0.5 text-[12.5px] font-bold">
+                  -{descontoPercentual(plano.precoCheio, plano.precoMensal)}%
+                </span>
+              </p>
+            )}
+            <p className="mt-0.5 font-site-titulo whitespace-nowrap text-site-marinho">
+              <span className="align-top text-[14px] font-semibold">R$ </span>
+              <span className="text-[34px] font-bold tracking-tight lg:text-[30px] xl:text-[34px]">{reais(plano.precoMensal).split(",")[0]}</span>
+              <span className="text-[18px] font-bold">,{reais(plano.precoMensal).split(",")[1]}</span>
+              <span className="text-[14px] text-site-texto">/mês</span>
+            </p>
+            {plano.precoCheio && PROMOCAO.ativa && <p className="mt-0.5 text-[12px] font-medium text-[#b42330]">{PROMOCAO.nome}</p>}
+          </>
         )}
       </div>
 

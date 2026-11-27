@@ -19,7 +19,7 @@ function Moldura({ rotulo, empresa = "Sua empresa", children }: { rotulo: string
         </span>
         <span className="rounded-full bg-[#ffd279]/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#ffd279] uppercase">{rotulo}</span>
       </div>
-      <div className="wa-fundo flex h-[248px] flex-col justify-center gap-2 overflow-hidden px-4 py-4">{children}</div>
+      <div className="wa-fundo flex h-[300px] flex-col justify-center gap-2 overflow-hidden px-4 py-4">{children}</div>
     </div>
   );
 }
@@ -60,7 +60,9 @@ export function CenaMensagem() {
   return (
     <Moldura rotulo="Exemplo">
       <Aviso>HOJE</Aviso>
-      <Eu texto="Oi! Vocês abrem amanhã de manhã?" h="07:48" />
+      <Eu texto="Oi, boa noite! 😊" h="21:47" />
+      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
+      <p className="mx-auto mt-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11px] text-[#8696a0]">Mensagem recebida às 21:48, fora do horário</p>
     </Moldura>
   );
 }
@@ -68,7 +70,7 @@ export function CenaMensagem() {
 export function CenaIa() {
   return (
     <Moldura rotulo="Por dentro da IA">
-      <Eu texto="Oi! Vocês abrem amanhã de manhã?" h="07:48" />
+      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
       <div className="mt-3 rounded-xl border border-[#2a3942] bg-[#111b21]/95 p-3.5">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-[#e9edef]">
           <span className="grid size-6 place-items-center rounded-md bg-site-azul text-white">
@@ -79,6 +81,7 @@ export function CenaIa() {
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
           {[
             ["Pedido", "Horário de funcionamento"],
+            ["Quer", "Marcar um horário"],
             ["Quando", "Amanhã"],
             ["Período", "Manhã"],
           ].map(([a, b]) => (
@@ -98,9 +101,9 @@ export function CenaIa() {
 export function CenaResposta() {
   return (
     <Moldura rotulo="Exemplo">
-      <Eu texto="Oi! Vocês abrem amanhã de manhã?" h="07:48" />
-      <Ela texto="Bom dia! Abrimos amanhã às 8h. Quer que eu já reserve um horário para você?" h="07:48" />
-      <Eu texto="Quero sim, às 9h!" h="07:49" />
+      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
+      <Ela texto="Boa noite! Abrimos amanhã às 8h ☀️ Tenho horário às 8h30, 9h e 10h. Qual fica melhor para você?" h="21:48" />
+      <Eu texto="Às 9h, por favor!" h="21:49" />
     </Moldura>
   );
 }
@@ -108,7 +111,7 @@ export function CenaResposta() {
 export function CenaAgenda() {
   return (
     <Moldura rotulo="Exemplo">
-      <Ela texto="Prontinho! Reservei amanhã às 9h para você ✅" h="07:49" />
+      <Ela texto="Prontinho! Reservei amanhã às 9h para você ✅ Te mando um lembrete uma hora antes." h="21:49" />
       <div className="mt-3 rounded-xl bg-white p-3.5 shadow-[0_12px_30px_-14px_rgb(0_0_0/0.7)]">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-[#1e8e3e]">
           <CalendarCheck2 className="size-4" /> Marcado na agenda
@@ -129,6 +132,7 @@ export function CenaFollowup() {
   return (
     <Moldura rotulo="Exemplo">
       <Aviso>ONTEM</Aviso>
+      <Ela texto="Temos horário amanhã às 9h ou às 14h. Quer que eu reserve?" h="18:09" />
       <Eu texto="Vou pensar e te aviso" h="18:10" />
       <p className="mx-auto flex w-fit items-center gap-1.5 rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#53bdeb]">
         <BellRing className="size-3.5" /> HOJE, 10:00 · follow-up automático

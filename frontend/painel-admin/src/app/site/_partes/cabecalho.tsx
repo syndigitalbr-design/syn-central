@@ -67,10 +67,29 @@ export function Cabecalho() {
 
   const whats = linkWhatsapp(MENSAGENS.geral);
   const atual = useSecaoAtual(IDS);
+  // nos planos, o menu sobe e sai da frente (mais destaque para os cartões)
+  const [nosPlanos, setNosPlanos] = useState(false);
+  useEffect(() => {
+    const conferir = () => {
+      const el = document.getElementById("planos");
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const h = window.innerHeight;
+      setNosPlanos(r.top < h * 0.55 && r.bottom > h * 0.35);
+    };
+    conferir();
+    window.addEventListener("scroll", conferir, { passive: true });
+    window.addEventListener("resize", conferir);
+    return () => {
+      window.removeEventListener("scroll", conferir);
+      window.removeEventListener("resize", conferir);
+    };
+  }, []);
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,border-color] duration-300 ${
+      data-escondido={nosPlanos && !aberto ? "" : undefined}
+      className={`cabecalho-site fixed inset-x-0 top-0 z-50 ${
         rolou || aberto
           ? "border-b border-site-linha bg-white/90 backdrop-blur-md"
           : "border-b border-transparent bg-white/0"

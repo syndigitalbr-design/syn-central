@@ -80,22 +80,25 @@ export function TituloSecao({
   texto,
   centro = false,
   id,
+  claro = false,
 }: {
   titulo: string;
   texto?: string;
   centro?: boolean;
   id?: string;
+  /** Texto branco, para seções de fundo escuro. */
+  claro?: boolean;
 }) {
   return (
     <div className={`max-w-2xl ${centro ? "mx-auto text-center" : ""}`}>
       <h2
         id={id}
-        className="text-[28px] font-semibold text-site-marinho sm:text-[36px] lg:text-[42px]"
+        className={`text-[28px] font-semibold sm:text-[36px] lg:text-[42px] ${claro ? "text-white" : "text-site-marinho"}`}
       >
         {titulo}
       </h2>
       {texto && (
-        <p className="mt-4 text-[17px] leading-relaxed text-site-texto">
+        <p className={`mt-4 text-[17px] leading-relaxed ${claro ? "text-[#b4bdd6]" : "text-site-texto"}`}>
           {texto}
         </p>
       )}

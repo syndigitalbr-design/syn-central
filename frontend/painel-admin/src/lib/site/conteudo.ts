@@ -59,8 +59,10 @@ export const NAVEGACAO: { id: string; nome: string }[] = [
 export type Plano = {
   id: string;
   nome: string;
-  /** Preço mensal em reais (ex.: 297). null = ainda não definido. */
+  /** Preço mensal em reais (ex.: 297). Com promoção, é o preço COM desconto. null = ainda não definido. */
   precoMensal: number | null;
+  /** Preço cheio (sem a promoção): aparece riscado em vermelho. Sem promoção, deixe sem. */
+  precoCheio?: number;
   descricao: string;
   /** Recursos do plano. Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir". */
   recursos: string[];
@@ -71,30 +73,75 @@ export type Plano = {
   textoBotao?: string;
 };
 
+/**
+ * Promoção de inauguração (27/11/2026, pedido do Matheus): preço cheio riscado em vermelho, o
+ * preço com desconto no lugar e o "-x%". Para encerrar, troque `ativa` para false e tire o
+ * `precoCheio` dos planos (o preço volta a ser o cheio).
+ */
+export const PROMOCAO = {
+  ativa: true,
+  nome: "Promoção de inauguração",
+  validade: "Válida por 30 dias",
+};
+
+/** Desconto em % (arredondado): 249,90 → 199,90 = 20. */
+export function descontoPercentual(cheio: number, comDesconto: number): number {
+  return Math.round((1 - comDesconto / cheio) * 100);
+}
+
+/** 199.9 → "199,90" */
+export const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/*
+ * Recursos de cada plano: PROPOSTA escrita pelo Claude em 27/11/2026 a pedido do Matheus, a partir
+ * do que o sistema já faz. Os sócios devem revisar antes de divulgar.
+ */
 export const PLANOS: Plano[] = [
   {
     id: "start",
     nome: "SYN START",
     selo: "Para começar",
-    precoMensal: A_DEFINIR,
+    precoMensal: 199.9,
+    precoCheio: 249.9,
     descricao: "Para pequenos negócios que estão começando a automatizar o atendimento.",
-    recursos: [],
+    recursos: [
+      "Atendimento com IA no WhatsApp, 24 horas",
+      "Respostas com as informações da sua empresa",
+      "Passa a conversa para a sua equipe quando precisa",
+      "Painel do cliente com as conversas e os números ao vivo",
+      "Suporte da SYN pelo WhatsApp",
+    ],
   },
   {
     id: "pro",
     nome: "SYN PRO",
     selo: "Para crescer",
-    precoMensal: A_DEFINIR,
+    precoMensal: 299.9,
+    precoCheio: 359.9,
     descricao: "Para empresas que querem uma solução de atendimento mais completa.",
-    recursos: [],
+    recursos: [
+      "Tudo do SYN START",
+      "Agendamento automático no Google Agenda ou na agenda do painel",
+      "Follow-up automático: a IA retoma as conversas paradas",
+      "Horário de atendimento e resposta fora do horário",
+      "Relatórios completos, com planilha para baixar",
+    ],
   },
   {
     id: "elite",
     nome: "SYN ELITE",
     selo: "O mais completo",
-    precoMensal: A_DEFINIR,
+    precoMensal: 349.9,
+    precoCheio: 419.9,
     descricao: "Para empresas que precisam de uma estrutura mais robusta e personalizada.",
-    recursos: [],
+    recursos: [
+      "Tudo do SYN PRO",
+      "IA treinada a fundo com o jeito e o tom da sua empresa",
+      "Avisos para a sua equipe num grupo, na hora em que o cliente pede uma pessoa",
+      "Ajustes na IA sempre que o seu negócio mudar",
+      "Atendimento prioritário com a SYN",
+      "Reunião mensal de resultados",
+    ],
     recomendado: true,
   },
   {
@@ -103,7 +150,12 @@ export const PLANOS: Plano[] = [
     selo: "Sob medida",
     precoMensal: A_DEFINIR,
     descricao: "Para quem precisa de algo sob medida: montamos o plano junto com a sua empresa.",
-    recursos: [],
+    recursos: [
+      "Você escolhe os recursos que fazem sentido",
+      "Integrações sob medida com agendas, CRMs e sistemas",
+      "Mais de um número de WhatsApp",
+      "Valor combinado com a SYN",
+    ],
     textoBotao: "Montar o meu plano",
   },
 ];
@@ -129,7 +181,7 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
   },
   {
     pergunta: "Quais são os planos disponíveis?",
-    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). Os valores e os detalhes de cada plano estão sendo finalizados. Fale com a gente para saber mais.",
+    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). Na promoção de inauguração, válida por 30 dias: SYN START por R$ 199,90, SYN PRO por R$ 299,90 e SYN ELITE por R$ 349,90 por mês. O SYN PERSONALIZADO tem o valor combinado com a gente.",
   },
   {
     pergunta: "Posso personalizar o atendimento da minha empresa?",

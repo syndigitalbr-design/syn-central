@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTATO, DEMONSTRACAO, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS } from "./conteudo";
+import { CONTATO, DEMONSTRACAO, descontoPercentual, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS, reais } from "./conteudo";
 
 describe("site: link do WhatsApp comercial", () => {
   it("sem número cadastrado, usa o link curto (sem mensagem pronta)", () => {
@@ -12,9 +12,15 @@ describe("site: link do WhatsApp comercial", () => {
     expect(decodeURIComponent(link.split("text=")[1])).toContain("plano SYN PRO");
   });
 
-  it("nenhum preço inventado: plano sem preço fica null até os sócios definirem", () => {
+  it("preços da promoção de inauguração (tabela do Matheus, 27/11/2026)", () => {
     expect(PLANOS.map((p) => p.nome)).toEqual(["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"]);
     expect(PLANOS.filter((p) => p.recomendado).map((p) => p.id)).toEqual(["elite"]);
+    const tabela = Object.fromEntries(PLANOS.map((p) => [p.id, [p.precoCheio ?? null, p.precoMensal]]));
+    expect(tabela).toEqual({ start: [249.9, 199.9], pro: [359.9, 299.9], elite: [419.9, 349.9], personalizado: [null, null] });
+    expect(descontoPercentual(249.9, 199.9)).toBe(20);
+    expect(descontoPercentual(359.9, 299.9)).toBe(17);
+    expect(descontoPercentual(419.9, 349.9)).toBe(17);
+    expect(reais(199.9)).toBe("199,90");
   });
 
   it("simulação: cada negócio mostra um exemplo de agenda e um de follow-up", () => {
