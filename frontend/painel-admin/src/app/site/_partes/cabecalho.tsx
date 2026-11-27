@@ -72,13 +72,13 @@ export function Cabecalho() {
   useEffect(() => {
     const conferir = () => {
       const h = window.innerHeight;
-      // some nos planos e no "Como funciona" (mais destaque e mais imersão)
-      const dentro = ["planos", "como-funciona"].some((id) => {
-        const el = document.getElementById(id);
-        if (!el) return false;
-        const r = el.getBoundingClientRect();
-        return r.top < h * 0.55 && r.bottom > h * 0.35;
-      });
+      // some no "Como funciona" (imersão) e nos planos: já quando o TÍTULO dos planos chega na metade da tela
+      const como = document.getElementById("como-funciona")?.getBoundingClientRect();
+      const tituloPlanos = document.getElementById("titulo-planos");
+      const planos = tituloPlanos?.closest("section")?.getBoundingClientRect();
+      const t = tituloPlanos?.getBoundingClientRect();
+      const dentro =
+        (!!como && como.top < h * 0.55 && como.bottom > h * 0.35) || (!!t && !!planos && t.top < h * 0.5 && planos.bottom > h * 0.35);
       setNosPlanos(dentro);
     };
     conferir();

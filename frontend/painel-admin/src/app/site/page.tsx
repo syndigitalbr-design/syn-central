@@ -45,6 +45,7 @@ import { ConversaHero } from "./_partes/conversa-hero";
 import { Demonstracao } from "./_partes/demonstracao";
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
+import { TransicaoSecoes } from "./_partes/transicao-secoes";
 import { ConfeteElite } from "./_partes/confete";
 import { TrilhoPlanos } from "./_partes/trilho-planos";
 import { CenaAgenda, CenaFollowup, CenaIa, CenaMensagem, CenaResposta } from "./_partes/cenas";
@@ -170,6 +171,7 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
+      <TransicaoSecoes ids={["como-funciona", "demonstracao"]} />
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
@@ -372,7 +374,7 @@ export default function SiteSyn() {
         <section
           id="demonstracao"
           aria-labelledby="titulo-demonstracao"
-          className={`${secao} bg-site-fundo`}
+          className={`${secao} secao-simulacao`}
         >
           <div className={`${caixa} revelar`}>
             <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-12">

@@ -194,27 +194,35 @@ export function ConversaHero() {
         </div>
 
         {/* selos ao redor: o que a cena mostra */}
-        <div className="selo-hero selo-azul absolute right-0 bottom-20 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-right-6 lg:-right-6 xl:-right-16 2xl:-right-28">
-          <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_8px_18px_-8px_rgb(26_93_240/0.9)]">
-            <Clock3 className="size-5" strokeWidth={2.4} />
+        <div className="selo-hero selo-verde absolute top-28 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-left-16 lg:flex xl:-left-24">
+          <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_6px_14px_-6px_rgb(31_168_85/0.9)]">
+            <Check className="size-4" strokeWidth={2.8} />
           </span>
           <span className="leading-tight">
-            <span className="block text-[15.5px] font-bold text-site-marinho">Atendimento 24 horas</span>
-            <span className="block text-[12.5px] text-site-texto">de dia, de noite e no feriado</span>
+            <span className="block text-[13.5px] font-bold text-site-marinho">Resposta na hora</span>
+            <span className="block text-[11.5px] text-site-texto">em segundos, sem fila</span>
           </span>
         </div>
-        <div className="selo-hero selo-verde absolute top-24 left-0 z-10 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:-left-6 lg:-left-10 xl:-left-44 2xl:-left-52">
-          <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_8px_18px_-8px_rgb(31_168_85/0.9)]">
-            <Check className="size-5" strokeWidth={2.8} />
+        <div className="selo-hero selo-azul absolute bottom-32 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-left-6 lg:flex xl:-left-10">
+          <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_6px_14px_-6px_rgb(26_93_240/0.9)]">
+            <Clock3 className="size-4" strokeWidth={2.4} />
           </span>
           <span className="leading-tight">
-            <span className="block text-[15.5px] font-bold text-site-marinho">Resposta na hora</span>
-            <span className="block text-[12.5px] text-site-texto">em segundos, sem fila</span>
+            <span className="block text-[13.5px] font-bold text-site-marinho">Atendimento 24 horas</span>
+            <span className="block text-[11.5px] text-site-texto">de dia, de noite e no feriado</span>
           </span>
         </div>
       </div>
 
-      <figcaption className="mt-12 text-center lg:absolute lg:inset-x-0 lg:-bottom-12 lg:mt-0 text-[12.5px] text-site-texto">
+      <div className="mt-6 flex flex-wrap justify-center gap-2 lg:hidden">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1fa855]/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-site-marinho shadow-[0_8px_18px_-12px_rgb(31_168_85/0.7)]">
+          <Check className="size-3.5 text-[#1fa855]" strokeWidth={3} /> Resposta na hora
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-site-azul/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-site-marinho shadow-[0_8px_18px_-12px_rgb(26_93_240/0.7)]">
+          <Clock3 className="size-3.5 text-site-azul" strokeWidth={2.6} /> Atendimento 24 horas
+        </span>
+      </div>
+      <figcaption className="mt-3 text-center lg:absolute lg:inset-x-0 lg:-bottom-12 lg:mt-0 text-[12.5px] text-site-texto">
         Exemplo ilustrativo de conversa.
       </figcaption>
     </figure>

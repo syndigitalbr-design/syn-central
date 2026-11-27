@@ -983,3 +983,41 @@ html:has(.site-syn) body {
     box-shadow: 0 22px 44px -32px var(--plano-sombra);
   }
 }
+
+/* ═════════ 27/11/2026 (5ª rodada) ═════════ */
+
+/* "O que muda no seu atendimento": a borda azul aparece mais rápido */
+.borda-azul.borda-viva::after {
+  transition:
+    opacity 0.28s ease,
+    filter 0.28s ease !important;
+}
+@media (max-width: 1023px), (hover: none) {
+  .borda-azul.borda-viva.revelar[data-visivel]::after {
+    transition-delay: 0.05s !important;
+  }
+}
+
+/* Como funciona: o corpo de cada passo num escuro liso (o desenho do WhatsApp fica na "tela" do celular) */
+.secao-whats .passo-corpo {
+  background:
+    radial-gradient(30rem 18rem at 0% 0%, color-mix(in srgb, var(--cor-passo, #00a884) 16%, transparent), transparent 70%),
+    #0f1a20;
+}
+
+/* Simulação: a seção inteira escura (cinza-azulado), com a área em destaque */
+.secao-simulacao {
+  background:
+    radial-gradient(55rem 30rem at 100% 0%, rgb(26 93 240 / 0.18), transparent 60%),
+    radial-gradient(45rem 28rem at 0% 100%, rgb(0 168 132 / 0.12), transparent 60%),
+    linear-gradient(180deg, #121722, #0d111a);
+  color: #fff;
+}
+.secao-simulacao .area-simulacao {
+  background: linear-gradient(160deg, #1a2130 0%, #141a26 60%, #111622 100%);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow:
+    0 0 0 6px rgb(255 255 255 / 0.02),
+    0 50px 90px -50px rgb(0 0 0 / 0.9),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
