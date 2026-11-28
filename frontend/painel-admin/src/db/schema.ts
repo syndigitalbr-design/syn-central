@@ -875,3 +875,31 @@ export const telegramGrupos = pgTable("telegram_grupos", {
   vinculadoId: uuid("vinculado_id"),
   vistoEm: quando("visto_em"),
 });
+
+/**
+ * CRM DO CLIENTE (28/11/2026): o funil da própria clínica, no painel do cliente. Uma linha por contato
+ * (quem ainda não tem linha está em "novo"). Separado do CRM de vendas da SYN (crm_contatos).
+ * Cada clínica só vê os seus (clinica_id + contato da mesma clínica, conferido no código).
+ */
+export const ETAPAS_CRM_CLIENTE = ["novo", "conversando", "agendado", "cliente", "perdido"] as const;
+export const crmCliente = pgTable(
+  "crm_cliente",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .unique()
+      .references(() => contatos.id, { onDelete: "cascade" }),
+    etapa: text("etapa", { enum: ETAPAS_CRM_CLIENTE }).notNull().default("novo"),
+    /** Quanto vale este cliente para a empresa (em centavos; 0 = não informado). */
+    valorCentavos: integer("valor_centavos").notNull().default(0),
+    notas: text("notas").notNull().default(""),
+    proximoContato: date("proximo_contato"),
+    criadoEm: quando("criado_em"),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [index("crm_cliente_clinica_idx").on(t.clinicaId, t.etapa)],
+);

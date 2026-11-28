@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ChartNoAxesColumn, House, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
+import { ChartNoAxesColumn, House, KanbanSquare, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
   ["/conversas", "Conversas", MessagesSquare],
+  ["/crm", "CRM", KanbanSquare],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/whatsapp", "WhatsApp", Smartphone],
   ["/configuracoes", "Configurações", Settings],

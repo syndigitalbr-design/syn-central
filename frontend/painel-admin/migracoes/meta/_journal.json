@@ -253,6 +253,13 @@
       "when": 1795660776177,
       "tag": "0035_admins_painel_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795830858966,
+      "tag": "0036_crm_cliente",
+      "breakpoints": true
     }
   ]
 }

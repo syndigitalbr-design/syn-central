@@ -9,11 +9,13 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // no PC, o painel do cliente abre em clientes.localhost (o mesmo servidor de teste)
   allowedDevOrigins: ["clientes.localhost", "site.localhost"],
-  // o CRM virou "Operação" (18/11/2026): links antigos continuam funcionando
+  // o CRM do admin virou "Operação" (18/11/2026): links antigos continuam funcionando. No painel do
+  // cliente (clientes.), /crm é o CRM do cliente (28/11/2026) e não desvia.
   async redirects() {
+    const foraDoCliente = [{ type: "host" as const, value: "clientes\\..*" }];
     return [
-      { source: "/crm", destination: "/operacao", permanent: false },
-      { source: "/crm/:caminho*", destination: "/operacao/:caminho*", permanent: false },
+      { source: "/crm", destination: "/operacao", permanent: false, missing: foraDoCliente },
+      { source: "/crm/:caminho*", destination: "/operacao/:caminho*", permanent: false, missing: foraDoCliente },
     ];
   },
   serverExternalPackages: ["@electric-sql/pglite"],
