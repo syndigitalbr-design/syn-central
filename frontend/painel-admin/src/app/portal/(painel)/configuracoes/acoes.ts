@@ -1,11 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
-import { atualizarPerfilCliente, COOKIE_CLIENTE, trocarSenhaCliente } from "@/lib/cliente/auth";
+import { atualizarPerfilCliente } from "@/lib/cliente/auth";
+import { agendaCliente, esperaCliente, followupCliente, ligarIaCliente } from "@/lib/cliente/ajustes";
 import { exigirCliente } from "@/lib/cliente/sessao";
 
 /** Nome e foto do próprio cliente (o e-mail de login só muda pelo admin). */
@@ -18,15 +18,6 @@ export async function acaoPerfilCliente(_: Resultado, form: FormData): Promise<R
   );
   revalidatePath("/portal", "layout");
   return r;
-}
-
-export async function acaoSenhaCliente(_: Resultado, form: FormData): Promise<Resultado> {
-  const c = await exigirCliente();
-  if (c.admin) return { erro: "No modo administrador não dá para trocar a senha aqui." };
-  const nova = String(form.get("nova") ?? "");
-  if (nova !== String(form.get("repetir") ?? "")) return { erro: "As duas senhas novas não são iguais." };
-  const token = (await cookies()).get(COOKIE_CLIENTE)?.value ?? "";
-  return tentar("Senha trocada. Os outros aparelhos saíram.", async () => trocarSenhaCliente(await db(), c.usuarioId, token, String(form.get("atual") ?? ""), nova));
 }
 
 /** Horário de atendimento (um intervalo por dia; dia sem marcar = fechado). */
@@ -42,9 +33,59 @@ export async function acaoHorarioCliente(_: Resultado, form: FormData): Promise<
 }
 
 /** Liga/desliga "responder fora do horário". */
-export async function acaoForaDoHorario(ligado: boolean): Promise<void> {
-  const c = await exigirCliente();
+export async function acaoForaDoHorario(ligado: boolean) {
   const { definirForaDoHorario } = await import("@/lib/cliente/painel");
-  await definirForaDoHorario(await db(), c.clinicaId, ligado);
+  return mudarComAviso(async (id) => definirForaDoHorario(await db(), id, ligado));
+}
+
+/** Erro vira mensagem para o interruptor mostrar (null = deu certo). */
+async function mudarComAviso(fazer: (clinicaId: string) => Promise<unknown>): Promise<string | null> {
+  const c = await exigirCliente();
+  try {
+    await fazer(c.clinicaId);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Não deu para salvar agora. Tente de novo.";
+  } finally {
+    revalidatePath("/portal", "layout");
+  }
+}
+
+/** Liga/desliga a IA (ligar só se a SYN já preparou). */
+export async function acaoLigarIa(ligado: boolean) {
+  return mudarComAviso(async (id) => ligarIaCliente(await db(), id, ligado));
+}
+
+/** A IA marca horários na agenda. */
+export async function acaoAgenda(ligado: boolean) {
+  return mudarComAviso(async (id) => agendaCliente(await db(), id, ligado));
+}
+
+/** Follow-up: liga/desliga mantendo horas e vezes. */
+export async function acaoFollowupLigado(ligado: boolean) {
+  const { configuracaoCliente } = await import("@/lib/cliente/painel");
+  return mudarComAviso(async (id) => {
+    const cfg = await configuracaoCliente(await db(), id);
+    await followupCliente(await db(), id, { ligado, horas: cfg?.followupHoras ?? 24, maximo: cfg?.followupMax ?? 1 });
+  });
+}
+
+/** Follow-up: depois de quantas horas e quantas vezes. */
+export async function acaoFollowup(_: Resultado, form: FormData): Promise<Resultado> {
+  const c = await exigirCliente();
+  const { configuracaoCliente } = await import("@/lib/cliente/painel");
+  const r = await tentar("Follow-up salvo.", async () => {
+    const cfg = await configuracaoCliente(await db(), c.clinicaId);
+    await followupCliente(await db(), c.clinicaId, { ligado: !!cfg?.followupLigado, horas: Number(form.get("horas")), maximo: Number(form.get("maximo")) });
+  });
   revalidatePath("/portal", "layout");
+  return r;
+}
+
+/** Quanto tempo a IA espera antes de responder. */
+export async function acaoEspera(_: Resultado, form: FormData): Promise<Resultado> {
+  const c = await exigirCliente();
+  const r = await tentar("Tempo de espera salvo.", async () => esperaCliente(await db(), c.clinicaId, Number(form.get("segundos"))));
+  revalidatePath("/portal", "layout");
+  return r;
 }
