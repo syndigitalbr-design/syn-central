@@ -6,6 +6,7 @@
 
 ## 28/11/2026
 
+- **painel do cliente** — O Início ficou mais acolhedor e cabe inteiro na tela do computador, sem rolar. Em cima aparece a foto do WhatsApp da empresa, um "Bom dia, [nome]!" e uma frase curta e verdadeira sobre o que a IA fez ou sobre o próximo passo. Embaixo ficam os 4 números, o gráfico por dia e o que a IA fez no mês. Ver em clientes.syngroup.online
 - **painel do cliente** — Conversas, Atendimentos e Clientes viraram uma tela só, chamada **Conversas**. Ao clicar em alguém, a conversa abre ali do lado, com a cara do WhatsApp (fundo de desenhos e balões), e mostra bem grande quem está atendendo: a IA ou a sua equipe. Em cima ficam os números: conversas, com a IA agora, com a equipe, esperando resposta e resolvidas. Clicar num número filtra a lista. Ver em clientes.syngroup.online/conversas
 - **painel do cliente** — O painel do cliente agora abre no tema **claro**. Quem preferir o escuro troca em Configurações → Geral → Tema do painel, e o escuro ficou cinza (saiu o azul-marinho puxado para o roxo). O menu ficou mais curto: Início, Conversas, Relatórios, WhatsApp e Configurações. Atendimentos e Clientes vão virar parte de Conversas, e Automações vai para Configurações (os links antigos levam para o lugar novo). Ver em clientes.syngroup.online
 
