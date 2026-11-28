@@ -171,7 +171,7 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
-      <TransicaoSecoes ids={["como-funciona", "demonstracao"]} />
+      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", "secao-planos"]} />
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
@@ -370,53 +370,6 @@ export default function SiteSyn() {
           </div>
         </section>
 
-        {/* ───────── DEMONSTRAÇÃO ───────── */}
-        <section
-          id="demonstracao"
-          aria-labelledby="titulo-demonstracao"
-          className={`${secao} secao-simulacao`}
-        >
-          <div className={`${caixa} revelar`}>
-            <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-12">
-              <span aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-96 rounded-full bg-site-azul/15 blur-3xl" />
-              <span aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-[#00a884]/10 blur-3xl" />
-              <div className="relative">
-                <Demonstracao />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ───────── PLANOS ───────── */}
-        <section aria-labelledby="titulo-planos" className={secao}>
-          <div className={caixa}>
-            <div className="revelar">
-              <TituloSecao
-                id="titulo-planos"
-                centro
-                titulo="Planos para cada momento do seu negócio"
-                texto="Assinatura mensal. Valores e recursos de cada plano estão sendo finalizados: fale com a gente e saiba qual combina com a sua empresa."
-              />
-            </div>
-            {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
-            {PROMOCAO.ativa && (
-              <p className="faixa-promo revelar mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-center text-[14px] font-semibold text-[#b42330]">
-                <span className="ponto size-2 rounded-full bg-[#e5484d]" aria-hidden />
-                🎉 {PROMOCAO.nome}
-                <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
-              </p>
-            )}
-            <div id="planos" className="mt-12 scroll-mt-10 lg:-mx-6 xl:-mx-16">
-              <p className="mb-1 text-center text-[13px] font-medium text-site-texto md:hidden">Arraste para o lado para ver todos os planos →</p>
-              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
-                {PLANOS.map((p) => (
-                  <CartaoPlano key={p.id} plano={p} />
-                ))}
-              </TrilhoPlanos>
-            </div>
-          </div>
-        </section>
-
         {/* ───────── SOBRE ───────── */}
         <section
           id="sobre"
@@ -463,6 +416,53 @@ export default function SiteSyn() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        {/* ───────── DEMONSTRAÇÃO ───────── */}
+        <section
+          id="demonstracao"
+          aria-labelledby="titulo-demonstracao"
+          className="secao-simulacao scroll-mt-0 py-16 sm:py-24 lg:flex lg:min-h-[100svh] lg:items-center lg:py-6"
+        >
+          <div className={`${caixa} revelar w-full`}>
+            <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-8">
+              <span aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-96 rounded-full bg-site-azul/15 blur-3xl" />
+              <span aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-[#00a884]/10 blur-3xl" />
+              <div className="relative">
+                <Demonstracao />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────── PLANOS ───────── */}
+        <section id="secao-planos" aria-labelledby="titulo-planos" className={`${secao} scroll-mt-0`}>
+          <div className={caixa}>
+            <div className="revelar">
+              <TituloSecao
+                id="titulo-planos"
+                centro
+                titulo="Planos para cada momento do seu negócio"
+                texto="Assinatura mensal. Valores e recursos de cada plano estão sendo finalizados: fale com a gente e saiba qual combina com a sua empresa."
+              />
+            </div>
+            {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
+            {PROMOCAO.ativa && (
+              <p className="faixa-promo revelar mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-center text-[14px] font-semibold text-[#b42330]">
+                <span className="ponto size-2 rounded-full bg-[#e5484d]" aria-hidden />
+                🎉 {PROMOCAO.nome}
+                <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
+              </p>
+            )}
+            <div id="planos" className="mt-12 scroll-mt-10 lg:-mx-6 xl:-mx-16">
+              <p className="mb-1 text-center text-[13px] font-medium text-site-texto md:hidden">Arraste para o lado para ver todos os planos →</p>
+              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
+                {PLANOS.map((p) => (
+                  <CartaoPlano key={p.id} plano={p} />
+                ))}
+              </TrilhoPlanos>
+            </div>
           </div>
         </section>
 

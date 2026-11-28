@@ -8,7 +8,7 @@ import { BellRing, CalendarCheck2, CheckCheck, Cpu } from "lucide-react";
 
 function Moldura({ children }: { children: ReactNode }) {
   return (
-    <div aria-hidden className="passo-cena flex min-h-[250px] flex-col justify-center gap-2">
+    <div aria-hidden className="passo-cena flex min-h-[290px] flex-col justify-center gap-2.5">
       {children}
     </div>
   );

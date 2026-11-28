@@ -91,7 +91,7 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
               </div>
               <EllipsisVertical aria-hidden className="size-5 shrink-0 text-[#aebac1]" />
             </div>
-            <div className="passo-corpo grid items-center gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:p-8">
+            <div className="passo-corpo grid items-center gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-10 lg:p-8">
               {/* a explicação num cartão como o "dados do contato" do WhatsApp */}
               <div className="rounded-2xl bg-[#111b21]/92 p-5 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.9)] backdrop-blur-sm">
                 <p className="text-[16px] leading-relaxed text-[#d1d7db]">{p.texto}</p>
@@ -106,8 +106,8 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
                 )}
               </div>
               {/* o exemplo numa "tela" de celular, com o WhatsApp de verdade */}
-              <div className="mx-auto w-full max-w-[420px] rounded-[30px] bg-[#0b0d0e] p-2 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.95)] ring-1 ring-white/5">
-                <div className="overflow-hidden rounded-[23px] bg-[#0b141a]">
+              <div className="w-full rounded-[22px] bg-[#0b0d0e] p-[3px] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.95)]">
+                <div className="overflow-hidden rounded-[19px] bg-[#0b141a]">
                   <div aria-hidden className="flex items-center gap-2.5 bg-[#202c33] px-3 py-2">
                     <span className="grid size-8 place-items-center rounded-full bg-[#00a884] text-[12px] font-bold text-white">SE</span>
                     <span className="min-w-0 flex-1 leading-tight">
@@ -116,7 +116,7 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
                     </span>
                     <span className="rounded-full bg-[#ffd279]/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#ffd279] uppercase">Exemplo</span>
                   </div>
-                  <div className="wa-fundo px-3 py-3">{p.cena}</div>
+                  <div className="wa-fundo px-4 py-4 sm:px-5">{p.cena}</div>
                 </div>
               </div>
             </div>

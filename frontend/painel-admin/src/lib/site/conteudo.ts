@@ -51,8 +51,9 @@ export const NAVEGACAO: { id: string; nome: string }[] = [
   { id: "inicio", nome: "Início" },
   { id: "solucoes", nome: "Soluções" },
   { id: "como-funciona", nome: "Como funciona" },
-  { id: "planos", nome: "Planos" },
   { id: "sobre", nome: "Sobre nós" },
+  { id: "demonstracao", nome: "Simulação" },
+  { id: "planos", nome: "Planos" },
   { id: "contato", nome: "Contato" },
 ];
 

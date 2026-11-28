@@ -194,7 +194,7 @@ export function ConversaHero() {
         </div>
 
         {/* selos ao redor: o que a cena mostra */}
-        <div className="selo-hero selo-verde absolute top-28 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-left-16 lg:flex xl:-left-24">
+        <div className="selo-hero selo-verde absolute top-28 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:right-0 lg:flex xl:-right-20 2xl:-right-28">
           <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_6px_14px_-6px_rgb(31_168_85/0.9)]">
             <Check className="size-4" strokeWidth={2.8} />
           </span>
@@ -203,7 +203,7 @@ export function ConversaHero() {
             <span className="block text-[11.5px] text-site-texto">em segundos, sem fila</span>
           </span>
         </div>
-        <div className="selo-hero selo-azul absolute bottom-32 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-left-6 lg:flex xl:-left-10">
+        <div className="selo-hero selo-azul absolute bottom-32 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:right-6 lg:flex xl:-right-8 2xl:-right-12">
           <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_6px_14px_-6px_rgb(26_93_240/0.9)]">
             <Clock3 className="size-4" strokeWidth={2.4} />
           </span>

@@ -74,11 +74,13 @@ export function Cabecalho() {
       const h = window.innerHeight;
       // some no "Como funciona" (imersão) e nos planos: já quando o TÍTULO dos planos chega na metade da tela
       const como = document.getElementById("como-funciona")?.getBoundingClientRect();
+      const sim = document.getElementById("demonstracao")?.getBoundingClientRect();
       const tituloPlanos = document.getElementById("titulo-planos");
       const planos = tituloPlanos?.closest("section")?.getBoundingClientRect();
       const t = tituloPlanos?.getBoundingClientRect();
       const dentro =
-        (!!como && como.top < h * 0.55 && como.bottom > h * 0.35) || (!!t && !!planos && t.top < h * 0.5 && planos.bottom > h * 0.35);
+        (!!como && como.top < h * 0.55 && como.bottom > h * 0.35) ||
+        (!!sim && sim.top < h * 0.55 && sim.bottom > h * 0.45) || (!!t && !!planos && t.top < h * 0.5 && planos.bottom > h * 0.35);
       setNosPlanos(dentro);
     };
     conferir();
