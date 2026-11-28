@@ -5,7 +5,9 @@ import { db } from "@/db";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { dashboardCliente, periodoCliente } from "@/lib/cliente/dados";
-import { MINUTOS_POR_RESPOSTA } from "@/lib/cliente/recursos";
+import { MINUTOS_POR_RESPOSTA, travadoSemWhatsapp } from "@/lib/cliente/recursos";
+import { configuracaoCliente } from "@/lib/cliente/painel";
+import { WhatsappPrimeiro } from "../trava";
 import { relatorioCompleto } from "@/lib/cliente/relatorio";
 
 const PERIODOS: [string, string][] = [
@@ -62,6 +64,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
   const sp = await searchParams;
   const p = periodoCliente(texto(sp.periodo) || "30dias", dataParaDia(new Date()), texto(sp.de), texto(sp.ate));
   const banco = await db();
+  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="os seus relatórios" clinicaNome={c.clinicaNome} />;
   const [r, painel] = await Promise.all([relatorioCompleto(banco, c.clinicaId, p), dashboardCliente(banco, c.clinicaId, p)]);
   const campo = "rounded-lg border border-linha bg-superficie px-3 py-1.5 text-xs text-tinta";
   const consulta = new URLSearchParams({ periodo: p.nome, de: p.de, ate: p.ate }).toString();

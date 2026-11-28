@@ -11,6 +11,7 @@ import { sairDoPainelCliente } from "../entrar/acoes";
 import { FaixasDiagonais, LogoSyn } from "../(painel)/ui";
 import { acaoPularWhatsapp } from "../(painel)/whatsapp/acoes";
 import { QrCliente } from "../(painel)/whatsapp/qr";
+import { AjudaQr } from "../(painel)/suporte";
 
 /**
  * Boas-vindas (26/11/2026): a primeira tela de quem ainda NUNCA conectou um WhatsApp. O QR Code
@@ -53,6 +54,9 @@ export default async function BoasVindas() {
             </p>
             <div className="mt-6 sm:mt-8">
               <QrCliente />
+            </div>
+            <div className="mt-6">
+              <AjudaQr clinicaNome={c.clinicaNome} />
             </div>
           </div>
         </section>

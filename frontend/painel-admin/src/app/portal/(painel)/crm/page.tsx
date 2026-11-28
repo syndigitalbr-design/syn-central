@@ -6,6 +6,9 @@ import { ETAPAS_CRM_CLIENTE } from "@/db/schema";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { funilCliente, NOMES_ETAPA } from "@/lib/cliente/crm";
 import { exigirCliente } from "@/lib/cliente/sessao";
+import { configuracaoCliente } from "@/lib/cliente/painel";
+import { travadoSemWhatsapp } from "@/lib/cliente/recursos";
+import { WhatsappPrimeiro } from "../trava";
 import { centavosParaCampo } from "@/lib/dinheiro";
 import { reais, telefone } from "@/lib/formato";
 import { CabecalhoTela, FotoContato } from "../ui";
@@ -32,7 +35,9 @@ function ultimaVez(d: Date | null) {
 export default async function CrmCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const c = await exigirCliente();
   const sp = await searchParams;
-  const f = await funilCliente(await db(), c.clinicaId);
+  const banco = await db();
+  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="o seu CRM" clinicaNome={c.clinicaNome} />;
+  const f = await funilCliente(banco, c.clinicaId);
   const hoje = dataParaDia(new Date());
   const colunas: ColunaCrm[] = f.colunas.map((col) => ({
     etapa: col.etapa,

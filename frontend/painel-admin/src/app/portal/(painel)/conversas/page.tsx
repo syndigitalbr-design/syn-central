@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { ArrowLeft, BellDot, Bot, CircleCheck, MessagesSquare, PauseCircle, Search, UserRound } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
-import { conversasPainel, fichaContato } from "@/lib/cliente/painel";
-import { estadoConversa } from "@/lib/cliente/recursos";
+import { configuracaoCliente, conversasPainel, fichaContato } from "@/lib/cliente/painel";
+import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { historicoDoContato } from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { CabecalhoTela, FotoContato, IconeWhatsapp } from "../ui";
+import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
 import { acaoDevolverIa, acaoPausarIa, acaoResolver } from "./acoes";
 
@@ -33,6 +34,7 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
   const filtro: Filtro = FILTROS.includes(sp.filtro as Filtro) ? (sp.filtro as Filtro) : "todas";
   const busca = texto(sp.busca);
   const banco = await db();
+  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="as suas conversas" clinicaNome={c.clinicaNome} />;
   const { lista: todas } = await conversasPainel(banco, c.clinicaId, "todas", busca);
 
   const daIa = (s: string) => s === "ia" || s === "nova";

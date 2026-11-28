@@ -14,6 +14,7 @@ import {
   estadoConversa,
   linkWhatsapp,
   mostrarBoasVindas,
+  travadoSemWhatsapp,
   prepararWhatsappCliente,
   MINUTOS_POR_RESPOSTA,
   pausarIaCliente,
@@ -133,5 +134,12 @@ describe("recursos do painel do cliente", () => {
     expect(mostrarBoasVindas({ whatsapp: "conectado", numero: "5515999990000" }, false)).toBe(false);
     expect(mostrarBoasVindas({ whatsapp: "sem_instancia", numero: null }, true)).toBe(false); // pulou
     expect(mostrarBoasVindas({ whatsapp: "sem_instancia", numero: null }, false, true)).toBe(false); // administrador
+  });
+
+  it("quem pulou o QR e nunca conectou fica sem ver conversas e números (o administrador vê)", () => {
+    expect(travadoSemWhatsapp({ whatsapp: "sem_instancia", numero: null })).toBe(true);
+    expect(travadoSemWhatsapp({ whatsapp: "desconectado", numero: "5515999990000" })).toBe(false); // já conectou um dia
+    expect(travadoSemWhatsapp({ whatsapp: "conectado", numero: null })).toBe(false);
+    expect(travadoSemWhatsapp({ whatsapp: "sem_instancia", numero: null }, true)).toBe(false);
   });
 });

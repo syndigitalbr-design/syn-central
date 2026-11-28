@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { telefone } from "@/lib/formato";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
+import { AjudaQr } from "../suporte";
 import { FaixasDiagonais } from "../ui";
 import { QrCliente } from "./qr";
 
@@ -35,6 +36,11 @@ export default async function WhatsappCliente() {
             <QrCliente />
           )}
         </div>
+        {!conectado && (
+          <div className="mt-6 max-w-2xl">
+            <AjudaQr clinicaNome={c.clinicaNome} />
+          </div>
+        )}
         <p className="mt-8 flex max-w-xl items-center gap-3 rounded-xl border border-linha bg-superficie/80 px-4 py-3 text-[12.5px] text-tinta-media">
           <Info className="size-6 shrink-0 text-[#3b82f6]" />
           Após conectar, o sistema já começará a responder seus clientes automaticamente.

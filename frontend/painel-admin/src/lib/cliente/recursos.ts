@@ -184,8 +184,22 @@ export async function prepararWhatsappCliente(db: Db, clinicaId: string, deps?: 
   }
 }
 
+/** Nunca conectou um WhatsApp (nem está conectado, nem tem número guardado). */
+export function semWhatsappConfigurado(cfg: { whatsapp: string | null; numero: string | null } | null | undefined) {
+  return cfg?.whatsapp !== "conectado" && !cfg?.numero;
+}
+
 /** Boas-vindas com o QR: só para quem NUNCA conectou um WhatsApp (sem número guardado) e não pulou. */
 export function mostrarBoasVindas(cfg: { whatsapp: string | null; numero: string | null } | null | undefined, pulou: boolean, admin = false) {
   if (admin || pulou) return false;
-  return cfg?.whatsapp !== "conectado" && !cfg?.numero;
+  return semWhatsappConfigurado(cfg);
+}
+
+/**
+ * Trava das telas com dados (28/11/2026, pedido do Matheus): quem pulou o QR e nunca conectou um
+ * WhatsApp não vê conversas, números, CRM nem relatórios (só Configurações e a tela do WhatsApp).
+ * O administrador do painel vê tudo.
+ */
+export function travadoSemWhatsapp(cfg: { whatsapp: string | null; numero: string | null } | null | undefined, admin = false) {
+  return !admin && semWhatsappConfigurado(cfg);
 }
