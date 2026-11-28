@@ -489,14 +489,14 @@ h3 {
  */
 [data-estilo="syn"],
 [data-estilo="syn"] .syn-escuro {
-  --papel: #060a18;
-  --superficie: #0b1228;
-  --superficie-2: #111a36;
-  --tinta: #eef2ff;
-  --tinta-suave: #8d98b8;
-  --linha: rgb(70 110 220 / 0.18);
-  --linha-forte: rgb(70 110 220 / 0.32);
-  --contorno: rgb(70 110 220 / 0.28);
+  --papel: #121314;
+  --superficie: #1c1d20;
+  --superficie-2: #26272b;
+  --tinta: #ececee;
+  --tinta-suave: #8e9099;
+  --linha: rgb(255 255 255 / 0.08);
+  --linha-forte: rgb(255 255 255 / 0.15);
+  --contorno: rgb(255 255 255 / 0.12);
   --sombra: rgb(0 0 0 / 0.5);
   --acao: #2563eb;
   --acao-escura: #1d4ed8;
@@ -507,16 +507,16 @@ h3 {
   --falha: #ef4444;
   --apagado: #334155;
   --azul-brilho: #3b82f6;
-  --tinta-media: #c5cde3;
-  --realce: rgb(255 255 255 / 0.04);
-  --moldura: rgb(8 13 32 / 0.7);
+  --tinta-media: #b7b9c0;
+  --realce: rgb(255 255 255 / 0.05);
+  --moldura: rgb(24 25 28 / 0.75);
   --azul: #60a5fa;
   --azul-suave: #bfd3ff;
   --verde-suave: #86efac;
   --roxo-suave: #c4b5fd;
   --laranja-suave: #fdba74;
   --vermelho-suave: #f87171;
-  --trilho: #1e2a4d;
+  --trilho: #2e3035;
   --font-titulo: var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --radius-painel: 16px;
@@ -570,8 +570,8 @@ h3 {
 }
 [data-estilo="syn"] .cartao {
   border-color: var(--linha);
-  background: linear-gradient(160deg, rgb(20 32 70 / 0.55), rgb(10 16 38 / 0.85));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 30px -18px rgb(37 99 235 / 0.45);
+  background: linear-gradient(160deg, rgb(40 41 46 / 0.85), rgb(28 29 32 / 0.95));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 30px -20px rgb(0 0 0 / 0.7);
 }
 [data-estilo="syn"] :is([class*="_0_var(--sombra)"], [class*="_0_var(--acao)"]) {
   box-shadow: none;
@@ -605,8 +605,7 @@ h3 {
    desenham, cartões que respondem ao mouse. Quem pede menos movimento no aparelho vê tudo parado. ── */
 [data-estilo="syn"].syn-fundo {
   background:
-    radial-gradient(60rem 40rem at 85% -10%, rgb(37 99 235 / 0.16), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 110%, rgb(59 130 246 / 0.10), transparent 60%),
+    radial-gradient(60rem 40rem at 85% -10%, rgb(255 255 255 / 0.04), transparent 60%),
     var(--papel);
   background-attachment: fixed;
 }

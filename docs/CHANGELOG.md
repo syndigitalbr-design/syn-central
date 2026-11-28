@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 28/11/2026
+
+- **painel do cliente** — O painel do cliente agora abre no tema **claro**. Quem preferir o escuro troca em Configurações → Geral → Tema do painel, e o escuro ficou cinza (saiu o azul-marinho puxado para o roxo). O menu ficou mais curto: Início, Conversas, Relatórios, WhatsApp e Configurações. Atendimentos e Clientes vão virar parte de Conversas, e Automações vai para Configurações (os links antigos levam para o lugar novo). Ver em clientes.syngroup.online
+
 ## 27/11/2026
 
 - **site** — Recursos dos planos definidos pelo Breno (substituem a proposta anterior; preços e promoção do Matheus continuam). **Todos:** agendamento automático no Google Agenda. **START:** IA 24 h no WhatsApp, respostas com as informações da empresa, atendimento fora do horário, passagem para a equipe, aviso no Telegram, Painel do Cliente, relatório básico e suporte em horário comercial. **PRO:** tudo do START, follow-up automático, relatório completo, BI e mais conversas por mês. **ELITE:** tudo do PRO, CRM (o da SYN ou integração com o que o cliente já usa), lembretes antes do horário (em breve), ainda mais conversas por mês e suporte prioritário. Os ajustes na IA feitos pela SYN não aparecem no site. Novo quadro **"Como funciona o valor"** abaixo dos planos: mensalidade (todo mês) + implantação (paga **uma única vez**, não é mensal); cada cartão mostra "+ implantação, paga uma única vez" e o FAQ explica. O valor da implantação não aparece no site. Ver em syngroup.online/#planos

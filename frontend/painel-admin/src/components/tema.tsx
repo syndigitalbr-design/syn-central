@@ -9,7 +9,8 @@ function aplicar(t: Tema) {
   if (t === "claro") document.documentElement.dataset.theme = "light";
   else delete document.documentElement.dataset.theme;
   try {
-    localStorage.setItem("syn-tema", t);
+    // o painel do cliente guarda à parte (lá o padrão é o claro)
+    localStorage.setItem(location.hostname.startsWith("clientes.") ? "syn-tema-cliente" : "syn-tema", t);
   } catch {
     // navegador sem armazenamento: o tema vale só nesta visita
   }

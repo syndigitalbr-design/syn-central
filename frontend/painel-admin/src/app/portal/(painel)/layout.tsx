@@ -9,13 +9,12 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { estiloCliente } from "@/lib/estilo";
 import { ItensMenu, MenuCelular } from "./menu";
-import { EscolhaTema } from "./tema";
 import { LogoSyn } from "./ui";
 
 /**
- * Moldura do painel do cliente no layout "SYN" (desenho do Matheus): menu lateral com o logo, os
- * 7 itens e o cartão do plano embaixo; no celular, barra do topo + menu por cima. O estilo
- * escolhido no admin para o cliente vale aqui (o padrão é o "SYN").
+ * Moldura do painel do cliente: menu lateral com o logo, os itens (Início, Conversas, CRM,
+ * Relatórios, WhatsApp, Configurações) e o cartão do plano embaixo; no celular, barra do topo +
+ * menu por cima. Tema CLARO por padrão (28/11/2026); o escuro (cinza) se escolhe em Configurações.
  */
 export default async function LayoutPainelCliente({ children }: { children: React.ReactNode }) {
   const c = await exigirCliente();
@@ -24,20 +23,17 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // primeira vez, sem WhatsApp: abre as boas-vindas com o QR (dá para pular)
   const pulou = (await cookies()).get("syn_pulou_whatsapp")?.value === c.clinicaId;
   if (mostrarBoasVindas(cfg, pulou, c.admin)) redirect("/boas-vindas");
-  // rodapé do menu (sempre azul-marinho): escolha do tema + cartão do plano
+  // rodapé do menu: cartão do plano (o tema fica só em Configurações)
   const plano = (
-    <div className="space-y-3">
-      <EscolhaTema />
-      <div className="rounded-2xl border border-linha bg-gradient-to-b from-[#0e1632] to-[#0a1027] p-4">
-        <p className="text-xs text-tinta-suave">Plano Atual</p>
-        <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-white">
-          {cfg?.plano?.trim() || "Não definido"}
-          <Crown aria-hidden className="size-4 text-[#f5b301]" />
-        </p>
-        <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-[#c9d3ee] transition hover:border-[#3b82f6] hover:text-white">
-          Ver detalhes <ArrowRight className="size-3.5" />
-        </Link>
-      </div>
+    <div className="rounded-2xl border border-linha bg-superficie-2 p-4">
+      <p className="text-xs text-tinta-suave">Plano Atual</p>
+      <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-tinta">
+        {cfg?.plano?.trim() || "Não definido"}
+        <Crown aria-hidden className="size-4 text-[#f5b301]" />
+      </p>
+      <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-tinta-media transition hover:border-[#3b82f6] hover:text-azul">
+        Ver detalhes <ArrowRight className="size-3.5" />
+      </Link>
     </div>
   );
   return (
@@ -46,7 +42,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
       <AtualizarSozinho segundos={30} />
       <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
-        <aside className="syn-escuro sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[200px] shrink-0 flex-col gap-8 rounded-[22px] border border-linha bg-gradient-to-b from-[#0a1024] to-[#070c1d] px-3 py-6 lg:flex">
+        <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
           <Link href="/" className="px-3">
             <LogoSyn />
           </Link>

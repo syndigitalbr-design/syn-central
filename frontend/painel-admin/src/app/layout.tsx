@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 /** Aplica o tema salvo antes de desenhar a página (evita piscar claro→escuro). */
-const scriptTema = `try{if(localStorage.getItem("syn-tema")==="claro")document.documentElement.dataset.theme="light"}catch(e){}`;
+const scriptTema = `try{var c=location.hostname.indexOf("clientes.")===0,t=localStorage.getItem(c?"syn-tema-cliente":"syn-tema");if(c?t!=="escuro":t==="claro")document.documentElement.dataset.theme="light"}catch(e){}`;
 
 /** Cores escolhidas em Configurações → Aparência (ou nada, se for o padrão SYN). */
 async function cssPersonalizado(): Promise<string | null> {
