@@ -16,7 +16,11 @@ export type Parada = string | { id: string; ajuste?: number };
  *  - Dentro de uma seção mais alta que a tela, a rolagem é normal.
  *
  * Trava: durante a transição e por 0,55 s depois dela, nenhum giro mexe a página (vai até o fim,
- * sem tremer, por mais que a pessoa gire). Depois disso tudo volta ao normal: nunca fica travado.
+ * sem tremer, por mais que a pessoa gire). Se os giros continuam chegando (rolagem rápida ou o
+ * embalo do touchpad), a trava se estende até eles pararem, no máximo 1,4 s depois de chegar.
+ * Depois disso tudo volta ao normal: nunca fica travado.
+ * 28/11/2026: ao começar, a transição para a rolagem suave do próprio navegador que ainda estava
+ * em andamento (com o scroll rápido, as duas brigavam e a tela dava "flicks").
  */
 export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
   useEffect(() => {
@@ -25,6 +29,8 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
     let animando = false;
     /** Até quando os giros são ignorados depois de uma transição (ms do relógio da página). */
     let bloqueadoAte = 0;
+    /** Limite da trava estendida (giros seguidos depois de chegar). */
+    let bloqueioMax = 0;
     let quadro = 0;
 
     const posicoes = () =>
@@ -38,6 +44,8 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
       const raiz = document.documentElement;
       const antes = raiz.style.scrollBehavior;
       raiz.style.scrollBehavior = "auto";
+      // para a rolagem suave do navegador que ainda esteja em andamento (rolagem rápida)
+      window.scrollTo(0, window.scrollY);
       const inicio = window.scrollY;
       const max = raiz.scrollHeight - window.innerHeight;
       const alvo = Math.max(0, Math.min(max, destino));
@@ -55,7 +63,9 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
         raiz.style.scrollBehavior = antes;
         animando = false;
         // um respiro fixo depois de chegar: os giros "atrasados" não mexem a página (sem tremer)
-        bloqueadoAte = performance.now() + 550;
+        const agora = performance.now();
+        bloqueadoAte = agora + 550;
+        bloqueioMax = agora + 1400;
       };
       quadro = requestAnimationFrame(passo);
     };
@@ -64,8 +74,11 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
       if (!computador.matches || e.ctrlKey || e.deltaY === 0) return;
       const sentido = Math.sign(e.deltaY);
       // durante a transição e logo depois dela, NENHUM giro mexe a página
-      if (animando || performance.now() < bloqueadoAte) {
+      const agora = performance.now();
+      if (animando || agora < bloqueadoAte) {
         e.preventDefault();
+        // giros ainda chegando logo depois da chegada: espera eles pararem (sem passar do limite)
+        if (!animando) bloqueadoAte = Math.min(bloqueioMax, Math.max(bloqueadoAte, agora + 200));
         return;
       }
       const y = window.scrollY;

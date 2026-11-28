@@ -5,6 +5,7 @@ import {
   Clock,
   Crown,
   Gem,
+  Gift,
   Cpu,
   Gauge,
   Handshake,
@@ -30,6 +31,7 @@ import {
   NAVEGACAO,
   PLANOS,
   PROMOCAO,
+  TESTE_GRATIS,
   descontoPercentual,
   reais,
   type Plano,
@@ -222,6 +224,18 @@ export default function SiteSyn() {
                   Conheça nossos planos
                 </Botao>
               </div>
+              {TESTE_GRATIS.ativo && (
+                <a
+                  href={linkWhatsapp(MENSAGENS.testeGratis)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="teste-gratis-link group mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[14.5px] font-semibold text-[#0b7a43]"
+                >
+                  <Gift className="size-4.5 shrink-0" strokeWidth={2} aria-hidden />
+                  {TESTE_GRATIS.titulo}: fale com a gente e teste a SYN sem pagar nada
+                  <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </a>
+              )}
               <p className="mt-8 flex items-center gap-2.5 text-[14.5px] text-site-texto">
                 <span className="grid size-7 place-items-center rounded-full bg-[#e8f8ee] text-site-whats">
                   <IconeWhats className="size-4" />
@@ -458,6 +472,20 @@ export default function SiteSyn() {
                 🎉 {PROMOCAO.nome}
                 <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
               </p>
+            )}
+            {TESTE_GRATIS.ativo && (
+              <div className="teste-gratis-faixa revelar mx-auto mt-5 flex max-w-3xl flex-col items-center gap-4 rounded-2xl px-5 py-4 text-center sm:flex-row sm:text-left">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#0b7a43]">
+                  <Gift className="size-6" strokeWidth={1.9} aria-hidden />
+                </span>
+                <div className="flex-1">
+                  <p className="font-semibold text-site-marinho">{TESTE_GRATIS.titulo}</p>
+                  <p className="mt-0.5 text-[14.5px] text-site-texto">{TESTE_GRATIS.texto}</p>
+                </div>
+                <Botao href={linkWhatsapp(MENSAGENS.testeGratis)} externo variante="whats" className="w-full shrink-0 sm:w-auto">
+                  {TESTE_GRATIS.botao}
+                </Botao>
+              </div>
             )}
             <div id="planos" className="mt-10 scroll-mt-10 lg:mt-12">
               <TrilhoPlanos
@@ -785,6 +813,17 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
               typeof r === "string" ? (
                 <li key={r} className="flex gap-2.5 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]">
                   <Check className="mt-px size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
+                </li>
+              ) : "emBreve" in r ? (
+                <li key={r.emBreve} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]">
+                  <Hourglass className="size-5 shrink-0 text-[var(--plano)]" strokeWidth={2} aria-hidden />
+                  <span>
+                    <span className="sr-only">Em breve: </span>
+                    {r.emBreve}
+                  </span>
+                  <span aria-hidden className="selo-em-breve rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase">
+                    Em breve
+                  </span>
                 </li>
               ) : (
                 <li key={r.nao} className="flex gap-2.5 text-[15px] leading-snug text-site-texto/60 2xl:text-[15.5px]">

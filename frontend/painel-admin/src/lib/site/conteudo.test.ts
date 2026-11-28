@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTATO, DEMONSTRACAO, descontoPercentual, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS, reais } from "./conteudo";
+import { CONTATO, DEMONSTRACAO, descontoPercentual, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS, reais, TESTE_GRATIS } from "./conteudo";
 
 describe("site: link do WhatsApp comercial", () => {
   it("sem número cadastrado, usa o link curto (sem mensagem pronta)", () => {
@@ -29,6 +29,30 @@ describe("site: link do WhatsApp comercial", () => {
       expect(tipos, c.nome).toContain("agenda");
       expect(tipos, c.nome).toContain("followup");
     }
+  });
+
+  it("recursos dos planos (revisão do Breno, 28/11/2026)", () => {
+    const texto = (r: (typeof PLANOS)[number]["recursos"][number]) => (typeof r === "string" ? r : "nao" in r ? r.nao : r.emBreve);
+    const tem = (id: string) => (PLANOS.find((p) => p.id === id)?.recursos ?? []).filter((r) => typeof r === "string");
+    const todos = PLANOS.flatMap((p) => p.recursos.map(texto)).join(" | ");
+    expect(todos).not.toMatch(/telegram/i);
+    expect(todos).not.toMatch(/lembrete/i);
+    expect(tem("start")).toContain("Painel do Cliente básico");
+    expect(tem("pro")).toContain("Painel do Cliente intermediário");
+    expect(tem("elite")).toContain("Painel do Cliente completo");
+    expect(tem("start")).toContain("Pacote de conversas (10/dia)");
+    expect(tem("pro")).toContain("Pacote de conversas (25/dia)");
+    expect(tem("elite")).toContain("Pacote de conversas ilimitado");
+    const comFollowup = PLANOS.filter((p) => p.recursos.some((r) => typeof r === "string" && r.startsWith("Follow-up"))).map((p) => p.id);
+    expect(comFollowup).toEqual(["elite"]);
+    expect(PLANOS.find((p) => p.id === "elite")?.recursos).toContainEqual({ emBreve: "IA no Instagram" });
+  });
+
+  it("teste grátis: abre o WhatsApp com a mensagem certa e não promete prazo", () => {
+    expect(TESTE_GRATIS.ativo).toBe(true);
+    expect(MENSAGENS.testeGratis).toMatch(/testar a SYN grátis/);
+    // prazo do teste ainda não foi decidido pelos sócios: nada de "7 dias" etc. no site
+    expect(Object.values(TESTE_GRATIS).join(" ")).not.toMatch(/\d+\s*dias?/i);
   });
 
   it("FAQ fala dos quatro planos", () => {

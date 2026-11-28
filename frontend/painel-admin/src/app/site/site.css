@@ -542,8 +542,13 @@ html:has(.site-syn) body {
     opacity 0.6s ease;
 }
 .plano-preco {
-  background: linear-gradient(135deg, var(--plano-claro), rgb(255 255 255 / 0));
-  box-shadow: inset 0 0 0 1px rgb(23 28 51 / 0.05);
+  /* 28/11/2026: um pouco mais escuro (pedido do Breno), na cor de cada plano */
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--plano) 16%, #fff),
+    color-mix(in srgb, var(--plano) 6%, #fff)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plano) 18%, transparent);
 }
 .plano-botao {
   color: var(--plano);
@@ -1030,13 +1035,13 @@ html:has(.site-syn) body {
 }
 
 /* ═════════ 27/11/2026: "Como funciona o valor" ═════════ */
-/* fundo próprio (azul-lilás clarinho), diferente dos cartões brancos dos planos */
+/* fundo próprio (azul-lilás), diferente dos cartões brancos dos planos; mais escuro em 28/11/2026 */
 .quadro-valor {
   background:
-    radial-gradient(30rem 16rem at 0% 0%, rgb(26 93 240 / 0.12), transparent 70%),
-    radial-gradient(30rem 16rem at 100% 100%, rgb(109 74 255 / 0.12), transparent 70%),
-    linear-gradient(135deg, #eef4ff, #f4f0ff);
-  border: 1px solid rgb(26 93 240 / 0.16);
+    radial-gradient(30rem 16rem at 0% 0%, rgb(26 93 240 / 0.22), transparent 70%),
+    radial-gradient(30rem 16rem at 100% 100%, rgb(109 74 255 / 0.22), transparent 70%),
+    linear-gradient(135deg, #d9e5ff, #e4dbff);
+  border: 1px solid rgb(26 93 240 / 0.24);
 }
 .valor-item {
   border: 1px solid rgb(26 93 240 / 0.1);
@@ -1063,4 +1068,26 @@ html:has(.site-syn) body {
     background: #1a5df0;
     color: #fff;
   }
+}
+
+/* ═════════ 28/11/2026: recurso futuro nos planos ("Em breve") ═════════ */
+.selo-em-breve {
+  color: var(--plano);
+  background: color-mix(in srgb, var(--plano) 14%, #fff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plano) 30%, transparent);
+}
+
+/* ═════════ 28/11/2026: convite "Teste grátis" (topo e planos), em verde do WhatsApp ═════════ */
+.teste-gratis-link {
+  background: #e8f8ee;
+  box-shadow: inset 0 0 0 1px rgb(11 122 67 / 0.18);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+.teste-gratis-link:hover {
+  background: #d6f3e2;
+  box-shadow: inset 0 0 0 1px rgb(11 122 67 / 0.35);
+}
+.teste-gratis-faixa {
+  background: linear-gradient(135deg, #dcf5e6, #eefaf3);
+  border: 1px solid rgb(11 122 67 / 0.2);
 }

@@ -45,6 +45,19 @@ export function linkWhatsapp(mensagem: string, contato: Pick<typeof CONTATO, "wh
 export const MENSAGENS = {
   geral: "Olá! Vim pelo site e quero conhecer a SYN.",
   plano: (nome: string) => `Olá! Vim pelo site e tenho interesse no plano ${nome}. Pode me explicar como funciona?`,
+  testeGratis: "Olá! Vim pelo site e quero testar a SYN grátis. Como funciona o teste?",
+};
+
+/**
+ * Convite para testar grátis (28/11/2026, pedido do Breno). Aparece embaixo dos botões do topo e
+ * acima dos planos; o botão abre o WhatsApp comercial. Prazo e condições do teste são combinados na
+ * conversa (não escreva prazo aqui sem os sócios decidirem). Para tirar do site: `ativo: false`.
+ */
+export const TESTE_GRATIS = {
+  ativo: true,
+  titulo: "Teste grátis",
+  texto: "Veja a IA atendendo os clientes da sua empresa antes de contratar.",
+  botao: "Quero testar grátis",
 };
 
 export const NAVEGACAO: { id: string; nome: string }[] = [
@@ -57,7 +70,8 @@ export const NAVEGACAO: { id: string; nome: string }[] = [
   { id: "contato", nome: "Contato" },
 ];
 
-export type Recurso = string | { nao: string };
+/** Texto = o plano tem (✓). `{ nao }` = não tem (✗). `{ emBreve }` = vem no plano, mas ainda não está disponível (relógio + "Em breve"). */
+export type Recurso = string | { nao: string } | { emBreve: string };
 
 export type Plano = {
   id: string;
@@ -70,6 +84,7 @@ export type Plano = {
   /**
    * Recursos do plano. Texto simples = o plano tem (✓). `{ nao: "..." }` = o plano NÃO tem (✗):
    * START e PRO listam tudo, com ✗ no que só os planos de cima têm (pedido do Breno, 27/11/2026).
+   * `{ emBreve: "..." }` = recurso futuro (ícone de relógio e selo "Em breve").
    * Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir".
    */
   recursos: Recurso[];
@@ -101,7 +116,8 @@ export const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionD
 
 /*
  * Recursos de START, PRO e ELITE: definidos pelo Breno em 27/11/2026 (substituem a proposta
- * anterior). Ajustes na IA feitos pela SYN não aparecem no site. A lista do PERSONALIZADO é a do
+ * anterior); revistos em 28/11/2026 (sem Telegram e lembretes, follow-up só no ELITE, conversas
+ * por dia, IA no Instagram futuramente no ELITE). Ajustes na IA feitos pela SYN não aparecem no site. A lista do PERSONALIZADO é a do
  * Matheus. Preços: promoção do Matheus.
  */
 export const PLANOS: Plano[] = [
@@ -118,15 +134,13 @@ export const PLANOS: Plano[] = [
       "Atendimento fora do horário (você escolhe)",
       "Agendamento automático no Google Agenda",
       "Passa a conversa para a sua equipe",
-      "Aviso no Telegram quando a equipe assume",
-      "Painel do Cliente",
+      "Painel do Cliente básico",
       "Relatório básico",
-      "Pacote de conversas por mês",
+      "Pacote de conversas (10/dia)",
       "Suporte pelo WhatsApp em horário comercial",
       { nao: "Follow-up automático das conversas paradas" },
       { nao: "Painéis de inteligência de negócios (BI)" },
       { nao: "Gestão de clientes (CRM): a da SYN ou a sua" },
-      { nao: "Lembretes antes do horário (em breve)" },
     ],
   },
   {
@@ -142,15 +156,13 @@ export const PLANOS: Plano[] = [
       "Atendimento fora do horário (você escolhe)",
       "Agendamento automático no Google Agenda",
       "Passa a conversa para a sua equipe",
-      "Aviso no Telegram quando a equipe assume",
-      "Painel do Cliente",
+      "Painel do Cliente intermediário",
       "Relatório completo",
-      "Mais conversas por mês",
+      "Pacote de conversas (25/dia)",
       "Suporte pelo WhatsApp em horário comercial",
-      "Follow-up automático das conversas paradas",
       "Painéis de inteligência de negócios (BI)",
+      { nao: "Follow-up automático das conversas paradas" },
       { nao: "Gestão de clientes (CRM): a da SYN ou a sua" },
-      { nao: "Lembretes antes do horário (em breve)" },
     ],
   },
   {
@@ -166,15 +178,14 @@ export const PLANOS: Plano[] = [
       "Atendimento fora do horário (você escolhe)",
       "Agendamento automático no Google Agenda",
       "Passa a conversa para a sua equipe",
-      "Aviso no Telegram quando a equipe assume",
-      "Painel do Cliente",
+      "Painel do Cliente completo",
       "Relatório completo",
-      "Ainda mais conversas por mês",
+      "Pacote de conversas ilimitado",
       "Suporte prioritário pelo WhatsApp",
       "Follow-up automático das conversas paradas",
       "Painéis de inteligência de negócios (BI)",
       "Gestão de clientes (CRM): a da SYN ou a sua",
-      "Lembretes antes do horário (em breve)",
+      { emBreve: "IA no Instagram" },
     ],
     recomendado: true,
   },

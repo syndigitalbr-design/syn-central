@@ -71,8 +71,8 @@ export function TrilhoPlanos({
     <>
       {rotulos.length > 0 && (
         <>
-        {/* fica preso no topo enquanto a pessoa lê um cartão comprido, até o fim dos planos */}
-        <div className="sticky top-[4.5rem] z-20 lg:hidden">
+        {/* fica parado no lugar, acima dos cartões (28/11/2026: não desce mais junto com a rolagem) */}
+        <div className="relative z-20 lg:hidden">
           <div role="tablist" aria-label="Escolha o plano" className="mx-auto flex w-full max-w-sm gap-1 rounded-full border border-site-linha bg-white/95 p-1 shadow-[0_10px_24px_-16px_rgb(10_16_48/0.45)] backdrop-blur">
             {rotulos.map((r, i) => (
               <button
