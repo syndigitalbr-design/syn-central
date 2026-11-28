@@ -194,7 +194,7 @@ export function ConversaHero() {
         </div>
 
         {/* selos ao redor: o que a cena mostra */}
-        <div className="selo-hero selo-verde absolute top-28 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:right-0 lg:flex xl:-right-20 2xl:-right-28">
+        <div className="selo-hero selo-verde absolute -top-7 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-right-2 lg:flex xl:-right-16 2xl:-right-24">
           <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_6px_14px_-6px_rgb(31_168_85/0.9)]">
             <Check className="size-4" strokeWidth={2.8} />
           </span>

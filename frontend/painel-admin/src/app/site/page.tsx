@@ -171,7 +171,7 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
-      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", "secao-planos"]} />
+      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", { id: "planos", ajuste: -56 }]} />
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
