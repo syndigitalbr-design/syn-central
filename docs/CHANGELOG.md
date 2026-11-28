@@ -6,6 +6,7 @@
 
 ## 28/11/2026
 
+- **painel do cliente** — Conversas, Atendimentos e Clientes viraram uma tela só, chamada **Conversas**. Ao clicar em alguém, a conversa abre ali do lado, com a cara do WhatsApp (fundo de desenhos e balões), e mostra bem grande quem está atendendo: a IA ou a sua equipe. Em cima ficam os números: conversas, com a IA agora, com a equipe, esperando resposta e resolvidas. Clicar num número filtra a lista. Ver em clientes.syngroup.online/conversas
 - **painel do cliente** — O painel do cliente agora abre no tema **claro**. Quem preferir o escuro troca em Configurações → Geral → Tema do painel, e o escuro ficou cinza (saiu o azul-marinho puxado para o roxo). O menu ficou mais curto: Início, Conversas, Relatórios, WhatsApp e Configurações. Atendimentos e Clientes vão virar parte de Conversas, e Automações vai para Configurações (os links antigos levam para o lugar novo). Ver em clientes.syngroup.online
 
 ## 27/11/2026

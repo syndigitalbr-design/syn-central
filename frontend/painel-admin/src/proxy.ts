@@ -74,6 +74,8 @@ export function proxy(req: NextRequest) {
     }
     // as rotas internas do admin (/api) não existem para o cliente
     if (caminho.startsWith("/api/")) return new NextResponse(null, { status: 404 });
+    // arquivos da marca (public/marca: logo, fundo do WhatsApp das Conversas) são públicos
+    if (/^\/marca\//.test(caminho)) return NextResponse.next();
     if (!PUBLICO_CLIENTE.test(caminho) && !req.cookies.has("syn_cliente")) {
       return NextResponse.redirect(enderecoPublico(req, "/entrar"));
     }

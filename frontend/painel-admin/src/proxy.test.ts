@@ -53,6 +53,11 @@ describe("porteiro: site de vendas (syngroup.online)", () => {
     expect(destino(proxy(pedido("https://syngroup.online/sitemap.xml")))).toContain("/site/sitemap.xml");
   });
 
+  it("cliente: arquivos da marca passam direto, mesmo sem login (fundo do WhatsApp das Conversas)", () => {
+    expect(proxy(pedido("https://clientes.syngroup.online/marca/fundo-whatsapp.png")).status).toBe(200);
+    expect(destino(proxy(pedido("https://clientes.syngroup.online/marca/fundo-whatsapp.png")))).toBe("");
+  });
+
   it("site: privacidade, termos e arquivos da marca passam direto; admin e /api não existem", () => {
     expect(proxy(pedido("https://syngroup.online/privacidade")).status).toBe(200);
     expect(destino(proxy(pedido("https://syngroup.online/privacidade")))).toBe("");

@@ -708,3 +708,62 @@ h3 {
 @media (max-width: 1023px) {
   [data-estilo="syn"].syn-fundo { background-attachment: scroll; }
 }
+
+/* ── Conversas do painel do cliente com cara de WhatsApp (28/11/2026) ──
+   Escuro = o WhatsApp escuro (fundo de desenhos do site); claro = o bege do WhatsApp claro
+   (a mesma imagem invertida e bem clarinha). O papel de parede fica fixo atrás da lista que rola. */
+.wa-painel {
+  --wa-fundo: #0b141a;
+  --wa-topo: #202c33;
+  --wa-ela: #202c33;
+  --wa-eu: #005c4b;
+  --wa-texto: #e9edef;
+  --wa-suave: #8696a0;
+  --wa-data: #182229;
+  --wa-ia: #53bdeb;
+  --wa-equipe: #25d366;
+  position: relative;
+  isolation: isolate;
+  background: var(--wa-fundo);
+}
+.wa-painel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/marca/fundo-whatsapp.png") repeat;
+  background-size: 308px 403px;
+}
+:root[data-theme="light"] .wa-painel {
+  --wa-fundo: #efeae2;
+  --wa-topo: #f0f2f5;
+  --wa-ela: #ffffff;
+  --wa-eu: #d9fdd3;
+  --wa-texto: #111b21;
+  --wa-suave: #667781;
+  --wa-data: #ffffff;
+  --wa-ia: #027eb5;
+  --wa-equipe: #008069;
+}
+:root[data-theme="light"] .wa-painel::before {
+  filter: invert(1);
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+}
+.wa-painel .wa-balao {
+  position: relative;
+  color: var(--wa-texto);
+  box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
+}
+.wa-painel .wa-balao[data-lado="ela"] { background: var(--wa-ela); border-top-left-radius: 0; }
+.wa-painel .wa-balao[data-lado="eu"] { background: var(--wa-eu); border-top-right-radius: 0; }
+.wa-painel .wa-balao::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+}
+.wa-painel .wa-balao[data-lado="ela"]::before { left: -7px; background: var(--wa-ela); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.wa-painel .wa-balao[data-lado="eu"]::before { right: -7px; background: var(--wa-eu); clip-path: polygon(0 0, 100% 0, 0 100%); }

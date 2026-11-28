@@ -141,7 +141,7 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
       for (let i = ms.length - 1; i >= 0 && ms[i].direcao === "entrada"; i--) naoLidas++;
       const humano = cv.transferida || (cv.iaPausadaAte && cv.iaPausadaAte > agora) || ms.some((m) => m.origem === "humano" && m.criadaEm > new Date(agora.getTime() - 12 * 3_600_000));
       const status: StatusConversa = cv.status === "encerrada" ? "resolvida" : humano ? "em_atendimento" : dataParaDia(l.criadoEm) === hoje ? "nova" : "ia";
-      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, naoLidas, status };
+      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas, status };
     })
     .sort((a, b) => b.ultimaEm.getTime() - a.ultimaEm.getTime());
   const termo = busca.trim().toLowerCase();
@@ -195,6 +195,27 @@ export async function clientesPainel(db: Db, clinicaId: string, busca = "") {
     .limit(1000);
   const termo = busca.trim().toLowerCase();
   return termo ? linhas.filter((c) => (c.nome ?? "").toLowerCase().includes(termo) || c.telefone.includes(termo.replace(/\D/g, "") || "§")) : linhas;
+}
+
+/**
+ * Ficha do contato na tela Conversas (28/11/2026, juntou a antiga tela Clientes): desde quando fala
+ * com a empresa, quantas conversas e quantas mensagens de cada lado. null = não é desta clínica.
+ */
+export async function fichaContato(db: Db, clinicaId: string, contatoId: string) {
+  const [c] = await db
+    .select({ criadoEm: contatos.criadoEm })
+    .from(contatos)
+    .where(and(eq(contatos.id, contatoId), eq(contatos.clinicaId, clinicaId)));
+  if (!c) return null;
+  const linhas = await db
+    .select({ origem: mensagens.origem, n: count() })
+    .from(mensagens)
+    .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
+    .where(and(eq(conversas.contatoId, contatoId), eq(conversas.clinicaId, clinicaId)))
+    .groupBy(mensagens.origem);
+  const [{ n: atendimentos }] = await db.select({ n: count() }).from(conversas).where(and(eq(conversas.contatoId, contatoId), eq(conversas.clinicaId, clinicaId)));
+  const de = (o: string) => linhas.find((l) => l.origem === o)?.n ?? 0;
+  return { desde: c.criadoEm, atendimentos, recebidas: de("paciente"), daIa: de("ia"), daEquipe: de("humano") };
 }
 
 /** Empresa, plano, IA, horários e o "responder fora do horário" (Configurações e Automações IA). */

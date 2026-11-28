@@ -9,6 +9,7 @@ import {
   clientesPainel,
   configuracaoCliente,
   conversasPainel,
+  fichaContato,
   definirForaDoHorario,
   definirPlanoCliente,
   numerosInicio,
@@ -73,6 +74,13 @@ describe("telas do painel do cliente (layout SYN)", () => {
     expect(at).toHaveLength(1);
     expect(at[0]).toMatchObject({ recebidas: 1, daIa: 1, daEquipe: 1 });
     expect(await clientesPainel(db, alfa, "joão")).toHaveLength(0);
+  });
+
+  it("ficha do contato: conversas e mensagens de cada lado, e nada de outra clínica", async () => {
+    const m = await conversa(alfa, "Maria", [{ origem: "paciente", min: 30 }, { origem: "ia", min: 29 }, { origem: "ia", min: 28 }, { origem: "humano", min: 20 }]);
+    const j = await conversa(beta, "João", [{ origem: "paciente", min: 10 }]);
+    expect(await fichaContato(db, alfa, m.contato)).toMatchObject({ atendimentos: 1, recebidas: 1, daIa: 2, daEquipe: 1 });
+    expect(await fichaContato(db, alfa, j.contato)).toBeNull();
   });
 
   it("início: mensagens de hoje, contatos novos, tempo de resposta da IA e canais", async () => {
