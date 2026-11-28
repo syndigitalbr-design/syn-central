@@ -124,8 +124,11 @@ Tudo dentro de `frontend/painel-admin`:
    - **Painel do cliente:** http://clientes.localhost:3000. Os logins dele são criados no admin,
      em **Configurações → Painel do cliente**.
    - Desligar: Ctrl+C no terminal.
-6. Testes: `npx vitest run <arquivo>` (só a parte mexida) ou `npx vitest run` (todos, demora uns
-   minutos). Tipos: `npx next typegen && npx tsc --noEmit`. Estilo: `npx eslint <pasta>`.
+6. Testes: `npm test -- <arquivo>` (só a parte mexida) ou `npm test` (todos, demora uns
+   minutos). Use `npm test`, não `npx vitest run`: no Windows, quando o terminal abre a pasta como
+   `c:\...` (minúsculo, comum no VS Code e no terminal do Claude), o `npx vitest run` faz **todo**
+   teste falhar com "Cannot read properties of undefined (reading 'config')". O `npm test`
+   (`scripts/testes.mjs`) corrige a letra do disco antes de abrir o Vitest. Tipos: `npx next typegen && npx tsc --noEmit`. Estilo: `npx eslint <pasta>`.
 
 ⚠️ **Cuidado com as chaves no painel do PC:** se alguém colou no painel do PC (Configurações → APIs) as chaves da **Evolution de produção**, testar no PC mexe na Evolution de verdade. Exemplo: abrir as **boas-vindas** do painel do cliente com um cliente de exemplo **cria uma instância real** `syn-<nome>` no servidor (aconteceu em 26/11/2026; as duas de teste foram apagadas com o ok do Matheus). Para testar telas sem mexer lá fora, deixe as chaves da Evolution vazias no PC ou use o "Pular por agora". Nunca apague nada na Evolution sem o ok de um sócio.
 
