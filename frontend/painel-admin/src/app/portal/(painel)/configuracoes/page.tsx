@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BellRing, Bot, CalendarCheck, Clock, Crown, KeyRound, LogOut, MoonStar, Repeat, Timer } from "lucide-react";
+import { BellRing, Bot, CalendarCheck, Check, Clock, Crown, KeyRound, Lock, LogOut, MoonStar, Repeat, Timer } from "lucide-react";
 import { CampoFoto } from "@/components/campo-foto";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
@@ -15,6 +15,7 @@ import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
 import { acaoAgenda, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
 import { FalarComSyn } from "../suporte";
+import { CONVITE, NOME_PAINEL, NOME_PLANO, nivelDoPlano, PLANO_MINIMO, temAcesso, type RecursoPainel } from "@/lib/cliente/planos";
 
 const ABAS: [string, string][] = [
   ["ia", "IA e atendimento"],
@@ -69,6 +70,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   const horarios = resumoHorarios(cfg?.horarios);
   const iaLigada = cfg?.modo === "ia";
   const whatsOk = cfg?.whatsapp === "conectado";
+  const comFollowup = temAcesso(cfg?.plano, "followup");
+  const nivel = nivelDoPlano(cfg?.plano);
+  const recursos: RecursoPainel[] = ["relatorioCompleto", "crm", "followup"];
 
   return (
     <div>
@@ -119,6 +123,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Marcar horários na agenda" />
           </Ajuste>
 
+          {comFollowup ? (
           <Ajuste
             Icone={Repeat}
             cor="bg-[#7c3aed]/12 text-roxo-suave"
@@ -151,6 +156,26 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           >
             <Interruptor ligado={!!cfg?.followupLigado} mudar={acaoFollowupLigado} rotulo="Follow-up" />
           </Ajuste>
+          ) : (
+            // follow-up é do ELITE (28/11/2026): aparece, com cadeado e o convite para mudar de plano
+            <Ajuste
+              Icone={Repeat}
+              cor="bg-[#7c3aed]/12 text-roxo-suave"
+              titulo="Follow-up (retomar a conversa)"
+              texto={
+                <>
+                  <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-[#f5b301]/15 px-2 py-0.5 text-[11px] font-semibold text-laranja-suave">
+                    <Lock className="size-3" /> Disponível no plano {NOME_PLANO[PLANO_MINIMO.followup]}
+                  </span>
+                  {CONVITE.followup.texto}
+                </>
+              }
+            >
+              <FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero mudar para o plano ${NOME_PLANO[PLANO_MINIMO.followup]} para ter o follow-up automático.`}>
+                Quero o {NOME_PLANO[PLANO_MINIMO.followup]}
+              </FalarComSyn>
+            </Ajuste>
+          )}
 
           <Ajuste
             Icone={Timer}
@@ -337,10 +362,26 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <div className="min-w-0 flex-1 basis-44">
               <p className="text-xs text-tinta-suave">Plano Atual</p>
               <p className="text-[18px] font-semibold text-tinta">{cfg?.plano?.trim() || "SYN"}</p>
+              {cfg?.plano?.trim() && <p className="text-[13px] text-tinta-media">{NOME_PAINEL[nivel]}</p>}
               <p className="mt-1 text-xs text-tinta-suave">A mensalidade vence todo dia {cfg?.vencimentoDia ?? 10}.</p>
             </div>
             <FalarComSyn mensagem={`Olá! Sou da ${c.clinicaNome} e quero falar sobre o nosso plano.`}>Mudar de plano</FalarComSyn>
           </div>
+          {/* o que o plano libera no painel (e o que fica com cadeado) */}
+          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+            {recursos.map((r) => {
+              const tem = temAcesso(cfg?.plano, r);
+              return (
+                <li key={r} className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13px] ${tem ? "border-linha text-tinta" : "border-dashed border-linha text-tinta-suave"}`}>
+                  {tem ? <Check className="mt-0.5 size-4 shrink-0 text-[#16a34a]" strokeWidth={2.6} /> : <Lock className="mt-0.5 size-4 shrink-0 text-laranja-suave" />}
+                  <span>
+                    {CONVITE[r].titulo}
+                    {!tem && <span className="block text-[11.5px]">no plano {NOME_PLANO[PLANO_MINIMO[r]]}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
     </div>

@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { estiloCliente } from "@/lib/estilo";
+import { NOME_PAINEL, nivelDoPlano, temAcesso } from "@/lib/cliente/planos";
 import { ItensMenu, MenuCelular } from "./menu";
 import { LogoSyn } from "./ui";
 
@@ -23,6 +24,8 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // primeira vez, sem WhatsApp: abre as boas-vindas com o QR (dá para pular)
   const pulou = (await cookies()).get("syn_pulou_whatsapp")?.value === c.clinicaId;
   if (mostrarBoasVindas(cfg, pulou, c.admin)) redirect("/boas-vindas");
+  // o que o plano não libera fica no menu com cadeado (28/11/2026)
+  const bloqueados = temAcesso(cfg?.plano, "crm") ? [] : ["/crm"];
   // rodapé do menu: cartão do plano (o tema fica só em Configurações)
   const plano = (
     <div className="rounded-2xl border border-linha bg-superficie-2 p-4">
@@ -31,6 +34,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
         {cfg?.plano?.trim() || "Não definido"}
         <Crown aria-hidden className="size-4 text-[#f5b301]" />
       </p>
+      {cfg?.plano?.trim() && <p className="mt-0.5 text-[11.5px] text-tinta-suave">{NOME_PAINEL[nivelDoPlano(cfg.plano)]}</p>}
       <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-tinta-media transition hover:border-[#3b82f6] hover:text-azul">
         Ver detalhes <ArrowRight className="size-3.5" />
       </Link>
@@ -40,13 +44,13 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
-      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} />
+      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
         <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
           <Link href="/" className="px-3">
             <LogoSyn />
           </Link>
-          <ItensMenu />
+          <ItensMenu bloqueados={bloqueados} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:rounded-[22px] lg:border lg:border-linha lg:bg-moldura lg:p-7">

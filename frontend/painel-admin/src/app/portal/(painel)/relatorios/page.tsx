@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bot, CalendarCheck, Download, Hourglass, MessageCircle, MessagesSquare, MoonStar, Repeat, ShieldCheck, UserPlus, UserRound, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, CalendarCheck, Download, Hourglass, Lock, MessageCircle, MessagesSquare, MoonStar, Repeat, ShieldCheck, UserPlus, UserRound, Zap } from "lucide-react";
 import { Contador } from "../vivo";
 import { db } from "@/db";
 import { dataParaDia } from "@/lib/agenda-datas";
@@ -7,7 +7,8 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { dashboardCliente, periodoCliente } from "@/lib/cliente/dados";
 import { MINUTOS_POR_RESPOSTA, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { configuracaoCliente } from "@/lib/cliente/painel";
-import { WhatsappPrimeiro } from "../trava";
+import { RecursoBloqueado, WhatsappPrimeiro } from "../trava";
+import { temAcesso } from "@/lib/cliente/planos";
 import { relatorioCompleto } from "@/lib/cliente/relatorio";
 
 const PERIODOS: [string, string][] = [
@@ -64,13 +65,17 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
   const sp = await searchParams;
   const p = periodoCliente(texto(sp.periodo) || "30dias", dataParaDia(new Date()), texto(sp.de), texto(sp.ate));
   const banco = await db();
-  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="os seus relatórios" clinicaNome={c.clinicaNome} />;
+  const cfg = await configuracaoCliente(banco, c.clinicaId);
+  if (travadoSemWhatsapp(cfg, c.admin)) return <WhatsappPrimeiro oQue="os seus relatórios" clinicaNome={c.clinicaNome} />;
+  // START: relatório básico (os números e as mensagens por dia); o dashboard é do PRO em diante
+  const completo = temAcesso(cfg?.plano, "relatorioCompleto");
+  const comFollowup = temAcesso(cfg?.plano, "followup");
   const [r, painel] = await Promise.all([relatorioCompleto(banco, c.clinicaId, p), dashboardCliente(banco, c.clinicaId, p)]);
   const campo = "rounded-lg border border-linha bg-superficie px-3 py-1.5 text-xs text-tinta";
   const consulta = new URLSearchParams({ periodo: p.nome, de: p.de, ate: p.ate }).toString();
   const totalRespostas = r.daIa + r.daEquipe;
 
-  const numeros: { Icone: typeof Bot; cor: string; valor: number; casas?: number; sufixo?: string; nome: string; extra: string }[] = [
+  const todosNumeros: { Icone: typeof Bot; cor: string; valor: number; casas?: number; sufixo?: string; nome: string; extra: string }[] = [
     { Icone: MessageCircle, cor: "text-[#2563eb] bg-[#2563eb]/10", valor: r.recebidas, nome: "Mensagens recebidas", extra: "de clientes no seu WhatsApp" },
     { Icone: Bot, cor: "text-[#2563eb] bg-[#2563eb]/10", valor: r.daIa, nome: "Mensagens da IA", extra: totalRespostas ? `${pct(r.daIa, totalRespostas)}% de todas as respostas` : "nenhuma resposta no período" },
     { Icone: MessagesSquare, cor: "text-[#7c3aed] bg-[#7c3aed]/10", valor: r.conversas, nome: "Conversas", extra: "com mensagem no período" },
@@ -82,6 +87,8 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
     { Icone: CalendarCheck, cor: "text-[#16a34a] bg-[#16a34a]/10", valor: r.agendamentos, nome: "Horários marcados", extra: "pela IA na agenda" },
     { Icone: Hourglass, cor: "text-[#f59e0b] bg-[#f59e0b]/12", valor: r.horasEconomizadas, casas: r.horasEconomizadas % 1 ? 1 : 0, sufixo: " h", nome: "Tempo economizado", extra: `estimativa: ${MINUTOS_POR_RESPOSTA} min por mensagem da IA` },
   ];
+  // sem follow-up no plano, o número de follow-ups (sempre zero) não aparece
+  const numeros = comFollowup ? todosNumeros : todosNumeros.filter((x) => x.nome !== "Follow-ups enviados");
   const ia = r.tempoIa.mediana;
   const equipe = r.tempoEquipe.mediana;
   // as duas barras na mesma escala (a mais lenta ocupa a barra inteira)
@@ -115,13 +122,20 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
               Ver
             </button>
           </form>
-          <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2">
-            <Download className="size-3.5" /> Baixar planilha
-          </a>
+          {completo ? (
+            <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2">
+              <Download className="size-3.5" /> Baixar planilha
+            </a>
+          ) : (
+            <a href="#relatorio-completo" title="Disponível a partir do plano SYN PRO" className="inline-flex items-center gap-1.5 rounded-full border border-linha bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta-suave transition hover:text-tinta">
+              <Lock className="size-3.5" /> Baixar planilha
+            </a>
+          )}
         </div>
       </div>
 
-      {/* velocidade: o destaque */}
+      {/* velocidade: o destaque (relatório completo, PRO em diante) */}
+      {completo && (
       <section className="cartao relative overflow-hidden p-5 sm:p-6">
         <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#2563eb]/12 blur-3xl" />
         <div className="relative grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-center">
@@ -179,6 +193,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
           </div>
         </div>
       </section>
+      )}
 
       {/* os números */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -197,7 +212,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
       </div>
 
       {/* quem respondeu */}
-      {totalRespostas > 0 && (
+      {completo && totalRespostas > 0 && (
         <section className="cartao p-5">
           <h2 className="font-titulo text-[15px] font-semibold text-tinta">Quem respondeu os seus clientes</h2>
           <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-trilho">
@@ -228,7 +243,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
         )}
       </section>
 
-      {r.recebidas > 0 && (
+      {completo && r.recebidas > 0 && (
         <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
           <section className="cartao p-5">
             <h2 className="font-titulo text-[15px] font-semibold text-tinta">Horários em que mais chegam mensagens</h2>
@@ -250,6 +265,12 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
               rotulos={() => true}
             />
           </section>
+        </div>
+      )}
+
+      {!completo && (
+        <div id="relatorio-completo" className="scroll-mt-6">
+          <RecursoBloqueado recurso="relatorioCompleto" planoAtual={cfg?.plano} clinicaNome={c.clinicaNome} compacto />
         </div>
       )}
     </div>

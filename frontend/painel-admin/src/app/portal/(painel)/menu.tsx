@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ChartNoAxesColumn, House, KanbanSquare, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
+import { ChartNoAxesColumn, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -14,8 +14,12 @@ const ITENS: [string, string, typeof House][] = [
   ["/configuracoes", "Configurações", Settings],
 ];
 
-/** Itens do menu lateral (o atual com o degradê azul e a barrinha à esquerda). */
-export function ItensMenu({ aoClicar }: { aoClicar?: () => void }) {
+/**
+ * Itens do menu lateral (o atual com o degradê azul e a barrinha à esquerda). `bloqueados` = os
+ * caminhos que o plano do cliente não libera: continuam no menu, com cadeado (ao abrir, a tela
+ * mostra o convite para mudar de plano).
+ */
+export function ItensMenu({ aoClicar, bloqueados = [] }: { aoClicar?: () => void; bloqueados?: string[] }) {
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
@@ -34,6 +38,11 @@ export function ItensMenu({ aoClicar }: { aoClicar?: () => void }) {
             {atual && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#3b82f6]" />}
             <Icone className={`size-[18px] transition-transform duration-200 group-hover:scale-110 ${atual ? "text-azul" : "text-tinta-suave group-hover:text-azul"}`} strokeWidth={1.9} />
             {nome}
+            {bloqueados.includes(href) && (
+              <span title="Não incluso no seu plano" className="ml-auto grid size-5 place-items-center rounded-full bg-[#f5b301]/15 text-laranja-suave">
+                <Lock className="size-3" strokeWidth={2.4} aria-label="(não incluso no seu plano)" />
+              </span>
+            )}
           </Link>
         );
       })}
@@ -42,7 +51,7 @@ export function ItensMenu({ aoClicar }: { aoClicar?: () => void }) {
 }
 
 /** No celular: barra do topo com o logo e o botão do menu (abre por cima). */
-export function MenuCelular({ logo, rodape }: { logo: ReactNode; rodape: ReactNode }) {
+export function MenuCelular({ logo, rodape, bloqueados = [] }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[] }) {
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
@@ -63,7 +72,7 @@ export function MenuCelular({ logo, rodape }: { logo: ReactNode; rodape: ReactNo
                 <X className="size-5" />
               </button>
             </div>
-            <ItensMenu aoClicar={() => setAberto(false)} />
+            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} />
             <div className="mt-auto">{rodape}</div>
           </aside>
         </div>

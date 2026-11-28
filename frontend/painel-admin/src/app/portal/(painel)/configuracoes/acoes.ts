@@ -7,6 +7,7 @@ import { tentar } from "@/lib/acao";
 import { atualizarPerfilCliente } from "@/lib/cliente/auth";
 import { agendaCliente, esperaCliente, followupCliente, ligarIaCliente } from "@/lib/cliente/ajustes";
 import { exigirCliente } from "@/lib/cliente/sessao";
+import { exigirAcesso } from "@/lib/cliente/planos";
 
 /** Nome e foto do próprio cliente (o e-mail de login só muda pelo admin). */
 export async function acaoPerfilCliente(_: Resultado, form: FormData): Promise<Resultado> {
@@ -66,6 +67,8 @@ export async function acaoFollowupLigado(ligado: boolean) {
   const { configuracaoCliente } = await import("@/lib/cliente/painel");
   return mudarComAviso(async (id) => {
     const cfg = await configuracaoCliente(await db(), id);
+    // follow-up é do ELITE: nos outros planos dá para desligar, mas não para ligar
+    if (ligado) exigirAcesso(cfg?.plano, "followup");
     await followupCliente(await db(), id, { ligado, horas: cfg?.followupHoras ?? 24, maximo: cfg?.followupMax ?? 1 });
   });
 }
@@ -76,6 +79,7 @@ export async function acaoFollowup(_: Resultado, form: FormData): Promise<Result
   const { configuracaoCliente } = await import("@/lib/cliente/painel");
   const r = await tentar("Follow-up salvo.", async () => {
     const cfg = await configuracaoCliente(await db(), c.clinicaId);
+    exigirAcesso(cfg?.plano, "followup");
     await followupCliente(await db(), c.clinicaId, { ligado: !!cfg?.followupLigado, horas: Number(form.get("horas")), maximo: Number(form.get("maximo")) });
   });
   revalidatePath("/portal", "layout");

@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Formulario } from "@/components/formulario";
-import { Campo, Painel } from "@/components/ui";
+import { Campo, Painel, Selecao } from "@/components/ui";
+import { NOME_PAINEL, nivelDoPlano, PLANOS_PAINEL } from "@/lib/cliente/planos";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
@@ -60,9 +61,22 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
         )}
       </Painel>
 
-      <Painel titulo="Plano do cliente" descricao="O nome que aparece no cartão “Plano Atual”, no canto do painel do cliente (ex.: Professional). Vazio mostra “SYN”.">
+      <Painel
+        titulo="Plano do cliente"
+        descricao="Define o que o painel do cliente libera. START: painel básico (relatório básico). PRO: + relatório completo com dashboard. ELITE e PERSONALIZADO: tudo, com CRM e follow-up. O que o plano não libera aparece com cadeado e o convite para mudar de plano. Sem plano: tudo liberado."
+      >
         <Formulario acao={acaoPlanoDoCliente.bind(null, id)} textoBotao="Salvar plano" variante="secundario" className="flex flex-wrap items-end gap-2">
-          <Campo rotulo="Plano" name="plano" maxLength={40} defaultValue={c.plano ?? ""} placeholder="ex.: Professional" />
+          <Selecao
+            rotulo="Plano"
+            name="plano"
+            defaultValue={c.plano ?? ""}
+            opcoes={[
+              ["", "Sem plano (tudo liberado)"],
+              ...PLANOS_PAINEL.map((p): [string, string] => [p, `${p} · ${NOME_PAINEL[nivelDoPlano(p)].toLowerCase()}`]),
+              // nome antigo, digitado à mão antes da lista (ex.: "Professional"): continua aparecendo
+              ...(c.plano && !(PLANOS_PAINEL as readonly string[]).includes(c.plano) ? [[c.plano, `${c.plano} (nome antigo · ${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})`] as [string, string]] : []),
+            ]}
+          />
         </Formulario>
       </Painel>
 

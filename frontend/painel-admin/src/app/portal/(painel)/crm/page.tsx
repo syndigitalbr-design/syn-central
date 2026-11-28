@@ -8,7 +8,8 @@ import { funilCliente, NOMES_ETAPA } from "@/lib/cliente/crm";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { travadoSemWhatsapp } from "@/lib/cliente/recursos";
-import { WhatsappPrimeiro } from "../trava";
+import { RecursoBloqueado, WhatsappPrimeiro } from "../trava";
+import { temAcesso } from "@/lib/cliente/planos";
 import { centavosParaCampo } from "@/lib/dinheiro";
 import { reais, telefone } from "@/lib/formato";
 import { CabecalhoTela, FotoContato } from "../ui";
@@ -36,7 +37,10 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
   const c = await exigirCliente();
   const sp = await searchParams;
   const banco = await db();
-  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="o seu CRM" clinicaNome={c.clinicaNome} />;
+  const cfg = await configuracaoCliente(banco, c.clinicaId);
+  // CRM é do ELITE: nos outros planos, o convite para mudar (28/11/2026)
+  if (!temAcesso(cfg?.plano, "crm")) return <RecursoBloqueado recurso="crm" planoAtual={cfg?.plano} clinicaNome={c.clinicaNome} />;
+  if (travadoSemWhatsapp(cfg, c.admin)) return <WhatsappPrimeiro oQue="o seu CRM" clinicaNome={c.clinicaNome} />;
   const f = await funilCliente(banco, c.clinicaId);
   const hoje = dataParaDia(new Date());
   const colunas: ColunaCrm[] = f.colunas.map((col) => ({
