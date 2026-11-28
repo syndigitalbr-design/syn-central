@@ -94,8 +94,9 @@ export function descontoPercentual(cheio: number, comDesconto: number): number {
 export const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /*
- * Recursos de cada plano: PROPOSTA escrita pelo Claude em 27/11/2026 a pedido do Matheus, a partir
- * do que o sistema já faz. Os sócios devem revisar antes de divulgar.
+ * Recursos de START, PRO e ELITE: definidos pelo Breno em 27/11/2026 (substituem a proposta
+ * anterior). Ajustes na IA feitos pela SYN não aparecem no site. A lista do PERSONALIZADO é a do
+ * Matheus. Preços: promoção do Matheus.
  */
 export const PLANOS: Plano[] = [
   {
@@ -106,11 +107,15 @@ export const PLANOS: Plano[] = [
     precoCheio: 249.9,
     descricao: "Para pequenos negócios que estão começando a automatizar o atendimento.",
     recursos: [
-      "Atendimento com IA no WhatsApp, 24 horas",
+      "Atendente com IA 24 horas no seu WhatsApp",
       "Respostas com as informações da sua empresa",
+      "Atendimento fora do horário (você escolhe)",
+      "Agendamento automático no Google Agenda",
       "Passa a conversa para a sua equipe quando precisa",
-      "Painel do cliente com as conversas e os números ao vivo",
-      "Suporte da SYN pelo WhatsApp",
+      "Aviso no Telegram quando alguém da equipe assume",
+      "Painel do Cliente",
+      "Relatório básico",
+      "Suporte pelo WhatsApp em horário comercial",
     ],
   },
   {
@@ -122,10 +127,11 @@ export const PLANOS: Plano[] = [
     descricao: "Para empresas que querem uma solução de atendimento mais completa.",
     recursos: [
       "Tudo do SYN START",
-      "Agendamento automático no Google Agenda ou na agenda do painel",
-      "Follow-up automático: a IA retoma as conversas paradas",
-      "Horário de atendimento e resposta fora do horário",
-      "Relatórios completos, com planilha para baixar",
+      "Agendamento automático no Google Agenda",
+      "Follow-up automático: a IA retoma quem parou de responder",
+      "Relatório completo",
+      "BI: painéis com os resultados do atendimento",
+      "Mais conversas por mês",
     ],
   },
   {
@@ -137,11 +143,11 @@ export const PLANOS: Plano[] = [
     descricao: "Para empresas que precisam de uma estrutura mais robusta e personalizada.",
     recursos: [
       "Tudo do SYN PRO",
-      "IA treinada a fundo com o jeito e o tom da sua empresa",
-      "Avisos para a sua equipe num grupo, na hora em que o cliente pede uma pessoa",
-      "Ajustes na IA sempre que o seu negócio mudar",
-      "Atendimento prioritário com a SYN",
-      "Reunião mensal de resultados",
+      "Agendamento automático no Google Agenda",
+      "CRM: use o da SYN ou integramos com o que você já usa",
+      "Lembretes antes do horário (em breve)",
+      "Ainda mais conversas por mês",
+      "Suporte prioritário",
     ],
     recomendado: true,
   },
@@ -182,7 +188,7 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
   },
   {
     pergunta: "Quais são os planos disponíveis?",
-    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). Na promoção de inauguração, válida por 30 dias: SYN START por R$ 199,90, SYN PRO por R$ 299,90 e SYN ELITE por R$ 349,90 por mês. O SYN PERSONALIZADO tem o valor combinado com a gente.",
+    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). Na promoção de inauguração, válida por 30 dias: SYN START por R$ 199,90, SYN PRO por R$ 299,90 e SYN ELITE por R$ 349,90 por mês. O SYN PERSONALIZADO tem o valor combinado com a gente. Além da mensalidade, há a implantação, paga uma única vez no começo.",
   },
   {
     pergunta: "Posso personalizar o atendimento da minha empresa?",
@@ -191,7 +197,7 @@ export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
   {
     pergunta: "Como funciona a implantação?",
     resposta:
-      "Conversamos sobre o seu negócio, configuramos a IA com as suas informações e conectamos ao WhatsApp da sua empresa, no mesmo número que os seus clientes já usam. O prazo é combinado no primeiro contato.",
+      "Conversamos sobre o seu negócio, configuramos a IA com as suas informações e conectamos ao WhatsApp da sua empresa, no mesmo número que os seus clientes já usam. O prazo é combinado no primeiro contato. A implantação é paga uma única vez, no começo: ela não é mensal. Depois dela, você paga só a mensalidade do plano.",
   },
 ];
 

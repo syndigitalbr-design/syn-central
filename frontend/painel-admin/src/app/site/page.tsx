@@ -444,7 +444,7 @@ export default function SiteSyn() {
                 id="titulo-planos"
                 centro
                 titulo="Planos para cada momento do seu negócio"
-                texto="Assinatura mensal. Valores e recursos de cada plano estão sendo finalizados: fale com a gente e saiba qual combina com a sua empresa."
+                texto="Mensalidade do plano + implantação paga uma única vez. Fale com a gente e saiba qual combina com a sua empresa."
               />
             </div>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
@@ -462,6 +462,40 @@ export default function SiteSyn() {
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
               </TrilhoPlanos>
+            </div>
+
+            {/* Como o valor é cobrado: mensalidade + implantação única (não mensal) */}
+            <div className="revelar mx-auto mt-14 max-w-4xl rounded-[24px] border border-site-linha bg-white p-6 sm:p-8">
+              <h3 className="text-center text-[20px] font-semibold text-site-marinho">Como funciona o valor</h3>
+              <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-[1fr_auto_1fr]">
+                <div className="flex gap-4 rounded-2xl bg-site-fundo p-5">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-site-azul">
+                    <Repeat2 className="size-6" strokeWidth={1.9} />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-site-marinho">Mensalidade do plano</p>
+                    <p className="mt-1 text-[15px] leading-relaxed text-site-texto">
+                      Cobrada <strong className="text-site-marinho">todo mês</strong>, enquanto o plano estiver ativo.
+                    </p>
+                  </div>
+                </div>
+                <span aria-hidden className="self-center text-center text-[28px] font-semibold text-site-azul">+</span>
+                <div className="flex gap-4 rounded-2xl bg-site-fundo p-5">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-site-azul">
+                    <Rocket className="size-6" strokeWidth={1.9} />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-site-marinho">Implantação</p>
+                    <p className="mt-1 text-[15px] leading-relaxed text-site-texto">
+                      Paga <strong className="text-site-marinho">uma única vez</strong>, no começo. Montamos a IA com
+                      as informações da sua empresa e conectamos ao seu WhatsApp.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <p className="mt-5 text-center text-[14.5px] font-medium text-site-marinho">
+                A implantação não é mensal: depois dela, você paga só a mensalidade do plano.
+              </p>
             </div>
           </div>
         </section>
@@ -727,6 +761,7 @@ function CartaoPlano({ plano }: { plano: Plano }) {
             {plano.precoCheio && PROMOCAO.ativa && <p className="mt-0.5 text-[12px] font-medium text-[#b42330]">{PROMOCAO.nome}</p>}
           </>
         )}
+        <p className="mt-1.5 text-[12.5px] text-site-texto">+ implantação, paga uma única vez</p>
       </div>
 
       <div className="relative mt-5 flex-1">
