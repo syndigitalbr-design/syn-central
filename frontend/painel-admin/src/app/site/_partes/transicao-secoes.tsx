@@ -15,18 +15,16 @@ export type Parada = string | { id: string; ajuste?: number };
  *    vem antes (a parada anterior, ou a tela logo acima, o que estiver mais perto).
  *  - Dentro de uma seção mais alta que a tela, a rolagem é normal.
  *
- * Trava: durante a transição os giros são ignorados (ela vai até o fim, sem tremer). Depois, só os
- * giros "de embalo" no mesmo sentido continuam ignorados, por no máximo 0,6 s; um giro novo (depois
- * de uma pausa curta) ou no sentido contrário já vale. Nunca fica travado: rolar sem parar não prende.
+ * Trava: durante a transição e por 0,55 s depois dela, nenhum giro mexe a página (vai até o fim,
+ * sem tremer, por mais que a pessoa gire). Depois disso tudo volta ao normal: nunca fica travado.
  */
 export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
   useEffect(() => {
     const computador = window.matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)");
     const lista = paradas.map((p) => (typeof p === "string" ? { id: p, ajuste: 0 } : { id: p.id, ajuste: p.ajuste ?? 0 }));
     let animando = false;
-    let fimAnimacao = 0;
-    let sentidoAnimacao = 0;
-    let ultimoGiro = 0;
+    /** Até quando os giros são ignorados depois de uma transição (ms do relógio da página). */
+    let bloqueadoAte = 0;
     let quadro = 0;
 
     const posicoes = () =>
@@ -35,9 +33,8 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
         .filter((p): p is { el: HTMLElement; ajuste: number } => !!p.el)
         .map((p) => ({ el: p.el, y: Math.round(p.el.getBoundingClientRect().top + window.scrollY + p.ajuste) }));
 
-    const animar = (destino: number, sentido: number) => {
+    const animar = (destino: number) => {
       animando = true;
-      sentidoAnimacao = sentido;
       const raiz = document.documentElement;
       const antes = raiz.style.scrollBehavior;
       raiz.style.scrollBehavior = "auto";
@@ -57,23 +54,17 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
         }
         raiz.style.scrollBehavior = antes;
         animando = false;
-        fimAnimacao = performance.now();
+        // um respiro fixo depois de chegar: os giros "atrasados" não mexem a página (sem tremer)
+        bloqueadoAte = performance.now() + 550;
       };
       quadro = requestAnimationFrame(passo);
     };
 
     const aoGirar = (e: WheelEvent) => {
       if (!computador.matches || e.ctrlKey || e.deltaY === 0) return;
-      const agora = performance.now();
-      const pausa = agora - ultimoGiro;
-      ultimoGiro = agora;
       const sentido = Math.sign(e.deltaY);
-      if (animando) {
-        e.preventDefault();
-        return;
-      }
-      // "embalo" logo depois da transição, no mesmo sentido: ignora (sem tremer), mas no máximo 0,6 s
-      if (agora - fimAnimacao < 600 && sentido === sentidoAnimacao && pausa < 120) {
+      // durante a transição e logo depois dela, NENHUM giro mexe a página
+      if (animando || performance.now() < bloqueadoAte) {
         e.preventDefault();
         return;
       }
@@ -89,14 +80,14 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
           const seguinte = ps[aqui + 1];
           const fim = ps[aqui].y + ps[aqui].el.offsetHeight;
           e.preventDefault();
-          animar(seguinte ? seguinte.y : fim, 1);
+          animar(seguinte ? seguinte.y : fim);
           return;
         }
         // a próxima parada que já aparece na tela, ou que vai aparecer com este giro
         const proxima = ps.find((p) => p.y > y + 4 && p.y - y < vh + passoGiro);
         if (proxima) {
           e.preventDefault();
-          animar(proxima.y, 1);
+          animar(proxima.y);
         }
         return;
       }
@@ -109,13 +100,13 @@ export function TransicaoSecoes({ paradas }: { paradas: Parada[] }) {
           const ant = i > 0 ? ps[i - 1] : null;
           e.preventDefault();
           // a anterior cabe na tela (ex.: a simulação): volta direto para ela, centralizada
-          animar(ant && cabe(ant) ? ant.y : Math.max(ant ? ant.y : -Infinity, p.y - vh), -1);
+          animar(ant && cabe(ant) ? ant.y : Math.max(ant ? ant.y : -Infinity, p.y - vh));
           return;
         }
         // logo abaixo de uma parada que cabe na tela (ainda aparecendo um pedaço dela): volta para ela
         if (cabe(p) && y > p.y + 4 && y < p.y + p.el.offsetHeight + vh * 0.2) {
           e.preventDefault();
-          animar(p.y, -1);
+          animar(p.y);
           return;
         }
       }

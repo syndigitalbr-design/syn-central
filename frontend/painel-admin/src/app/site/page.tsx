@@ -171,7 +171,7 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
-      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", { id: "planos", ajuste: -56 }]} />
+      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", "secao-planos"]} />
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
@@ -374,10 +374,10 @@ export default function SiteSyn() {
         <section
           id="sobre"
           aria-labelledby="titulo-sobre"
-          className={`${secao} border-t border-site-linha`}
+          className={`${secao} scroll-mt-0 border-t border-site-linha lg:flex lg:min-h-[100svh] lg:items-center lg:py-10`}
         >
           <div
-            className={`${caixa} grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-20`}
+            className={`${caixa} grid w-full gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-20`}
           >
             <div className="revelar">
               <TituloSecao

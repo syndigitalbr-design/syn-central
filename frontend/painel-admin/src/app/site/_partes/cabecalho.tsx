@@ -69,6 +69,18 @@ export function Cabecalho() {
   const atual = useSecaoAtual(IDS);
   // nos planos, o menu sobe e sai da frente (mais destaque para os cartões)
   const [nosPlanos, setNosPlanos] = useState(false);
+  // com o menu escondido, levar o mouse ao topo da tela mostra ele de novo (e tirar esconde)
+  const [mouseNoTopo, setMouseNoTopo] = useState(false);
+  useEffect(() => {
+    const mover = (e: MouseEvent) => setMouseNoTopo((antes) => (antes ? e.clientY < 96 : e.clientY < 48));
+    const sair = () => setMouseNoTopo(false);
+    window.addEventListener("mousemove", mover, { passive: true });
+    document.documentElement.addEventListener("mouseleave", sair);
+    return () => {
+      window.removeEventListener("mousemove", mover);
+      document.documentElement.removeEventListener("mouseleave", sair);
+    };
+  }, []);
   useEffect(() => {
     const conferir = () => {
       const h = window.innerHeight;
@@ -94,7 +106,7 @@ export function Cabecalho() {
 
   return (
     <header
-      data-escondido={nosPlanos && !aberto ? "" : undefined}
+      data-escondido={nosPlanos && !aberto && !mouseNoTopo ? "" : undefined}
       className={`cabecalho-site fixed inset-x-0 top-0 z-50 ${
         rolou || aberto
           ? "border-b border-site-linha bg-white/90 backdrop-blur-md"
