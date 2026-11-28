@@ -19,6 +19,7 @@ import {
   TrendingUp,
   UsersRound,
   Workflow,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -171,7 +172,8 @@ export default function SiteSyn() {
       </a>
       <Cabecalho />
       <AtivarRevelar />
-      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", "secao-planos"]} />
+      {/* planos: para um pouco abaixo do começo da seção, sem o vão branco em cima do título */}
+      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", { id: "secao-planos", ajuste: 80 }]} />
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
@@ -455,21 +457,26 @@ export default function SiteSyn() {
                 <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
               </p>
             )}
-            <div id="planos" className="mt-12 scroll-mt-10 lg:-mx-6 xl:-mx-16">
-              <p className="mb-1 text-center text-[13px] font-medium text-site-texto md:hidden">Arraste para o lado para ver todos os planos →</p>
-              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:grid-cols-4 lg:gap-5">
-                {PLANOS.map((p) => (
+            <div id="planos" className="mt-12 scroll-mt-10">
+              <p className="mb-1 text-center text-[13px] font-medium text-site-texto lg:hidden">Arraste para o lado para ver todos os planos →</p>
+              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0">
+                {PLANOS.filter((p) => p.id !== "personalizado").map((p) => (
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
               </TrilhoPlanos>
             </div>
 
+            {/* embaixo dos 3 planos: o PERSONALIZADO (1 coluna) e "Como funciona o valor" (2 colunas) */}
+            <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-3">
+              {PLANOS.filter((p) => p.id === "personalizado").map((p) => (
+                <CartaoPlano key={p.id} plano={p} como="div" />
+              ))}
             {/* Como o valor é cobrado: mensalidade + implantação única (não mensal) */}
-            <div className="revelar mx-auto mt-14 max-w-4xl rounded-[24px] border border-site-linha bg-white p-6 sm:p-8">
+            <div className="quadro-valor revelar flex flex-col rounded-[24px] p-6 sm:p-8 lg:col-span-2">
               <h3 className="text-center text-[20px] font-semibold text-site-marinho">Como funciona o valor</h3>
-              <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-[1fr_auto_1fr]">
-                <div className="flex gap-4 rounded-2xl bg-site-fundo p-5">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-site-azul">
+              <div className="mt-6 grid flex-1 items-stretch gap-4 sm:grid-cols-[1fr_auto_1fr] lg:grid-cols-1 lg:grid-rows-[1fr_auto_1fr] lg:gap-3">
+                <div className="valor-item flex items-center gap-4 rounded-2xl bg-white p-5 lg:p-7">
+                  <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
                     <Repeat2 className="size-6" strokeWidth={1.9} />
                   </span>
                   <div>
@@ -480,8 +487,8 @@ export default function SiteSyn() {
                   </div>
                 </div>
                 <span aria-hidden className="self-center text-center text-[28px] font-semibold text-site-azul">+</span>
-                <div className="flex gap-4 rounded-2xl bg-site-fundo p-5">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-site-azul">
+                <div className="valor-item flex items-center gap-4 rounded-2xl bg-white p-5 lg:p-7">
+                  <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
                     <Rocket className="size-6" strokeWidth={1.9} />
                   </span>
                   <div>
@@ -496,6 +503,7 @@ export default function SiteSyn() {
               <p className="mt-5 text-center text-[14.5px] font-medium text-site-marinho">
                 A implantação não é mensal: depois dela, você paga só a mensalidade do plano.
               </p>
+            </div>
             </div>
           </div>
         </section>
@@ -697,12 +705,13 @@ const VISUAL_PLANO: Record<string, { icone: typeof Check; cor: string; claro: st
   personalizado: { icone: SlidersHorizontal, cor: "#6d4aff", claro: "#f1edff", sombra: "rgb(109 74 255 / 0.35)", nivel: null },
 };
 
-function CartaoPlano({ plano }: { plano: Plano }) {
+function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div" }) {
+  const Raiz = como;
   const destaque = !!plano.recomendado;
   const v = VISUAL_PLANO[plano.id] ?? VISUAL_PLANO.pro;
   const Icone = v.icone;
   return (
-    <li
+    <Raiz
       style={{ "--plano": v.cor, "--plano-claro": v.claro, "--plano-sombra": v.sombra } as CSSProperties}
       className={`plano-card revelar relative flex w-[84%] max-w-[22rem] shrink-0 snap-center flex-col rounded-[24px] bg-white p-7 sm:p-8 md:w-auto md:max-w-none lg:p-6 xl:p-7 ${
         destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
@@ -767,11 +776,21 @@ function CartaoPlano({ plano }: { plano: Plano }) {
       <div className="relative mt-5 flex-1">
         {plano.recursos.length > 0 ? (
           <ul className="space-y-3">
-            {plano.recursos.map((r) => (
-              <li key={r} className="flex gap-3 text-[15.5px] text-site-marinho">
-                <Check className="mt-0.5 size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
-              </li>
-            ))}
+            {plano.recursos.map((r) =>
+              typeof r === "string" ? (
+                <li key={r} className="flex gap-3 text-[15.5px] text-site-marinho">
+                  <Check className="mt-0.5 size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
+                </li>
+              ) : (
+                <li key={r.nao} className="flex gap-3 text-[15.5px] text-site-texto/60">
+                  <X className="mt-0.5 size-5 shrink-0 text-[#e5484d]/70" strokeWidth={2.2} />
+                  <span>
+                    <span className="sr-only">Não inclui: </span>
+                    {r.nao}
+                  </span>
+                </li>
+              ),
+            )}
           </ul>
         ) : (
           <p className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--plano)]/30 px-4 py-3 text-[14px] text-site-texto">
@@ -796,7 +815,7 @@ function CartaoPlano({ plano }: { plano: Plano }) {
           <ArrowRight className="plano-seta size-4.5 shrink-0 lg:max-xl:hidden" strokeWidth={2.2} />
         </a>
       )}
-    </li>
+    </Raiz>
   );
 }
 

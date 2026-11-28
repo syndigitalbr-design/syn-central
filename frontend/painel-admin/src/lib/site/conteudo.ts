@@ -57,6 +57,8 @@ export const NAVEGACAO: { id: string; nome: string }[] = [
   { id: "contato", nome: "Contato" },
 ];
 
+export type Recurso = string | { nao: string };
+
 export type Plano = {
   id: string;
   nome: string;
@@ -65,8 +67,12 @@ export type Plano = {
   /** Preço cheio (sem a promoção): aparece riscado em vermelho. Sem promoção, deixe sem. */
   precoCheio?: number;
   descricao: string;
-  /** Recursos do plano. Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir". */
-  recursos: string[];
+  /**
+   * Recursos do plano. Texto simples = o plano tem (✓). `{ nao: "..." }` = o plano NÃO tem (✗):
+   * START e PRO listam tudo, com ✗ no que só os planos de cima têm (pedido do Breno, 27/11/2026).
+   * Enquanto a lista não estiver fechada, deixe `[]`: o site mostra "a definir".
+   */
+  recursos: Recurso[];
   recomendado?: boolean;
   /** Frase curta no topo do cartão (ex.: "Para começar"). */
   selo: string;
@@ -115,7 +121,12 @@ export const PLANOS: Plano[] = [
       "Aviso no Telegram quando alguém da equipe assume",
       "Painel do Cliente",
       "Relatório básico",
+      "Pacote de conversas por mês",
       "Suporte pelo WhatsApp em horário comercial",
+      { nao: "Follow-up automático: a IA retoma quem parou de responder" },
+      { nao: "Inteligência de negócios (BI): painéis com os resultados do atendimento" },
+      { nao: "Gestão de clientes (CRM): use o da SYN ou integramos com o que você já usa" },
+      { nao: "Lembretes antes do horário (em breve)" },
     ],
   },
   {
@@ -126,12 +137,20 @@ export const PLANOS: Plano[] = [
     precoCheio: 359.9,
     descricao: "Para empresas que querem uma solução de atendimento mais completa.",
     recursos: [
-      "Tudo do SYN START",
+      "Atendente com IA 24 horas no seu WhatsApp",
+      "Respostas com as informações da sua empresa",
+      "Atendimento fora do horário (você escolhe)",
       "Agendamento automático no Google Agenda",
-      "Follow-up automático: a IA retoma quem parou de responder",
+      "Passa a conversa para a sua equipe quando precisa",
+      "Aviso no Telegram quando alguém da equipe assume",
+      "Painel do Cliente",
       "Relatório completo",
-      "BI: painéis com os resultados do atendimento",
       "Mais conversas por mês",
+      "Suporte pelo WhatsApp em horário comercial",
+      "Follow-up automático: a IA retoma quem parou de responder",
+      "Inteligência de negócios (BI): painéis com os resultados do atendimento",
+      { nao: "Gestão de clientes (CRM): use o da SYN ou integramos com o que você já usa" },
+      { nao: "Lembretes antes do horário (em breve)" },
     ],
   },
   {
@@ -142,12 +161,20 @@ export const PLANOS: Plano[] = [
     precoCheio: 419.9,
     descricao: "Para empresas que precisam de uma estrutura mais robusta e personalizada.",
     recursos: [
-      "Tudo do SYN PRO",
+      "Atendente com IA 24 horas no seu WhatsApp",
+      "Respostas com as informações da sua empresa",
+      "Atendimento fora do horário (você escolhe)",
       "Agendamento automático no Google Agenda",
-      "CRM: use o da SYN ou integramos com o que você já usa",
-      "Lembretes antes do horário (em breve)",
+      "Passa a conversa para a sua equipe quando precisa",
+      "Aviso no Telegram quando alguém da equipe assume",
+      "Painel do Cliente",
+      "Relatório completo",
       "Ainda mais conversas por mês",
-      "Suporte prioritário",
+      "Suporte prioritário pelo WhatsApp",
+      "Follow-up automático: a IA retoma quem parou de responder",
+      "Inteligência de negócios (BI): painéis com os resultados do atendimento",
+      "Gestão de clientes (CRM): use o da SYN ou integramos com o que você já usa",
+      "Lembretes antes do horário (em breve)",
     ],
     recomendado: true,
   },

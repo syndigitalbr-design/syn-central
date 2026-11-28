@@ -107,7 +107,7 @@ export function Cabecalho() {
   return (
     <header
       data-escondido={nosPlanos && !aberto && !mouseNoTopo ? "" : undefined}
-      className={`cabecalho-site fixed inset-x-0 top-0 z-50 ${
+      className={`cabecalho-site fixed inset-x-0 top-0 z-[60] ${
         rolou || aberto
           ? "border-b border-site-linha bg-white/90 backdrop-blur-md"
           : "border-b border-transparent bg-white/0"

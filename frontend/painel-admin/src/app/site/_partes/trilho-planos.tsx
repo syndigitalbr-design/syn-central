@@ -19,7 +19,7 @@ export function TrilhoPlanos({ children, className = "" }: { children: ReactNode
     const marcar = () => {
       quadro = 0;
       const itens = Array.from(ul.querySelectorAll<HTMLElement>(":scope > li"));
-      if (window.innerWidth >= 768) {
+      if (window.innerWidth >= 1024) {
         itens.forEach((li) => li.removeAttribute("data-centro"));
         return;
       }

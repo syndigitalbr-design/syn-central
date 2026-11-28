@@ -821,7 +821,7 @@ html:has(.site-syn) body {
 }
 
 /* planos na tela estreita: o cartão do meio ganha a borda da cor dele */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .planos-trilho > li {
     transition:
       transform 0.35s ease,
@@ -1027,4 +1027,40 @@ html:has(.site-syn) body {
 .borda-azul.borda-viva::after {
   inset: 0 !important;
   border-width: 2.5px !important;
+}
+
+/* ═════════ 27/11/2026: "Como funciona o valor" ═════════ */
+/* fundo próprio (azul-lilás clarinho), diferente dos cartões brancos dos planos */
+.quadro-valor {
+  background:
+    radial-gradient(30rem 16rem at 0% 0%, rgb(26 93 240 / 0.12), transparent 70%),
+    radial-gradient(30rem 16rem at 100% 100%, rgb(109 74 255 / 0.12), transparent 70%),
+    linear-gradient(135deg, #eef4ff, #f4f0ff);
+  border: 1px solid rgb(26 93 240 / 0.16);
+}
+.valor-item {
+  border: 1px solid rgb(26 93 240 / 0.1);
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+.valor-icone {
+  background: #edf2fe;
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.35s ease,
+    color 0.35s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .valor-item:hover {
+    transform: translateY(-5px);
+    border-color: rgb(26 93 240 / 0.35);
+    box-shadow: 0 22px 40px -24px rgb(26 93 240 / 0.55);
+  }
+  .valor-item:hover .valor-icone {
+    transform: scale(1.12) rotate(-8deg);
+    background: #1a5df0;
+    color: #fff;
+  }
 }
