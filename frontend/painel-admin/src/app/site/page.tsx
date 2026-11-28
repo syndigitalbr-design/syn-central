@@ -58,6 +58,8 @@ import { RespostasComCursor } from "./_partes/respostas-cursor";
  * Visual: branco, azul da marca e o canto cortado em diagonal (das pontas da logo) só nas peças-chave.
  */
 const caixa = "mx-auto w-full max-w-6xl px-5 sm:px-8";
+/** Caixa mais larga, só para os planos: cartões largos, com cada recurso numa linha só. */
+const caixaLarga = "mx-auto w-full max-w-[86rem] px-5 sm:px-8 lg:px-5";
 const secao = "scroll-mt-16 py-20 sm:py-28";
 
 const PROBLEMAS = [
@@ -440,7 +442,7 @@ export default function SiteSyn() {
 
         {/* ───────── PLANOS ───────── */}
         <section id="secao-planos" aria-labelledby="titulo-planos" className={`${secao} scroll-mt-0`}>
-          <div className={caixa}>
+          <div className={caixaLarga}>
             <div className="revelar">
               <TituloSecao
                 id="titulo-planos"
@@ -457,9 +459,10 @@ export default function SiteSyn() {
                 <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
               </p>
             )}
-            <div id="planos" className="mt-12 scroll-mt-10">
-              <p className="mb-1 text-center text-[13px] font-medium text-site-texto lg:hidden">Arraste para o lado para ver todos os planos →</p>
-              <TrilhoPlanos className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0">
+            <div id="planos" className="mt-10 scroll-mt-10 lg:mt-12">
+              <TrilhoPlanos
+                rotulos={PLANOS.filter((p) => p.id !== "personalizado").map((p) => ({ nome: p.nome.replace("SYN ", ""), cor: VISUAL_PLANO[p.id]?.cor ?? "#1a5df0" }))}
+                className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 2xl:gap-6 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0">
                 {PLANOS.filter((p) => p.id !== "personalizado").map((p) => (
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
@@ -467,7 +470,7 @@ export default function SiteSyn() {
             </div>
 
             {/* embaixo dos 3 planos: o PERSONALIZADO (1 coluna) e "Como funciona o valor" (2 colunas) */}
-            <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-3">
+            <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-3 lg:gap-4 2xl:gap-6">
               {PLANOS.filter((p) => p.id === "personalizado").map((p) => (
                 <CartaoPlano key={p.id} plano={p} como="div" />
               ))}
@@ -713,7 +716,9 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
   return (
     <Raiz
       style={{ "--plano": v.cor, "--plano-claro": v.claro, "--plano-sombra": v.sombra } as CSSProperties}
-      className={`plano-card revelar relative flex w-[84%] max-w-[22rem] shrink-0 snap-center flex-col rounded-[24px] bg-white p-7 sm:p-8 md:w-auto md:max-w-none lg:p-6 xl:p-7 ${
+      className={`plano-card revelar relative flex shrink-0 snap-center flex-col rounded-[24px] bg-white p-5 sm:p-8 lg:p-6 2xl:p-7 ${
+        como === "div" ? "w-full" : "w-[88%] max-w-[24rem] sm:w-[58%] sm:max-w-[26rem] lg:w-auto lg:max-w-none"
+      } ${
         destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
       }`}
     >
@@ -775,15 +780,15 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
 
       <div className="relative mt-5 flex-1">
         {plano.recursos.length > 0 ? (
-          <ul className="space-y-3">
+          <ul className="space-y-2.5 lg:space-y-2">
             {plano.recursos.map((r) =>
               typeof r === "string" ? (
-                <li key={r} className="flex gap-3 text-[15.5px] text-site-marinho">
-                  <Check className="mt-0.5 size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
+                <li key={r} className="flex gap-2.5 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]">
+                  <Check className="mt-px size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
                 </li>
               ) : (
-                <li key={r.nao} className="flex gap-3 text-[15.5px] text-site-texto/60">
-                  <X className="mt-0.5 size-5 shrink-0 text-[#e5484d]/70" strokeWidth={2.2} />
+                <li key={r.nao} className="flex gap-2.5 text-[15px] leading-snug text-site-texto/60 2xl:text-[15.5px]">
+                  <X className="mt-px size-5 shrink-0 text-[#e5484d]/70" strokeWidth={2.2} />
                   <span>
                     <span className="sr-only">Não inclui: </span>
                     {r.nao}
