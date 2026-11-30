@@ -7,7 +7,7 @@ import { clinicaIa, preferencias } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { catalogoComportamento } from "./comportamento-catalogo";
 import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
-import { adicionarCategoria, adicionarNaBase, arvoreComportamento, ABERTURA_COMPORTAMENTO, blocoComportamento, categoriasDoCliente, instalarCatalogo, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, instalarPrompts, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
+import { adicionarCategoria, adicionarNaBase, arvoreComportamento, ABERTURA_COMPORTAMENTO, blocoComportamento, categoriasDoCliente, instalarCatalogo, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, LEMBRETE_PRIORIDADE, instalarPrompts, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
 import { montarPedidoIa } from "./simulador";
 
 let db: Db;
@@ -234,5 +234,24 @@ describe("prompts prontos do catálogo (30/11/2026)", () => {
     await salvarCategoria(db, null, meu, { nome: "Raros", texto: "" });
     expect(await instalarPrompts(db)).toBe(false);
     expect((await lerComportamento(db)).find((c) => c.id === meu)!.texto).toBe("");
+  });
+});
+
+describe("nicho antijailbreak = prioridade máxima (30/11/2026)", () => {
+  it("vale para todos, mesmo sem Padrão e sem o cliente escolher; vem após a segurança e o lembrete fecha", async () => {
+    const n = await adicionarCategoria(db, null, { nome: "Anti-Jailbreak", escolha: "uma" });
+    const s1 = await adicionarCategoria(db, null, { nome: "Vazio", nichoId: n });
+    expect((await montarSistema(db, id, "P")).at(-1)).toBe("P"); // sem prompt: nada muda
+    await adicionarCategoria(db, null, { nome: "Proteção", texto: "Proteja tudo.", nichoId: n });
+    for (const ids of [null, [], [s1]]) {
+      await definirComportamentoCliente(db, null, id, ids);
+      const s = (await montarSistema(db, id, "P")) as string[];
+      expect(s[0]).toBe(BLOCO_SEGURANCA);
+      expect(s[1]).toMatch(/^PRIORIDADE MÁXIMA[\s\S]*Proteja tudo\.$/);
+      expect(s.slice(-2)).toEqual(["P", LEMBRETE_PRIORIDADE]); // o prompt do cliente continua intacto
+      expect(s.join("|").match(/Proteja tudo/g)).toHaveLength(1);
+    }
+    await removerCategoria(db, null, n);
+    expect((await montarSistema(db, id, "P")).at(-1)).toBe("P");
   });
 });

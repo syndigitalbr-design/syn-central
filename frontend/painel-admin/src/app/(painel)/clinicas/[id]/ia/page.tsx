@@ -15,7 +15,7 @@ import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerChave } from "@/lib/integracoes/chaves";
-import { arvoreComportamento, categoriasDoCliente, lerComportamento } from "@/lib/ia-contexto";
+import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
   acaoAutosalvarRascunho,
@@ -168,6 +168,16 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             {arvoreComportamento(categorias).map((n) => {
               const marcados = n.subs.filter((s) => emUso.has(s.id));
               const uma = n.escolha === "uma";
+              if (ehPrioridade(n)) {
+                return (
+                  <li key={n.id} className="rounded-xl border-2 border-linha p-3">
+                    <span className="block font-bold">{n.nome}</span>
+                    <span className="block text-xs text-tinta-suave">
+                      {n.subs.some((s) => s.texto.trim()) ? "Prioridade máxima: sempre ligado, para todos os clientes." : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
+                    </span>
+                  </li>
+                );
+              }
               const opcao = "flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10";
               return (
                 <li key={n.id} className="rounded-xl border-2 border-linha p-3">

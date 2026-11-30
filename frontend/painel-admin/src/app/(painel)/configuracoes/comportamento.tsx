@@ -1,7 +1,7 @@
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
-import { arvoreComportamento, lerComportamento, type Categoria, type Nicho } from "@/lib/ia-contexto";
+import { arvoreComportamento, ehPrioridade, lerComportamento, type Categoria, type Nicho } from "@/lib/ia-contexto";
 import { acaoAdicionarCategoria, acaoMoverCategoria, acaoRemoverCategoria, acaoSalvarCategoria } from "./acoes";
 
 /** Como o item está valendo, em uma palavra. */
@@ -51,9 +51,10 @@ function Editar({ c }: { c: Categoria }) {
 }
 
 function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ultimo: boolean }) {
-  const vai = n.subs.some((s) => s.ativo && s.texto.trim());
+  const prioridade = ehPrioridade(n);
+  const vai = n.subs.some((s) => (s.ativo || prioridade) && s.texto.trim());
   return (
-    <Painel titulo={n.nome} faixa={vai ? "verde" : undefined} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"} · ${n.subs.filter((s) => s.texto.trim()).length} com prompt · ${n.escolha === "uma" ? "escolhe só um" : "pode combinar vários"}` : "Ainda sem subnichos"}>
+    <Painel titulo={n.nome} faixa={vai ? "verde" : undefined} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"} · ${n.subs.filter((s) => s.texto.trim()).length} com prompt · ${prioridade ? "prioridade máxima: vale sempre, para todos os clientes" : n.escolha === "uma" ? "escolhe só um" : "pode combinar vários"}` : "Ainda sem subnichos"}>
       <details className="rounded-xl border-2 border-linha p-3">
         <summary className="cursor-pointer text-sm font-bold">Editar o nicho</summary>
         <div className="mt-3 space-y-2">

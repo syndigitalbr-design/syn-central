@@ -5,6 +5,7 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-30** · Matheus (Claude implementou) · Nicho **antijailbreak** é prioridade máxima: vale sempre, para todos os clientes, acima do comportamento e do prompt do cliente, com um lembrete depois do prompt. · Evitar que o contato engane a IA ou a use para outros assuntos.
 - **2026-11-30** · Matheus (Claude implementou) · O **Comportamento da IA** define como a IA conversa;
   o **prompt de cada cliente** traz só o contexto do negócio. Em choque: jeito de falar = Comportamento;
   fatos, preços, regras e proibições = prompt e base do cliente; a regra fixa de segurança fica acima
