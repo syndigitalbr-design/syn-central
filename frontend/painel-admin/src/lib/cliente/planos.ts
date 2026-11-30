@@ -3,8 +3,8 @@
  *
  * Segue o que o site de vendas promete (src/lib/site/conteudo.ts):
  *  - SYN START  → painel BÁSICO: Início, Conversas, WhatsApp, Configurações e o relatório básico.
- *  - SYN PRO    → painel INTERMEDIÁRIO: + relatório completo com dashboard (e a planilha).
- *  - SYN ELITE  → painel COMPLETO: + CRM e follow-up automático.
+ *  - SYN PRO    → painel INTERMEDIÁRIO: + relatório intermediário (comparação, velocidade, horários e planilha).
+ *  - SYN ELITE  → painel COMPLETO: + relatório detalhado (resultados, recomendações, mapa), CRM e follow-up.
  *  - SYN PERSONALIZADO → tudo liberado (montado junto com a SYN).
  *
  * O que o plano não libera continua VISÍVEL (com cadeado). Ao abrir, o cliente vê o que ganha e o
@@ -15,7 +15,7 @@
  */
 
 export type NivelPlano = "start" | "pro" | "elite";
-export type RecursoPainel = "relatorioCompleto" | "crm" | "followup";
+export type RecursoPainel = "relatorioCompleto" | "relatorioElite" | "crm" | "followup";
 
 /** As opções que o admin escolhe (o texto é o que aparece no cartão "Plano Atual"). */
 export const PLANOS_PAINEL = ["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"] as const;
@@ -32,6 +32,7 @@ export const NOME_PAINEL: Record<NivelPlano, string> = {
 /** O plano mais simples que libera cada recurso. */
 export const PLANO_MINIMO: Record<RecursoPainel, NivelPlano> = {
   relatorioCompleto: "pro",
+  relatorioElite: "elite",
   crm: "elite",
   followup: "elite",
 };
@@ -57,14 +58,14 @@ export function exigirAcesso(plano: string | null | undefined, recurso: RecursoP
 /** Textos do convite para mudar de plano, por recurso (o número de tentativas segue FOLLOWUP_MAX). */
 export const CONVITE: Record<RecursoPainel, { titulo: string; texto: string; ganhos: string[] }> = {
   relatorioCompleto: {
-    titulo: "Relatório completo com dashboard",
-    texto: "Veja em detalhes como a IA está trabalhando pela sua empresa e descubra os melhores horários do seu atendimento.",
-    ganhos: [
-      "Velocidade de resposta: IA x sua equipe",
-      "Quem respondeu os seus clientes",
-      "Horários e dias com mais mensagens",
-      "Planilha do relatório para baixar",
-    ],
+    titulo: "Relatório com comparação e velocidade",
+    texto: "Veja se o atendimento melhorou, o quanto a IA é mais rápida que a equipe e em que horas os clientes mais procuram você.",
+    ganhos: ["Comparação com o período anterior", "Velocidade de resposta: IA x sua equipe", "Dias e horários com mais mensagens", "Planilha para baixar"],
+  },
+  relatorioElite: {
+    titulo: "Relatório detalhado com recomendações",
+    texto: "Os resultados em dinheiro, quem está esperando resposta agora e o que fazer para vender mais.",
+    ganhos: ["Do primeiro contato à venda, em reais", "Recomendações feitas com os seus números", "Mapa completo de dias e horas", "Quem está esperando resposta agora"],
   },
   crm: {
     titulo: "CRM: o funil dos seus clientes",

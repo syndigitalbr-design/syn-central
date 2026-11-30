@@ -3,7 +3,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { contatos, conversas, followupsIa, mensagens, respostasIa } from "@/db/schema";
 import { criarClinica } from "@/lib/clinicas";
-import { relatorioCompleto } from "./relatorio";
+import { destaquesDoRelatorio, esperandoResposta, relatorioCompleto, variacao } from "./relatorio";
 
 let db: Db;
 let alfa: string;
@@ -73,5 +73,28 @@ describe("relatório completo do cliente", () => {
     expect(r.vezesMaisRapida).toBeNull();
     expect(r.variacaoTempoIa).toBeNull();
     expect(r.tempoIa).toEqual({ mediana: 8, n: 1 });
+  });
+
+  it("compara com o período anterior, conta pessoas e só recomenda com dado suficiente", async () => {
+    const ontem = (min: number) => new Date(as(min).getTime() - 86_400_000);
+    for (let i = 0; i < 6; i++) await conversaCom(alfa, [{ origem: "paciente", em: ontem(i) }, { origem: "ia", em: ontem(i + 1) }]);
+    for (let i = 0; i < 25; i++) await conversaCom(alfa, [{ origem: "paciente", em: as(i) }]);
+    const r = await relatorioCompleto(db, alfa, P);
+    expect(r.anterior).toMatchObject({ recebidas: 6, daIa: 6, conversas: 6, soIa: 6 });
+    expect(r).toMatchObject({ recebidas: 25, pessoas: 25, recorrentes: 0, ateUmMinuto: null });
+    expect(variacao(r.recebidas, r.anterior.recebidas)).toBe(317);
+    expect(variacao(3, 2)).toBeNull();
+    expect(r.mapa[2][10]).toBe(25);
+    expect(destaquesDoRelatorio(r).some((d) => d.includes("terça das 10h às 12h") || d.includes("terça das 9h às 11h"))).toBe(true);
+    const pouco = await relatorioCompleto(db, beta, P);
+    expect(destaquesDoRelatorio(pouco)).toEqual([]);
+  });
+
+  it("esperando resposta: só conversa aberta com a última mensagem do contato há mais de 30 min", async () => {
+    await conversaCom(alfa, [{ origem: "paciente", em: as(0) }]);
+    await conversaCom(alfa, [{ origem: "paciente", em: as(0) }, { origem: "ia", em: as(1) }]);
+    await conversaCom(beta, [{ origem: "paciente", em: as(0) }]);
+    expect(await esperandoResposta(db, alfa, as(59))).toHaveLength(1);
+    expect(await esperandoResposta(db, alfa, as(20))).toHaveLength(0);
   });
 });

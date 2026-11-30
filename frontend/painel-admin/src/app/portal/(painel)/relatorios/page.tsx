@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bot, CalendarCheck, Download, Hourglass, Lock, MessageCircle, MessagesSquare, MoonStar, Repeat, ShieldCheck, UserPlus, UserRound, Zap } from "lucide-react";
-import { Contador } from "../vivo";
+import type { ReactNode } from "react";
+import { Download } from "lucide-react";
 import { db } from "@/db";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { dashboardCliente, periodoCliente } from "@/lib/cliente/dados";
+import { funilCliente } from "@/lib/cliente/crm";
 import { MINUTOS_POR_RESPOSTA, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { configuracaoCliente } from "@/lib/cliente/painel";
+import { nivelDoPlano } from "@/lib/cliente/planos";
+import { destaquesDoRelatorio, esperandoResposta, relatorioCompleto, variacao, type Relatorio } from "@/lib/cliente/relatorio";
+import { reais, telefone } from "@/lib/formato";
 import { RecursoBloqueado, WhatsappPrimeiro } from "../trava";
-import { temAcesso } from "@/lib/cliente/planos";
-import { relatorioCompleto } from "@/lib/cliente/relatorio";
 
 const PERIODOS: [string, string][] = [
   ["hoje", "Hoje"],
@@ -21,7 +23,8 @@ const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 const curto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-/** 8 s · 2 min · 1 h 20 min */
+const pl = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+/** 8 s, 2 min, 1 h 20 min */
 function duracao(s: number | null) {
   if (s === null) return "—";
   if (s < 60) return `${Math.round(s)} s`;
@@ -31,22 +34,21 @@ function duracao(s: number | null) {
   return `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
 }
 
-/** Barras simples com o valor ao passar o mouse (uma cor só: é uma série só). */
-function Barras({ itens, cor = "from-[#1d4ed8] to-[#60a5fa]", altura = "h-36", rotulos }: { itens: { rotulo: string; valor: number; dica: string }[]; cor?: string; altura?: string; rotulos: (i: number) => boolean }) {
+function Barras({ itens, altura = "h-32", rotulos }: { itens: { rotulo: string; valor: number; dica: string }[]; altura?: string; rotulos: (i: number) => boolean }) {
   const max = Math.max(1, ...itens.map((x) => x.valor));
   return (
     <>
       <div className={`flex ${altura} items-end gap-[3px] border-b border-linha`} role="list">
         {itens.map((x, i) => (
-          <div key={i} role="listitem" aria-label={x.dica} className="group relative flex h-full min-w-0 flex-1 items-end">
-            <div className={`syn-barra w-full rounded-t-[4px] bg-gradient-to-t ${cor} opacity-85 transition group-hover:opacity-100`} style={{ height: x.valor ? `${Math.max(3, (x.valor / max) * 100)}%` : 0 }} />
-            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-lg border border-linha bg-superficie px-2 py-1 text-xs font-semibold whitespace-nowrap text-tinta shadow-lg group-hover:block">{x.dica}</span>
+          <div key={i} role="listitem" aria-label={x.dica} tabIndex={0} className="group relative flex h-full min-w-0 flex-1 items-end outline-none">
+            <div className="w-full rounded-t-[4px] bg-marca transition group-hover:opacity-75 group-focus:opacity-75" style={{ height: x.valor ? `${Math.max(3, (x.valor / max) * 100)}%` : 0 }} />
+            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md bg-tinta px-2 py-1 text-xs whitespace-nowrap text-superficie group-hover:block group-focus:block">{x.dica}</span>
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-[3px] text-[10.5px] text-tinta-suave tabular-nums">
+      <div className="mt-1 flex gap-[3px] text-[11px] text-tinta-suave tabular-nums">
         {itens.map((x, i) => (
-          <span key={i} className="min-w-0 flex-1 text-center">
+          <span key={i} className="min-w-0 flex-1 text-center whitespace-nowrap">
             {rotulos(i) ? x.rotulo : ""}
           </span>
         ))}
@@ -55,10 +57,128 @@ function Barras({ itens, cor = "from-[#1d4ed8] to-[#60a5fa]", altura = "h-36", r
   );
 }
 
+function Numero({ nome, valor, detalhe, muda }: { nome: string; valor: string; detalhe?: string; muda?: number | null }) {
+  return (
+    <div className="bg-superficie px-5 py-4">
+      <dt className="text-[13px] text-tinta-media">{nome}</dt>
+      <dd className="mt-1 flex items-baseline gap-2">
+        <span className="text-[26px] leading-none font-semibold tracking-tight text-tinta tabular-nums">{valor}</span>
+        {muda !== undefined && muda !== null && muda !== 0 && (
+          <span className={`text-[13px] font-medium tabular-nums ${muda > 0 ? "text-verde-suave" : "text-laranja-suave"}`} title="Comparado ao período anterior do mesmo tamanho">
+            {muda > 0 ? "+" : ""}
+            {muda}%
+          </span>
+        )}
+      </dd>
+      {detalhe && <dd className="mt-1.5 text-[12px] leading-snug text-tinta-suave">{detalhe}</dd>}
+    </div>
+  );
+}
+const Grade = ({ children, colunas }: { children: ReactNode; colunas: string }) => <dl className={`grid gap-px overflow-hidden rounded-xl border border-linha bg-linha ${colunas}`}>{children}</dl>;
+const Bloco = ({ titulo, sub, children, className = "" }: { titulo: string; sub?: string; children: ReactNode; className?: string }) => (
+  <section className={`cartao p-5 ${className}`}>
+    <h2 className="text-[15px] font-semibold text-tinta">{titulo}</h2>
+    {sub && <p className="mt-0.5 text-[13px] text-tinta-suave">{sub}</p>}
+    <div className="mt-4">{children}</div>
+  </section>
+);
+
+/** START: a resposta em uma frase + 4 números + mensagens por dia. Útil, sem detalhe. */
+function Resumo({ r, rotulo }: { r: Relatorio; rotulo: string }) {
+  if (!r.recebidas) return <p className="cartao p-5 text-[15px] text-tinta-media">Nenhuma mensagem chegou neste período.</p>;
+  return (
+    <p className="cartao p-5 text-[16px] leading-relaxed text-tinta sm:text-[18px]">
+      {rotulo}: <b>{pl(r.pessoas, "pessoa falou", "pessoas falaram")}</b> com a sua empresa.{" "}
+      {r.daIa > 0 ? (
+        <>
+          A IA mandou <b>{pl(r.daIa, "resposta", "respostas")}</b> e cuidou sozinha de <b>{pl(r.soIa, "conversa", "conversas")}</b>.
+        </>
+      ) : (
+        "A IA ainda não respondeu ninguém."
+      )}
+    </p>
+  );
+}
+
+function Velocidade({ r }: { r: Relatorio }) {
+  const ia = r.tempoIa.mediana;
+  const equipe = r.tempoEquipe.mediana;
+  const maior = Math.max(ia ?? 0, equipe ?? 0);
+  const linha = (nome: string, v: number | null, n: number, cor: string) => (
+    <div>
+      <p className="mb-1.5 flex justify-between text-[13px]">
+        <span className="font-medium text-tinta">{nome}</span>
+        <span className="text-tinta-media tabular-nums">{v === null ? "sem respostas" : `${duracao(v)} em ${pl(n, "resposta", "respostas")}`}</span>
+      </p>
+      <div className="h-2.5 overflow-hidden rounded-sm bg-trilho">
+        <div className={`h-full rounded-r-[4px] ${cor}`} style={{ width: `${v === null || !maior ? 0 : Math.max(2, (v / maior) * 100)}%` }} />
+      </div>
+    </div>
+  );
+  return (
+    <Bloco titulo="Velocidade de resposta" sub="Tempo em que metade das respostas já tinha saído.">
+      <div className="space-y-4">
+        {linha("IA", ia, r.tempoIa.n, "bg-marca")}
+        {linha("Sua equipe", equipe, r.tempoEquipe.n, "bg-tinta-suave")}
+      </div>
+      <p className="mt-4 text-[13px] text-tinta-media">
+        {r.vezesMaisRapida !== null && r.vezesMaisRapida > 1
+          ? `A IA responde ${r.vezesMaisRapida >= 10 ? Math.round(r.vezesMaisRapida) : r.vezesMaisRapida.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes mais rápido que a equipe.`
+          : r.tempoIa.n < 3 || r.tempoEquipe.n < 3
+            ? "A comparação aparece com pelo menos 3 respostas de cada lado."
+            : "A equipe e a IA estão com tempos parecidos."}
+        {r.ateUmMinuto !== null && ` ${r.ateUmMinuto}% das respostas da IA saíram em até 1 minuto.`}
+      </p>
+    </Bloco>
+  );
+}
+
+/** ELITE: mapa de calor dia × hora (uma cor só, mais escura = mais mensagens). */
+function Mapa({ r }: { r: Relatorio }) {
+  const max = Math.max(1, ...r.mapa.flat());
+  return (
+    <Bloco titulo="Quando os clientes procuram você" sub="Quanto mais escuro, mais mensagens. Passe o mouse para ver o número.">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-[2px] text-[11px] text-tinta-suave">
+          <colgroup>
+            <col className="w-9" />
+            <col span={24} />
+          </colgroup>
+          <tbody>
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <tr key={d}>
+                <th scope="row" className="w-9 pr-1 text-left font-normal">
+                  {SEMANA[d]}
+                </th>
+                {r.mapa[d].map((n, h) => (
+                  <td key={h} title={`${SEMANA[d]}, ${h}h: ${pl(n, "mensagem", "mensagens")}`} className="relative h-6 rounded-[3px] bg-superficie-2">
+                    {n > 0 && <span className="absolute inset-0 rounded-[3px] bg-marca" style={{ opacity: 0.18 + 0.82 * (n / max) }} />}
+                    <span className="sr-only">{n}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td />
+              {Array.from({ length: 24 }, (_, h) => (
+                <td key={h} className="whitespace-nowrap">
+                  {h % 3 === 0 ? `${h}h` : ""}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Bloco>
+  );
+}
+
 /**
- * RELATÓRIOS do cliente (refeito em 28/11/2026): tudo o que a IA fez no período, contado das
- * mensagens gravadas (`lib/cliente/relatorio.ts`). Em destaque, a VELOCIDADE: em quanto tempo a IA
- * responde, quantas vezes mais rápido que a equipe e se melhorou. Comparações só com dados suficientes.
+ * RELATÓRIOS por plano (29/11/2026, pedido do Matheus), sempre contados das mensagens gravadas:
+ *  - START: a resposta em uma frase, 4 números e as mensagens por dia.
+ *  - PRO: + comparação com o período anterior, velocidade IA × equipe, quem respondeu, dias e horas, planilha.
+ *  - ELITE: + recomendações, do contato à venda (R$ do CRM), quem espera resposta agora, mapa dia × hora,
+ *    recorrência e follow-up.
  */
 export default async function RelatoriosCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const c = await exigirCliente();
@@ -67,211 +187,180 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
   const banco = await db();
   const cfg = await configuracaoCliente(banco, c.clinicaId);
   if (travadoSemWhatsapp(cfg, c.admin)) return <WhatsappPrimeiro oQue="os seus relatórios" clinicaNome={c.clinicaNome} />;
-  // START: relatório básico (os números e as mensagens por dia); o dashboard é do PRO em diante
-  const completo = temAcesso(cfg?.plano, "relatorioCompleto");
-  const comFollowup = temAcesso(cfg?.plano, "followup");
-  const [r, painel] = await Promise.all([relatorioCompleto(banco, c.clinicaId, p), dashboardCliente(banco, c.clinicaId, p)]);
-  const campo = "rounded-lg border border-linha bg-superficie px-3 py-1.5 text-xs text-tinta";
-  const consulta = new URLSearchParams({ periodo: p.nome, de: p.de, ate: p.ate }).toString();
-  const totalRespostas = r.daIa + r.daEquipe;
-
-  const todosNumeros: { Icone: typeof Bot; cor: string; valor: number; casas?: number; sufixo?: string; nome: string; extra: string }[] = [
-    { Icone: MessageCircle, cor: "bg-superficie-2 text-tinta-media", valor: r.recebidas, nome: "Mensagens recebidas", extra: "de clientes no seu WhatsApp" },
-    { Icone: Bot, cor: "bg-superficie-2 text-tinta-media", valor: r.daIa, nome: "Mensagens da IA", extra: totalRespostas ? `${pct(r.daIa, totalRespostas)}% de todas as respostas` : "nenhuma resposta no período" },
-    { Icone: MessagesSquare, cor: "bg-superficie-2 text-tinta-media", valor: r.conversas, nome: "Conversas", extra: "com mensagem no período" },
-    { Icone: ShieldCheck, cor: "bg-superficie-2 text-tinta-media", valor: r.soIa, nome: "Atendidas só pela IA", extra: "sem ninguém da equipe precisar entrar" },
-    { Icone: UserRound, cor: "bg-superficie-2 text-tinta-media", valor: r.conversasComEquipe, nome: "Com a sua equipe", extra: "conversas em que alguém da empresa respondeu" },
-    { Icone: UserPlus, cor: "bg-superficie-2 text-tinta-media", valor: r.contatosNovos, nome: "Contatos novos", extra: "pessoas que falaram pela 1ª vez" },
-    { Icone: MoonStar, cor: "bg-superficie-2 text-tinta-media", valor: r.foraDoHorario, nome: "Respostas fora do horário", extra: r.temHorario ? "fora do horário de atendimento cadastrado" : "à noite (18h às 8h) e no fim de semana" },
-    { Icone: Repeat, cor: "bg-superficie-2 text-tinta-media", valor: r.followups.enviados, nome: "Follow-ups enviados", extra: r.followups.enviados ? `${r.followups.responderam} ${r.followups.responderam === 1 ? "cliente voltou" : "clientes voltaram"} a responder` : "a IA retoma quem parou de responder" },
-    { Icone: CalendarCheck, cor: "bg-superficie-2 text-tinta-media", valor: r.agendamentos, nome: "Horários marcados", extra: "pela IA na agenda" },
-    { Icone: Hourglass, cor: "bg-superficie-2 text-tinta-media", valor: r.horasEconomizadas, casas: r.horasEconomizadas % 1 ? 1 : 0, sufixo: " h", nome: "Tempo economizado", extra: `estimativa: ${MINUTOS_POR_RESPOSTA} min por mensagem da IA` },
-  ];
-  // sem follow-up no plano, o número de follow-ups (sempre zero) não aparece
-  const numeros = comFollowup ? todosNumeros : todosNumeros.filter((x) => x.nome !== "Follow-ups enviados");
-  const ia = r.tempoIa.mediana;
-  const equipe = r.tempoEquipe.mediana;
-  // as duas barras na mesma escala (a mais lenta ocupa a barra inteira)
-  const maior = Math.max(ia ?? 0, equipe ?? 0);
-  const largura = (v: number | null) => (v === null || !maior ? 0 : Math.max(2, (v / maior) * 100));
+  const nivel = nivelDoPlano(cfg?.plano);
+  const pro = nivel !== "start";
+  const elite = nivel === "elite";
+  const [r, painel, funil, espera] = await Promise.all([
+    relatorioCompleto(banco, c.clinicaId, p),
+    dashboardCliente(banco, c.clinicaId, p),
+    elite ? funilCliente(banco, c.clinicaId) : null,
+    elite ? esperandoResposta(banco, c.clinicaId) : [],
+  ]);
+  const campo = "rounded-lg border border-linha-forte bg-superficie px-3 py-1.5 text-[13px] text-tinta";
+  const respostas = r.daIa + r.daEquipe;
+  const a = r.anterior;
+  const destaques = elite ? destaquesDoRelatorio(r) : [];
+  const fora = r.temHorario ? "fora do horário cadastrado" : "à noite (18h às 8h) e no fim de semana";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta sm:text-2xl">Relatórios</h1>
-          <p className="text-sm text-tinta-suave">Tudo o que a IA fez · {p.rotulo}</p>
-        </div>
+    <div className="mx-auto w-full max-w-[1180px] space-y-4 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">Relatórios</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {PERIODOS.map(([v, nome]) => (
-            <Link
-              key={v}
-              href={`/relatorios?periodo=${v}`}
-              aria-current={p.nome === v ? "page" : undefined}
-              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${p.nome === v ? "border-azul bg-marca text-white " : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
-            >
-              {nome}
-            </Link>
-          ))}
-          <form method="get" className="flex w-full items-center gap-1.5 sm:w-auto">
-            <input type="hidden" name="periodo" value="personalizado" />
-            <input type="date" name="de" defaultValue={p.de} aria-label="De" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
-            <span className="text-sm text-tinta-suave">até</span>
-            <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
-            <button type="submit" className={`${campo} font-semibold hover:border-azul`}>
-              Ver
-            </button>
-          </form>
-          {completo ? (
-            <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-azul/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-azul hover:bg-superficie-2">
-              <Download className="size-3.5" /> Baixar planilha
-            </a>
-          ) : (
-            <a href="#relatorio-completo" title="Disponível a partir do plano SYN PRO" className="inline-flex items-center gap-1.5 rounded-full border border-linha bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta-suave transition hover:text-tinta">
-              <Lock className="size-3.5" /> Baixar planilha
-            </a>
+          <nav aria-label="Período" className="flex gap-1 rounded-lg border border-linha bg-superficie p-1">
+            {PERIODOS.map(([v, nome]) => (
+              <Link key={v} href={`/relatorios?periodo=${v}`} aria-current={p.nome === v ? "page" : undefined} className={`rounded-md px-3 py-1.5 text-[13px] ${p.nome === v ? "bg-marca font-medium text-white" : "text-tinta-media hover:bg-realce"}`}>
+                {nome}
+              </Link>
+            ))}
+          </nav>
+          {pro && (
+            <>
+              <form method="get" className="flex items-center gap-1.5">
+                <input type="hidden" name="periodo" value="personalizado" />
+                <input type="date" name="de" defaultValue={p.de} aria-label="De" className={`${campo} min-w-0`} />
+                <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={`${campo} min-w-0`} />
+                <button type="submit" className={`${campo} font-medium hover:bg-realce`}>
+                  Ver
+                </button>
+              </form>
+              <a href={`/relatorios/planilha?${new URLSearchParams({ periodo: p.nome, de: p.de, ate: p.ate })}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-azul hover:underline">
+                <Download className="size-4" /> Planilha
+              </a>
+            </>
           )}
         </div>
       </div>
 
-      {/* velocidade: o destaque (relatório completo, PRO em diante) */}
-      {completo && (
-      <section className="cartao relative overflow-hidden p-5 sm:p-6">
-        <div className="relative grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-center">
-          <div>
-            <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
-              <Zap className="size-5 text-[#a9701f]" fill="currentColor" /> Velocidade de resposta
-            </h2>
-            {ia === null ? (
-              <p className="mt-3 text-[15px] text-tinta-media">A IA ainda não respondeu ninguém neste período.</p>
-            ) : (
-              <>
-                <p className="mt-3 text-[15px] text-tinta-media">Metade das respostas da IA saiu em até</p>
-                <p className="font-titulo text-[44px] leading-none font-bold tracking-tight text-tinta">{duracao(ia)}</p>
-                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  {r.vezesMaisRapida !== null && r.vezesMaisRapida > 1 && (
-                    <span className="rounded-full bg-[#2f7d57]/12 px-3 py-1 font-semibold text-verde-suave">
-                      {r.vezesMaisRapida >= 10 ? Math.round(r.vezesMaisRapida) : r.vezesMaisRapida.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}× mais rápida que a equipe
-                    </span>
-                  )}
-                  {r.variacaoTempoIa !== null && r.variacaoTempoIa !== 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ${r.variacaoTempoIa > 0 ? "bg-superficie-2 text-tinta-media" : "bg-superficie-2 text-tinta-media"}`}>
-                      {r.variacaoTempoIa > 0 ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
-                      {Math.abs(r.variacaoTempoIa)}% {r.variacaoTempoIa > 0 ? "mais rápida" : "mais lenta"} que no período anterior
-                    </span>
-                  )}
-                </p>
-                <p className="mt-2 text-[11.5px] text-tinta-suave">Inclui o tempo que a IA espera o cliente terminar de escrever (Configurações → Tempo para responder).</p>
-              </>
-            )}
-          </div>
-          <div className="space-y-4">
-            <div>
-              <p className="mb-1.5 flex items-center justify-between text-[13px]">
-                <span className="flex items-center gap-1.5 font-semibold text-tinta">
-                  <Bot className="size-4 text-azul" /> IA
-                </span>
-                <span className="text-tinta-media tabular-nums">{ia === null ? "sem respostas da IA" : `${duracao(ia)} · ${r.tempoIa.n} ${r.tempoIa.n === 1 ? "resposta" : "respostas"}`}</span>
-              </p>
-              <div className="h-3 overflow-hidden rounded-full bg-trilho">
-                <div className="syn-barra-h h-full rounded-full bg-marca" style={{ width: `${largura(ia)}%` }} />
-              </div>
-            </div>
-            <div>
-              <p className="mb-1.5 flex items-center justify-between text-[13px]">
-                <span className="flex items-center gap-1.5 font-semibold text-tinta">
-                  <UserRound className="size-4 text-laranja-suave" /> Sua equipe
-                </span>
-                <span className="text-tinta-media tabular-nums">{equipe === null ? "sem respostas da equipe" : `${duracao(equipe)} · ${r.tempoEquipe.n} ${r.tempoEquipe.n === 1 ? "resposta" : "respostas"}`}</span>
-              </p>
-              <div className="h-3 overflow-hidden rounded-full bg-trilho">
-                <div className="h-full rounded-full bg-tinta-suave" style={{ width: `${largura(equipe)}%` }} />
-              </div>
-            </div>
-            {(r.tempoIa.n < 3 || r.tempoEquipe.n < 3) && <p className="text-[11.5px] text-tinta-suave">A comparação aparece quando a IA e a equipe tiverem pelo menos 3 respostas cada no período.</p>}
-          </div>
-        </div>
-      </section>
+      <Resumo r={r} rotulo={p.rotulo} />
+
+      {destaques.length > 0 && (
+        <Bloco titulo="O que os números mostram">
+          <ul className="grid gap-x-8 gap-y-3 text-[14px] leading-relaxed text-tinta lg:grid-cols-2">
+            {destaques.map((d) => (
+              <li key={d} className="border-l-2 border-azul pl-3">
+                {d}
+              </li>
+            ))}
+          </ul>
+        </Bloco>
       )}
 
-      {/* os números */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {numeros.map(({ Icone, cor, valor, casas, sufixo, nome, extra }) => (
-          <div key={nome} className="cartao cartao-vivo p-4">
-            <span className={`grid size-9 place-items-center rounded-xl ${cor}`}>
-              <Icone className="size-[18px]" />
-            </span>
-            <p className="mt-3 font-titulo text-[26px] leading-none font-bold text-tinta">
-              <Contador valor={valor} casas={casas} sufixo={sufixo} />
+      <Grade colunas={pro ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 lg:grid-cols-4"}>
+        <Numero nome="Pessoas atendidas" valor={r.pessoas.toLocaleString("pt-BR")} detalhe={elite && r.pessoas ? `${r.pessoas - r.recorrentes} novas e ${r.recorrentes} que voltaram` : undefined} />
+        <Numero nome="Cuidadas só pela IA" valor={r.soIa.toLocaleString("pt-BR")} detalhe={r.conversas ? `${pct(r.soIa, r.conversas)}% das conversas` : undefined} muda={pro ? variacao(r.soIa, a.soIa) : undefined} />
+        <Numero nome="Respostas fora do horário" valor={r.foraDoHorario.toLocaleString("pt-BR")} detalhe={fora} />
+        <Numero nome="Tempo economizado" valor={`${r.horasEconomizadas.toLocaleString("pt-BR")} h`} detalhe={`estimativa de ${MINUTOS_POR_RESPOSTA} min por resposta`} />
+        {pro && (
+          <>
+            <Numero nome="Mensagens recebidas" valor={r.recebidas.toLocaleString("pt-BR")} muda={variacao(r.recebidas, a.recebidas)} />
+            <Numero nome="Contatos novos" valor={r.contatosNovos.toLocaleString("pt-BR")} muda={variacao(r.contatosNovos, a.contatosNovos)} />
+            <Numero nome="Horários combinados" valor={r.agendamentos.toLocaleString("pt-BR")} detalhe="registrados pela IA na conversa" muda={variacao(r.agendamentos, a.agendamentos)} />
+            <Numero nome="Com a sua equipe" valor={r.conversasComEquipe.toLocaleString("pt-BR")} detalhe={r.conversas ? `${pct(r.conversasComEquipe, r.conversas)}% das conversas` : undefined} />
+          </>
+        )}
+      </Grade>
+
+      {elite && funil && (
+        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+          <Bloco titulo="Do contato à venda" sub="Como está o seu CRM agora.">
+            <ul className="space-y-2.5">
+              {funil.colunas.map((col) => (
+                <li key={col.etapa} className="grid grid-cols-[8.5rem_1fr_auto] items-center gap-3 text-[13px]">
+                  <span className="truncate text-tinta">{col.nome}</span>
+                  <span className="h-2.5 overflow-hidden rounded-sm bg-trilho">
+                    <span className={`block h-full rounded-r-[4px] ${col.tipo === "perdido" ? "bg-tinta-suave" : "bg-marca"}`} style={{ width: `${pct(col.cartoes.length, Math.max(1, ...funil.colunas.map((x) => x.cartoes.length)))}%` }} />
+                  </span>
+                  <span className="min-w-28 text-right text-tinta-media tabular-nums">
+                    <b className="text-tinta">{col.cartoes.length}</b> {col.valorCentavos ? reais(col.valorCentavos) : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-[13px] text-tinta-media">
+              {funil.ganhos > 0 ? `${pl(funil.ganhos, "venda", "vendas")}, ${reais(funil.ganhoCentavos)}.` : "Nenhuma venda marcada ainda."} {reais(funil.emAberto)} em negociação.
+              {funil.conversao !== null && ` De cada 100 negócios decididos, ${funil.conversao} viraram venda.`}
+              {funil.motivosPerda[0] && ` Principal motivo de perda: ${funil.motivosPerda[0][0].toLowerCase()}.`}
             </p>
-            <p className="mt-1.5 text-[13px] font-medium text-tinta">{nome}</p>
-            <p className="mt-0.5 text-[11.5px] leading-snug text-tinta-suave">{extra}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* quem respondeu */}
-      {completo && totalRespostas > 0 && (
-        <section className="cartao p-5">
-          <h2 className="font-titulo text-[15px] font-semibold text-tinta">Quem respondeu os seus clientes</h2>
-          <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-trilho">
-            <div className="h-full bg-marca" style={{ width: `${pct(r.daIa, totalRespostas)}%` }} />
-            <div className="h-full border-l-2 border-superficie bg-[#a9701f]" style={{ width: `${100 - pct(r.daIa, totalRespostas)}%` }} />
-          </div>
-          <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-tinta-media">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-marca" /> IA: <b className="text-tinta">{r.daIa}</b> mensagens ({pct(r.daIa, totalRespostas)}%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#a9701f]" /> Sua equipe: <b className="text-tinta">{r.daEquipe}</b> mensagens ({100 - pct(r.daIa, totalRespostas)}%)
-            </span>
-          </p>
-        </section>
+          </Bloco>
+          <Bloco titulo="Esperando resposta agora" sub="Há mais de 30 minutos.">
+            {espera.length === 0 ? (
+              <p className="text-sm text-tinta-media">Ninguém esperando. Tudo em dia.</p>
+            ) : (
+              <ul className="space-y-2.5 text-[13px]">
+                {espera.slice(0, 6).map((x) => (
+                  <li key={x.contatoId} className="flex justify-between gap-3">
+                    <Link href={`/conversas?c=${x.contatoId}`} className="truncate font-medium text-azul hover:underline">
+                      {x.nome || telefone(x.telefone)}
+                    </Link>
+                    <span className="shrink-0 text-tinta-suave tabular-nums">{x.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                  </li>
+                ))}
+                {espera.length > 6 && (
+                  <li>
+                    <Link href="/conversas?filtro=nao_lidas" className="font-medium text-azul hover:underline">
+                      Ver todas as {espera.length}
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            )}
+          </Bloco>
+        </div>
       )}
 
-      <section className="cartao p-5 sm:p-6">
-        <h2 className="font-titulo text-[15px] font-semibold text-tinta">Mensagens por dia</h2>
-        <p className="mb-4 text-xs text-tinta-suave">Passe o dedo ou o mouse numa barra para ver o dia.</p>
+      {pro && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Velocidade r={r} />
+          <Bloco titulo="Quem respondeu os clientes" sub={respostas ? `${pl(respostas, "resposta", "respostas")} no período.` : "Nenhuma resposta no período."}>
+            <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-sm bg-trilho">
+              {r.daIa > 0 && <div className="h-full bg-marca" style={{ width: `${pct(r.daIa, respostas)}%` }} />}
+              {r.daEquipe > 0 && <div className="h-full flex-1 bg-tinta-suave" />}
+            </div>
+            <ul className="mt-3 space-y-1.5 text-[13px] text-tinta-media">
+              <li className="flex items-center gap-2">
+                <span className="size-2.5 rounded-sm bg-marca" /> IA: <b className="text-tinta">{r.daIa}</b> ({pct(r.daIa, respostas)}%)
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="size-2.5 rounded-sm bg-tinta-suave" /> Sua equipe: <b className="text-tinta">{r.daEquipe}</b> ({respostas ? 100 - pct(r.daIa, respostas) : 0}%)
+              </li>
+            </ul>
+            {elite && (
+              <p className="mt-3 text-[13px] text-tinta-media">
+                Follow-ups: {r.followups.enviados === 0 ? "nenhum enviado no período." : `${r.followups.enviados} enviados, ${pl(r.followups.responderam, "cliente voltou", "clientes voltaram")} a responder.`}
+              </p>
+            )}
+          </Bloco>
+        </div>
+      )}
+
+      <Bloco titulo="Mensagens por dia">
         {r.recebidas === 0 ? (
           <p className="text-sm text-tinta-suave">Nenhuma mensagem no período.</p>
         ) : (
           <Barras
-            itens={painel.dias.map((d) => ({ rotulo: curto(d.dia), valor: d.recebidas, dica: `${curto(d.dia)}: ${d.recebidas} recebidas · ${d.ia} da IA` }))}
-            rotulos={(i) => painel.dias.length <= 10 || i % Math.ceil(painel.dias.length / 8) === 0 || i === painel.dias.length - 1}
+            itens={painel.dias.map((d) => ({ rotulo: curto(d.dia), valor: d.recebidas, dica: `${curto(d.dia)}: ${d.recebidas} recebidas, ${d.ia} da IA` }))}
+            rotulos={(i) => painel.dias.length <= 10 || i % Math.ceil(painel.dias.length / 8) === 0}
           />
         )}
-      </section>
+      </Bloco>
 
-      {completo && r.recebidas > 0 && (
-        <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <section className="cartao p-5">
-            <h2 className="font-titulo text-[15px] font-semibold text-tinta">Horários em que mais chegam mensagens</h2>
-            <p className="mb-4 text-xs text-tinta-suave">Hora do dia (Brasília). Bom para saber quando a IA mais ajuda.</p>
-            <Barras
-              altura="h-28"
-              cor="from-[#5b6480] to-[#a78bfa]"
-              itens={r.porHora.map((n, h) => ({ rotulo: `${h}h`, valor: n, dica: `${h}h às ${h + 1}h: ${n} ${n === 1 ? "mensagem" : "mensagens"}` }))}
-              rotulos={(i) => i % 3 === 0}
-            />
-          </section>
-          <section className="cartao p-5">
-            <h2 className="font-titulo text-[15px] font-semibold text-tinta">Dias da semana</h2>
-            <p className="mb-4 text-xs text-tinta-suave">Mensagens recebidas em cada dia.</p>
-            <Barras
-              altura="h-28"
-              cor="from-[#0e7490] to-[#22d3ee]"
-              itens={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ rotulo: SEMANA[d], valor: r.porSemana[d], dica: `${SEMANA[d]}: ${r.porSemana[d]}` }))}
-              rotulos={() => true}
-            />
-          </section>
-        </div>
+      {pro && r.recebidas > 0 && (
+        elite ? (
+          <Mapa r={r} />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+            <Bloco titulo="Horários com mais mensagens">
+              <Barras altura="h-24" itens={r.porHora.map((n, h) => ({ rotulo: `${h}h`, valor: n, dica: `${h}h às ${h + 1}h: ${n}` }))} rotulos={(i) => i % 3 === 0} />
+            </Bloco>
+            <Bloco titulo="Dias da semana">
+              <Barras altura="h-24" itens={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ rotulo: SEMANA[d], valor: r.porSemana[d], dica: `${SEMANA[d]}: ${r.porSemana[d]}` }))} rotulos={() => true} />
+            </Bloco>
+          </div>
+        )
       )}
 
-      {!completo && (
-        <div id="relatorio-completo" className="scroll-mt-6">
-          <RecursoBloqueado recurso="relatorioCompleto" planoAtual={cfg?.plano} clinicaNome={c.clinicaNome} compacto />
-        </div>
-      )}
+      {!elite && <RecursoBloqueado recurso={pro ? "relatorioElite" : "relatorioCompleto"} planoAtual={cfg?.plano} clinicaNome={c.clinicaNome} compacto />}
     </div>
   );
 }
