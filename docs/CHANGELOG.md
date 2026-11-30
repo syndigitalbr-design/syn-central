@@ -6,6 +6,7 @@
 
 ## 30/11/2026
 
+- **admin** — O Comportamento da IA agora tem **nichos e subnichos**. Vocês criam um nicho (por exemplo, "Personalidade e tom de voz"), colocam dentro dele quantos subnichos quiserem (Alegre, Animada, Extrovertida) e escrevem o prompt de cada um. Depois, na aba IA de cada cliente, escolhem quais valem para ele. O que já estava escrito virou nicho e continua valendo igual. Ver em admin.syngroup.online/configuracoes?aba=comportamento
 - **testes** — Corrigido o erro que impediu a publicação da atualização de 29/11 logo depois da meia-noite. Era um teste automático que se confundia com a virada do dia entre 00:00 e 00:30; o painel em si estava certo. Nada muda nas telas de admin.syngroup.online
 
 ## 29/11/2026

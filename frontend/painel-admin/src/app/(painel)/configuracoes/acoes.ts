@@ -176,34 +176,54 @@ export async function acaoMoverOpcao(id: string, direcao: -1 | 1, _: Resultado, 
   return r?.erro ? r : null;
 }
 
-// ── Comportamento da IA (vale para todos os clientes) ──
+// ── Comportamento da IA: nichos e subnichos ──
+function comportamentoMudou() {
+  revalidatePath("/configuracoes");
+  revalidatePath("/clinicas", "layout");
+}
+
 export async function acaoSalvarCategoria(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { salvarCategoria } = await import("@/lib/ia-contexto");
-  const r = await tentar("Salvo. Vale para a IA de todos os clientes a partir da próxima mensagem.", async () =>
+  const r = await tentar("Salvo. Vale a partir da próxima resposta da IA.", async () =>
     salvarCategoria(await db(), admin.id, id, {
       nome: String(form.get("nome") ?? ""),
       texto: String(form.get("texto") ?? ""),
       ativo: form.get("ativo") === "on",
     }),
   );
-  revalidatePath("/configuracoes");
+  comportamentoMudou();
   return r;
 }
 
-export async function acaoAdicionarCategoria(_: Resultado, form: FormData): Promise<Resultado> {
+/** Sem nicho = cria um nicho; com nicho = cria um subnicho dentro dele. */
+export async function acaoAdicionarCategoria(nichoId: string | null, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { adicionarCategoria } = await import("@/lib/ia-contexto");
-  const r = await tentar("Categoria criada. Escreva o texto dela e salve.", async () => adicionarCategoria(await db(), admin.id, String(form.get("nome") ?? "")));
-  revalidatePath("/configuracoes");
+  const r = await tentar(nichoId ? "Subnicho criado." : "Nicho criado. Agora adicione os subnichos dele.", async () =>
+    adicionarCategoria(await db(), admin.id, {
+      nome: String(form.get("nome") ?? ""),
+      texto: String(form.get("texto") ?? ""),
+      ...(nichoId ? { nichoId, ativo: form.get("ativo") === "on" } : {}),
+    }),
+  );
+  comportamentoMudou();
   return r;
+}
+
+export async function acaoMoverCategoria(id: string, sentido: -1 | 1, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { moverCategoria } = await import("@/lib/ia-contexto");
+  const r = await tentar("", async () => moverCategoria(await db(), admin.id, id, sentido));
+  comportamentoMudou();
+  return r?.erro ? r : null;
 }
 
 export async function acaoRemoverCategoria(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { removerCategoria } = await import("@/lib/ia-contexto");
-  const r = await tentar("Categoria removida.", async () => removerCategoria(await db(), admin.id, id));
-  revalidatePath("/configuracoes");
+  const r = await tentar("Removido.", async () => removerCategoria(await db(), admin.id, id));
+  comportamentoMudou();
   return r;
 }
 

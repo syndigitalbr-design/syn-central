@@ -111,7 +111,7 @@ As 4 tabelas abaixo têm **uma linha por clínica** (`clinica_id` é a chave e a
 | gasto_mes_microdolares | bigint | 0 | gasto do mês exato, em milionésimos de dólar; `gasto_mes_centavos` acompanha. Zera no virar do mês (0016) |
 | custo_pendente_microreais | bigint | 0 | sobra em milionésimos de real que ainda não virou 1 centavo em `custos_ia` (0016) |
 | followup_ligado / followup_horas / followup_max / followup_instrucao | boolean / integer / integer / text | `false` / 24 / 1 / `''` | follow-up com IA do cliente (aba Base de dados): ligado, horas sem resposta antes de mandar (1 a 168), no máximo quantas vezes seguidas (1 a 5) e como fazer (0030) |
-| comportamento_ids | text[] | vazio (null) | comportamentos da IA escolhidos para este cliente (ids das categorias de Configurações → Comportamento da IA). null = o padrão (as marcadas como Padrão lá); lista vazia = nenhum (0028) |
+| comportamento_ids | text[] | vazio (null) | comportamentos da IA escolhidos para este cliente (ids dos nichos e subnichos de Configurações → Comportamento da IA; ficam em `preferencias`, chave `ia.comportamento`, e o subnicho aponta para o nicho em `nichoId`). null = o padrão (as marcadas como Padrão lá); lista vazia = nenhum (0028) |
 
 ### `respostas_ia` — cada mensagem que o atendente do painel olhou (0016)
 | Campo | Tipo | Regras | O que é |

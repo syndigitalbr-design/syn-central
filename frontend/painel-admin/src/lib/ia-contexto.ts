@@ -17,7 +17,13 @@ import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
  * O simulador e o WhatsApp usam a mesma montagem: o que se testa é o que o contato recebe.
  */
 
-export type Categoria = { id: string; nome: string; texto: string; ativo: boolean };
+/**
+ * Comportamento em dois níveis (30/11/2026): NICHO (ex.: "Personalidade e tom de voz") e, dentro dele,
+ * SUBNICHOS (Alegre, Extrovertida…), cada um com o próprio prompt. Mesma lista de antes: sem `nichoId`
+ * é um nicho (as categorias antigas viraram nichos, com o texto intacto); com `nichoId`, é subnicho.
+ */
+export type Categoria = { id: string; nome: string; texto: string; ativo: boolean; nichoId?: string };
+export type Nicho = Categoria & { subs: Categoria[] };
 const CHAVE_COMPORTAMENTO = "ia.comportamento";
 const PADRAO: Omit<Categoria, "id">[] = [
   { nome: "Tom de voz", texto: "", ativo: true },
@@ -43,40 +49,86 @@ async function gravarComportamento(db: Db, adminId: string | null, lista: Catego
   avisarTelaMudou();
 }
 
+/** Os nichos, na ordem, cada um com os seus subnichos (subnicho sem nicho vira nicho: nada se perde). */
+export function arvoreComportamento(cats: Categoria[]): Nicho[] {
+  const nichos = new Set(cats.filter((c) => !c.nichoId).map((c) => c.id));
+  const ehNicho = (c: Categoria) => !c.nichoId || !nichos.has(c.nichoId);
+  return cats.filter(ehNicho).map((n) => ({ ...n, subs: cats.filter((c) => !ehNicho(c) && c.nichoId === n.id) }));
+}
+
+const MAX_NOME = 60;
+const MAX_TEXTO = 10_000;
+function conferirCategoria(cats: Categoria[], d: { id?: string; nome: string; texto: string; nichoId?: string }) {
+  const nome = d.nome.trim();
+  const oQue = d.nichoId ? "subnicho" : "nicho";
+  if (!nome) throw new Error(`Dê um nome para o ${oQue}.`);
+  if (nome.length > MAX_NOME) throw new Error(`O nome pode ter no máximo ${MAX_NOME} letras.`);
+  if (d.texto.length > MAX_TEXTO) throw new Error("Texto muito longo (máx. 10 mil caracteres).");
+  if (cats.some((c) => c.id !== d.id && (c.nichoId ?? "") === (d.nichoId ?? "") && c.nome.trim().toLowerCase() === nome.toLowerCase())) {
+    throw new Error(`Já existe um ${oQue} com esse nome${d.nichoId ? " neste nicho" : ""}.`);
+  }
+  return nome;
+}
+
 export async function salvarCategoria(db: Db, adminId: string | null, id: string, dados: { nome: string; texto: string; ativo: boolean }) {
-  const nome = dados.nome.trim();
-  if (!nome) throw new Error("Dê um nome para a categoria.");
-  if (dados.texto.length > 10_000) throw new Error("Texto muito longo (máx. 10 mil caracteres).");
   const antes = await lerComportamento(db);
-  if (!antes.some((c) => c.id === id)) throw new Error("Categoria não encontrada.");
+  const atual = antes.find((c) => c.id === id);
+  if (!atual) throw new Error("Esse item não existe mais. Atualize a página.");
+  const nome = conferirCategoria(antes, { ...dados, id, nichoId: atual.nichoId });
   await gravarComportamento(db, adminId, antes.map((c) => (c.id === id ? { ...c, nome, texto: dados.texto, ativo: dados.ativo } : c)), antes);
 }
 
-export async function adicionarCategoria(db: Db, adminId: string | null, nome: string) {
-  const n = nome.trim();
-  if (!n) throw new Error("Dê um nome para a categoria.");
+/** Cria um nicho ou, com `nichoId`, um subnicho dentro dele (já com o prompt). */
+export async function adicionarCategoria(db: Db, adminId: string | null, d: { nome: string; texto?: string; nichoId?: string; ativo?: boolean }) {
   const antes = await lerComportamento(db);
-  await gravarComportamento(db, adminId, [...antes, { id: randomUUID(), nome: n, texto: "", ativo: true }], antes);
+  if (d.nichoId && !antes.some((c) => c.id === d.nichoId && !c.nichoId)) throw new Error("Esse nicho não existe mais. Atualize a página.");
+  const texto = d.texto ?? "";
+  const nome = conferirCategoria(antes, { nome: d.nome, texto, nichoId: d.nichoId });
+  const novo: Categoria = { id: randomUUID(), nome, texto, ativo: d.ativo ?? !d.nichoId, ...(d.nichoId ? { nichoId: d.nichoId } : {}) };
+  await gravarComportamento(db, adminId, [...antes, novo], antes);
+  return novo.id;
 }
 
+/** Remove o item. Nicho leva junto os subnichos dele (a tela avisa antes). */
 export async function removerCategoria(db: Db, adminId: string | null, id: string) {
   const antes = await lerComportamento(db);
-  await gravarComportamento(db, adminId, antes.filter((c) => c.id !== id), antes);
+  await gravarComportamento(db, adminId, antes.filter((c) => c.id !== id && c.nichoId !== id), antes);
+}
+
+/** Sobe ou desce entre os irmãos (nicho entre nichos; subnicho dentro do nicho). É a ordem que vai para a IA. */
+export async function moverCategoria(db: Db, adminId: string | null, id: string, sentido: -1 | 1) {
+  const antes = await lerComportamento(db);
+  const i = antes.findIndex((c) => c.id === id);
+  if (i < 0) throw new Error("Esse item não existe mais. Atualize a página.");
+  let j = i + sentido;
+  while (antes[j] && (antes[j].nichoId ?? "") !== (antes[i].nichoId ?? "")) j += sentido;
+  if (!antes[j]) return;
+  const lista = [...antes];
+  [lista[i], lista[j]] = [lista[j], lista[i]];
+  await gravarComportamento(db, adminId, lista, antes);
 }
 
 /**
- * Categorias que valem para um cliente: `ids` null = o padrão (as marcadas como "Padrão" em
- * Configurações); com lista = só as escolhidas na aba IA do cliente.
+ * O que vale para um cliente: `ids` null = o padrão (nicho marcado como Padrão e, dentro dele, os
+ * subnichos marcados como Padrão); com lista = só o escolhido na aba IA do cliente. O texto geral do
+ * nicho acompanha qualquer subnicho escolhido dele.
  */
 export function categoriasDoCliente(cats: Categoria[], ids: string[] | null): Categoria[] {
-  return ids === null ? cats.filter((c) => c.ativo) : cats.filter((c) => ids.includes(c.id));
+  return arvoreComportamento(cats).flatMap(({ subs, ...n }) => {
+    if (ids === null) return n.ativo ? [n, ...subs.filter((s) => s.ativo)] : [];
+    const escolhidos = subs.filter((s) => ids.includes(s.id));
+    return ids.includes(n.id) || escolhidos.length ? [n, ...escolhidos] : [];
+  });
 }
 
 /** Texto do bloco de comportamento (vazio = nada configurado). Recebe as categorias que valem. */
 export function blocoComportamento(cats: Categoria[]): string {
-  const ativas = cats.filter((c) => c.texto.trim());
-  if (!ativas.length) return "";
-  return ["Comportamento (regras da SYN para todos os atendentes):", ...ativas.map((c) => `## ${c.nome}\n${c.texto.trim()}`)].join("\n\n");
+  const partes = arvoreComportamento(cats).flatMap((n) => {
+    const subs = n.subs.filter((s) => s.texto.trim());
+    if (!n.texto.trim() && !subs.length) return [];
+    return [[`## ${n.nome}`, n.texto.trim(), ...subs.map((s) => `### ${s.nome}\n${s.texto.trim()}`)].filter(Boolean).join("\n")];
+  });
+  return partes.length ? ["Comportamento (regras da SYN para todos os atendentes):", ...partes].join("\n\n") : "";
 }
 
 export const BLOCO_SEM_AGENDA =
