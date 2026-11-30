@@ -259,6 +259,10 @@ Abrem **sem login** (exigidas pelo Google para o app OAuth). Privacidade: quem u
 
 **No admin:** aba **Acesso do cliente** em cada cliente: os logins (nome, e-mail, último acesso), **Trocar a senha** (a pessoa sai de todos os aparelhos), **Remover** (com confirmação), **Novo login** (nome, e-mail, senha de 8+), **Plano do cliente** (desde 28/11/2026 é uma lista: Sem plano, SYN START, SYN PRO, SYN ELITE, SYN PERSONALIZADO; define o que o painel libera e aparece no cartão "Plano Atual"; um nome antigo digitado à mão, como "Professional", continua na lista e vale como PRO). Tudo na Auditoria. Código: `src/lib/cliente/` (auth, sessão, `painel.ts` com os dados das telas + testes), `src/app/portal/`, `src/proxy.ts` (+ teste).
 
+### Controle → Grupos: avisos do atendimento (29/11/2026)
+
+Função **Avisos do atendimento** (a padrão ao criar; cliente obrigatório; atalho **Criar grupo de avisos** na aba WhatsApp do cliente). Ao criar ou ligar o grupo, o painel monta no n8n a pasta **"Grupo — <nome>"** e o fluxo **"Avisos — <nome>"**, já ligado. Em cada grupo: **o que recebe** (9 tipos), minutos de espera, hora do resumo, mostrar ou não o que o contato escreveu, **Montar/Conferir no n8n**, **Mandar aviso de teste** e os **últimos avisos** (enviado, barrado pelo n8n ou não enviado, com o motivo). Roda a cada 30 s em produção (`src/lib/avisos-grupo.ts` + teste; `avisos_grupo` garante que nada se repete). Só conta o que acontece depois de o grupo ser ligado. "Equipe assumiu" leva o código "IA 4821" e o grupo aceita a resposta. Aviso que falha não é mandado de novo sozinho: aparece no histórico.
+
 ### Estilo de visual (fixo)
 
 **29/11/2026, painel do cliente sóbrio** (pedido do Matheus: "muito brilho, cara de IA"): azul `#27488f` (`bg-marca`, `text-azul`), cinzas neutros, superfícies lisas, linhas finas; sem degradê, halo, mancha de luz, cartão que pula nem cor decorativa. As regras ficam no bloco "Painel do cliente SÓBRIO" do `globals.css`. O menu fica parado e só a área da direita rola (`main`).

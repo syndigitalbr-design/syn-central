@@ -25,10 +25,11 @@ export function LigarGrupo({
   const [origem, setOrigem] = useState(origens[0]?.valor ?? "");
   const [grupos, setGrupos] = useState<{ id: string; nome: string; membros: number | null }[] | null>(null);
   const [jid, setJid] = useState("");
-  const [funcao, setFuncao] = useState("alerta_humano");
+  const [funcao, setFuncao] = useState("avisos");
   const [clinicaId, setClinicaId] = useState("");
   const [r, setR] = useState<Resultado>(null);
   const [ocupado, setOcupado] = useState(false);
+  const obrigatorio = funcao === "alerta_humano" || funcao === "avisos";
   const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2";
 
   if (!origens.length) return <p className="text-sm text-tinta-suave">Conecte o número da SYN (aba Número da SYN) ou o WhatsApp de um cliente primeiro.</p>;
@@ -103,8 +104,8 @@ export function LigarGrupo({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-sm font-bold">Cliente {funcao === "alerta_humano" ? "(obrigatório)" : "(opcional)"}</span>
-              <select value={clinicaId} onChange={(e) => setClinicaId(e.target.value)} className={campo} required={funcao === "alerta_humano"}>
+              <span className="mb-1 block text-sm font-bold">Cliente {obrigatorio ? "(obrigatório)" : "(opcional)"}</span>
+              <select value={clinicaId} onChange={(e) => setClinicaId(e.target.value)} className={campo} required={obrigatorio}>
                 <option value="">Nenhum</option>
                 {clientes.map((c) => (
                   <option key={c.valor} value={c.valor}>

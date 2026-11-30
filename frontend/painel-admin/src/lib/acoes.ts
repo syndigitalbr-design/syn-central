@@ -51,6 +51,8 @@ export const ACOES: Record<string, Acao> = {
   "controle.grupo.criar": { rotulo: "Criou grupo do WhatsApp", frase: "criou um grupo do WhatsApp pelo painel", tipo: "criou" },
   "controle.grupo.ligar": { rotulo: "Ligou grupo do WhatsApp", frase: "ligou um grupo do WhatsApp ao painel", tipo: "criou" },
   "controle.grupo.editar": { rotulo: "Alterou grupo do WhatsApp", frase: "mudou a função de um grupo do WhatsApp", tipo: "alterou" },
+  "controle.grupo.avisos": { rotulo: "Mudou os avisos do grupo", frase: "mudou quais avisos um grupo recebe", tipo: "alterou" },
+  "controle.grupo.n8n": { rotulo: "Montou o grupo no n8n", frase: "montou a pasta e o fluxo de um grupo no n8n", tipo: "criou" },
   "controle.grupo.desligar": { rotulo: "Tirou grupo do painel", frase: "tirou um grupo do WhatsApp do painel", tipo: "apagou" },
   "ia.descartar_rascunho": { rotulo: "Descartou rascunho do prompt", frase: "descartou o rascunho do prompt do cliente {alvo}", tipo: "alterou" },
   "ia.ligar": { rotulo: "Ligou a IA", frase: "ligou a IA do cliente {alvo}", tipo: "alterou" },

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { BLOCO_SINAL_AGENDA } from "./sinais-ia";
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
@@ -105,10 +106,13 @@ describe("simulador (Claude direto pelo painel)", () => {
     const semModelo = await preparar({ modelo: "" });
     expect(await simular(semModelo.db, semModelo.id, p, f.criar)).toMatchObject({ ok: false, erro: expect.stringMatching(/Escolha o modelo/) });
     expect(f.create).not.toHaveBeenCalled();
-    // prompt vazio (IA "crua"): vai só a regra fixa de segurança (auditoria 27/11/2026)
+    // prompt vazio (IA "crua"): vão só as regras fixas (segurança e, com a agenda ligada, o registro de horário)
     const crua = await preparar();
     await simular(crua.db, crua.id, { ...p, prompt: "" }, f.criar);
-    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toEqual([{ type: "text", text: BLOCO_SEGURANCA, cache_control: { type: "ephemeral" } }]);
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toEqual([
+      { type: "text", text: BLOCO_SEGURANCA },
+      { type: "text", text: BLOCO_SINAL_AGENDA, cache_control: { type: "ephemeral" } },
+    ]);
   });
 
   it("recusa e erros da Anthropic viram frases em português", async () => {

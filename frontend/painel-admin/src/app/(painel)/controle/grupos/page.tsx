@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicas } from "@/db/schema";
 import { FUNCOES_GRUPO, listarGruposDoPainel, origensDeGrupo } from "@/lib/controle-whatsapp";
-import { acaoCriarGrupo, acaoDesligarGrupo, acaoEditarGrupo, acaoLigarGrupo, acaoListarGruposDoNumero } from "../whatsapp-acoes";
+import { configAvisos, TIPOS_AVISO, ultimosAvisos } from "@/lib/avisos-grupo";
+import { dataHora } from "@/lib/formato";
+import { acaoConfigAvisos, acaoCriarGrupo, acaoDesligarGrupo, acaoEditarGrupo, acaoLigarGrupo, acaoListarGruposDoNumero, acaoMontarN8n, acaoTestarAvisos } from "../whatsapp-acoes";
 import { LigarGrupo } from "./ligar";
 
 const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2";
@@ -15,15 +17,17 @@ const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2";
  * Controle → Grupos (24/11/2026): grupos do WhatsApp ligados ao painel. Criar (pelo número da SYN
  * ou de um cliente), ligar um que já existe, escolher a função e o cliente de cada um.
  */
-export default async function GruposControle() {
+export default async function GruposControle({ searchParams }: { searchParams: Promise<{ cliente?: string }> }) {
   // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
   await exigirAdmin();
+  const { cliente } = await searchParams;
   const banco = await db();
   const [grupos, origens, clientes] = await Promise.all([
     listarGruposDoPainel(banco),
     origensDeGrupo(banco),
     banco.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas).where(isNull(clinicas.excluidaEm)).orderBy(asc(clinicas.nome)),
   ]);
+  const historico = new Map(await Promise.all(grupos.filter((g) => g.funcao === "avisos").map(async (g) => [g.id, await ultimosAvisos(banco, g.id)] as const)));
   const nomeCliente = new Map(clientes.map((c) => [c.id, c.nome]));
   const funcoes = Object.entries(FUNCOES_GRUPO).map(([valor, f]) => ({ valor, nome: f.nome }));
   const opcoesClientes = clientes.map((c) => ({ valor: c.id, nome: c.nome }));
@@ -31,7 +35,7 @@ export default async function GruposControle() {
   const selecaoFuncao = (padrao?: string) => (
     <label className="block">
       <span className="mb-1 block text-sm font-bold">Função</span>
-      <select name="funcao" defaultValue={padrao ?? "alerta_humano"} className={campo}>
+      <select name="funcao" defaultValue={padrao ?? "avisos"} className={campo}>
         {funcoes.map((f) => (
           <option key={f.valor} value={f.valor}>
             {f.nome}
@@ -44,7 +48,7 @@ export default async function GruposControle() {
     <label className="block">
       <span className="mb-1 block text-sm font-bold">Cliente</span>
       <select name="clinicaId" defaultValue={padrao ?? ""} className={campo}>
-        <option value="">Nenhum (vale para todos)</option>
+        <option value="">Nenhum</option>
         {clientes.map((c) => (
           <option key={c.id} value={c.id}>
             {c.nome}
@@ -80,6 +84,9 @@ export default async function GruposControle() {
                   {selecaoFuncao(g.funcao)}
                   {selecaoCliente(g.clinicaId)}
                 </Formulario>
+                {g.funcao === "avisos" && (
+                  <AvisosDoGrupo grupo={g} historico={historico.get(g.id) ?? []} />
+                )}
                 <div className="mt-2">
                   <Formulario
                     acao={acaoDesligarGrupo.bind(null, g.id)}
@@ -104,12 +111,12 @@ export default async function GruposControle() {
       </Painel>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Painel titulo="Criar grupo" descricao="O painel cria o grupo no WhatsApp pelo número escolhido e já liga aqui.">
+        <Painel titulo="Criar grupo" descricao="O painel cria o grupo no WhatsApp, liga aqui e, se for de avisos, já cria a pasta e o fluxo no n8n. Escolha o cliente: o grupo só recebe o que é dele.">
           {origens.length === 0 ? (
             <p className="text-sm text-tinta-suave">Conecte o número da SYN (aba Número da SYN) ou o WhatsApp de um cliente primeiro.</p>
           ) : (
             <Formulario acao={acaoCriarGrupo} textoBotao="Criar grupo" textoEnviando="Criando no WhatsApp…" className="space-y-3">
-              <Campo rotulo="Nome do grupo" name="nome" required maxLength={100} placeholder="ex.: SYN | Alertas Clínica Sorriso" />
+              <Campo rotulo="Nome do grupo" name="nome" required maxLength={100} placeholder="ex.: Avisos | Clínica Sorriso" defaultValue={cliente && nomeCliente.has(cliente) ? `Avisos | ${nomeCliente.get(cliente)}` : ""} />
               <label className="block">
                 <span className="mb-1 block text-sm font-bold">Criar pelo número</span>
                 <select name="origem" className={`${campo} w-full`}>
@@ -130,7 +137,7 @@ export default async function GruposControle() {
               />
               <div className="flex flex-wrap gap-2">
                 {selecaoFuncao()}
-                {selecaoCliente()}
+                {selecaoCliente(cliente)}
               </div>
             </Formulario>
           )}
@@ -144,6 +151,72 @@ export default async function GruposControle() {
             ligar={acaoLigarGrupo}
           />
         </Painel>
+      </div>
+    </div>
+  );
+}
+
+/** O que este grupo recebe, o fluxo dele no n8n, um teste e os últimos avisos. */
+function AvisosDoGrupo({ grupo, historico }: { grupo: Awaited<ReturnType<typeof listarGruposDoPainel>>[number]; historico: Awaited<ReturnType<typeof ultimosAvisos>> }) {
+  const cfg = configAvisos(grupo);
+  const pronto = !!grupo.n8nFluxoId && !!cfg.webhook;
+  const situacao = { enviado: "Enviado", silenciado: "Barrado pelo n8n", erro: "Não enviado", enviando: "Enviando" } as const;
+  if (!grupo.clinicaId || !cfg.desde) {
+    return <p className="mt-3 rounded-xl bg-superficie-2 p-3 text-sm">Para começar a avisar, escolha o cliente deste grupo e clique em Salvar.</p>;
+  }
+  return (
+    <div className="mt-3 grid gap-4 rounded-xl bg-superficie-2 p-3 lg:grid-cols-2">
+      <Formulario key={JSON.stringify(cfg)} acao={acaoConfigAvisos.bind(null, grupo.id)} textoBotao="Salvar avisos" variante="secundario" className="space-y-3">
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-sm font-bold">O que este grupo recebe</legend>
+          {Object.entries(TIPOS_AVISO).map(([tipo, t]) => (
+            <label key={tipo} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="tipo" value={tipo} defaultChecked={cfg.tipos[tipo as keyof typeof TIPOS_AVISO]} className="mt-0.5 size-4" />
+              <span>
+                <b>{t.nome}</b>
+                <span className="block text-xs text-tinta-suave">{t.explica}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="grid grid-cols-2 gap-2">
+          <Campo rotulo="Esperando há (min)" name="minutosEspera" type="number" min={5} max={1440} defaultValue={cfg.minutosEspera} />
+          <Campo rotulo="Hora do resumo" name="horaResumo" type="number" min={0} max={23} defaultValue={cfg.horaResumo} />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="mostrarMensagem" defaultChecked={cfg.mostrarMensagem} className="size-4" /> Mostrar o que o contato escreveu
+        </label>
+      </Formulario>
+      <div className="space-y-4">
+        <div>
+          <p className="text-sm font-bold">Fluxo no n8n</p>
+          <p className="mb-2 text-sm text-tinta-suave">
+            {pronto ? "Pronto. Cada aviso passa pelo fluxo “Avisos” deste grupo, onde dá para mudar a mensagem." : "Ainda não criado. Os avisos saem direto pelo painel."}
+          </p>
+          <Formulario acao={acaoMontarN8n.bind(null, grupo.id)} textoBotao={pronto ? "Conferir no n8n" : "Montar no n8n"} textoEnviando="Montando…" variante="secundario" />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-bold">Testar</p>
+          <Formulario acao={acaoTestarAvisos.bind(null, grupo.id)} textoBotao="Mandar aviso de teste" textoEnviando="Mandando…" variante="secundario" />
+        </div>
+        <div>
+          <p className="text-sm font-bold">Últimos avisos</p>
+          {historico.length === 0 ? (
+            <p className="text-sm text-tinta-suave">Nenhum ainda.</p>
+          ) : (
+            <ul className="mt-1 space-y-1 text-sm">
+              {historico.map((h) => (
+                <li key={h.id}>
+                  <b>{h.chave.startsWith("teste:") ? "Teste" : (TIPOS_AVISO[h.tipo as keyof typeof TIPOS_AVISO]?.nome ?? h.tipo)}</b>{" "}
+                  <span className="text-tinta-suave">
+                    {dataHora(h.criadoEm)}, {situacao[h.status].toLowerCase()}
+                    {h.detalhe ? ` (${h.detalhe})` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { Formulario } from "@/components/formulario";
 import { FotoClinica } from "@/components/foto-clinica";
@@ -40,7 +41,14 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
       <Painel
         titulo="Conexão"
         descricao="O número de WhatsApp da empresa, onde a IA atende os pacientes."
-        acoes={<Sinal estado={estado} rotulo={texto} />}
+        acoes={
+          <span className="flex flex-wrap items-center gap-2">
+            <Link href={`/controle/grupos?cliente=${id}`} className="botao botao-secundario px-3 py-1.5 text-sm">
+              Criar grupo de avisos
+            </Link>
+            <Sinal estado={estado} rotulo={texto} />
+          </span>
+        }
       >
         {erro && (
           <div className="mb-4">

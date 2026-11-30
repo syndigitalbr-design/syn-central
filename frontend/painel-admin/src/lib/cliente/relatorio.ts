@@ -221,8 +221,8 @@ export function destaquesDoRelatorio(r: Relatorio): string[] {
   return l;
 }
 
-/** Quem está esperando resposta AGORA há mais de 30 min (última mensagem é do contato; até 14 dias). */
-export async function esperandoResposta(db: Db, clinicaId: string, agora = new Date()) {
+/** Quem está esperando resposta AGORA há mais de `minutos` (30) (última mensagem é do contato; até 14 dias). */
+export async function esperandoResposta(db: Db, clinicaId: string, agora = new Date(), minutos = 30) {
   const linhas = await db
     .select({
       contatoId: contatos.id,
@@ -235,6 +235,6 @@ export async function esperandoResposta(db: Db, clinicaId: string, agora = new D
     .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
     .where(and(eq(conversas.clinicaId, clinicaId), eq(conversas.status, "aberta"), sql`${contatos.telefone} not like '%@g.us'`));
   return linhas
-    .filter((l) => l.origem === "paciente" && agora.getTime() - l.em.getTime() > 30 * 60_000 && agora.getTime() - l.em.getTime() < 14 * 86_400_000)
+    .filter((l) => l.origem === "paciente" && agora.getTime() - l.em.getTime() >= minutos * 60_000 && agora.getTime() - l.em.getTime() < 14 * 86_400_000)
     .sort((a, b) => a.em.getTime() - b.em.getTime());
 }

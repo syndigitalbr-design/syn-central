@@ -12,9 +12,10 @@ import {
   mensagens,
   preferencias,
   respostasIa,
-  type Horarios,
-} from "@/db/schema";
+  type Horarios, eventos } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
+import { avancarSozinho } from "./cliente/crm";
+import { extrairSinais } from "./sinais-ia";
 import { registrarAuditoria } from "./auditoria";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
@@ -261,10 +262,8 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     const sistema = await montarSistema(db, l.c.id, l.ia.prompt);
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto));
     if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
-    const texto = r.content
-      .flatMap((b) => (b.type === "text" ? [b.text] : []))
-      .join("")
-      .trim();
+    // a marca escondida (horário combinado, pediu uma pessoa) sai do texto ANTES de mandar ao contato
+    const { texto, agendamento, equipe } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
     if (!texto) return pular("a IA não escreveu nada");
 
     // "digitando…" proporcional ao tamanho da resposta (entre 1,5 s e 5 s)
@@ -290,9 +289,23 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       saida: r.usage.output_tokens ?? 0,
       respostaMensagemId: enviada?.id ?? null,
     });
+    await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe });
     return "respondidas";
   } catch (e) {
     await marcar("erro", { motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300) });
     return "erros";
+  }
+}
+
+/** Grava o que a IA sinalizou: vira evento (relatórios e avisos do grupo) e anda no CRM. Nunca derruba a resposta. */
+async function registrarSinais(db: Db, p: { clinicaId: string; conversaId: string; contatoId: string; agendamento: { quando: string; servico: string } | null; equipe: string | null }) {
+  try {
+    if (p.agendamento) {
+      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "agendamento", dados: { ...p.agendamento, origem: "ia" } });
+      await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
+    }
+    if (p.equipe) await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: p.equipe, origem: "ia" } });
+  } catch (e) {
+    console.error("[sinais da IA]", e instanceof Error ? e.message : e);
   }
 }

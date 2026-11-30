@@ -71,6 +71,58 @@ export function modeloFluxoLogica(nome: string) {
   };
 }
 
+/**
+ * Fluxo "Avisos — <grupo>" (29/11/2026): o painel manda cada aviso pronto no webhook e envia no grupo o
+ * que o fluxo devolver. Para mudar a mensagem, edite o nó "Mensagem do grupo"; `enviar` falso não
+ * manda. Não há senha nenhuma aqui dentro: quem fala com o WhatsApp é o painel.
+ */
+export function modeloFluxoAvisos(nome: string, caminho: string) {
+  return {
+    name: nome,
+    nodes: [
+      {
+        id: "b1b2c3d4-0000-4000-8000-000000000001",
+        name: "Aviso do painel",
+        type: "n8n-nodes-base.webhook",
+        typeVersion: 2,
+        position: [0, 0],
+        webhookId: caminho,
+        parameters: { httpMethod: "POST", path: caminho, responseMode: "lastNode", options: {} },
+      },
+      {
+        id: "b1b2c3d4-0000-4000-8000-000000000002",
+        name: "Mensagem do grupo",
+        type: "n8n-nodes-base.set",
+        typeVersion: 3.4,
+        position: [280, 0],
+        parameters: {
+          assignments: {
+            assignments: [
+              { id: "b1b2c3d4-0000-4000-8000-000000000003", name: "enviar", value: "={{ true }}", type: "boolean" },
+              { id: "b1b2c3d4-0000-4000-8000-000000000004", name: "texto", value: "={{ $json.body.texto }}", type: "string" },
+            ],
+          },
+          options: {},
+        },
+      },
+      {
+        id: "b1b2c3d4-0000-4000-8000-000000000005",
+        name: "Como usar",
+        type: "n8n-nodes-base.stickyNote",
+        typeVersion: 1,
+        position: [0, -220],
+        parameters: {
+          width: 560,
+          height: 180,
+          content: "O painel manda cada aviso aqui (tipo, cliente, grupo, texto e dados) e envia no grupo o que este fluxo devolver.\n\nPara mudar a mensagem: edite o campo texto. Para não mandar: deixe enviar como falso (use body.tipo para escolher quais). Se este fluxo falhar, o painel manda o texto padrão.",
+        },
+      },
+    ],
+    connections: { "Aviso do painel": { main: [[{ node: "Mensagem do grupo", type: "main", index: 0 }]] } },
+    settings: { executionOrder: "v1", saveDataSuccessExecution: "none" },
+  };
+}
+
 /** Motivo que o n8n mandou no erro (": request/query must NOT have…"), curto, para a tela. */
 const motivo = (dados: Record<string, unknown>) =>
   typeof dados.message === "string" && dados.message ? `: ${dados.message.slice(0, 120)}` : "";
@@ -186,6 +238,22 @@ export function criarN8n(cfg: Cfg) {
       const { status, dados } = await chamar("/workflows", "POST", corpo);
       if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar o fluxo (erro ${status}${motivo(dados)}).`);
       return String(dados.id);
+    },
+
+    /** Cria "Avisos — <grupo>" do modelo, dentro da pasta do grupo. */
+    async criarFluxoAvisos(nome: string, pastaId: string | null, caminho: string): Promise<string> {
+      const corpo = { ...modeloFluxoAvisos(nome, caminho), ...(pastaId ? { parentFolderId: pastaId } : {}) };
+      const { status, dados } = await chamar("/workflows", "POST", corpo);
+      if (status >= 400 || !dados.id) throw new Error(`O n8n recusou criar o fluxo de avisos (erro ${status}${motivo(dados)}).`);
+      return String(dados.id);
+    },
+
+    /** Liga (publica) o fluxo. Já ligado = não faz nada. */
+    async ativarFluxo(id: string): Promise<void> {
+      const atual = await this.fluxo(id);
+      if (atual?.bruto.active === true) return;
+      const { status, dados } = await chamar(`/workflows/${encodeURIComponent(id)}/activate`, "POST");
+      if (status >= 400) throw new Error(`O n8n recusou ligar o fluxo (erro ${status}${motivo(dados)}).`);
     },
 
     /** Troca o nome mantendo nós e ligações (o PUT da API exige o fluxo inteiro). */

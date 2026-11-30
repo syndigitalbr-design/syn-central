@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
+import { grupoQuer } from "./avisos-grupo";
 import { registrarAuditoria } from "./auditoria";
 import { telefone as formatarTelefone } from "./formato";
 
@@ -31,7 +32,8 @@ async function gruposDeAlerta(db: Db, clinicaId: string) {
     .where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
   return grupos.filter((g) => {
     const cfg = g.config as { funcao?: string; clinicaId?: string };
-    return cfg.funcao === "alerta_humano" && !!g.whatsappGrupoId && (!cfg.clinicaId || cfg.clinicaId === clinicaId);
+    if (!g.whatsappGrupoId) return false;
+    return (cfg.funcao === "alerta_humano" && (!cfg.clinicaId || cfg.clinicaId === clinicaId)) || grupoQuer(g, clinicaId, "humano_assumiu");
   });
 }
 
@@ -131,8 +133,8 @@ export async function codigoNoGrupo(db: Db, recursoId: string, texto: string, en
   const m = texto.trim().match(/^ia\s*(\d{4})$/i);
   if (!m) return false;
   const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
-  if (!g || funcao(g) !== "alerta_humano") return false;
-  const cfg = g.config as { clinicaId?: string };
+  const cfg = (g?.config ?? {}) as { clinicaId?: string };
+  if (!g || !(funcao(g) === "alerta_humano" || (cfg.clinicaId && grupoQuer(g, cfg.clinicaId, "humano_assumiu")))) return false;
   const [cv] = await db
     .select({ id: conversas.id, nome: contatos.nome, tel: contatos.telefone })
     .from(conversas)

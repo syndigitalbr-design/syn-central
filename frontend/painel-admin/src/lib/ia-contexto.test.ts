@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { BLOCO_SINAL_AGENDA } from "./sinais-ia";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
@@ -15,9 +16,9 @@ beforeEach(async () => {
 });
 
 describe("o que vai para a IA junto com o prompt", () => {
-  it("nada configurado e agenda ligada: só a regra de segurança e o prompt, exatamente como foi escrito", async () => {
+  it("nada configurado e agenda ligada: a regra de segurança, o registro de horário e o prompt, exatamente como foi escrito", async () => {
     await definirAgenda(db, null, id, true);
-    expect(await montarSistema(db, id, "Você é a Bia.")).toEqual([BLOCO_SEGURANCA, "Você é a Bia."]);
+    expect(await montarSistema(db, id, "Você é a Bia.")).toEqual([BLOCO_SEGURANCA, BLOCO_SINAL_AGENDA, "Você é a Bia."]);
   });
 
   it("agenda desligada (padrão): a regra 'não agende' vai antes, o prompt intacto por último", async () => {
@@ -31,16 +32,18 @@ describe("o que vai para a IA junto com o prompt", () => {
     await salvarCategoria(db, null, tom.id, { nome: "Tom de voz", texto: "Simpática e direta.", ativo: true });
     await adicionarNaBase(db, null, id, { nome: "Tabela de preços", texto: "Limpeza: R$ 150", origem: "texto" });
     const s = (await montarSistema(db, id, "Você é a Bia.")) as string[];
-    expect(s).toHaveLength(4);
+    expect(s).toHaveLength(5);
     expect(s[0]).toBe(BLOCO_SEGURANCA);
     expect(s[1]).toContain("Simpática e direta.");
-    expect(s[2]).toContain("### Tabela de preços\nLimpeza: R$ 150");
-    expect(s[3]).toBe("Você é a Bia.");
+    expect(s[2]).toBe(BLOCO_SINAL_AGENDA);
+    expect(s[3]).toContain("### Tabela de preços\nLimpeza: R$ 150");
+    expect(s[4]).toBe("Você é a Bia.");
     const pedido = montarPedidoIa("claude-haiku-5-5", s, [], "Quanto custa?");
     expect(pedido.system).toEqual([
       { type: "text", text: s[0] },
       { type: "text", text: s[1] },
       { type: "text", text: s[2] },
+      { type: "text", text: s[3] },
       { type: "text", text: "Você é a Bia.", cache_control: { type: "ephemeral" } },
     ]);
   });
@@ -49,7 +52,7 @@ describe("o que vai para a IA junto com o prompt", () => {
     await definirAgenda(db, null, id, true);
     const [tom] = await lerComportamento(db);
     await salvarCategoria(db, null, tom.id, { nome: "Tom de voz", texto: "Formal.", ativo: false });
-    expect(await montarSistema(db, id, "P")).toEqual([BLOCO_SEGURANCA, "P"]);
+    expect(await montarSistema(db, id, "P")).toEqual([BLOCO_SEGURANCA, BLOCO_SINAL_AGENDA, "P"]);
     const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, id));
     expect(ia.agendaLigada).toBe(true);
   });
@@ -72,7 +75,7 @@ describe("o que vai para a IA junto com o prompt", () => {
     expect(ia.comportamentoIds).toEqual([descontraido.id]);
     // nenhuma marcada = nenhum comportamento
     await definirComportamentoCliente(db, null, id, []);
-    expect(await montarSistema(db, id, "P")).toEqual([BLOCO_SEGURANCA, "P"]);
+    expect(await montarSistema(db, id, "P")).toEqual([BLOCO_SEGURANCA, BLOCO_SINAL_AGENDA, "P"]);
     // voltar ao padrão
     await definirComportamentoCliente(db, null, id, null);
     expect(String(await montarSistema(db, id, "P"))).toContain("Formal.");
@@ -89,6 +92,9 @@ describe("regra fixa de segurança (auditoria 27/11/2026)", () => {
     expect(BLOCO_SEGURANCA).toMatch(/Nunca fale de outros clientes ou pacientes/);
     // o pedido leva a regra mesmo sem prompt (a IA nunca vai "crua" para um contato)
     const pedido = montarPedidoIa("claude-haiku-5-5", s, [], "Oi");
-    expect(pedido.system).toEqual([{ type: "text", text: BLOCO_SEGURANCA, cache_control: { type: "ephemeral" } }]);
+    expect(pedido.system).toEqual([
+      { type: "text", text: BLOCO_SEGURANCA },
+      { type: "text", text: BLOCO_SINAL_AGENDA, cache_control: { type: "ephemeral" } },
+    ]);
   });
 });

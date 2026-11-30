@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, followupsIa, mensagens } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
+import { extrairSinais } from "./sinais-ia";
 import { contarCusto, dentroDoHorario, type DepsAtendente } from "./ia-atendente";
 import { montarSistema } from "./ia-contexto";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
@@ -115,10 +116,7 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
     const sistema = typeof base === "string" ? [extra, base].filter((t) => t.trim()) : [extra, ...base];
     // a "mensagem nova" é um aviso interno (não é do contato): pede o follow-up agora
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, "(aviso interno do sistema, não é do contato: escreva agora a mensagem de follow-up)"));
-    const texto = r.content
-      .flatMap((b) => (b.type === "text" ? [b.text] : []))
-      .join("")
-      .trim();
+    const { texto } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
     await contarCusto(db, l.c.id, micro);
     if (r.stop_reason === "refusal" || !texto || texto.includes(SEM)) {

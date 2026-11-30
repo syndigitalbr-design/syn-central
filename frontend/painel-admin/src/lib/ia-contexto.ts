@@ -4,6 +4,8 @@ import type { Db } from "@/db";
 import { baseConhecimento, clinicaIa, preferencias } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
+import { querSinalDeEquipe } from "./avisos-grupo";
+import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -118,7 +120,7 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string): 
     .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds })
     .from(clinicaIa)
     .where(eq(clinicaIa.clinicaId, clinicaId));
-  const extras = [BLOCO_SEGURANCA, blocoComportamento(categoriasDoCliente(await lerComportamento(db), ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const extras = [BLOCO_SEGURANCA, blocoComportamento(categoriasDoCliente(await lerComportamento(db), ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
   return extras.length ? [...extras, prompt] : prompt;
 }
 

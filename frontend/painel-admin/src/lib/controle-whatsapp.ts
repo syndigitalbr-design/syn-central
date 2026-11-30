@@ -13,12 +13,13 @@ import { lerListaNumeros } from "./numeros";
  *    que a SYN cria e fala nos grupos. Conecta e troca de número pelo QR Code.
  *  - GRUPOS: criados pelo painel (pelo número da SYN ou pelo de um cliente) ou ligados a um
  *    grupo que já existe. Cada grupo tem uma FUNÇÃO; "alerta_humano" recebe o aviso de
- *    "humano assumiu" (src/lib/pausa-humana.ts). As outras funções ganham fluxo no n8n depois.
+ *    "humano assumiu" (src/lib/pausa-humana.ts) e "avisos" recebe os avisos do atendimento
+ *    (src/lib/avisos-grupo.ts), com pasta e fluxo próprios no n8n.
  */
 
 export const FUNCOES_GRUPO = {
+  avisos: { nome: "Avisos do atendimento", explica: "Recebe tudo o que acontece no atendimento de um cliente: contato novo, horário combinado, pedido de pessoa, vendas, resumo do dia. Você escolhe quais. Ganha pasta e fluxo no n8n." },
   alerta_humano: { nome: "Alertas de atendimento humano", explica: "Recebe o aviso quando alguém da empresa assume uma conversa, com o código para a IA voltar." },
-  avisos: { nome: "Avisos da SYN", explica: "Recados da SYN para o cliente (fluxo no n8n depois)." },
   relatorios: { nome: "Relatórios", explica: "Resumos e números (fluxo no n8n depois)." },
   outro: { nome: "Outro", explica: "Função definida depois." },
 } as const;
@@ -128,12 +129,17 @@ async function resolverOrigem(db: Db, origem: string) {
 
 export type DadosGrupo = { nome: string; origem: string; funcao: string; clinicaId?: string };
 
+/** Alertas e avisos são sempre de UM cliente (nada de um cliente cai no grupo de outro). */
+function exigirCliente(d: { funcao: string; clinicaId?: string }) {
+  if ((d.funcao === "alerta_humano" || d.funcao === "avisos") && !d.clinicaId) throw new Error("Escolha de qual cliente é este grupo.");
+}
+
 function conferir(d: DadosGrupo) {
   const nome = d.nome.trim();
   if (!nome) throw new Error("Dê um nome para o grupo.");
   if (nome.length > 100) throw new Error("Nome muito longo (máx. 100 letras).");
   if (!ehFuncao(d.funcao)) throw new Error("Escolha a função do grupo.");
-  if (d.funcao === "alerta_humano" && !d.clinicaId) throw new Error("Grupo de alertas: escolha de qual cliente.");
+  exigirCliente(d);
   return nome;
 }
 
@@ -149,7 +155,7 @@ async function gravarGrupo(db: Db, adminId: string | null, d: DadosGrupo, jid: s
       slug: slugDe(nome),
       whatsappGrupoId: jid,
       recursoInstanciaId: origem.recursoInstanciaId,
-      config: { funcao: d.funcao, ...(d.clinicaId ? { clinicaId: d.clinicaId } : {}), instancia: origem.instancia },
+      config: { funcao: d.funcao, ...(d.clinicaId ? { clinicaId: d.clinicaId } : {}), instancia: origem.instancia, ...(d.funcao === "avisos" ? { avisos: { desde: new Date().toISOString() } } : {}) },
     })
     .returning({ id: recursosControle.id });
   await registrarAuditoria(db, {
@@ -184,10 +190,13 @@ export async function ligarGrupoExistente(db: Db, adminId: string | null, d: Dad
 /** Muda a função ou o cliente de um grupo. */
 export async function editarGrupo(db: Db, adminId: string | null, id: string, d: { funcao: string; clinicaId?: string }) {
   if (!ehFuncao(d.funcao)) throw new Error("Escolha a função do grupo.");
-  if (d.funcao === "alerta_humano" && !d.clinicaId) throw new Error("Grupo de alertas: escolha de qual cliente.");
+  exigirCliente(d);
   const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
   if (!r || r.tipo !== "grupo_whatsapp") throw new Error("Grupo não encontrado.");
-  const novo = { ...cfg(r), funcao: d.funcao, clinicaId: d.clinicaId || undefined };
+  const antes = cfg(r) as { funcao?: string; clinicaId?: string; avisos?: Record<string, unknown> };
+  // virou grupo de avisos (ou trocou de cliente): só conta o que acontecer daqui para a frente
+  const recomeca = d.funcao === "avisos" && (antes.funcao !== "avisos" || antes.clinicaId !== d.clinicaId || !antes.avisos?.desde);
+  const novo = { ...antes, funcao: d.funcao, clinicaId: d.clinicaId || undefined, ...(recomeca ? { avisos: { ...antes.avisos, desde: new Date().toISOString() } } : {}) };
   await db.update(recursosControle).set({ config: novo }).where(eq(recursosControle.id, id));
   await registrarAuditoria(db, { adminId, acao: "controle.grupo.editar", alvo: id, antes: r.config, depois: novo, sucesso: true });
   avisarTelaMudou();

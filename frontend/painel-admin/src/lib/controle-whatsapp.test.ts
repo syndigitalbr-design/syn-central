@@ -55,13 +55,14 @@ describe("grupos do Controle", () => {
   it("regras: alerta precisa de cliente; grupo vazio não; o mesmo grupo não liga duas vezes", async () => {
     const evo = evoFalsa();
     await expect(criarGrupoWhatsapp(db, evo, null, { nome: "X", origem: clinica, funcao: "alerta_humano", participantes: "11988887777" })).rejects.toThrow(/cliente/);
-    await expect(criarGrupoWhatsapp(db, evo, null, { nome: "X", origem: clinica, funcao: "avisos", participantes: "" })).rejects.toThrow(/participante/);
-    await ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "avisos", jid: "120363222@g.us" });
-    await expect(ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "avisos", jid: "120363222@g.us" })).rejects.toThrow(/já está ligado/);
+    await expect(criarGrupoWhatsapp(db, evo, null, { nome: "X", origem: clinica, funcao: "avisos", clinicaId: clinica, participantes: "" })).rejects.toThrow(/participante/);
+    await ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "avisos", clinicaId: clinica, jid: "120363222@g.us" });
+    await expect(ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "avisos", clinicaId: clinica, jid: "120363222@g.us" })).rejects.toThrow(/já está ligado/);
+    await expect(ligarGrupoExistente(db, null, { nome: "Outro", origem: clinica, funcao: "avisos", jid: "120363333@g.us" })).rejects.toThrow(/cliente/);
   });
 
   it("editar a função e tirar do painel", async () => {
-    const id = await ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "avisos", jid: "120363222@g.us" });
+    const id = await ligarGrupoExistente(db, null, { nome: "Antigo", origem: clinica, funcao: "outro", jid: "120363222@g.us" });
     await editarGrupo(db, null, id, { funcao: "alerta_humano", clinicaId: clinica });
     expect((await listarGruposDoPainel(db)).find((g) => g.id === id)).toMatchObject({ funcao: "alerta_humano", clinicaId: clinica });
     await desligarGrupo(db, null, id);

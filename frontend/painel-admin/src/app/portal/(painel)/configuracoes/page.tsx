@@ -117,10 +117,10 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <Ajuste
             Icone={CalendarCheck}
             cor="bg-superficie-2 text-tinta-media"
-            titulo="Marcar horários na agenda"
-            texto="Ligado, a IA confere a agenda e marca o horário com o cliente. Desligado, ela não marca nada sozinha."
+            titulo="Combinar horários com o cliente"
+            texto="Ligado, a IA combina o dia e a hora na conversa e registra no CRM e nos relatórios. Ela não consulta a sua agenda: confirme os horários. Desligado, passa o pedido para a equipe."
           >
-            <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Marcar horários na agenda" />
+            <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Combinar horários com o cliente" />
           </Ajuste>
 
           {comFollowup ? (

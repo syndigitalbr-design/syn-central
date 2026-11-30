@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras, clinicaWhatsapp, contatos, conversas, custosIa, mensagens, respostasIa } from "@/db/schema";
+import { clinicaIa, clinicaRegras, clinicaWhatsapp, contatos, conversas, crmCliente, custosIa, eventos, mensagens, respostasIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { dentroDoHorario, rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import type { Evolution } from "./integracoes/evolution";
 import type { ClienteIa } from "./simulador";
 import { BLOCO_SEGURANCA } from "./ia-contexto";
+import { BLOCO_SINAL_AGENDA } from "./sinais-ia";
 
 // segunda, 23/11/2026, 15:00 em Brasília
 const AGORA = new Date("2026-11-23T18:00:00Z");
@@ -54,13 +55,23 @@ beforeEach(async () => {
 });
 
 describe("atendente de IA no WhatsApp", () => {
+  it("horário combinado: o contato não vê a marca, vira evento e anda no CRM", async () => {
+    const f = deps({ texto: "Combinado, até terça!\n[[SYN:AGENDADO|terça 9h|Limpeza]]" });
+    await chegou("Pode ser terça 9h");
+    await rodarAtendente(db, f.d);
+    expect(f.enviarTexto.mock.calls[0][2]).toBe("Combinado, até terça!");
+    expect((await db.select().from(mensagens)).some((m) => m.texto.includes("SYN:"))).toBe(false);
+    expect(await db.select().from(eventos)).toMatchObject([{ tipo: "agendamento", clinicaId: clinica, dados: { quando: "terça 9h", servico: "Limpeza", origem: "ia" } }]);
+    expect(await db.select().from(crmCliente)).toMatchObject([{ contatoId: contato, etapa: "agendado" }]);
+  });
+
   it("contato manda mensagem → a IA responde com o prompt PUBLICADO, pelo WhatsApp, e fica em Conversas", async () => {
     const f = deps();
     await chegou("Vocês abrem sábado?");
     expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 1, puladas: 0, erros: 0 });
     expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", messages: [{ role: "user", content: "Vocês abrem sábado?" }] });
     // regra fixa de segurança primeiro, o prompt publicado por último (auditoria 27/11/2026)
-    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toMatchObject([{ text: BLOCO_SEGURANCA }, { text: "Você é a Bia." }]);
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toMatchObject([{ text: BLOCO_SEGURANCA }, { text: BLOCO_SINAL_AGENDA }, { text: "Você é a Bia." }]);
     expect(f.enviarTexto.mock.calls[0].slice(0, 3)).toEqual(["syn-bella", "5511999990000", "Abrimos sábado das 8h às 12h."]);
     const saida = await db.select().from(mensagens).where(eq(mensagens.direcao, "saida"));
     expect(saida).toMatchObject([{ origem: "ia", texto: "Abrimos sábado das 8h às 12h.", whatsappId: "WA-OUT-1" }]);

@@ -1,3 +1,4 @@
+import { extrairSinais } from "./sinais-ia";
 import Anthropic from "@anthropic-ai/sdk";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
@@ -95,10 +96,8 @@ export async function simular(
     if (r.stop_reason === "refusal") {
       return { ok: false, erro: "A IA se recusou a responder essa mensagem (filtro de segurança da Anthropic). Reformule o teste ou o prompt." };
     }
-    const resposta = r.content
-      .flatMap((b) => (b.type === "text" ? [b.text] : []))
-      .join("")
-      .trim();
+    // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
+    const resposta = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")).texto;
     const entrada = r.usage.input_tokens ?? 0;
     const saida = r.usage.output_tokens ?? 0;
     return {
