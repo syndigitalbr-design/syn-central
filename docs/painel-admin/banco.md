@@ -393,7 +393,9 @@ contato da clínica; contato sem linha aparece em "Novos contatos". Grupos do Wh
 |---|---|
 | `clinica_id` | a clínica dona (apagar a clínica apaga o funil) |
 | `contato_id` | o contato (único; apagar o contato apaga a linha) |
-| `etapa` | `novo` · `conversando` · `agendado` · `cliente` · `perdido` |
+| `etapa` | `chave` da etapa (as da clínica em `crm_cliente_etapas`; sem nenhuma, as padrão `novo`, `conversando`, `agendado`, `cliente`, `perdido`) |
+| `interesse`, `origem`, `responsavel`, `email`, `etiquetas`, `motivo_perda` | dados do negócio (0037) |
+| `etapa_desde` | quando entrou na etapa atual (0037) |
 | `valor_centavos` | quanto o cliente vale para a empresa (0 = não informado) |
 | `notas` | anotações livres (até 5.000 letras) |
 | `proximo_contato` | data do próximo contato (vazio = nenhum) |
@@ -401,6 +403,13 @@ contato da clínica; contato sem linha aparece em "Novos contatos". Grupos do Wh
 
 Código: `src/lib/cliente/crm.ts` (+ teste). A clínica vem sempre da sessão; um contato de outra
 clínica nunca é lido nem alterado. Integração com outro CRM (do cliente): a configurar no admin (pendente).
+
+### `crm_cliente_etapas` e `crm_cliente_atividades` (0037)
+- **`crm_cliente_etapas`**: as etapas do funil de cada clínica (`chave` única por clínica, `nome`, `tipo` aberta/ganho/perdido, `ordem`). Vazio = as padrão.
+- **`crm_cliente_atividades`**: histórico do contato: `tipo` nota, tarefa, etapa ou sistema; `texto`, `vence_em`, `feita_em`, `autor`. Tarefa aberta = `tipo` tarefa sem `feita_em`.
+
+### `avisos_grupo` — cada aviso mandado num grupo do WhatsApp (0037)
+`recurso_id` (o grupo), `clinica_id`, `tipo`, `chave` (única por grupo: o mesmo acontecimento nunca avisa duas vezes), `texto`, `status` (enviando, enviado, silenciado, erro), `via` (n8n ou painel), `detalhe`, `criado_em`.
 
 ### `preferencias` — configurações gerais
 | Campo | Tipo | O que é |
@@ -433,6 +442,7 @@ clínica nunca é lido nem alterado. Integração com outro CRM (do cliente): a 
 | `0034_plano_e_fora_do_horario.sql` | `clinicas.plano` (nome do plano no painel do cliente; vazio = "SYN") e `clinica_regras.responder_fora_horario` (liga = a IA responde mesmo fora do horário; padrão desligado). Só acrescenta |
 | `0035_admins_painel_cliente.sql` | Tabelas `admins_painel_cliente` (login livre único, nome, senha com hash, bloqueio após 5 erros, último login, quem criou) e `sessoes_admin_painel_cliente` (token com hash, `clinica_id` = o cliente que ele está vendo, último uso). Administradores do painel do cliente, separados dos logins dos clientes e dos acessos do admin. Só acrescenta |
 | `0036_crm_cliente.sql` | Tabela `crm_cliente` (funil do CRM no painel do cliente: etapa, valor, notas, próximo contato, um por contato). Só acrescenta. Desfazer: `migracoes/reverter/0036_desfazer.sql` |
+| `0037_crm_completo_e_avisos.sql` | Colunas novas em `crm_cliente` e as tabelas `crm_cliente_etapas`, `crm_cliente_atividades` e `avisos_grupo`. Só acrescenta. Desfazer: `migracoes/reverter/0037_desfazer.sql` |
 | `0025_lancamento_recorrente.sql` | `lancamentos.recorrente` (repete todo mês: entra na previsão). Só acrescenta |
 | `0024_clientes_ordem.sql` | `clinicas.ordem` (posição arrastada em Clientes; vazio = depois, por nome). Só acrescenta |
 | `0023_fotos_contatos.sql` | `contatos.foto` e `foto_atualizada_em` (foto do WhatsApp do contato, buscada de minuto em minuto, validade 24 h). Só acrescenta |

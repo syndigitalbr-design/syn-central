@@ -2,11 +2,22 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
-import { CalendarClock, GripVertical } from "lucide-react";
 import { FotoContato } from "../ui";
 
-export type CartaoCrm = { id: string; nome: string; foto: string | null; valor: string | null; proximo: string | null; atrasado: boolean; notas: string; ultima: string };
-export type ColunaCrm = { etapa: string; nome: string; cor: string; valor: string | null; cartoes: CartaoCrm[] };
+export type CartaoCrm = {
+  id: string;
+  href: string;
+  nome: string;
+  foto: string | null;
+  interesse: string;
+  valor: string | null;
+  proximo: string | null;
+  atrasado: boolean;
+  parado: string | null;
+  etiquetas: string[];
+  responsavel: string;
+};
+export type ColunaCrm = { etapa: string; nome: string; tipo: string; valor: string | null; cartoes: CartaoCrm[] };
 
 /**
  * Quadro do CRM: arraste o cartão para outra coluna (computador) ou escolha a etapa no cartão
@@ -30,13 +41,13 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
     });
 
   return (
-    <>
+    <div className="flex flex-col lg:min-h-0 lg:flex-1">
       {aviso && (
-        <p role="alert" className="mb-3 rounded-xl border border-[#b4403a]/40 bg-[#b4403a]/10 px-4 py-2 text-sm text-vermelho-suave">
+        <p role="alert" className="mb-2 rounded-lg border border-linha-forte px-4 py-2 text-sm text-vermelho-suave">
           {aviso}
         </p>
       )}
-      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+      <div className="flex snap-x gap-3 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1">
         {estado.map((col) => (
           <section
             key={col.etapa}
@@ -51,16 +62,16 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
               const id = e.dataTransfer.getData("text/plain");
               if (id && !col.cartoes.some((x) => x.id === id)) levar(id, col.etapa);
             }}
-            className={`flex max-h-[calc(100dvh-16rem)] min-h-64 w-[272px] shrink-0 snap-start xl:w-auto xl:min-w-[190px] xl:flex-1 xl:shrink flex-col rounded-2xl border bg-superficie-2/70 transition ${sobre === col.etapa ? "border-azul bg-azul/8" : "border-linha"}`}
+            className={`flex w-[264px] shrink-0 snap-start flex-col rounded-xl border bg-superficie-2 xl:min-w-[200px] xl:flex-1 xl:shrink max-lg:max-h-[75dvh] ${sobre === col.etapa ? "border-azul" : "border-linha"}`}
           >
-            <header className="flex items-center gap-2 px-3.5 pt-3 pb-2">
-              <span className={`size-2.5 shrink-0 rounded-full ${col.cor}`} />
-              <h2 className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{col.nome}</h2>
-              <span className="rounded-full bg-superficie px-2 py-0.5 text-[11px] font-semibold text-tinta-media">{col.cartoes.length}</span>
+            <header className="border-b border-linha px-3 py-2.5">
+              <h2 className="flex items-baseline gap-2 text-[13.5px] font-semibold text-tinta">
+                <span className="min-w-0 flex-1 truncate">{col.nome}</span>
+                <span className="font-normal text-tinta-suave tabular-nums">{col.cartoes.length}</span>
+              </h2>
+              <p className="mt-0.5 text-[12px] text-tinta-suave tabular-nums">{col.valor ?? "Sem valor informado"}</p>
             </header>
-            {col.valor && <p className="px-3.5 pb-2 text-[11.5px] text-tinta-suave">{col.valor}</p>}
-            <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pb-2.5">
-              {col.cartoes.length === 0 && <li className="rounded-xl border border-dashed border-linha px-3 py-6 text-center text-xs text-tinta-suave">Arraste um cartão para cá</li>}
+            <ul className="flex min-h-32 flex-1 flex-col gap-2 overflow-y-auto p-2">
               {col.cartoes.map((x) => (
                 <li
                   key={x.id}
@@ -69,28 +80,35 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
                     e.dataTransfer.setData("text/plain", x.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  className="group cursor-grab rounded-xl border border-linha bg-superficie p-3 shadow-[0_4px_14px_-10px_rgb(0_0_0/0.35)] transition hover:border-linha-forte active:cursor-grabbing"
+                  className="cursor-grab rounded-lg border border-linha bg-superficie p-3 transition hover:border-linha-forte active:cursor-grabbing"
                 >
-                  <Link href={`/crm?c=${x.id}`} className="flex items-center gap-2.5" draggable={false}>
-                    <FotoContato foto={x.foto} className="size-9" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-semibold text-tinta">{x.nome}</span>
-                      <span className="block truncate text-[11.5px] text-tinta-suave">{x.ultima}</span>
+                  <Link href={x.href} scroll={false} draggable={false} className="block">
+                    <span className="flex items-center gap-2.5">
+                      <FotoContato foto={x.foto} className="size-8" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-semibold text-tinta">{x.nome}</span>
+                        {x.interesse && <span className="block truncate text-[12px] text-tinta-media">{x.interesse}</span>}
+                      </span>
                     </span>
-                    <GripVertical aria-hidden className="size-4 shrink-0 text-tinta-suave opacity-0 transition group-hover:opacity-100 max-sm:hidden" />
+                    {x.valor && <span className="mt-2 block text-[13px] font-medium text-tinta tabular-nums">{x.valor}</span>}
+                    {(x.etiquetas.length > 0 || x.responsavel) && (
+                      <span className="mt-2 flex flex-wrap gap-1">
+                        {x.etiquetas.map((t) => (
+                          <span key={t} className="rounded border border-linha px-1.5 py-0.5 text-[11px] text-tinta-media">
+                            {t}
+                          </span>
+                        ))}
+                        {x.responsavel && <span className="ml-auto text-[11px] text-tinta-suave">{x.responsavel}</span>}
+                      </span>
+                    )}
+                    {(x.proximo || x.parado) && (
+                      <span className="mt-2 flex flex-wrap justify-between gap-x-2 text-[11.5px]">
+                        {x.proximo && <span className={x.atrasado ? "font-semibold text-vermelho-suave" : "text-tinta-media"}>{x.proximo}</span>}
+                        {x.parado && <span className="text-laranja-suave">{x.parado}</span>}
+                      </span>
+                    )}
                   </Link>
-                  {(x.valor || x.proximo || x.notas) && (
-                    <div className="mt-2 space-y-1 text-[11.5px]">
-                      {x.valor && <p className="font-semibold text-verde-suave">{x.valor}</p>}
-                      {x.proximo && (
-                        <p className={`inline-flex items-center gap-1 ${x.atrasado ? "font-semibold text-vermelho-suave" : "text-tinta-media"}`}>
-                          <CalendarClock className="size-3.5" /> {x.proximo}
-                        </p>
-                      )}
-                      {x.notas && <p className="line-clamp-2 text-tinta-suave">{x.notas}</p>}
-                    </div>
-                  )}
-                  <label className="mt-2 flex items-center gap-1.5 text-[11px] text-tinta-suave sm:hidden">
+                  <label className="mt-2 flex items-center gap-1.5 text-[11px] text-tinta-suave lg:hidden">
                     Mover para
                     <select value={col.etapa} onChange={(e) => levar(x.id, e.target.value)} className="min-w-0 flex-1 rounded-md border border-linha bg-papel px-1.5 py-1 text-[12px] text-tinta">
                       {estado.map((c) => (
@@ -106,6 +124,75 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
           </section>
         ))}
       </div>
-    </>
+    </div>
+  );
+}
+
+/** Caixinha de concluir tarefa (salva na hora). */
+export function ConcluirTarefa({ id, concluir }: { id: string; concluir: (id: string) => Promise<string | null> }) {
+  const [enviando, comecar] = useTransition();
+  return (
+    <input
+      type="checkbox"
+      aria-label="Concluir a tarefa"
+      disabled={enviando}
+      checked={enviando}
+      onChange={() => comecar(async () => void (await concluir(id)))}
+      className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[#27488f]"
+    />
+  );
+}
+
+/** Editor das etapas do funil: renomear, criar, apagar e mudar a ordem. */
+export function EditorEtapas({ etapas }: { etapas: { chave: string; nome: string; tipo: string }[] }) {
+  const [lista, setLista] = useState(etapas);
+  const trocar = (i: number, j: number) =>
+    setLista((l) => {
+      const n = [...l];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  const explica: Record<string, string> = { ganho: "Venda feita", perdido: "Perdido" };
+  return (
+    <div className="space-y-2">
+      {lista.map((e, i) => (
+        <div key={e.chave || `nova-${i}`} className="flex items-center gap-2">
+          <input type="hidden" name="chave" value={e.chave} />
+          <input type="hidden" name="tipo" value={e.tipo} />
+          <input
+            name="nome"
+            value={e.nome}
+            maxLength={30}
+            aria-label={`Etapa ${i + 1}`}
+            onChange={(ev) => setLista((l) => l.map((x, k) => (k === i ? { ...x, nome: ev.target.value } : x)))}
+            className="min-w-0 flex-1 rounded-lg border border-linha-forte bg-superficie px-3 py-2 text-sm text-tinta"
+          />
+          <span className="w-24 shrink-0 text-xs text-tinta-suave">{i === 0 ? "Entrada" : (explica[e.tipo] ?? "")}</span>
+          <button type="button" disabled={i <= 1 || i === 0} onClick={() => trocar(i, i - 1)} className="rounded-md border border-linha px-2 py-1.5 text-xs text-tinta-media disabled:opacity-30">
+            Subir
+          </button>
+          <button type="button" disabled={i === 0 || i === lista.length - 1} onClick={() => trocar(i, i + 1)} className="rounded-md border border-linha px-2 py-1.5 text-xs text-tinta-media disabled:opacity-30">
+            Descer
+          </button>
+          <button type="button" disabled={i === 0 || e.tipo !== "aberta"} onClick={() => setLista((l) => l.filter((_, k) => k !== i))} className="rounded-md border border-linha px-2 py-1.5 text-xs text-tinta-media disabled:opacity-30">
+            Apagar
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        disabled={lista.length >= 10}
+        onClick={() =>
+          setLista((l) => {
+            const i = l.findIndex((x) => x.tipo !== "aberta");
+            const em = i < 0 ? l.length : i;
+            return [...l.slice(0, em), { chave: "", nome: "Nova etapa", tipo: "aberta" }, ...l.slice(em)];
+          })
+        }
+        className="text-sm font-medium text-azul hover:underline disabled:opacity-40"
+      >
+        Adicionar etapa
+      </button>
+    </div>
   );
 }

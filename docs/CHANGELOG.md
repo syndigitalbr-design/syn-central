@@ -6,6 +6,7 @@
 
 ## 29/11/2026
 
+- **painel do cliente** — O **CRM** ficou completo. O cliente monta as próprias etapas do funil, cria tarefas com data (as atrasadas aparecem em vermelho), vê o histórico de cada contato e anota valor, interesse, origem, responsável, etiquetas, e-mail e motivo da perda. Dá para criar contato à mão, buscar, filtrar, ver em quadro ou em lista e baixar a planilha. Em cima ficam o total em negociação, o vendido, o ticket médio, a conversão, os passos atrasados e quem está parado. Ver em clientes.syngroup.online/crm
 - **painel do cliente** — O painel do cliente ganhou um visual mais sóbrio e profissional: azul profundo, cinzas, sem brilhos nem degradês, e os logos certos do WhatsApp e do Instagram. A tela de Conversas cabe inteira na tela, sem rolar a página, e ficou só com o essencial: filtros numa linha, a lista e a conversa. O Início também ficou mais enxuto. Ver em clientes.syngroup.online
 - **painel do cliente** — O cliente agora pode **desconectar o WhatsApp** pelo painel, e o aparelho também sai de "Aparelhos conectados" no celular. Se o celular não puder ser avisado, a tela diz o que fazer. Depois de desconectar, as conversas continuam aparecendo. Ver em clientes.syngroup.online/whatsapp
 

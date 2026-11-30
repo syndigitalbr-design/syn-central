@@ -881,6 +881,7 @@ export const telegramGrupos = pgTable("telegram_grupos", {
  * (quem ainda não tem linha está em "novo"). Separado do CRM de vendas da SYN (crm_contatos).
  * Cada clínica só vê os seus (clinica_id + contato da mesma clínica, conferido no código).
  */
+/** Etapas com que toda clínica começa (ela pode renomear, criar e apagar: crm_cliente_etapas). */
 export const ETAPAS_CRM_CLIENTE = ["novo", "conversando", "agendado", "cliente", "perdido"] as const;
 export const crmCliente = pgTable(
   "crm_cliente",
@@ -893,13 +894,84 @@ export const crmCliente = pgTable(
       .notNull()
       .unique()
       .references(() => contatos.id, { onDelete: "cascade" }),
-    etapa: text("etapa", { enum: ETAPAS_CRM_CLIENTE }).notNull().default("novo"),
+    /** `chave` de uma linha de crm_cliente_etapas (ou das etapas padrão). */
+    etapa: text("etapa").notNull().default("novo"),
     /** Quanto vale este cliente para a empresa (em centavos; 0 = não informado). */
     valorCentavos: integer("valor_centavos").notNull().default(0),
     notas: text("notas").notNull().default(""),
     proximoContato: date("proximo_contato"),
+    // ── 0037 (29/11/2026): CRM completo ──
+    interesse: text("interesse").notNull().default(""),
+    origem: text("origem").notNull().default("WhatsApp"),
+    responsavel: text("responsavel").notNull().default(""),
+    email: text("email").notNull().default(""),
+    etiquetas: text("etiquetas").array().notNull().default([]),
+    motivoPerda: text("motivo_perda").notNull().default(""),
+    /** Quando entrou na etapa atual (mostra há quantos dias está parado). */
+    etapaDesde: quando("etapa_desde"),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
   (t) => [index("crm_cliente_clinica_idx").on(t.clinicaId, t.etapa)],
+);
+
+/** Etapas do funil de cada clínica (vazio = as padrão). tipo: aberta, ganho ou perdido. */
+export const crmClienteEtapas = pgTable(
+  "crm_cliente_etapas",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    chave: text("chave").notNull(),
+    nome: text("nome").notNull(),
+    tipo: text("tipo", { enum: ["aberta", "ganho", "perdido"] }).notNull().default("aberta"),
+    ordem: integer("ordem").notNull().default(0),
+  },
+  (t) => [unique("crm_cliente_etapas_unica").on(t.clinicaId, t.chave)],
+);
+
+/** Histórico do contato no CRM do cliente: notas, tarefas (com vencimento) e mudanças de etapa. */
+export const crmClienteAtividades = pgTable(
+  "crm_cliente_atividades",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    contatoId: uuid("contato_id")
+      .notNull()
+      .references(() => contatos.id, { onDelete: "cascade" }),
+    tipo: text("tipo", { enum: ["nota", "tarefa", "etapa", "sistema"] }).notNull(),
+    texto: text("texto").notNull(),
+    venceEm: date("vence_em"),
+    feitaEm: timestamp("feita_em", { withTimezone: true }),
+    autor: text("autor").notNull().default(""),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("crm_cliente_atividades_idx").on(t.clinicaId, t.contatoId, t.criadoEm)],
+);
+
+/**
+ * Cada aviso que o painel mandou (ou tentou mandar) num grupo do WhatsApp (29/11/2026). `chave` é
+ * única por grupo: o mesmo acontecimento nunca avisa duas vezes.
+ */
+export const avisosGrupo = pgTable(
+  "avisos_grupo",
+  {
+    id: id(),
+    recursoId: uuid("recurso_id")
+      .notNull()
+      .references(() => recursosControle.id, { onDelete: "cascade" }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
+    tipo: text("tipo").notNull(),
+    chave: text("chave").notNull(),
+    texto: text("texto").notNull().default(""),
+    status: text("status", { enum: ["enviando", "enviado", "silenciado", "erro"] }).notNull().default("enviando"),
+    /** Por onde o texto passou: fluxo do n8n ou direto pelo painel. */
+    via: text("via"),
+    detalhe: text("detalhe"),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [unique("avisos_grupo_unico").on(t.recursoId, t.chave), index("avisos_grupo_recurso_idx").on(t.recursoId, t.criadoEm)],
 );
