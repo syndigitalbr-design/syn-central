@@ -165,28 +165,43 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             </label>
           </div>
           <ul className="grid items-start gap-3 lg:grid-cols-2">
-            {arvoreComportamento(categorias).map((n) => (
-              <li key={n.id} className="rounded-xl border-2 border-linha p-3">
-                <p className="font-bold">{n.nome}</p>
-                {n.subs.length === 0 && <p className="text-xs text-tinta-suave">Sem subnichos ainda.</p>}
-                {n.subs.length > 0 && (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {n.subs.map((s) => (
-                      <label key={s.id} className="flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
-                        <input type="checkbox" name="ids" value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-bold">
-                            {s.nome}
-                            {s.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
+            {arvoreComportamento(categorias).map((n) => {
+              const marcados = n.subs.filter((s) => emUso.has(s.id));
+              const uma = n.escolha === "uma";
+              const opcao = "flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10";
+              return (
+                <li key={n.id} className="rounded-xl border-2 border-linha p-3">
+                  <details>
+                    <summary className="cursor-pointer">
+                      <span className="font-bold">{n.nome}</span>{" "}
+                      <span className="text-xs text-tinta-suave">{uma ? "escolha um" : "pode combinar"}</span>
+                      <span className="block text-xs text-tinta-suave">{marcados.length ? marcados.map((s) => s.nome).join(", ") : "Nenhum marcado"}</span>
+                    </summary>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {uma && n.subs.length > 0 && (
+                        <label className={opcao}>
+                          <input type="radio" name={`uma:${n.id}`} value="" defaultChecked={!marcados.length} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
+                          <span className="text-sm font-bold">Não usar este nicho</span>
+                        </label>
+                      )}
+                      {n.subs.map((s) => (
+                        <label key={s.id} className={opcao}>
+                          <input type={uma ? "radio" : "checkbox"} name={uma ? `uma:${n.id}` : "ids"} value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
+                          <span className="min-w-0">
+                            <span className="block text-sm font-bold">
+                              {s.nome}
+                              {s.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
+                              {!s.texto.trim() && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">sem prompt</span>}
+                            </span>
+                            <span className="line-clamp-2 text-xs text-tinta-suave">{s.descricao || s.texto.trim()}</span>
                           </span>
-                          <span className="line-clamp-2 text-xs text-tinta-suave">{s.texto.trim() || "Sem prompt ainda: não vai para a IA."}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
           </ul>
           <p className="text-xs text-tinta-suave">
             Marcar as caixas só vale com “Escolher para este cliente”. No padrão, valem as marcadas como <b>padrão</b>.{" "}
@@ -201,7 +216,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         <Painel
           titulo="Modo IA: prompt (como a IA responde)"
           faixa="verde"
-          descricao="O prompt é a ordem que a IA segue: quem ela é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
+          descricao="Aqui vai só o negócio do cliente: o que a empresa é, o que oferece, preços, horários, regras e quando chamar um humano. O jeito de conversar vem do Comportamento da IA, acima. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
         >
           <Simulador
             publicado={ia.prompt}

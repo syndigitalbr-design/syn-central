@@ -5,6 +5,7 @@ import { baseConhecimento, clinicaIa, preferencias } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { querSinalDeEquipe } from "./avisos-grupo";
+import { catalogoComportamento } from "./comportamento-catalogo";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 
 /**
@@ -22,15 +23,20 @@ import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
  * SUBNICHOS (Alegre, Extrovertida…). SÓ o subnicho tem prompt e "Padrão". Mesma lista de antes: sem
  * `nichoId` é um nicho; com `nichoId`, é subnicho. Ver `normalizar` (o texto antigo dos nichos).
  */
-export type Categoria = { id: string; nome: string; texto: string; ativo: boolean; nichoId?: string };
+export type Categoria = {
+  id: string;
+  nome: string;
+  texto: string;
+  ativo: boolean;
+  nichoId?: string;
+  /** Só no nicho: "uma" = as opções são opostas, vale uma só; sem valor = pode combinar várias. */
+  escolha?: "uma" | "varias";
+  /** Só no subnicho: explica a opção na tela. Nunca vai para a IA. */
+  descricao?: string;
+};
 export type Nicho = Categoria & { subs: Categoria[] };
 const CHAVE_COMPORTAMENTO = "ia.comportamento";
-const PADRAO: Omit<Categoria, "id">[] = [
-  { nome: "Tom de voz", texto: "", ativo: true },
-  { nome: "Humanização", texto: "", ativo: true },
-  { nome: "Formato das mensagens no WhatsApp", texto: "", ativo: true },
-  { nome: "O que a IA nunca faz", texto: "", ativo: true },
-];
+const CHAVE_CATALOGO = "ia.comportamento.catalogo";
 /** Tamanho máximo da base de dados que vai para a IA (caracteres). */
 export const BASE_MAX_CARACTERES = 80_000;
 
@@ -53,7 +59,45 @@ export function normalizar(cats: Categoria[]): Categoria[] {
 export async function lerComportamento(db: Db): Promise<Categoria[]> {
   const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO));
   if (Array.isArray(p?.valor)) return normalizar(p.valor as Categoria[]);
-  return PADRAO.map((c, i) => ({ ...c, id: `padrao-${i}` }));
+  return catalogoComportamento();
+}
+
+/**
+ * Catálogo + o que já tinha prompt escrito (vai para o fim, com os mesmos ids: a IA dos clientes não
+ * perde nada). Nicho ou subnicho sem prompt sai, pois não ia para a IA.
+ */
+export function juntarCatalogo(antes: Categoria[]): Categoria[] {
+  const catalogo = catalogoComportamento();
+  const nomes = new Set(catalogo.filter((c) => !c.nichoId).map((c) => c.nome.toLowerCase()));
+  const guardados = arvoreComportamento(normalizar(antes)).flatMap(({ subs, ...n }) => {
+    const comPrompt = subs.filter((s) => s.texto.trim());
+    if (!comPrompt.length) return [];
+    const nome = nomes.has(n.nome.trim().toLowerCase()) ? `${n.nome.trim()} (anterior)` : n.nome;
+    return [{ ...n, nome }, ...comPrompt];
+  });
+  return [...catalogo, ...guardados];
+}
+
+/** Cadastra o catálogo UMA vez (quando o painel sobe). A lista que havia fica guardada na própria marca. */
+export async function instalarCatalogo(db: Db): Promise<boolean> {
+  const feito = await db.transaction(async (tx) => {
+    const [p] = await tx.select().from(preferencias).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO)).for("update");
+    const antes = Array.isArray(p?.valor) ? (p.valor as Categoria[]) : [];
+    const [marca] = await tx
+      .insert(preferencias)
+      .values({ chave: CHAVE_CATALOGO, valor: { antes } })
+      .onConflictDoNothing()
+      .returning({ chave: preferencias.chave });
+    if (!marca) return false;
+    const valor = juntarCatalogo(antes);
+    await tx
+      .insert(preferencias)
+      .values({ chave: CHAVE_COMPORTAMENTO, valor })
+      .onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: new Date(), atualizadoPor: null } });
+    return true;
+  });
+  if (feito) avisarTelaMudou();
+  return feito;
 }
 
 async function gravarComportamento(db: Db, adminId: string | null, lista: Categoria[], antes: Categoria[]) {
@@ -74,6 +118,7 @@ export function arvoreComportamento(cats: Categoria[]): Nicho[] {
 
 const MAX_NOME = 60;
 const MAX_TEXTO = 10_000;
+const limparDescricao = (t?: string) => t?.trim().slice(0, 160) || undefined;
 function conferirCategoria(cats: Categoria[], d: { id?: string; nome: string; texto: string; nichoId?: string }) {
   const nome = d.nome.trim();
   const oQue = d.nichoId ? "subnicho" : "nicho";
@@ -86,25 +131,32 @@ function conferirCategoria(cats: Categoria[], d: { id?: string; nome: string; te
   return nome;
 }
 
-/** Nicho: só o nome. Subnicho: nome, prompt e padrão. */
-export async function salvarCategoria(db: Db, adminId: string | null, id: string, dados: { nome: string; texto?: string; ativo?: boolean }) {
+/** Em nicho de uma opção só, um único subnicho pode ser o Padrão: marcar um desmarca os outros. */
+function umSoPadrao(lista: Categoria[], id: string): Categoria[] {
+  const novo = lista.find((c) => c.id === id);
+  if (!novo?.nichoId || !novo.ativo || lista.find((c) => c.id === novo.nichoId)?.escolha !== "uma") return lista;
+  return lista.map((c) => (c.nichoId === novo.nichoId && c.id !== id ? { ...c, ativo: false } : c));
+}
+
+/** Nicho: nome e quantas opções. Subnicho: nome, descrição, prompt e padrão. */
+export async function salvarCategoria(db: Db, adminId: string | null, id: string, dados: { nome: string; texto?: string; ativo?: boolean; descricao?: string; escolha?: Categoria["escolha"] }) {
   const antes = await lerComportamento(db);
   const atual = antes.find((c) => c.id === id);
   if (!atual) throw new Error("Esse item não existe mais. Atualize a página.");
   const texto = atual.nichoId ? (dados.texto ?? "") : "";
   const nome = conferirCategoria(antes, { nome: dados.nome, texto, id, nichoId: atual.nichoId });
-  const novo = atual.nichoId ? { ...atual, nome, texto, ativo: !!dados.ativo } : { ...atual, nome };
-  await gravarComportamento(db, adminId, antes.map((c) => (c.id === id ? novo : c)), antes);
+  const novo = atual.nichoId ? { ...atual, nome, texto, ativo: !!dados.ativo, descricao: limparDescricao(dados.descricao ?? atual.descricao) } : { ...atual, nome, escolha: dados.escolha ?? atual.escolha };
+  await gravarComportamento(db, adminId, umSoPadrao(antes.map((c) => (c.id === id ? novo : c)), id), antes);
 }
 
 /** Cria um nicho (só o nome) ou, com `nichoId`, um subnicho dentro dele (já com o prompt). */
-export async function adicionarCategoria(db: Db, adminId: string | null, d: { nome: string; texto?: string; nichoId?: string; ativo?: boolean }) {
+export async function adicionarCategoria(db: Db, adminId: string | null, d: { nome: string; texto?: string; nichoId?: string; ativo?: boolean; descricao?: string; escolha?: Categoria["escolha"] }) {
   const antes = await lerComportamento(db);
   if (d.nichoId && !antes.some((c) => c.id === d.nichoId && !c.nichoId)) throw new Error("Esse nicho não existe mais. Atualize a página.");
   const texto = d.nichoId ? (d.texto ?? "") : "";
   const nome = conferirCategoria(antes, { nome: d.nome, texto, nichoId: d.nichoId });
-  const novo: Categoria = d.nichoId ? { id: randomUUID(), nome, texto, ativo: !!d.ativo, nichoId: d.nichoId } : { id: randomUUID(), nome, texto: "", ativo: true };
-  await gravarComportamento(db, adminId, [...antes, novo], antes);
+  const novo: Categoria = d.nichoId ? { id: randomUUID(), nome, texto, ativo: !!d.ativo, nichoId: d.nichoId, descricao: limparDescricao(d.descricao) } : { id: randomUUID(), nome, texto: "", ativo: true, escolha: d.escolha ?? "varias" };
+  await gravarComportamento(db, adminId, umSoPadrao([...antes, novo], novo.id), antes);
   return novo.id;
 }
 
@@ -129,14 +181,24 @@ export async function moverCategoria(db: Db, adminId: string | null, id: string,
 
 /**
  * O que vale para um cliente: `ids` null = os subnichos marcados como Padrão; com lista = só os
- * escolhidos na aba IA. Escolha antiga pelo id do nicho vale para o subnicho criado do texto dele.
+ * escolhidos na aba IA. Nicho de uma opção só: vale a primeira com prompt. Escolha antiga pelo id do nicho vale para o subnicho criado do texto dele.
  */
 export function categoriasDoCliente(cats: Categoria[], ids: string[] | null): Categoria[] {
   return arvoreComportamento(cats).flatMap(({ subs, ...n }) => {
-    const valem = subs.filter((x) => (ids === null ? x.ativo : ids.includes(x.id) || (x.id === idDoTexto(n.id) && ids.includes(n.id))));
+    const marcados = subs.filter((x) => (ids === null ? x.ativo : ids.includes(x.id) || (x.id === idDoTexto(n.id) && ids.includes(n.id))));
+    const valem = n.escolha === "uma" && marcados.length > 1 ? [marcados.find((x) => x.texto.trim()) ?? marcados[0]] : marcados;
     return valem.length ? [n, ...valem] : [];
   });
 }
+
+/** O que faz os subnichos valerem como UM texto só e não brigarem com o prompt da empresa. */
+export const ABERTURA_COMPORTAMENTO = [
+  "Comportamento (como você conversa). Os itens abaixo formam um único jeito de ser, e não ordens separadas:",
+  "- Combine todos ao mesmo tempo, com naturalidade. Nunca cite, explique nem liste estes itens para a pessoa.",
+  "- Aplique cada item só quando a situação dele aparecer na conversa.",
+  "- Se dois itens parecerem pedir coisas diferentes, responda de um jeito que respeite os dois. Se for impossível, naquele ponto vale o que está mais abaixo, e o outro continua valendo no resto.",
+  "- As instruções da empresa, que vêm depois, e a base de dados dizem o que ela é, o que oferece, preços, horários, nomes, regras e proibições: isso sempre vale como está lá. O jeito de conversar vem daqui: se as instruções da empresa descreverem outro jeito de falar, siga o daqui.",
+].join("\n");
 
 /** Texto do bloco de comportamento (vazio = nada configurado). Recebe as categorias que valem. */
 export function blocoComportamento(cats: Categoria[]): string {
@@ -146,7 +208,7 @@ export function blocoComportamento(cats: Categoria[]): string {
     // subnicho com o nome do nicho (o texto antigo): não repete o título
     return [[`## ${n.nome}`, ...subs.map((x) => (x.nome === n.nome ? x.texto.trim() : `### ${x.nome}\n${x.texto.trim()}`))].join("\n")];
   });
-  return partes.length ? ["Comportamento (regras da SYN para todos os atendentes):", ...partes].join("\n\n") : "";
+  return partes.length ? [ABERTURA_COMPORTAMENTO, ...partes].join("\n\n") : "";
 }
 
 export const BLOCO_SEM_AGENDA =

@@ -190,6 +190,8 @@ export async function acaoSalvarCategoria(id: string, _: Resultado, form: FormDa
       nome: String(form.get("nome") ?? ""),
       texto: String(form.get("texto") ?? ""),
       ativo: form.get("ativo") === "on",
+      ...(form.has("descricao") ? { descricao: String(form.get("descricao")) } : {}),
+      ...(form.has("escolha") ? { escolha: form.get("escolha") === "uma" ? ("uma" as const) : ("varias" as const) } : {}),
     }),
   );
   comportamentoMudou();
@@ -204,7 +206,9 @@ export async function acaoAdicionarCategoria(nichoId: string | null, _: Resultad
     adicionarCategoria(await db(), admin.id, {
       nome: String(form.get("nome") ?? ""),
       texto: String(form.get("texto") ?? ""),
-      ...(nichoId ? { nichoId, ativo: form.get("ativo") === "on" } : {}),
+      ...(nichoId
+        ? { nichoId, ativo: form.get("ativo") === "on", descricao: String(form.get("descricao") ?? "") }
+        : { escolha: form.get("escolha") === "uma" ? ("uma" as const) : ("varias" as const) }),
     }),
   );
   comportamentoMudou();

@@ -1,5 +1,5 @@
 import { Formulario } from "@/components/formulario";
-import { AreaTexto, Campo, Painel } from "@/components/ui";
+import { AreaTexto, Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
 import { arvoreComportamento, lerComportamento, type Categoria, type Nicho } from "@/lib/ia-contexto";
 import { acaoAdicionarCategoria, acaoMoverCategoria, acaoRemoverCategoria, acaoSalvarCategoria } from "./acoes";
@@ -21,11 +21,27 @@ function Acoes({ id, oQue, confirmar, primeiro, ultimo }: { id: string; oQue: st
   );
 }
 
+/** Nicho de opções opostas aceita só uma; os outros combinam várias. */
+function Escolha({ valor }: { valor?: Categoria["escolha"] }) {
+  return (
+    <Selecao
+      rotulo="Quantos por cliente"
+      name="escolha"
+      defaultValue={valor ?? "varias"}
+      opcoes={[
+        ["varias", "Pode combinar vários"],
+        ["uma", "Só um (opções opostas)"],
+      ]}
+    />
+  );
+}
+
 /** Editar um subnicho: nome, prompt e padrão. */
 function Editar({ c }: { c: Categoria }) {
   return (
-    <Formulario key={`${c.nome}|${c.texto}|${c.ativo}`} acao={acaoSalvarCategoria.bind(null, c.id)} textoBotao="Salvar" className="space-y-3">
+    <Formulario key={`${c.nome}|${c.descricao}|${c.texto}|${c.ativo}`} acao={acaoSalvarCategoria.bind(null, c.id)} textoBotao="Salvar" className="space-y-3">
       <Campo rotulo="Nome do subnicho" name="nome" defaultValue={c.nome} required maxLength={60} />
+      <Campo rotulo="O que faz (só para vocês; não vai para a IA)" name="descricao" defaultValue={c.descricao} maxLength={160} />
       <AreaTexto rotulo="Prompt" name="texto" rows={5} defaultValue={c.texto} placeholder="Escreva como a IA deve se comportar." />
       <label className="flex items-center gap-2 text-sm font-bold">
         <input type="checkbox" name="ativo" defaultChecked={c.ativo} className="size-4 accent-[var(--acao)]" /> Padrão: vale para quem não escolheu o próprio comportamento
@@ -37,12 +53,13 @@ function Editar({ c }: { c: Categoria }) {
 function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ultimo: boolean }) {
   const vai = n.subs.some((s) => s.ativo && s.texto.trim());
   return (
-    <Painel titulo={n.nome} faixa={vai ? "verde" : undefined} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"}` : "Ainda sem subnichos"}>
+    <Painel titulo={n.nome} faixa={vai ? "verde" : undefined} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"} · ${n.subs.filter((s) => s.texto.trim()).length} com prompt · ${n.escolha === "uma" ? "escolhe só um" : "pode combinar vários"}` : "Ainda sem subnichos"}>
       <details className="rounded-xl border-2 border-linha p-3">
-        <summary className="cursor-pointer text-sm font-bold">Editar o nome do nicho</summary>
+        <summary className="cursor-pointer text-sm font-bold">Editar o nicho</summary>
         <div className="mt-3 space-y-2">
-          <Formulario key={n.nome} acao={acaoSalvarCategoria.bind(null, n.id)} textoBotao="Salvar nome" variante="secundario" className="flex flex-wrap items-end gap-3">
+          <Formulario key={`${n.nome}|${n.escolha}`} acao={acaoSalvarCategoria.bind(null, n.id)} textoBotao="Salvar nicho" variante="secundario" className="flex flex-wrap items-end gap-3">
             <Campo rotulo="Nome do nicho" name="nome" defaultValue={n.nome} required maxLength={60} className="min-w-0 flex-1" />
+            <Escolha valor={n.escolha} />
           </Formulario>
           <Acoes
             id={n.id}
@@ -54,8 +71,9 @@ function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ult
         </div>
       </details>
 
-      <p className="mt-4 mb-2 text-sm font-bold">Subnichos</p>
-      <ul className="space-y-2">
+      <details className="mt-2 rounded-xl border-2 border-linha p-3">
+      <summary className="cursor-pointer text-sm font-bold">Ver os subnichos ({n.subs.length})</summary>
+      <ul className="mt-3 space-y-2">
         {n.subs.map((s, i) => (
           <li key={s.id}>
             <details className="rounded-xl border-2 border-linha p-3">
@@ -63,7 +81,7 @@ function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ult
                 <span className="inline-flex flex-wrap items-center gap-2 font-bold">
                   {s.nome} <Situacao c={s} /> <span className="text-sm underline">Editar</span>
                 </span>
-                {s.texto.trim() && <span className="mt-0.5 line-clamp-1 block text-xs text-tinta-suave">{s.texto}</span>}
+                {(s.descricao || s.texto.trim()) && <span className="mt-0.5 line-clamp-1 block text-xs text-tinta-suave">{s.descricao || s.texto}</span>}
               </summary>
               <div className="mt-3 space-y-2">
                 <Editar c={s} />
@@ -73,12 +91,14 @@ function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ult
           </li>
         ))}
       </ul>
+      </details>
       <details className="mt-2 rounded-xl border-2 border-dashed border-linha p-3">
         <summary className="cursor-pointer text-sm font-bold">Adicionar subnicho</summary>
         <div className="mt-3">
           {/* a chave limpa os campos depois de criar */}
           <Formulario key={n.subs.length} acao={acaoAdicionarCategoria.bind(null, n.id)} textoBotao="Criar subnicho" className="space-y-3">
             <Campo rotulo="Nome" name="nome" required maxLength={60} placeholder="ex.: Alegre" />
+            <Campo rotulo="O que faz (só para vocês; não vai para a IA)" name="descricao" maxLength={160} />
             <AreaTexto rotulo="Prompt" name="texto" rows={4} placeholder="Escreva como a IA deve se comportar neste subnicho." />
             <label className="flex items-center gap-2 text-sm font-bold">
               <input type="checkbox" name="ativo" className="size-4 accent-[var(--acao)]" /> Padrão: já vale para quem não escolheu o próprio comportamento
@@ -103,10 +123,12 @@ export async function AbaComportamento() {
       <p className="max-w-prose text-sm text-tinta-suave">
         Crie os nichos (ex.: “Personalidade e tom de voz”) e, dentro de cada um, os subnichos (Alegre, Animada, Extrovertida…), com o prompt de cada um. O subnicho que estiver como{" "}
         <strong>Padrão</strong> vale para todo cliente que não escolheu. Na aba IA de cada cliente você escolhe quais subnichos valem para ele. Prompt vazio não vai para a IA.
+        Tudo o que valer para o cliente é lido pela IA como um texto só; o prompt do cliente fica só com o negócio dele.
       </p>
       <Painel titulo="Novo nicho">
         <Formulario key={nichos.length} acao={acaoAdicionarCategoria.bind(null, null)} textoBotao="Criar nicho" className="flex flex-wrap items-end gap-3">
           <Campo rotulo="Nome" name="nome" required maxLength={60} placeholder="ex.: Personalidade e tom de voz" className="min-w-0 flex-1" />
+          <Escolha />
         </Formulario>
       </Painel>
       <div className="grid items-start gap-4 xl:grid-cols-2">

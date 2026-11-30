@@ -5,7 +5,8 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaIa, preferencias } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { adicionarCategoria, adicionarNaBase, arvoreComportamento, blocoComportamento, categoriasDoCliente, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
+import { catalogoComportamento } from "./comportamento-catalogo";
+import { adicionarCategoria, adicionarNaBase, arvoreComportamento, ABERTURA_COMPORTAMENTO, blocoComportamento, categoriasDoCliente, instalarCatalogo, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
 import { montarPedidoIa } from "./simulador";
 
 let db: Db;
@@ -61,7 +62,7 @@ describe("o que vai para a IA junto com o prompt", () => {
     await definirAgenda(db, null, id, true);
     const [tom] = await lerComportamento(db);
     await adicionarCategoria(db, null, { nome: "Formal", texto: "Formal.", nichoId: tom.id, ativo: true });
-    const descontraido = { id: await adicionarCategoria(db, null, { nome: "Descontraído", texto: "Leve, com emoji.", nichoId: tom.id }) };
+    const descontraido = { id: await adicionarCategoria(db, null, { nome: "Solto", texto: "Leve, com emoji.", nichoId: tom.id }) };
     // padrão: só a marcada como padrão
     expect(String(await montarSistema(db, id, "P"))).toContain("Formal.");
     // escolha do cliente: a descontraída, mesmo não sendo padrão
@@ -118,7 +119,7 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
       ["Personalidade", "", [["Alegre", "Alegre!", false]]], // o nicho estava fora do padrão
     ]);
     expect(normalizar(lidas)).toEqual(lidas);
-    const topo = "Comportamento (regras da SYN para todos os atendentes):\n\n";
+    const topo = `${ABERTURA_COMPORTAMENTO}\n\n`;
     expect(await bloco(null)).toBe(`${topo}## Tom de voz\nSimpática.`);
     // cliente que tinha escolhido pela categoria antiga, antes e depois de alguém salvar a lista nova
     expect(await bloco(["formal"])).toBe(`${topo}## Tom formal\nFormal.`);
@@ -129,13 +130,13 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
   });
 
   it("o prompt é só do subnicho; subnicho novo só vale para quem escolher", async () => {
-    const n = await adicionarCategoria(db, null, { nome: "Personalidade", texto: "ignorado" });
+    const n = await adicionarCategoria(db, null, { nome: "Minha", texto: "ignorado" });
     await salvarCategoria(db, null, n, { nome: "Personalidade e tom", texto: "ignorado", ativo: false });
     expect((await nichos()).find((x) => x.id === n)).toMatchObject({ nome: "Personalidade e tom", texto: "", ativo: true });
     const alegre = await adicionarCategoria(db, null, { nome: "Alegre", texto: "Fale com alegria.", nichoId: n });
     await adicionarCategoria(db, null, { nome: "Vazio", nichoId: n, ativo: true });
     expect(await bloco(null)).toBe("");
-    expect(await bloco([alegre])).toBe("Comportamento (regras da SYN para todos os atendentes):\n\n## Personalidade e tom\n### Alegre\nFale com alegria.");
+    expect(await bloco([alegre])).toBe(`${ABERTURA_COMPORTAMENTO}\n\n## Personalidade e tom\n### Alegre\nFale com alegria.`);
     expect(await bloco([])).toBe("");
     await salvarCategoria(db, null, alegre, { nome: "Alegre", texto: "Alegre!", ativo: true });
     expect(await bloco(null)).toContain("### Alegre\nAlegre!");
@@ -144,7 +145,7 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
   });
 
   it("ordem, nomes repetidos, nicho inexistente e remover o nicho com os subnichos", async () => {
-    const n = await adicionarCategoria(db, null, { nome: "Personalidade" });
+    const n = await adicionarCategoria(db, null, { nome: "Minha" });
     const a = await adicionarCategoria(db, null, { nome: "A", nichoId: n });
     const outro = await adicionarCategoria(db, null, { nome: "Outro" });
     const b = await adicionarCategoria(db, null, { nome: "B", nichoId: n });
@@ -159,5 +160,57 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
     const resto = await lerComportamento(db);
     expect(resto.some((c) => [n, a, b].includes(c.id))).toBe(false);
     expect((await nichos()).find((x) => x.id === outro)!.subs).toHaveLength(1);
+  });
+});
+
+describe("catálogo pronto de nichos e subnichos (30/11/2026)", () => {
+  it("sem prompt, fora do padrão, sem nomes nem ids repetidos; todo subnicho explica o que faz", () => {
+    const cats = catalogoComportamento();
+    expect(new Set(cats.map((c) => c.id)).size).toBe(cats.length);
+    expect(new Set(cats.map((c) => `${c.nichoId ?? ""}|${c.nome.toLowerCase()}`)).size).toBe(cats.length);
+    expect(cats.every((c) => !c.texto && c.nome.length <= 60 && (!c.nichoId || (!c.ativo && c.descricao)))).toBe(true);
+    expect(arvoreComportamento(cats).every((n) => n.subs.length >= 3)).toBe(true);
+    expect(blocoComportamento(categoriasDoCliente(cats, cats.map((c) => c.id)))).toBe("");
+  });
+
+  it("instala uma vez só, guarda a lista anterior e não perde prompt escrito nem escolha de cliente", async () => {
+    const antes = [
+      { id: "tom", nome: "Tom de voz", texto: "Simpática.", ativo: true },
+      { id: "vazio", nome: "Nicho vazio", texto: "", ativo: true },
+      { id: "n", nome: "Meu nicho", texto: "", ativo: true },
+      { id: "s1", nome: "Com prompt", texto: "Faça X.", ativo: false, nichoId: "n" },
+      { id: "s2", nome: "Sem prompt", texto: "", ativo: true, nichoId: "n" },
+    ];
+    await db.insert(preferencias).values({ chave: "ia.comportamento", valor: antes });
+    expect(await instalarCatalogo(db)).toBe(true);
+    const lista = await lerComportamento(db);
+    expect(lista[0].nome).toBe("Tom de voz");
+    expect(lista.map((c) => c.id)).toEqual(expect.arrayContaining(["syn:tom-de-voz:acolhedor", "n", "s1"]));
+    expect(lista.some((c) => ["vazio", "s2"].includes(c.id))).toBe(false);
+    // o prompt antigo e as escolhas (até a feita pelo id do nicho antigo) continuam indo para a IA
+    expect(blocoComportamento(categoriasDoCliente(lista, null))).toContain("Simpática.");
+    const escolhido = blocoComportamento(categoriasDoCliente(lista, ["tom", "s1"]));
+    expect(escolhido).toContain("Simpática.");
+    expect(escolhido).toContain("Faça X.");
+    const [marca] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.comportamento.catalogo"));
+    expect(marca.valor).toEqual({ antes });
+    // depois disso os sócios mandam: o que removerem não volta
+    await removerCategoria(db, null, "syn:emojis");
+    expect(await instalarCatalogo(db)).toBe(false);
+    expect((await lerComportamento(db)).some((c) => c.id === "syn:emojis")).toBe(false);
+  });
+
+  it("nicho de uma opção só nunca manda opostos para a IA e tem um Padrão só", async () => {
+    const [a, b] = ["syn:emojis:nenhum-emoji", "syn:emojis:frequentes"];
+    await salvarCategoria(db, null, a, { nome: "Nenhum emoji", texto: "Sem emoji.", ativo: true });
+    await salvarCategoria(db, null, b, { nome: "Frequentes", texto: "Muitos emojis.", ativo: true });
+    const cats = await lerComportamento(db);
+    expect(cats.find((c) => c.id === a)).toMatchObject({ ativo: false, descricao: "Nunca usa emoji." });
+    expect(blocoComportamento(categoriasDoCliente(cats, null))).toContain("Muitos emojis.");
+    const os2 = blocoComportamento(categoriasDoCliente(cats, [a, b]));
+    expect(os2).toContain("Sem emoji.");
+    expect(os2).not.toContain("Muitos emojis.");
+    await salvarCategoria(db, null, "syn:emojis", { nome: "Emojis", escolha: "varias" });
+    expect(blocoComportamento(categoriasDoCliente(await lerComportamento(db), [a, b]))).toContain("Muitos emojis.");
   });
 });

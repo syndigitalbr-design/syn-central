@@ -143,7 +143,9 @@ export async function acaoComportamentoCliente(id: string, _: Resultado, form: F
   const { definirComportamentoCliente } = await import("@/lib/ia-contexto");
   const padrao = form.get("modo") !== "escolher";
   const r = await tentar(padrao ? "Pronto: este cliente usa o comportamento padrão." : "Comportamento salvo. Vale a partir da próxima resposta.", async () =>
-    definirComportamentoCliente(await db(), admin.id, id, padrao ? null : form.getAll("ids").map(String)),
+    definirComportamentoCliente(await db(), admin.id, id, padrao ? null : 
+      // nicho de várias opções = caixinhas "ids"; de uma opção só = bolinhas "uma:<nicho>" (vazio = nenhuma)
+      [...form].flatMap(([campo, v]) => ((campo === "ids" || campo.startsWith("uma:")) && v ? [String(v)] : []))),
   );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;

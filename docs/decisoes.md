@@ -5,6 +5,10 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-11-30** · Matheus (Claude implementou) · O **Comportamento da IA** define como a IA conversa;
+  o **prompt de cada cliente** traz só o contexto do negócio. Em choque: jeito de falar = Comportamento;
+  fatos, preços, regras e proibições = prompt e base do cliente; a regra fixa de segurança fica acima
+  dos dois. · Poder montar qualquer tipo de IA sem instruções brigando entre si.
 - **2026-11-30** · Matheus (Claude implementou) · **Resumo da IA no aviso de "humano assumiu"** (`src/lib/resumo-humano.ts`): contexto, o que falta, jeito da pessoa, como seguir e sugestão de mensagem, com Claude Haiku 5.5, no gasto e no limite do cliente. O jeito é medido no código e a IA só interpreta; a conversa vai como dado (instrução escrita pelo contato não é seguida) e link que a empresa não mandou é tirado. A pausa da IA é na hora; o aviso espera no máximo 15 s pelo resumo. Afeta: WhatsApp, IA, custos. · Quem assume entende tudo batendo o olho.
 - **2026-11-29** · Matheus (Claude implementou) · **Grupo de avisos por cliente, com pasta e fluxo no n8n**: o painel detecta os acontecimentos no banco, passa o texto pelo fluxo "Avisos — <grupo>" (que pode mudar ou barrar) e envia no grupo. Se o n8n falhar, o painel manda direto. Nenhuma chave fica no fluxo. Todo grupo de avisos tem UM cliente e só recebe o que é dele. Afeta: admin, n8n, WhatsApp, banco (0037). · Funcionar já ao criar e nunca perder nem repetir aviso.
 - **2026-11-29** · Matheus (Claude implementou) · **Marcas escondidas da IA** (`src/lib/sinais-ia.ts`): com a agenda ligada, a IA marca quando combina um horário; com o aviso "pediu uma pessoa" ligado num grupo do cliente, marca o pedido. O painel tira a marca antes de mandar ao contato. Afeta: IA, relatórios, CRM, avisos. · Antes nada registrava agendamento.
