@@ -23,7 +23,7 @@ export const TIPOS_AVISO = {
   contato_novo: { nome: "Novo contato atendido pela IA", explica: "A IA respondeu alguém pela primeira vez.", padrao: true },
   agendado: { nome: "Horário combinado pela IA", explica: "A IA combinou um dia e horário com o contato.", padrao: true },
   pediu_humano: { nome: "Contato pediu uma pessoa", explica: "Pediu para falar com alguém da equipe, ou a IA não soube resolver.", padrao: true },
-  humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com o código para ela voltar.", padrao: true },
+  humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
   followup_voltou: { nome: "Voltou depois do follow-up", explica: "O contato respondeu a mensagem de retomada da IA.", padrao: true },
   venda: { nome: "Venda marcada no CRM", explica: "O contato foi movido para a etapa de venda feita.", padrao: true },

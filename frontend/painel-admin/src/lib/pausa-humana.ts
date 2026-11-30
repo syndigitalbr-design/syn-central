@@ -3,7 +3,8 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
-import { grupoQuer } from "./avisos-grupo";
+import { configAvisos, grupoQuer } from "./avisos-grupo";
+import { linhasDoResumo, type Resumir } from "./resumo-humano";
 import { registrarAuditoria } from "./auditoria";
 import { telefone as formatarTelefone } from "./formato";
 
@@ -11,7 +12,8 @@ import { telefone as formatarTelefone } from "./formato";
  * HUMANO ASSUMIU (24/11/2026). Quando alguém da empresa responde um contato pelo celular, a IA
  * para NA HORA naquela conversa, por 12 h. Se a IA já tinha conversado com esse contato, o grupo
  * de alertas do cliente (criado no Controle, função "alerta_humano") recebe: cliente, contato,
- * última mensagem e um código. Para a IA voltar antes das 12 h:
+ * última mensagem, o RESUMO feito pela IA (contexto, jeito da pessoa, como seguir e uma sugestão de
+ * mensagem: src/lib/resumo-humano.ts) e um código. Para a IA voltar antes das 12 h:
  *  - alguém responde no grupo "IA 4821" (o código), ou
  *  - clica em "Voltar ao atendimento com IA" em Conversas, no painel.
  * (O WhatsApp não oficial não mostra botões de verdade; o código funciona em qualquer celular.)
@@ -48,12 +50,14 @@ async function instanciaDoGrupo(db: Db, g: Recurso): Promise<string | null> {
 
 /**
  * Chamado quando chega uma mensagem que a empresa mandou pelo celular (não pela IA). Pausa a IA
- * na conversa (ou estica a pausa) e avisa o grupo de alertas na primeira vez.
+ * na conversa (ou estica a pausa) e avisa o grupo de alertas na primeira vez. A pausa é na hora; com
+ * `resumir`, o aviso sai logo depois, sem segurar o recebimento das mensagens.
  */
 export async function humanoAssumiu(
   db: Db,
   p: { conversaId: string; clinicaId: string; contatoId: string; agora?: Date },
   enviar?: Enviar,
+  resumir?: Resumir,
 ): Promise<{ codigo: string; avisou: number }> {
   const agora = p.agora ?? new Date();
   const [cv] = await db.select().from(conversas).where(eq(conversas.id, p.conversaId));
@@ -86,11 +90,30 @@ export async function humanoAssumiu(
     .where(and(eq(mensagens.conversaId, p.conversaId), eq(mensagens.origem, "paciente")))
     .orderBy(desc(mensagens.criadaEm))
     .limit(1);
+  const avisar = () => avisarGrupos(db, p, codigo, info, ultima?.texto ?? null, enviar, resumir);
+  if (!resumir) return { codigo, avisou: await avisar() };
+  void avisar().catch((e) => console.error("[alerta humano]", e instanceof Error ? e.message : e));
+  return { codigo, avisou: 0 };
+}
+
+async function avisarGrupos(
+  db: Db,
+  p: { conversaId: string; clinicaId: string; contatoId: string },
+  codigo: string,
+  info: { cliente: string; nome: string | null; tel: string } | undefined,
+  ultima: string | null,
+  enviar: Enviar,
+  resumir?: Resumir,
+): Promise<number> {
+  const grupos = await gruposDeAlerta(db, p.clinicaId);
+  if (!grupos.length) return 0; // ninguém para avisar: não gasta IA
+  const resumo = resumir ? linhasDoResumo(await resumir(p).catch(() => ({ sinais: [], ia: null }))) : [];
   const tel = info?.tel.includes("@") ? info.tel : formatarTelefone(info?.tel ?? "");
-  const texto = [
+  const montar = (mostrarMensagem: boolean) => [
     `🙋 *Atendimento humano* — ${info?.cliente ?? "cliente"}`,
     `Contato: *${info?.nome ?? tel}*${info?.nome ? ` (${tel})` : ""}`,
-    ultima ? `Última mensagem: "${ultima.texto.slice(0, 300)}"` : null,
+    ultima && mostrarMensagem ? `Última mensagem: "${ultima.slice(0, 300)}"` : null,
+    ...resumo,
     "",
     `A IA parou nesta conversa. Ela volta sozinha em ${PAUSA_HORAS} h.`,
     `👉 Para a IA voltar agora, responda aqui: *IA ${codigo}*`,
@@ -99,17 +122,17 @@ export async function humanoAssumiu(
     .join("\n");
 
   let avisou = 0;
-  for (const g of await gruposDeAlerta(db, p.clinicaId)) {
+  for (const g of grupos) {
     const inst = await instanciaDoGrupo(db, g);
     if (!inst) continue;
     try {
-      await enviar(inst, g.whatsappGrupoId!, texto);
+      await enviar(inst, g.whatsappGrupoId!, montar(funcao(g) !== "avisos" || configAvisos(g).mostrarMensagem));
       avisou++;
     } catch (e) {
       console.error("[alerta humano]", g.nome, e instanceof Error ? e.message : e);
     }
   }
-  return { codigo, avisou };
+  return avisou;
 }
 
 /** A IA volta a atender a conversa (botão em Conversas ou código no grupo). */

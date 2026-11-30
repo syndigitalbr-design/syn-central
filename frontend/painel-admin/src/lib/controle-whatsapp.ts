@@ -19,7 +19,7 @@ import { lerListaNumeros } from "./numeros";
 
 export const FUNCOES_GRUPO = {
   avisos: { nome: "Avisos do atendimento", explica: "Recebe tudo o que acontece no atendimento de um cliente: contato novo, horário combinado, pedido de pessoa, vendas, resumo do dia. Você escolhe quais. Ganha pasta e fluxo no n8n." },
-  alerta_humano: { nome: "Alertas de atendimento humano", explica: "Recebe o aviso quando alguém da empresa assume uma conversa, com o código para a IA voltar." },
+  alerta_humano: { nome: "Alertas de atendimento humano", explica: "Recebe o aviso quando alguém da empresa assume uma conversa, com resumo, jeito da pessoa, sugestão de mensagem e o código para a IA voltar." },
   relatorios: { nome: "Relatórios", explica: "Resumos e números (fluxo no n8n depois)." },
   outro: { nome: "Outro", explica: "Função definida depois." },
 } as const;

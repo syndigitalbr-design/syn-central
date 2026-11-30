@@ -5,6 +5,7 @@ import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens, preferencias
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
+import type { Resumir } from "./resumo-humano";
 
 /**
  * ENTRADA DIRETA DO WHATSAPP NO PAINEL (23/11/2026).
@@ -176,18 +177,18 @@ function quando(ts: unknown): Date {
 }
 
 /** Grava uma mensagem do webhook da Evolution. Devolve o que fez (para os testes e o log). */
-export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar): Promise<string> {
+export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar, resumir?: Resumir): Promise<string> {
   const ev = corpo as { event?: string; instance?: string; data?: DadosMensagem | DadosMensagem[] };
   const evento = String(ev?.event ?? "").toLowerCase().replace(/_/g, ".");
   if (evento !== "messages.upsert") return "ignorado: evento";
   const lista = Array.isArray(ev.data) ? ev.data : ev.data ? [ev.data] : [];
   const feitos: string[] = [];
-  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar));
+  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar, resumir));
   if (feitos.some((f) => f === "gravada")) avisarTelaMudou();
   return feitos.join(", ") || "ignorado: vazio";
 }
 
-async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar): Promise<string> {
+async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar, resumir?: Resumir): Promise<string> {
   const k = d.key ?? {};
   if (!instancia || !k.id) return "ignorado: sem id";
   const telefone = telefoneDe(d);
@@ -252,7 +253,7 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
   try {
     // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
     if (deMim && !grupo && dono.clinicaId) {
-      await humanoAssumiu(db, { conversaId: conversa.id, clinicaId: dono.clinicaId, contatoId: contato.id }, enviar);
+      await humanoAssumiu(db, { conversaId: conversa.id, clinicaId: dono.clinicaId, contatoId: contato.id }, enviar, resumir);
     }
     // "IA 4821" no grupo de alertas: a IA volta naquela conversa
     if (grupo && dono.recursoId) await codigoNoGrupo(db, dono.recursoId, texto, enviar);

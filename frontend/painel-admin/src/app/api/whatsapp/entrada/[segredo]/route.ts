@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { criarResumir } from "@/lib/resumo-humano";
 import { conferirSegredo, receberEvento } from "@/lib/whatsapp-entrada";
 
 /**
@@ -20,7 +21,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/whatsapp/entrad
       const { evolution } = await import("@/lib/integracoes/evolution");
       return (await evolution()).enviarTexto(instancia, para, texto, 0);
     };
-    return Response.json({ ok: true, feito: await receberEvento(banco, corpo, enviar) });
+    return Response.json({ ok: true, feito: await receberEvento(banco, corpo, enviar, criarResumir(banco)) });
   } catch (e) {
     console.error("[whatsapp entrada]", e instanceof Error ? e.message : e);
     return Response.json({ ok: false }, { status: 500 });

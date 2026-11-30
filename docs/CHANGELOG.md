@@ -6,6 +6,7 @@
 
 ## 30/11/2026
 
+- **WhatsApp** — O aviso no grupo de quando alguém da equipe assume a conversa agora vem com um **resumo curto feito pela IA**: o contexto, o que falta, o **jeito da pessoa** (manda muito áudio, é seca, usa muito emoji ou "..."), como seguir com ela e uma **mensagem pronta** para continuar. O jeito é contado das mensagens de verdade. Usa a API da IA (o modelo mais barato) e entra no gasto do cliente; se a IA falhar, o aviso sai do mesmo jeito. Áudios não são ouvidos pela IA. Ver em admin.syngroup.online/controle/grupos
 - **admin** — Os avisos que aparecem no canto da tela agora **somem sozinhos em 6 segundos em qualquer computador**. No computador do Matheus eles não saíam porque o Windows está com as animações desligadas. Com o mouse em cima, o aviso espera. Ver em admin.syngroup.online
 - **admin** — No Comportamento da IA, o **prompt fica só no subnicho**; o nicho tem só o nome. Dá para editar o nome dos nichos e dos subnichos. Nicho que já tinha texto teve o texto transformado em um subnicho, e a IA dos clientes continua igual. Ver em admin.syngroup.online/configuracoes?aba=comportamento
 - **admin** — O Comportamento da IA agora tem **nichos e subnichos**. Vocês criam um nicho (por exemplo, "Personalidade e tom de voz"), colocam dentro dele quantos subnichos quiserem (Alegre, Animada, Extrovertida) e escrevem o prompt de cada um. Depois, na aba IA de cada cliente, escolhem quais valem para ele. O que já estava escrito virou nicho e continua valendo igual. Ver em admin.syngroup.online/configuracoes?aba=comportamento
