@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 30/11/2026
+
+- **testes** — Corrigido o erro que impediu a publicação da atualização de 29/11 logo depois da meia-noite. Era um teste automático que se confundia com a virada do dia entre 00:00 e 00:30; o painel em si estava certo. Nada muda nas telas de admin.syngroup.online
+
 ## 29/11/2026
 
 - **admin** — Ao criar um grupo do WhatsApp para um cliente, o painel agora também cria a **pasta e o fluxo dele no n8n**, e o grupo já começa a receber os **avisos do atendimento**: contato novo atendido pela IA, horário combinado, pedido de atendimento humano, equipe assumiu, contato esperando resposta, volta do follow-up, venda no CRM, erro da IA e resumo do dia. Em cada grupo dá para escolher quais avisos ele recebe, o tempo de espera e a hora do resumo, mandar um teste e ver os últimos avisos. Cada grupo só recebe o que é do seu cliente. Grupos antigos continuam como estavam até alguém clicar em Salvar neles. Ver em admin.syngroup.online/controle/grupos

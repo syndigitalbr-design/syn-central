@@ -107,6 +107,8 @@ describe("recursos do painel do cliente", () => {
   it("planilha do relatório: um dia por linha, total e separador ';'", async () => {
     await conversa(alfa, ["paciente", "ia"]);
     const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    // meio-dia de hoje: "há 30 minutos" caía em ontem quando o teste rodava logo depois da meia-noite
+    await db.update(mensagens).set({ criadaEm: new Date(`${hoje}T15:00:00Z`) });
     const csv = await planilhaRelatorio(db, alfa, periodoCliente("hoje", hoje));
     const linhas = csv.replace("﻿", "").trim().split("\r\n");
     expect(linhas[0]).toBe("Dia;Mensagens recebidas;Respostas da IA");

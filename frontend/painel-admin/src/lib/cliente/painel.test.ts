@@ -20,7 +20,8 @@ import {
 let db: Db;
 let alfa: string;
 let beta: string;
-const agora = new Date();
+// meio-dia de hoje em Brasília: "há 30 minutos" é sempre hoje (logo depois da meia-noite estes testes falhavam)
+const agora = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}T15:00:00Z`);
 const minAtras = (m: number) => new Date(agora.getTime() - m * 60_000);
 
 async function conversa(clinicaId: string, nome: string, msgs: { origem: "paciente" | "ia" | "humano"; min: number; texto?: string }[], status: "aberta" | "encerrada" = "aberta") {
