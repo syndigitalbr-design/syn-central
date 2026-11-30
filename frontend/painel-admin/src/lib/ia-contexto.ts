@@ -6,6 +6,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { querSinalDeEquipe } from "./avisos-grupo";
 import { catalogoComportamento } from "./comportamento-catalogo";
+import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 
 /**
@@ -107,6 +108,29 @@ async function gravarComportamento(db: Db, adminId: string | null, lista: Catego
     .onConflictDoUpdate({ target: preferencias.chave, set: { valor: lista, atualizadoEm: new Date(), atualizadoPor: adminId } });
   await registrarAuditoria(db, { adminId, acao: "ia.comportamento", antes, depois: lista, sucesso: true });
   avisarTelaMudou();
+}
+
+/** Põe os prompts prontos UMA vez, só em subnicho do catálogo que está vazio (ou com a versão simples anterior). */
+export async function instalarPrompts(db: Db): Promise<boolean> {
+  const feito = await db.transaction(async (tx) => {
+    const [p] = await tx.select().from(preferencias).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO)).for("update");
+    if (!Array.isArray(p?.valor)) return false;
+    const antes = p.valor as Categoria[];
+    const [marca] = await tx
+      .insert(preferencias)
+      .values({ chave: "ia.comportamento.prompts", valor: { antes } })
+      .onConflictDoNothing()
+      .returning({ chave: preferencias.chave });
+    if (!marca) return false;
+    const valor = antes.map((c) => {
+      const atual = c.texto.trim();
+      return PROMPTS[c.id] && (!atual || atual === PROMPTS_ANTERIORES[c.id]) ? { ...c, texto: PROMPTS[c.id] } : c;
+    });
+    await tx.update(preferencias).set({ valor, atualizadoEm: new Date(), atualizadoPor: null }).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO));
+    return true;
+  });
+  if (feito) avisarTelaMudou();
+  return feito;
 }
 
 /** Os nichos, na ordem, cada um com os seus subnichos (subnicho sem nicho vira nicho: nada se perde). */

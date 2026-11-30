@@ -6,7 +6,8 @@ import type { Db } from "@/db";
 import { clinicaIa, preferencias } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { catalogoComportamento } from "./comportamento-catalogo";
-import { adicionarCategoria, adicionarNaBase, arvoreComportamento, ABERTURA_COMPORTAMENTO, blocoComportamento, categoriasDoCliente, instalarCatalogo, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
+import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
+import { adicionarCategoria, adicionarNaBase, arvoreComportamento, ABERTURA_COMPORTAMENTO, blocoComportamento, categoriasDoCliente, instalarCatalogo, moverCategoria, normalizar, removerCategoria, BLOCO_SEGURANCA, BLOCO_SEM_AGENDA, definirAgenda, definirComportamentoCliente, instalarPrompts, lerComportamento, montarSistema, salvarCategoria } from "./ia-contexto";
 import { montarPedidoIa } from "./simulador";
 
 let db: Db;
@@ -212,5 +213,26 @@ describe("catálogo pronto de nichos e subnichos (30/11/2026)", () => {
     expect(os2).not.toContain("Muitos emojis.");
     await salvarCategoria(db, null, "syn:emojis", { nome: "Emojis", escolha: "varias" });
     expect(blocoComportamento(categoriasDoCliente(await lerComportamento(db), [a, b]))).toContain("Muitos emojis.");
+  });
+});
+
+describe("prompts prontos do catálogo (30/11/2026)", () => {
+  it("todo subnicho tem prompt; preenche uma vez, sem apagar o que os sócios escreveram nem ligar como Padrão", async () => {
+    const subs = catalogoComportamento().filter((c) => c.nichoId);
+    expect(Object.keys(PROMPTS).sort()).toEqual(subs.map((c) => c.id).sort());
+    await instalarCatalogo(db);
+    const [meu, velho] = ["syn:emojis:raros", "syn:objecoes:vou-pensar"];
+    await salvarCategoria(db, null, meu, { nome: "Raros", texto: "Meu texto." });
+    await salvarCategoria(db, null, velho, { nome: "Vou pensar", texto: PROMPTS_ANTERIORES[velho] });
+    expect(await instalarPrompts(db)).toBe(true);
+    const lista = await lerComportamento(db);
+    const texto = (i: string) => lista.find((c) => c.id === i)!.texto;
+    expect(texto(meu)).toBe("Meu texto.");
+    expect(texto(velho)).toBe(PROMPTS[velho]);
+    expect(lista.filter((c) => c.nichoId).every((c) => c.texto && !c.ativo)).toBe(true);
+    expect(blocoComportamento(categoriasDoCliente(lista, null))).toBe("");
+    await salvarCategoria(db, null, meu, { nome: "Raros", texto: "" });
+    expect(await instalarPrompts(db)).toBe(false);
+    expect((await lerComportamento(db)).find((c) => c.id === meu)!.texto).toBe("");
   });
 });
