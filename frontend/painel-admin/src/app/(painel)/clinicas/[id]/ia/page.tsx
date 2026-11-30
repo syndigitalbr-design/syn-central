@@ -145,7 +145,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       <Painel
         titulo="Comportamento da IA"
         faixa="roxo"
-        descricao="Como a IA deste cliente se comporta (tom de voz, humanização, formato…). Os nichos, os subnichos e os prompts ficam em Configurações → Comportamento da IA; aqui você escolhe quais valem para este cliente. O prompt geral do nicho acompanha qualquer subnicho marcado. Vai para a IA antes do prompt."
+        descricao="Como a IA deste cliente se comporta (tom de voz, humanização, formato…). Os nichos, os subnichos e os prompts ficam em Configurações → Comportamento da IA; aqui você escolhe quais valem para este cliente. Vai para a IA antes do prompt."
       >
         <Formulario
           key={`${(ia.comportamentoIds ?? ["padrao"]).join(",")}|${categorias.map((x) => x.id + x.ativo).join(",")}`}
@@ -167,17 +167,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           <ul className="grid items-start gap-3 lg:grid-cols-2">
             {arvoreComportamento(categorias).map((n) => (
               <li key={n.id} className="rounded-xl border-2 border-linha p-3">
-                {n.texto.trim() || !n.subs.length ? (
-                  <label className="flex cursor-pointer gap-2.5">
-                    <input type="checkbox" name="ids" value={n.id} defaultChecked={emUso.has(n.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
-                    <span className="min-w-0">
-                      <span className="block font-bold">{n.nome}</span>
-                      <span className="line-clamp-2 text-xs text-tinta-suave">{n.texto.trim() || "Sem prompt ainda: não vai para a IA."}</span>
-                    </span>
-                  </label>
-                ) : (
-                  <p className="font-bold">{n.nome}</p>
-                )}
+                <p className="font-bold">{n.nome}</p>
+                {n.subs.length === 0 && <p className="text-xs text-tinta-suave">Sem subnichos ainda.</p>}
                 {n.subs.length > 0 && (
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {n.subs.map((s) => (
@@ -186,7 +177,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                         <span className="min-w-0">
                           <span className="block text-sm font-bold">
                             {s.nome}
-                            {s.ativo && n.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
+                            {s.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
                           </span>
                           <span className="line-clamp-2 text-xs text-tinta-suave">{s.texto.trim() || "Sem prompt ainda: não vai para a IA."}</span>
                         </span>

@@ -316,13 +316,10 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   /* o site de vendas (.site-syn) anima sempre, a pedido do Matheus (27/11/2026): o Windows dele
      está com "animações" desligado e o site ficava parado */
-  *:not(.site-syn):not(.site-syn *) {
+  /* a barrinha do aviso (.aviso-barrinha) também continua: mostra quanto tempo falta */
+  *:not(.site-syn):not(.site-syn *):not(.aviso-barrinha) {
     animation: none !important;
     transition: none !important;
-  }
-  /* a barrinha é o relógio do aviso (sem ela o aviso nunca sai): continua, sem deslizar */
-  .aviso-barrinha {
-    animation: aviso-tempo 6s linear forwards !important;
   }
 }
 

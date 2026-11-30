@@ -7,6 +7,8 @@ import type { Mudanca } from "@/lib/ao-vivo";
 
 /** No máximo tantos avisos ao mesmo tempo (os mais antigos saem). */
 const MAX_AVISOS = 4;
+/** Quanto tempo o aviso fica na tela (o mesmo da barrinha em globals.css). */
+const AVISO_MS = 6_000;
 /** Espera entre tentativas de reconectar (dobra a cada falha, até 30 s). */
 const RECONECTAR_MIN_MS = 1_000;
 const RECONECTAR_MAX_MS = 30_000;
@@ -130,9 +132,29 @@ function CartaoAviso({ aviso, aoSumir }: { aviso: Aviso; aoSumir: () => void }) 
   const estilo = ESTILO[aviso.tipo];
   const { Icone } = estilo;
 
+  // quem fecha o aviso é este relógio, não a barrinha: com as animações do Windows desligadas ela não
+  // anda, e o aviso nunca saía (30/11/2026). O mouse em cima pausa, e ao sair continua de onde parou.
+  const sumir = useRef(aoSumir);
+  useEffect(() => {
+    sumir.current = aoSumir;
+  });
+  const [pausado, setPausado] = useState(false);
+  const resta = useRef(AVISO_MS);
+  useEffect(() => {
+    if (pausado) return;
+    const inicio = Date.now();
+    const t = setTimeout(() => sumir.current(), resta.current);
+    return () => {
+      clearTimeout(t);
+      resta.current = Math.max(500, resta.current - (Date.now() - inicio));
+    };
+  }, [pausado]);
+
   return (
     <div
       role="status"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setPausado(true)}
+      onPointerLeave={() => setPausado(false)}
       className="aviso-entrada aviso-pausa pointer-events-auto relative overflow-hidden rounded-2xl border-2 border-contorno bg-superficie text-tinta shadow-[4px_4px_0_var(--sombra)]"
     >
       <div className="flex items-start gap-3 p-3 pr-10">
@@ -163,12 +185,9 @@ function CartaoAviso({ aviso, aoSumir }: { aviso: Aviso; aoSumir: () => void }) 
       >
         <X className="size-4" strokeWidth={2.5} />
       </button>
-      {/* barrinha: encolhe em 6 s (globals.css); mouse em cima pausa; quando acaba, o aviso sai */}
+      {/* barrinha: só mostra o tempo (encolhe em 6 s, globals.css; mouse em cima pausa) */}
       <div className="h-1.5 border-t-2 border-contorno bg-linha">
-        <div
-          className={`aviso-barrinha h-full origin-left ${estilo.cor}`}
-          onAnimationEnd={aoSumir}
-        />
+        <div className={`aviso-barrinha h-full origin-left ${estilo.cor}`} />
       </div>
     </div>
   );

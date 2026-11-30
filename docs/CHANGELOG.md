@@ -6,6 +6,8 @@
 
 ## 30/11/2026
 
+- **admin** — Os avisos que aparecem no canto da tela agora **somem sozinhos em 6 segundos em qualquer computador**. No computador do Matheus eles não saíam porque o Windows está com as animações desligadas. Com o mouse em cima, o aviso espera. Ver em admin.syngroup.online
+- **admin** — No Comportamento da IA, o **prompt fica só no subnicho**; o nicho tem só o nome. Dá para editar o nome dos nichos e dos subnichos. Nicho que já tinha texto teve o texto transformado em um subnicho, e a IA dos clientes continua igual. Ver em admin.syngroup.online/configuracoes?aba=comportamento
 - **admin** — O Comportamento da IA agora tem **nichos e subnichos**. Vocês criam um nicho (por exemplo, "Personalidade e tom de voz"), colocam dentro dele quantos subnichos quiserem (Alegre, Animada, Extrovertida) e escrevem o prompt de cada um. Depois, na aba IA de cada cliente, escolhem quais valem para ele. O que já estava escrito virou nicho e continua valendo igual. Ver em admin.syngroup.online/configuracoes?aba=comportamento
 - **testes** — Corrigido o erro que impediu a publicação da atualização de 29/11 logo depois da meia-noite. Era um teste automático que se confundia com a virada do dia entre 00:00 e 00:30; o painel em si estava certo. Nada muda nas telas de admin.syngroup.online
 

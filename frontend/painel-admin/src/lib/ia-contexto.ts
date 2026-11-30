@@ -19,8 +19,8 @@ import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 
 /**
  * Comportamento em dois níveis (30/11/2026): NICHO (ex.: "Personalidade e tom de voz") e, dentro dele,
- * SUBNICHOS (Alegre, Extrovertida…), cada um com o próprio prompt. Mesma lista de antes: sem `nichoId`
- * é um nicho (as categorias antigas viraram nichos, com o texto intacto); com `nichoId`, é subnicho.
+ * SUBNICHOS (Alegre, Extrovertida…). SÓ o subnicho tem prompt e "Padrão". Mesma lista de antes: sem
+ * `nichoId` é um nicho; com `nichoId`, é subnicho. Ver `normalizar` (o texto antigo dos nichos).
  */
 export type Categoria = { id: string; nome: string; texto: string; ativo: boolean; nichoId?: string };
 export type Nicho = Categoria & { subs: Categoria[] };
@@ -34,9 +34,25 @@ const PADRAO: Omit<Categoria, "id">[] = [
 /** Tamanho máximo da base de dados que vai para a IA (caracteres). */
 export const BASE_MAX_CARACTERES = 80_000;
 
+/** Id do subnicho criado com o texto que o nicho tinha (fixo, para a escolha dos clientes continuar valendo). */
+const idDoTexto = (nichoId: string) => `${nichoId}:texto`;
+
+/**
+ * O nicho não tem mais prompt (30/11/2026). Nicho que já tinha texto (as categorias antigas): o texto
+ * vira um subnicho com o mesmo nome, e nicho que estava fora do padrão tira os subnichos dele do
+ * padrão. Assim o que vai para a IA de cada cliente continua igual. Rodar de novo não muda nada.
+ */
+export function normalizar(cats: Categoria[]): Categoria[] {
+  return arvoreComportamento(cats).flatMap(({ subs, ...n }) => {
+    const { nichoId: _, ...nicho } = n;
+    const doTexto = n.texto.trim() ? [{ id: idDoTexto(n.id), nome: n.nome, texto: n.texto, ativo: n.ativo, nichoId: n.id }] : [];
+    return [{ ...nicho, texto: "", ativo: true }, ...doTexto, ...subs.map((x) => ({ ...x, ativo: x.ativo && n.ativo }))];
+  });
+}
+
 export async function lerComportamento(db: Db): Promise<Categoria[]> {
   const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO));
-  if (Array.isArray(p?.valor)) return p.valor as Categoria[];
+  if (Array.isArray(p?.valor)) return normalizar(p.valor as Categoria[]);
   return PADRAO.map((c, i) => ({ ...c, id: `padrao-${i}` }));
 }
 
@@ -70,21 +86,24 @@ function conferirCategoria(cats: Categoria[], d: { id?: string; nome: string; te
   return nome;
 }
 
-export async function salvarCategoria(db: Db, adminId: string | null, id: string, dados: { nome: string; texto: string; ativo: boolean }) {
+/** Nicho: só o nome. Subnicho: nome, prompt e padrão. */
+export async function salvarCategoria(db: Db, adminId: string | null, id: string, dados: { nome: string; texto?: string; ativo?: boolean }) {
   const antes = await lerComportamento(db);
   const atual = antes.find((c) => c.id === id);
   if (!atual) throw new Error("Esse item não existe mais. Atualize a página.");
-  const nome = conferirCategoria(antes, { ...dados, id, nichoId: atual.nichoId });
-  await gravarComportamento(db, adminId, antes.map((c) => (c.id === id ? { ...c, nome, texto: dados.texto, ativo: dados.ativo } : c)), antes);
+  const texto = atual.nichoId ? (dados.texto ?? "") : "";
+  const nome = conferirCategoria(antes, { nome: dados.nome, texto, id, nichoId: atual.nichoId });
+  const novo = atual.nichoId ? { ...atual, nome, texto, ativo: !!dados.ativo } : { ...atual, nome };
+  await gravarComportamento(db, adminId, antes.map((c) => (c.id === id ? novo : c)), antes);
 }
 
-/** Cria um nicho ou, com `nichoId`, um subnicho dentro dele (já com o prompt). */
+/** Cria um nicho (só o nome) ou, com `nichoId`, um subnicho dentro dele (já com o prompt). */
 export async function adicionarCategoria(db: Db, adminId: string | null, d: { nome: string; texto?: string; nichoId?: string; ativo?: boolean }) {
   const antes = await lerComportamento(db);
   if (d.nichoId && !antes.some((c) => c.id === d.nichoId && !c.nichoId)) throw new Error("Esse nicho não existe mais. Atualize a página.");
-  const texto = d.texto ?? "";
+  const texto = d.nichoId ? (d.texto ?? "") : "";
   const nome = conferirCategoria(antes, { nome: d.nome, texto, nichoId: d.nichoId });
-  const novo: Categoria = { id: randomUUID(), nome, texto, ativo: d.ativo ?? !d.nichoId, ...(d.nichoId ? { nichoId: d.nichoId } : {}) };
+  const novo: Categoria = d.nichoId ? { id: randomUUID(), nome, texto, ativo: !!d.ativo, nichoId: d.nichoId } : { id: randomUUID(), nome, texto: "", ativo: true };
   await gravarComportamento(db, adminId, [...antes, novo], antes);
   return novo.id;
 }
@@ -109,24 +128,23 @@ export async function moverCategoria(db: Db, adminId: string | null, id: string,
 }
 
 /**
- * O que vale para um cliente: `ids` null = o padrão (nicho marcado como Padrão e, dentro dele, os
- * subnichos marcados como Padrão); com lista = só o escolhido na aba IA do cliente. O texto geral do
- * nicho acompanha qualquer subnicho escolhido dele.
+ * O que vale para um cliente: `ids` null = os subnichos marcados como Padrão; com lista = só os
+ * escolhidos na aba IA. Escolha antiga pelo id do nicho vale para o subnicho criado do texto dele.
  */
 export function categoriasDoCliente(cats: Categoria[], ids: string[] | null): Categoria[] {
   return arvoreComportamento(cats).flatMap(({ subs, ...n }) => {
-    if (ids === null) return n.ativo ? [n, ...subs.filter((s) => s.ativo)] : [];
-    const escolhidos = subs.filter((s) => ids.includes(s.id));
-    return ids.includes(n.id) || escolhidos.length ? [n, ...escolhidos] : [];
+    const valem = subs.filter((x) => (ids === null ? x.ativo : ids.includes(x.id) || (x.id === idDoTexto(n.id) && ids.includes(n.id))));
+    return valem.length ? [n, ...valem] : [];
   });
 }
 
 /** Texto do bloco de comportamento (vazio = nada configurado). Recebe as categorias que valem. */
 export function blocoComportamento(cats: Categoria[]): string {
   const partes = arvoreComportamento(cats).flatMap((n) => {
-    const subs = n.subs.filter((s) => s.texto.trim());
-    if (!n.texto.trim() && !subs.length) return [];
-    return [[`## ${n.nome}`, n.texto.trim(), ...subs.map((s) => `### ${s.nome}\n${s.texto.trim()}`)].filter(Boolean).join("\n")];
+    const subs = n.subs.filter((x) => x.texto.trim());
+    if (!subs.length) return [];
+    // subnicho com o nome do nicho (o texto antigo): não repete o título
+    return [[`## ${n.nome}`, ...subs.map((x) => (x.nome === n.nome ? x.texto.trim() : `### ${x.nome}\n${x.texto.trim()}`))].join("\n")];
   });
   return partes.length ? ["Comportamento (regras da SYN para todos os atendentes):", ...partes].join("\n\n") : "";
 }
