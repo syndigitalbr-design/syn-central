@@ -34,7 +34,7 @@ const ESPERAS: [number, string][] = [
   [60, "1 minuto"],
   [120, "2 minutos"],
 ];
-const botaoPequeno = "rounded-lg border border-linha-forte bg-superficie-2 px-3 py-1.5 text-xs font-medium text-tinta transition hover:border-[#3b82f6]";
+const botaoPequeno = "rounded-lg border border-linha-forte bg-superficie-2 px-3 py-1.5 text-xs font-medium text-tinta transition hover:border-azul";
 const subcartao = "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-linha bg-superficie/80 p-4";
 const seletor = "rounded-lg border border-linha bg-papel px-2.5 py-1.5 text-sm text-tinta";
 
@@ -83,7 +83,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             key={k}
             href={`/configuracoes?aba=${k}`}
             aria-current={aba === k ? "page" : undefined}
-            className={`rounded-full border px-5 py-2 text-xs font-medium transition ${aba === k ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
+            className={`rounded-full border px-5 py-2 text-xs font-medium transition ${aba === k ? "border-azul bg-marca text-white " : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
           >
             {nome}
           </Link>
@@ -94,7 +94,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
         <div className="grid gap-4 xl:grid-cols-2">
           <Ajuste
             Icone={Bot}
-            cor="bg-[#2563eb]/12 text-azul"
+            cor="bg-superficie-2 text-tinta-media"
             titulo={iaLigada ? "A IA está atendendo" : "A IA está desligada"}
             texto={
               <>
@@ -116,7 +116,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
           <Ajuste
             Icone={CalendarCheck}
-            cor="bg-[#16a34a]/12 text-verde-suave"
+            cor="bg-superficie-2 text-tinta-media"
             titulo="Marcar horários na agenda"
             texto="Ligado, a IA confere a agenda e marca o horário com o cliente. Desligado, ela não marca nada sozinha."
           >
@@ -126,7 +126,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           {comFollowup ? (
           <Ajuste
             Icone={Repeat}
-            cor="bg-[#7c3aed]/12 text-roxo-suave"
+            cor="bg-superficie-2 text-tinta-media"
             titulo="Follow-up (retomar a conversa)"
             texto="Se o cliente parar de responder, a IA manda uma mensagem curta retomando a conversa."
             embaixo={
@@ -160,11 +160,11 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             // follow-up é do ELITE (28/11/2026): aparece, com cadeado e o convite para mudar de plano
             <Ajuste
               Icone={Repeat}
-              cor="bg-[#7c3aed]/12 text-roxo-suave"
+              cor="bg-superficie-2 text-tinta-media"
               titulo="Follow-up (retomar a conversa)"
               texto={
                 <>
-                  <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-[#f5b301]/15 px-2 py-0.5 text-[11px] font-semibold text-laranja-suave">
+                  <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-[#a9701f]/15 px-2 py-0.5 text-[11px] font-semibold text-laranja-suave">
                     <Lock className="size-3" /> Disponível no plano {NOME_PLANO[PLANO_MINIMO.followup]}
                   </span>
                   {CONVITE.followup.texto}
@@ -179,7 +179,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
           <Ajuste
             Icone={Timer}
-            cor="bg-[#ea580c]/12 text-laranja-suave"
+            cor="bg-superficie-2 text-tinta-media"
             titulo="Tempo para responder"
             texto="Quanto a IA espera o cliente terminar de escrever antes de responder (quem manda várias mensagens seguidas recebe uma resposta só)."
             embaixo={
@@ -203,7 +203,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
           <Ajuste
             Icone={Clock}
-            cor="bg-[#2563eb]/12 text-azul"
+            cor="bg-superficie-2 text-tinta-media"
             titulo="Horário de atendimento"
             texto={horarios.length === 0 ? "Todos os dias, o dia todo." : horarios.map((h) => `${h.dias}: ${h.horas}`).join(" · ")}
             embaixo={
@@ -216,7 +216,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                     return (
                       <div key={d} className="grid grid-cols-[4rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-linha bg-superficie/60 px-3 py-2 sm:flex sm:gap-3">
                         <label className="flex items-center gap-2 text-sm font-semibold text-tinta sm:w-20">
-                          <input type="checkbox" name={`${d}_aberto`} defaultChecked={!!faixa} className="size-4 accent-[#2563eb]" />
+                          <input type="checkbox" name={`${d}_aberto`} defaultChecked={!!faixa} className="size-4 accent-azul" />
                           {NOMES_DIA[d]}
                         </label>
                         <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="min-w-0 rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta max-sm:text-center max-sm:[&::-webkit-calendar-picker-indicator]:hidden" />
@@ -232,7 +232,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
           <Ajuste
             Icone={MoonStar}
-            cor="bg-[#0891b2]/12 text-[#0891b2]"
+            cor="bg-superficie-2 text-tinta-media"
             titulo="Responder fora do horário"
             texto="Ligado, a IA continua respondendo à noite, nos fins de semana e nos dias fechados."
           >
@@ -347,7 +347,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
       {aba === "notificacoes" && (
         <Ajuste
           Icone={BellRing}
-          cor="bg-[#2563eb]/12 text-azul"
+          cor="bg-superficie-2 text-tinta-media"
           titulo="Avisos para a sua equipe"
           texto="Quando um cliente pede para falar com uma pessoa, a SYN avisa a sua equipe no grupo combinado. Para pausar a IA numa conversa: Conversas → abrir a conversa → “Vou atender eu”."
         >
@@ -358,7 +358,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
       {aba === "plano" && (
         <section className="cartao p-4">
           <div className={subcartao}>
-            <Crown className="size-9 shrink-0 text-[#f5b301]" />
+            <Crown className="size-9 shrink-0 text-[#a9701f]" />
             <div className="min-w-0 flex-1 basis-44">
               <p className="text-xs text-tinta-suave">Plano Atual</p>
               <p className="text-[18px] font-semibold text-tinta">{cfg?.plano?.trim() || "SYN"}</p>
@@ -373,7 +373,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               const tem = temAcesso(cfg?.plano, r);
               return (
                 <li key={r} className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13px] ${tem ? "border-linha text-tinta" : "border-dashed border-linha text-tinta-suave"}`}>
-                  {tem ? <Check className="mt-0.5 size-4 shrink-0 text-[#16a34a]" strokeWidth={2.6} /> : <Lock className="mt-0.5 size-4 shrink-0 text-laranja-suave" />}
+                  {tem ? <Check className="mt-0.5 size-4 shrink-0 text-[#2f7d57]" strokeWidth={2.6} /> : <Lock className="mt-0.5 size-4 shrink-0 text-laranja-suave" />}
                   <span>
                     {CONVITE[r].titulo}
                     {!tem && <span className="block text-[11.5px]">no plano {NOME_PLANO[PLANO_MINIMO[r]]}</span>}

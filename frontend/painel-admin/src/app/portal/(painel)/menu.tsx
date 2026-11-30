@@ -32,14 +32,14 @@ export function ItensMenu({ aoClicar, bloqueados = [] }: { aoClicar?: () => void
             onClick={aoClicar}
             aria-current={atual ? "page" : undefined}
             className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] transition-all duration-200 ${
-              atual ? "bg-[#2563eb]/12 font-semibold text-azul" : "text-tinta-media hover:bg-realce hover:text-tinta"
+              atual ? "bg-azul/12 font-semibold text-azul" : "text-tinta-media hover:bg-realce hover:text-tinta"
             }`}
           >
-            {atual && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#3b82f6]" />}
+            {atual && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-marca" />}
             <Icone className={`size-[18px] transition-transform duration-200 group-hover:scale-110 ${atual ? "text-azul" : "text-tinta-suave group-hover:text-azul"}`} strokeWidth={1.9} />
             {nome}
             {bloqueados.includes(href) && (
-              <span title="Não incluso no seu plano" className="ml-auto grid size-5 place-items-center rounded-full bg-[#f5b301]/15 text-laranja-suave">
+              <span title="Não incluso no seu plano" className="ml-auto grid size-5 place-items-center rounded-full bg-[#a9701f]/15 text-laranja-suave">
                 <Lock className="size-3" strokeWidth={2.4} aria-label="(não incluso no seu plano)" />
               </span>
             )}

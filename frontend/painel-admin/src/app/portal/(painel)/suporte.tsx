@@ -9,7 +9,7 @@ import { linkWhatsapp, suporteSyn } from "@/lib/cliente/recursos";
 export async function FalarComSyn({
   mensagem,
   children = "Falar com a SYN",
-  className = "inline-flex items-center gap-2 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-4 py-2 text-[13px] font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2",
+  className = "inline-flex items-center gap-2 rounded-full border border-azul/70 bg-superficie/60 px-4 py-2 text-[13px] font-semibold text-tinta transition hover:border-azul hover:bg-superficie-2",
 }: {
   mensagem: string;
   children?: ReactNode;
@@ -30,7 +30,7 @@ export async function FalarComSyn({
 /** Embaixo do QR Code (28/11/2026): se algo der errado, chamar o suporte da SYN. */
 export async function AjudaQr({ clinicaNome }: { clinicaNome: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#f59e0b]/40 bg-[#f59e0b]/8 px-4 py-3 text-[13px] text-tinta-media">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#a9701f]/40 bg-[#a9701f]/8 px-4 py-3 text-[13px] text-tinta-media">
       <span className="min-w-0 flex-1 basis-56">
         <b className="text-tinta">Teve algum problema para conectar?</b> O QR Code não aparece, não lê ou o WhatsApp não conecta? Chame o suporte da SYN que a gente te ajuda na hora.
       </span>

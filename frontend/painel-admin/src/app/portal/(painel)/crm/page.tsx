@@ -16,7 +16,7 @@ import { CabecalhoTela, FotoContato } from "../ui";
 import { acaoMoverCrm, acaoSalvarCrm } from "./acoes";
 import { QuadroCrm, type ColunaCrm } from "./quadro";
 
-const CORES: Record<string, string> = { novo: "bg-[#3b82f6]", conversando: "bg-[#8b5cf6]", agendado: "bg-[#f59e0b]", cliente: "bg-[#22c55e]", perdido: "bg-[#94a3b8]" };
+const CORES: Record<string, string> = { novo: "bg-marca", conversando: "bg-[#5b6480]", agendado: "bg-[#a9701f]", cliente: "bg-[#2f7d57]", perdido: "bg-[#94a3b8]" };
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
 const dataBr = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 function ultimaVez(d: Date | null) {
@@ -62,10 +62,10 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
   const aberto = typeof sp.c === "string" ? f.colunas.flatMap((col) => col.cartoes).find((x) => x.id === sp.c) : undefined;
 
   const resumo: [typeof Trophy, string, string, string][] = [
-    [MessagesSquare, "Contatos no funil", String(f.total), "text-azul bg-[#2563eb]/12"],
-    [CircleDollarSign, "Em negociação", reais(f.emAberto), "text-laranja-suave bg-[#f59e0b]/12"],
-    [Trophy, "Ganho (viraram clientes)", reais(f.ganhoCentavos), "text-verde-suave bg-[#22c55e]/12"],
-    [Percent, "Conversão", f.conversao === null ? "—" : `${f.conversao}%`, "text-roxo-suave bg-[#8b5cf6]/12"],
+    [MessagesSquare, "Contatos no funil", String(f.total), "bg-superficie-2 text-tinta-media"],
+    [CircleDollarSign, "Em negociação", reais(f.emAberto), "bg-superficie-2 text-tinta-media"],
+    [Trophy, "Ganho (viraram clientes)", reais(f.ganhoCentavos), "bg-superficie-2 text-tinta-media"],
+    [Percent, "Conversão", f.conversao === null ? "—" : `${f.conversao}%`, "bg-superficie-2 text-tinta-media"],
   ];
 
   return (
@@ -107,7 +107,7 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
                 <X className="size-5" />
               </Link>
             </div>
-            <Link href={`/conversas?c=${aberto.id}`} className="inline-flex w-fit items-center gap-2 rounded-full border border-[#3b82f6]/60 px-4 py-2 text-[13px] font-semibold text-azul hover:bg-[#2563eb]/10">
+            <Link href={`/conversas?c=${aberto.id}`} className="inline-flex w-fit items-center gap-2 rounded-full border border-azul/60 px-4 py-2 text-[13px] font-semibold text-azul hover:bg-azul/10">
               <MessagesSquare className="size-4" /> Ver a conversa
             </Link>
             <Formulario acao={acaoSalvarCrm.bind(null, aberto.id)} textoBotao="Salvar" className="space-y-3">

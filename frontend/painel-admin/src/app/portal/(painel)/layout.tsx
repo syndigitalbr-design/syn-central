@@ -32,10 +32,10 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
       <p className="text-xs text-tinta-suave">Plano Atual</p>
       <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-tinta">
         {cfg?.plano?.trim() || "Não definido"}
-        <Crown aria-hidden className="size-4 text-[#f5b301]" />
+        <Crown aria-hidden className="size-4 text-[#a9701f]" />
       </p>
       {cfg?.plano?.trim() && <p className="mt-0.5 text-[11.5px] text-tinta-suave">{NOME_PAINEL[nivelDoPlano(cfg.plano)]}</p>}
-      <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-tinta-media transition hover:border-[#3b82f6] hover:text-azul">
+      <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-tinta-media transition hover:border-azul hover:text-azul">
         Ver detalhes <ArrowRight className="size-3.5" />
       </Link>
     </div>
@@ -53,14 +53,14 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
           <ItensMenu bloqueados={bloqueados} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:rounded-[22px] lg:border lg:border-linha lg:bg-moldura lg:p-7">
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-2">
           {c.admin && (
-            <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#3b82f6]/50 bg-[#1d4ed8]/15 px-4 py-2.5 text-sm text-azul-suave">
+            <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-azul/50 bg-azul/15 px-4 py-2.5 text-sm text-azul-suave">
               <ShieldCheck aria-hidden className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
                 Modo administrador: você está vendo o painel de <b className="text-tinta">{c.clinicaNome}</b>.
               </span>
-              <Link href="/escolher" className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6] px-3 py-1 text-xs font-semibold text-tinta hover:bg-[#2563eb] hover:text-white">
+              <Link href="/escolher" className="inline-flex items-center gap-1.5 rounded-full border border-azul px-3 py-1 text-xs font-semibold text-tinta hover:bg-marca hover:text-white">
                 <ArrowLeftRight className="size-3.5" /> Trocar cliente
               </Link>
             </div>

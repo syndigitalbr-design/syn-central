@@ -1,5 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import type { Resultado } from "@/components/formulario";
+
 import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { evolution } from "@/lib/integracoes/evolution";
@@ -53,4 +56,28 @@ export async function acaoPularWhatsapp(): Promise<void> {
   const { redirect } = await import("next/navigation");
   (await cookies()).set(COOKIE_PULOU, c.clinicaId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 86_400 });
   redirect("/");
+}
+
+/**
+ * Desconectar (29/11/2026): tira o aparelho DENTRO do WhatsApp (some de "Aparelhos conectados" no
+ * celular), com as mesmas tentativas do admin (`desconectarWhatsapp`). Se o servidor do WhatsApp não
+ * conseguir avisar o celular, diz exatamente o que falta fazer.
+ */
+export async function acaoDesconectarCliente(_: Resultado, _f: FormData): Promise<Resultado> {
+  const c = await exigirCliente();
+  try {
+    const { desconectarWhatsapp } = await import("@/lib/whatsapp");
+    const fim = await desconectarWhatsapp(await db(), await evolution(), null, c.clinicaId);
+    if (fim === "sem_conexao") return { erro: "Não há WhatsApp conectado." };
+    if (fim === "so_no_painel") {
+      return {
+        erro: "O painel parou de usar este WhatsApp, mas não consegui avisar o celular. Para terminar: no WhatsApp do celular, abra Configurações, Aparelhos conectados, toque no aparelho e em Desconectar.",
+      };
+    }
+    return { ok: "WhatsApp desconectado, também no celular. A IA parou de responder." };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para desconectar agora." };
+  } finally {
+    revalidatePath("/portal", "layout");
+  }
 }

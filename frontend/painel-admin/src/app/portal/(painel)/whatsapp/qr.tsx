@@ -8,7 +8,7 @@ import { acaoCancelarPareamentoCliente, acaoEstadoPareamentoCliente, acaoIniciar
 
 const PASSOS: [typeof Plus, string, string][] = [
   [Plus, "Abra o WhatsApp", "no seu celular"],
-  [Settings, "Acesse Configurações >", "Dispositivos Conectados"],
+  [Settings, "Toque em Configurações e em", "Aparelhos conectados"],
   [ScanLine, "Escaneie o QR Code", ""],
 ];
 
@@ -58,9 +58,9 @@ export function QrCliente() {
   const conectado = e?.status === "conectado";
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
-      <div className="grid size-[min(240px,72vw)] shrink-0 place-items-center rounded-2xl bg-white p-3 shadow-[0_0_0_6px_rgb(255_255_255/0.06),0_18px_40px_-20px_rgb(37_99_235/0.8)] sm:size-[200px]">
+      <div className="grid size-[min(240px,72vw)] shrink-0 place-items-center rounded-2xl bg-white p-3  sm:size-[200px]">
         {conectado ? (
-          <CircleCheck className="size-16 text-[#22c55e]" />
+          <CircleCheck className="size-16 text-[#2f7d57]" />
         ) : e?.qr && e.ativo ? (
           // eslint-disable-next-line @next/next/no-img-element -- QR gerado na hora pela Evolution
           <img src={e.qr} alt="QR Code para conectar o WhatsApp" className="size-full" />
@@ -71,10 +71,10 @@ export function QrCliente() {
           </button>
         )}
       </div>
-      <ol className="relative w-full max-w-xs space-y-6 sm:w-auto before:absolute before:top-4 before:bottom-4 before:left-[15px] before:w-px before:bg-[#3b82f6]/40">
+      <ol className="relative w-full max-w-xs space-y-6 sm:w-auto before:absolute before:top-4 before:bottom-4 before:left-[15px] before:w-px before:bg-azul/40">
         {PASSOS.map(([Icone, a, b]) => (
           <li key={a} className="relative flex items-center gap-4">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[#3b82f6]/70 bg-superficie text-azul">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-azul/70 bg-superficie text-azul">
               <Icone className="size-4" />
             </span>
             <span className="text-[13px] leading-snug text-tinta">
@@ -89,7 +89,7 @@ export function QrCliente() {
           </li>
         ))}
       </ol>
-      {e?.erro && <p className="w-full rounded-xl bg-[#ef4444]/10 px-4 py-3 text-sm text-vermelho-suave sm:max-w-xs">{e.erro}</p>}
+      {e?.erro && <p className="w-full rounded-xl bg-[#b4403a]/10 px-4 py-3 text-sm text-vermelho-suave sm:max-w-xs">{e.erro}</p>}
     </div>
   );
 }

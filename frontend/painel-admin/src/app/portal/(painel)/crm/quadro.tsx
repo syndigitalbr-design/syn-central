@@ -32,7 +32,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
   return (
     <>
       {aviso && (
-        <p role="alert" className="mb-3 rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/10 px-4 py-2 text-sm text-vermelho-suave">
+        <p role="alert" className="mb-3 rounded-xl border border-[#b4403a]/40 bg-[#b4403a]/10 px-4 py-2 text-sm text-vermelho-suave">
           {aviso}
         </p>
       )}
@@ -51,7 +51,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
               const id = e.dataTransfer.getData("text/plain");
               if (id && !col.cartoes.some((x) => x.id === id)) levar(id, col.etapa);
             }}
-            className={`flex max-h-[calc(100dvh-16rem)] min-h-64 w-[272px] shrink-0 snap-start xl:w-auto xl:min-w-[190px] xl:flex-1 xl:shrink flex-col rounded-2xl border bg-superficie-2/70 transition ${sobre === col.etapa ? "border-[#3b82f6] bg-[#2563eb]/8" : "border-linha"}`}
+            className={`flex max-h-[calc(100dvh-16rem)] min-h-64 w-[272px] shrink-0 snap-start xl:w-auto xl:min-w-[190px] xl:flex-1 xl:shrink flex-col rounded-2xl border bg-superficie-2/70 transition ${sobre === col.etapa ? "border-azul bg-azul/8" : "border-linha"}`}
           >
             <header className="flex items-center gap-2 px-3.5 pt-3 pb-2">
               <span className={`size-2.5 shrink-0 rounded-full ${col.cor}`} />

@@ -140,6 +140,8 @@ describe("recursos do painel do cliente", () => {
     expect(travadoSemWhatsapp({ whatsapp: "sem_instancia", numero: null })).toBe(true);
     expect(travadoSemWhatsapp({ whatsapp: "desconectado", numero: "5515999990000" })).toBe(false); // já conectou um dia
     expect(travadoSemWhatsapp({ whatsapp: "conectado", numero: null })).toBe(false);
+    // desconectou pelo painel (o número some): as conversas continuam dele
+    expect(travadoSemWhatsapp({ whatsapp: "desconectado", numero: null, jaUsou: true })).toBe(false);
     expect(travadoSemWhatsapp({ whatsapp: "sem_instancia", numero: null }, true)).toBe(false);
   });
 });

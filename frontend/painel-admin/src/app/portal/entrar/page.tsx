@@ -3,7 +3,7 @@ import { Clock, Hourglass, MessageCircle, ShieldCheck } from "lucide-react";
 import { adminPainelAtual, clienteAtual } from "@/lib/cliente/sessao";
 import { db } from "@/db";
 import { linkWhatsapp, suporteSyn } from "@/lib/cliente/recursos";
-import { FaixasDiagonais, LogoSyn } from "../(painel)/ui";
+import { LogoSyn } from "../(painel)/ui";
 import { FormularioEntrarCliente } from "./formulario";
 
 /**
@@ -45,8 +45,6 @@ export default async function EntrarCliente() {
 
       {/* a marca e o que o cliente acompanha lá dentro */}
       <section className="syn-escuro cartao relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-center lg:px-14">
-        <FaixasDiagonais />
-        <span aria-hidden className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-[#2563eb]/25 blur-3xl" />
         <div className="relative max-w-md">
           <LogoSyn tamanho="text-[64px]" />
           <p className="mt-6 font-titulo text-[28px] leading-snug font-semibold text-tinta">
@@ -58,7 +56,7 @@ export default async function EntrarCliente() {
           <ul className="mt-8 space-y-3">
             {previa.map(({ Icone, titulo, texto }, i) => (
               <li key={titulo} className="syn-surgir relative flex items-center gap-4 overflow-hidden rounded-2xl border border-linha bg-superficie/80 px-4 py-3.5 backdrop-blur" style={{ animationDelay: `${200 + i * 140}ms` }}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#2563eb]/15 text-azul">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-azul/15 text-azul">
                   <Icone className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -69,7 +67,7 @@ export default async function EntrarCliente() {
             ))}
           </ul>
           <p className="mt-6 flex items-center gap-2 text-xs text-tinta-suave">
-            <ShieldCheck className="size-4 text-[#22c55e]" /> Você só vê os dados da sua empresa.
+            <ShieldCheck className="size-4 text-[#2f7d57]" /> Você só vê os dados da sua empresa.
           </p>
         </div>
       </section>

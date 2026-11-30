@@ -4,6 +4,11 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 29/11/2026
+
+- **painel do cliente** — O painel do cliente ganhou um visual mais sóbrio e profissional: azul profundo, cinzas, sem brilhos nem degradês, e os logos certos do WhatsApp e do Instagram. A tela de Conversas cabe inteira na tela, sem rolar a página, e ficou só com o essencial: filtros numa linha, a lista e a conversa. O Início também ficou mais enxuto. Ver em clientes.syngroup.online
+- **painel do cliente** — O cliente agora pode **desconectar o WhatsApp** pelo painel, e o aparelho também sai de "Aparelhos conectados" no celular. Se o celular não puder ser avisado, a tela diz o que fazer. Depois de desconectar, as conversas continuam aparecendo. Ver em clientes.syngroup.online/whatsapp
+
 ## 28/11/2026
 
 - **painel do cliente** — **Cada plano libera uma parte do painel.** START: painel básico, com o relatório básico. PRO: painel intermediário, com o relatório completo e os gráficos (velocidade IA x equipe, quem respondeu, horários, dias da semana e a planilha). ELITE: painel completo, com CRM e follow-up. O que o plano não inclui **continua aparecendo, com cadeado**. Ao clicar, o cliente vê "Disponível no plano SYN ELITE" (ou PRO), o que ele ganharia e o botão para mudar de plano pelo WhatsApp da SYN. No admin, o plano agora se escolhe numa lista (Clientes → cliente → Acesso do cliente). Cliente sem plano escolhido continua com tudo liberado. Ver em clientes.syngroup.online

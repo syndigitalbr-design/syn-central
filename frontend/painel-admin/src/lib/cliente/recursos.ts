@@ -184,13 +184,18 @@ export async function prepararWhatsappCliente(db: Db, clinicaId: string, deps?: 
   }
 }
 
-/** Nunca conectou um WhatsApp (nem está conectado, nem tem número guardado). */
-export function semWhatsappConfigurado(cfg: { whatsapp: string | null; numero: string | null } | null | undefined) {
-  return cfg?.whatsapp !== "conectado" && !cfg?.numero;
+type SituacaoWhatsapp = { whatsapp: string | null; numero: string | null; jaUsou?: boolean } | null | undefined;
+
+/**
+ * Nunca conectou um WhatsApp: não está conectado, não tem número guardado e não tem nenhuma
+ * conversa gravada (desconectar apaga o número, mas as conversas continuam do cliente: não trava).
+ */
+export function semWhatsappConfigurado(cfg: SituacaoWhatsapp) {
+  return cfg?.whatsapp !== "conectado" && !cfg?.numero && !cfg?.jaUsou;
 }
 
 /** Boas-vindas com o QR: só para quem NUNCA conectou um WhatsApp (sem número guardado) e não pulou. */
-export function mostrarBoasVindas(cfg: { whatsapp: string | null; numero: string | null } | null | undefined, pulou: boolean, admin = false) {
+export function mostrarBoasVindas(cfg: SituacaoWhatsapp, pulou: boolean, admin = false) {
   if (admin || pulou) return false;
   return semWhatsappConfigurado(cfg);
 }
@@ -200,6 +205,6 @@ export function mostrarBoasVindas(cfg: { whatsapp: string | null; numero: string
  * WhatsApp não vê conversas, números, CRM nem relatórios (só Configurações e a tela do WhatsApp).
  * O administrador do painel vê tudo.
  */
-export function travadoSemWhatsapp(cfg: { whatsapp: string | null; numero: string | null } | null | undefined, admin = false) {
+export function travadoSemWhatsapp(cfg: SituacaoWhatsapp, admin = false) {
   return !admin && semWhatsappConfigurado(cfg);
 }

@@ -28,7 +28,7 @@ export default async function EscolherCliente({ searchParams }: { searchParams: 
             </button>
           </form>
         </div>
-        <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-[#3b82f6]/50 bg-[#1d4ed8]/15 px-3 py-1 text-xs font-semibold text-azul-suave">
+        <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-azul/50 bg-azul/15 px-3 py-1 text-xs font-semibold text-azul-suave">
           <ShieldCheck className="size-3.5" /> Modo administrador · {adm.nome}
         </p>
         <h1 className="mt-3 font-titulo text-[28px] font-semibold text-tinta">Qual cliente você quer ver?</h1>
@@ -44,7 +44,7 @@ export default async function EscolherCliente({ searchParams }: { searchParams: 
           {lista.map((c) => (
             <li key={c.id}>
               <form action={verClienteComoAdmin.bind(null, c.id)}>
-                <button type="submit" className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-realce ${adm.clinicaId === c.id ? "bg-[#1d4ed8]/15" : ""}`}>
+                <button type="submit" className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-realce ${adm.clinicaId === c.id ? "bg-azul/15" : ""}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-tinta">{c.nome}</span>
                     <span className="block text-xs text-tinta-suave capitalize">{c.nicho}</span>

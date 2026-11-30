@@ -51,6 +51,7 @@
   --color-realce: var(--realce);
   --color-moldura: var(--moldura);
   --color-azul: var(--azul);
+  --color-marca: var(--marca, #27488f);
   --color-azul-suave: var(--azul-suave);
   --color-verde-suave: var(--verde-suave);
   --color-roxo-suave: var(--roxo-suave);
@@ -713,6 +714,64 @@ h3 {
 @media (max-width: 1023px) {
   [data-estilo="syn"].syn-fundo { background-attachment: scroll; }
 }
+
+/* ── Painel do cliente SÓBRIO (29/11/2026, pedido do Matheus: "muito brilho, cara de IA"): superfícies
+   lisas, linhas finas, sem degradê, sem halo e sem cartão que pula. Cor só onde informa algo. ── */
+[data-estilo="syn"] {
+  --acao: #27488f;
+  --acao-escura: #1e3a76;
+  --marca: #27488f;
+  --azul: #9db8ec;
+  --azul-suave: #b9cbef;
+  --verde-suave: #8fc7a8;
+  --roxo-suave: #b4bbd0;
+  --laranja-suave: #d9b27a;
+  --vermelho-suave: #e08d86;
+  --radius-painel: 12px;
+}
+:root[data-theme="light"] [data-estilo="syn"] {
+  --papel: #f4f5f7;
+  --superficie: #ffffff;
+  --superficie-2: #f1f3f6;
+  --tinta: #171c33;
+  --tinta-media: #434a60;
+  --tinta-suave: #6b7285;
+  --linha: #e3e6ec;
+  --linha-forte: #cdd2dc;
+  --contorno: #cdd2dc;
+  --realce: #f1f3f6;
+  --moldura: transparent;
+  --marca: #27488f;
+  --azul: #27488f;
+  --azul-suave: #27488f;
+  --verde-suave: #256547;
+  --roxo-suave: #4c5570;
+  --laranja-suave: #86581a;
+  --vermelho-suave: #a3352f;
+  --trilho: #dfe3ea;
+  background: var(--papel);
+}
+[data-estilo="syn"].syn-fundo { background: var(--papel); }
+[data-estilo="syn"] .cartao,
+:root[data-theme="light"] [data-estilo="syn"] .cartao:not(.syn-escuro, .syn-escuro *) {
+  background: var(--superficie);
+  box-shadow: none;
+}
+[data-estilo="syn"] :is(a.cartao, .cartao-vivo):hover {
+  transform: none;
+  border-color: var(--linha-forte);
+  box-shadow: none;
+}
+[data-estilo="syn"] main .cartao { animation: none; }
+[data-estilo="syn"] .botao { border-radius: 8px; }
+[data-estilo="syn"] .botao-primario { background: var(--marca); border-color: transparent; box-shadow: none; color: #fff; }
+[data-estilo="syn"] .botao-secundario { border-color: var(--linha-forte); }
+[data-estilo="syn"] main .botao-discreto { color: var(--tinta-media); }
+[data-estilo="syn"] main .botao-discreto:hover { color: var(--tinta); }
+[data-estilo="syn"] .syn-esqueleto { background: var(--superficie-2); }
+[data-estilo="syn"] .syn-pulso { animation: none; }
+[data-estilo="syn"] .syn-linha { filter: none !important; }
+[data-estilo="syn"] * { scrollbar-width: thin; scrollbar-color: var(--linha-forte) transparent; }
 
 /* ── Conversas do painel do cliente com cara de WhatsApp (28/11/2026) ──
    Escuro = o WhatsApp escuro (fundo de desenhos do site); claro = o bege do WhatsApp claro

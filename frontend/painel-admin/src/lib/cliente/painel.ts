@@ -229,6 +229,8 @@ export async function configuracaoCliente(db: Db, clinicaId: string) {
       foto: clinicaWhatsapp.foto,
       whatsapp: clinicaWhatsapp.status,
       numero: clinicaWhatsapp.numero,
+      /** Já tem conversa gravada: já usou um WhatsApp (o número some ao desconectar). */
+      jaUsou: sql<boolean>`exists (select 1 from mensagens m where m.clinica_id = "clinicas"."id")`,
       modo: clinicaIa.modoResposta,
       esperaSegundos: clinicaIa.esperaSegundos,
       agendaLigada: clinicaIa.agendaLigada,

@@ -25,7 +25,7 @@ export function Interruptor({ ligado, mudar, rotulo }: { ligado: boolean; mudar:
             if (erro) setAviso(erro);
           })
         }
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${valor ? "bg-[#2563eb] shadow-[0_0_14px_rgb(37_99_235/0.5)]" : "bg-trilho"}`}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${valor ? "bg-marca " : "bg-trilho"}`}
       >
         <span className={`absolute top-1 size-5 rounded-full bg-white shadow transition-all ${valor ? "left-6" : "left-1"}`} />
       </button>

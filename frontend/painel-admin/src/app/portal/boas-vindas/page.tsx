@@ -8,7 +8,7 @@ import { mostrarBoasVindas } from "@/lib/cliente/recursos";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { estiloCliente } from "@/lib/estilo";
 import { sairDoPainelCliente } from "../entrar/acoes";
-import { FaixasDiagonais, LogoSyn } from "../(painel)/ui";
+import { LogoSyn } from "../(painel)/ui";
 import { acaoPularWhatsapp } from "../(painel)/whatsapp/acoes";
 import { QrCliente } from "../(painel)/whatsapp/qr";
 import { AjudaQr } from "../(painel)/suporte";
@@ -43,7 +43,6 @@ export default async function BoasVindas() {
         </header>
 
         <section className="cartao relative overflow-hidden p-5 sm:p-8">
-          <FaixasDiagonais />
           <div className="relative">
             <p className="text-[11px] font-bold tracking-wide text-azul uppercase">Primeiro passo</p>
             <h1 className="mt-1 font-titulo text-[24px] leading-tight font-semibold tracking-tight text-tinta sm:text-[30px]">
@@ -64,7 +63,7 @@ export default async function BoasVindas() {
         <section className="grid gap-3 sm:grid-cols-3">
           {depois.map(([Icone, titulo, texto]) => (
             <div key={titulo} className="cartao p-4 sm:p-5">
-              <span className="grid size-10 place-items-center rounded-xl bg-[#2563eb]/15 text-azul">
+              <span className="grid size-10 place-items-center rounded-xl bg-azul/15 text-azul">
                 <Icone className="size-5" />
               </span>
               <p className="mt-3 text-[14px] font-semibold text-tinta">{titulo}</p>
@@ -75,10 +74,10 @@ export default async function BoasVindas() {
 
         <div className="syn-surgir flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-2 text-xs text-tinta-suave">
-            <ShieldCheck className="size-4 shrink-0 text-[#22c55e]" /> A conexão é a mesma do WhatsApp Web. Dá para desconectar quando quiser, pelo próprio celular.
+            <ShieldCheck className="size-4 shrink-0 text-[#2f7d57]" /> A conexão é a mesma do WhatsApp Web. Dá para desconectar quando quiser, pelo próprio celular.
           </p>
           <form action={acaoPularWhatsapp}>
-            <button type="submit" className="w-full rounded-full border border-linha-forte px-5 py-2.5 text-[13px] font-semibold text-tinta-media transition hover:border-[#3b82f6] hover:text-tinta sm:w-auto">
+            <button type="submit" className="w-full rounded-full border border-linha-forte px-5 py-2.5 text-[13px] font-semibold text-tinta-media transition hover:border-azul hover:text-tinta sm:w-auto">
               Pular por agora e ver o painel
             </button>
           </form>

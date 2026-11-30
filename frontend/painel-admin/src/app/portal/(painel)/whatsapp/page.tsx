@@ -1,51 +1,62 @@
-import Link from "next/link";
-import { ArrowLeft, CircleCheck, Info } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
 import { telefone } from "@/lib/formato";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { AjudaQr } from "../suporte";
-import { FaixasDiagonais } from "../ui";
+import { IconeWhatsapp } from "../ui";
+import { acaoDesconectarCliente } from "./acoes";
 import { QrCliente } from "./qr";
 
-/** Conecte seu WhatsApp (layout SYN): QR + os 3 passos + o aviso embaixo. */
+/** WhatsApp: conectado (número, foto e Desconectar) ou o QR com os 3 passos e o suporte. */
 export default async function WhatsappCliente() {
   const c = await exigirCliente();
   const cfg = await configuracaoCliente(await db(), c.clinicaId);
   const conectado = cfg?.whatsapp === "conectado";
   return (
-    <section className="cartao relative overflow-hidden p-6 sm:p-8">
-      <FaixasDiagonais />
-      <span aria-hidden className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-32 bg-gradient-to-tr from-[#2563eb] to-transparent [clip-path:polygon(0_0,100%_100%,0_100%)]" />
-      <div className="relative">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-tinta-media hover:text-tinta">
-          <ArrowLeft className="size-3.5" /> Voltar para o painel
-        </Link>
-        <h1 className="mt-6 font-titulo text-[26px] font-semibold tracking-tight text-tinta">{conectado ? "Seu WhatsApp está conectado" : "Conecte seu WhatsApp"}</h1>
-        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-tinta-media">
-          {conectado
-            ? `${cfg?.numero ? `O número ${telefone(cfg.numero)} está conectado.` : "Seu WhatsApp está conectado."} Se um dia aparecer "desconectado", volte aqui e escaneie o QR Code de novo.`
-            : "Escaneie o QR Code abaixo para vincular seu número e começar a usar o atendimento com IA."}
-        </p>
-        <div className="mt-6">
-          {conectado ? (
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#22c55e]/50 bg-[#22c55e]/10 px-4 py-2 text-sm font-semibold text-verde-suave">
-              <CircleCheck className="size-4" /> Conectado
-            </p>
-          ) : (
+    <div className="mx-auto w-full max-w-3xl">
+      <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">WhatsApp</h1>
+      <section className="cartao mt-4 p-6 sm:p-8">
+        {conectado ? (
+          <>
+            <div className="flex flex-wrap items-center gap-4">
+              {cfg?.foto ? (
+                // eslint-disable-next-line @next/next/no-img-element -- foto do WhatsApp da empresa
+                <img src={cfg.foto} alt="" className="size-16 rounded-full object-cover" />
+              ) : (
+                <IconeWhatsapp className="size-16" />
+              )}
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="text-lg font-semibold text-tinta">{cfg?.numero ? telefone(cfg.numero) : "Número conectado"}</p>
+                <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-verde-suave">
+                  <CircleCheck className="size-4" /> Conectado
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 border-t border-linha pt-5">
+              <p className="max-w-xl text-sm text-tinta-media">Ao desconectar, a IA para de responder e o aparelho sai de “Aparelhos conectados” no seu celular. As conversas continuam guardadas aqui.</p>
+              <Formulario
+                acao={acaoDesconectarCliente}
+                textoBotao="Desconectar WhatsApp"
+                textoEnviando="Desconectando…"
+                variante="secundario"
+                className="mt-3 flex flex-col items-start gap-2"
+                confirmar="Desconectar o WhatsApp? A IA para de responder na hora. Para voltar, é só escanear o QR Code de novo."
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className="text-lg font-semibold text-tinta">Conecte o WhatsApp da empresa</h2>
+            <p className="mt-1 mb-6 max-w-xl text-sm text-tinta-media">Escaneie o QR Code com o celular da empresa. Leva menos de um minuto.</p>
             <QrCliente />
-          )}
-        </div>
-        {!conectado && (
-          <div className="mt-6 max-w-2xl">
-            <AjudaQr clinicaNome={c.clinicaNome} />
-          </div>
+            <div className="mt-6">
+              <AjudaQr clinicaNome={c.clinicaNome} />
+            </div>
+          </>
         )}
-        <p className="mt-8 flex max-w-xl items-center gap-3 rounded-xl border border-linha bg-superficie/80 px-4 py-3 text-[12.5px] text-tinta-media">
-          <Info className="size-6 shrink-0 text-[#3b82f6]" />
-          Após conectar, o sistema já começará a responder seus clientes automaticamente.
-        </p>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

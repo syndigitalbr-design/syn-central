@@ -76,16 +76,16 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
   const totalRespostas = r.daIa + r.daEquipe;
 
   const todosNumeros: { Icone: typeof Bot; cor: string; valor: number; casas?: number; sufixo?: string; nome: string; extra: string }[] = [
-    { Icone: MessageCircle, cor: "text-[#2563eb] bg-[#2563eb]/10", valor: r.recebidas, nome: "Mensagens recebidas", extra: "de clientes no seu WhatsApp" },
-    { Icone: Bot, cor: "text-[#2563eb] bg-[#2563eb]/10", valor: r.daIa, nome: "Mensagens da IA", extra: totalRespostas ? `${pct(r.daIa, totalRespostas)}% de todas as respostas` : "nenhuma resposta no período" },
-    { Icone: MessagesSquare, cor: "text-[#7c3aed] bg-[#7c3aed]/10", valor: r.conversas, nome: "Conversas", extra: "com mensagem no período" },
-    { Icone: ShieldCheck, cor: "text-[#16a34a] bg-[#16a34a]/10", valor: r.soIa, nome: "Atendidas só pela IA", extra: "sem ninguém da equipe precisar entrar" },
-    { Icone: UserRound, cor: "text-[#ea580c] bg-[#ea580c]/10", valor: r.conversasComEquipe, nome: "Com a sua equipe", extra: "conversas em que alguém da empresa respondeu" },
-    { Icone: UserPlus, cor: "text-[#7c3aed] bg-[#7c3aed]/10", valor: r.contatosNovos, nome: "Contatos novos", extra: "pessoas que falaram pela 1ª vez" },
-    { Icone: MoonStar, cor: "text-[#0891b2] bg-[#0891b2]/10", valor: r.foraDoHorario, nome: "Respostas fora do horário", extra: r.temHorario ? "fora do horário de atendimento cadastrado" : "à noite (18h às 8h) e no fim de semana" },
-    { Icone: Repeat, cor: "text-[#7c3aed] bg-[#7c3aed]/10", valor: r.followups.enviados, nome: "Follow-ups enviados", extra: r.followups.enviados ? `${r.followups.responderam} ${r.followups.responderam === 1 ? "cliente voltou" : "clientes voltaram"} a responder` : "a IA retoma quem parou de responder" },
-    { Icone: CalendarCheck, cor: "text-[#16a34a] bg-[#16a34a]/10", valor: r.agendamentos, nome: "Horários marcados", extra: "pela IA na agenda" },
-    { Icone: Hourglass, cor: "text-[#f59e0b] bg-[#f59e0b]/12", valor: r.horasEconomizadas, casas: r.horasEconomizadas % 1 ? 1 : 0, sufixo: " h", nome: "Tempo economizado", extra: `estimativa: ${MINUTOS_POR_RESPOSTA} min por mensagem da IA` },
+    { Icone: MessageCircle, cor: "bg-superficie-2 text-tinta-media", valor: r.recebidas, nome: "Mensagens recebidas", extra: "de clientes no seu WhatsApp" },
+    { Icone: Bot, cor: "bg-superficie-2 text-tinta-media", valor: r.daIa, nome: "Mensagens da IA", extra: totalRespostas ? `${pct(r.daIa, totalRespostas)}% de todas as respostas` : "nenhuma resposta no período" },
+    { Icone: MessagesSquare, cor: "bg-superficie-2 text-tinta-media", valor: r.conversas, nome: "Conversas", extra: "com mensagem no período" },
+    { Icone: ShieldCheck, cor: "bg-superficie-2 text-tinta-media", valor: r.soIa, nome: "Atendidas só pela IA", extra: "sem ninguém da equipe precisar entrar" },
+    { Icone: UserRound, cor: "bg-superficie-2 text-tinta-media", valor: r.conversasComEquipe, nome: "Com a sua equipe", extra: "conversas em que alguém da empresa respondeu" },
+    { Icone: UserPlus, cor: "bg-superficie-2 text-tinta-media", valor: r.contatosNovos, nome: "Contatos novos", extra: "pessoas que falaram pela 1ª vez" },
+    { Icone: MoonStar, cor: "bg-superficie-2 text-tinta-media", valor: r.foraDoHorario, nome: "Respostas fora do horário", extra: r.temHorario ? "fora do horário de atendimento cadastrado" : "à noite (18h às 8h) e no fim de semana" },
+    { Icone: Repeat, cor: "bg-superficie-2 text-tinta-media", valor: r.followups.enviados, nome: "Follow-ups enviados", extra: r.followups.enviados ? `${r.followups.responderam} ${r.followups.responderam === 1 ? "cliente voltou" : "clientes voltaram"} a responder` : "a IA retoma quem parou de responder" },
+    { Icone: CalendarCheck, cor: "bg-superficie-2 text-tinta-media", valor: r.agendamentos, nome: "Horários marcados", extra: "pela IA na agenda" },
+    { Icone: Hourglass, cor: "bg-superficie-2 text-tinta-media", valor: r.horasEconomizadas, casas: r.horasEconomizadas % 1 ? 1 : 0, sufixo: " h", nome: "Tempo economizado", extra: `estimativa: ${MINUTOS_POR_RESPOSTA} min por mensagem da IA` },
   ];
   // sem follow-up no plano, o número de follow-ups (sempre zero) não aparece
   const numeros = comFollowup ? todosNumeros : todosNumeros.filter((x) => x.nome !== "Follow-ups enviados");
@@ -108,7 +108,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
               key={v}
               href={`/relatorios?periodo=${v}`}
               aria-current={p.nome === v ? "page" : undefined}
-              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${p.nome === v ? "border-[#3b82f6] bg-[#2563eb] text-white shadow-[0_6px_18px_-8px_rgb(37_99_235/0.9)]" : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
+              className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${p.nome === v ? "border-azul bg-marca text-white " : "border-linha bg-superficie text-tinta-media hover:text-tinta"}`}
             >
               {nome}
             </Link>
@@ -118,12 +118,12 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
             <input type="date" name="de" defaultValue={p.de} aria-label="De" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
             <span className="text-sm text-tinta-suave">até</span>
             <input type="date" name="ate" defaultValue={p.ate} aria-label="Até" className={`${campo} min-w-0 flex-1 sm:flex-none`} />
-            <button type="submit" className={`${campo} font-semibold hover:border-[#3b82f6]`}>
+            <button type="submit" className={`${campo} font-semibold hover:border-azul`}>
               Ver
             </button>
           </form>
           {completo ? (
-            <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#3b82f6]/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-[#60a5fa] hover:bg-superficie-2">
+            <a href={`/relatorios/planilha?${consulta}`} className="inline-flex items-center gap-1.5 rounded-full border border-azul/70 bg-superficie/60 px-4 py-1.5 text-xs font-semibold text-tinta transition hover:border-azul hover:bg-superficie-2">
               <Download className="size-3.5" /> Baixar planilha
             </a>
           ) : (
@@ -137,11 +137,10 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
       {/* velocidade: o destaque (relatório completo, PRO em diante) */}
       {completo && (
       <section className="cartao relative overflow-hidden p-5 sm:p-6">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#2563eb]/12 blur-3xl" />
         <div className="relative grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           <div>
             <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
-              <Zap className="size-5 text-[#f5b301]" fill="currentColor" /> Velocidade de resposta
+              <Zap className="size-5 text-[#a9701f]" fill="currentColor" /> Velocidade de resposta
             </h2>
             {ia === null ? (
               <p className="mt-3 text-[15px] text-tinta-media">A IA ainda não respondeu ninguém neste período.</p>
@@ -151,12 +150,12 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
                 <p className="font-titulo text-[44px] leading-none font-bold tracking-tight text-tinta">{duracao(ia)}</p>
                 <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                   {r.vezesMaisRapida !== null && r.vezesMaisRapida > 1 && (
-                    <span className="rounded-full bg-[#16a34a]/12 px-3 py-1 font-semibold text-verde-suave">
+                    <span className="rounded-full bg-[#2f7d57]/12 px-3 py-1 font-semibold text-verde-suave">
                       {r.vezesMaisRapida >= 10 ? Math.round(r.vezesMaisRapida) : r.vezesMaisRapida.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}× mais rápida que a equipe
                     </span>
                   )}
                   {r.variacaoTempoIa !== null && r.variacaoTempoIa !== 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ${r.variacaoTempoIa > 0 ? "bg-[#16a34a]/12 text-verde-suave" : "bg-[#f59e0b]/12 text-laranja-suave"}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ${r.variacaoTempoIa > 0 ? "bg-superficie-2 text-tinta-media" : "bg-superficie-2 text-tinta-media"}`}>
                       {r.variacaoTempoIa > 0 ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
                       {Math.abs(r.variacaoTempoIa)}% {r.variacaoTempoIa > 0 ? "mais rápida" : "mais lenta"} que no período anterior
                     </span>
@@ -175,7 +174,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
                 <span className="text-tinta-media tabular-nums">{ia === null ? "sem respostas da IA" : `${duracao(ia)} · ${r.tempoIa.n} ${r.tempoIa.n === 1 ? "resposta" : "respostas"}`}</span>
               </p>
               <div className="h-3 overflow-hidden rounded-full bg-trilho">
-                <div className="syn-barra-h h-full rounded-full bg-gradient-to-r from-[#1d4ed8] to-[#60a5fa]" style={{ width: `${largura(ia)}%` }} />
+                <div className="syn-barra-h h-full rounded-full bg-marca" style={{ width: `${largura(ia)}%` }} />
               </div>
             </div>
             <div>
@@ -186,7 +185,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
                 <span className="text-tinta-media tabular-nums">{equipe === null ? "sem respostas da equipe" : `${duracao(equipe)} · ${r.tempoEquipe.n} ${r.tempoEquipe.n === 1 ? "resposta" : "respostas"}`}</span>
               </p>
               <div className="h-3 overflow-hidden rounded-full bg-trilho">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#ea580c] to-[#fb923c]" style={{ width: `${largura(equipe)}%` }} />
+                <div className="h-full rounded-full bg-tinta-suave" style={{ width: `${largura(equipe)}%` }} />
               </div>
             </div>
             {(r.tempoIa.n < 3 || r.tempoEquipe.n < 3) && <p className="text-[11.5px] text-tinta-suave">A comparação aparece quando a IA e a equipe tiverem pelo menos 3 respostas cada no período.</p>}
@@ -216,15 +215,15 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
         <section className="cartao p-5">
           <h2 className="font-titulo text-[15px] font-semibold text-tinta">Quem respondeu os seus clientes</h2>
           <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-trilho">
-            <div className="h-full bg-[#2563eb]" style={{ width: `${pct(r.daIa, totalRespostas)}%` }} />
-            <div className="h-full border-l-2 border-superficie bg-[#ea580c]" style={{ width: `${100 - pct(r.daIa, totalRespostas)}%` }} />
+            <div className="h-full bg-marca" style={{ width: `${pct(r.daIa, totalRespostas)}%` }} />
+            <div className="h-full border-l-2 border-superficie bg-[#a9701f]" style={{ width: `${100 - pct(r.daIa, totalRespostas)}%` }} />
           </div>
           <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-tinta-media">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#2563eb]" /> IA: <b className="text-tinta">{r.daIa}</b> mensagens ({pct(r.daIa, totalRespostas)}%)
+              <span className="size-2.5 rounded-full bg-marca" /> IA: <b className="text-tinta">{r.daIa}</b> mensagens ({pct(r.daIa, totalRespostas)}%)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#ea580c]" /> Sua equipe: <b className="text-tinta">{r.daEquipe}</b> mensagens ({100 - pct(r.daIa, totalRespostas)}%)
+              <span className="size-2.5 rounded-full bg-[#a9701f]" /> Sua equipe: <b className="text-tinta">{r.daEquipe}</b> mensagens ({100 - pct(r.daIa, totalRespostas)}%)
             </span>
           </p>
         </section>
@@ -250,7 +249,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
             <p className="mb-4 text-xs text-tinta-suave">Hora do dia (Brasília). Bom para saber quando a IA mais ajuda.</p>
             <Barras
               altura="h-28"
-              cor="from-[#6d28d9] to-[#a78bfa]"
+              cor="from-[#5b6480] to-[#a78bfa]"
               itens={r.porHora.map((n, h) => ({ rotulo: `${h}h`, valor: n, dica: `${h}h às ${h + 1}h: ${n} ${n === 1 ? "mensagem" : "mensagens"}` }))}
               rotulos={(i) => i % 3 === 0}
             />

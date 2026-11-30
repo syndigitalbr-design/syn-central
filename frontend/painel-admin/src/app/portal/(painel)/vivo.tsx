@@ -40,11 +40,11 @@ export function Contador({ valor, casas = 0, sufixo = "" }: { valor: number; cas
   );
 }
 
-/** Rola a lista da conversa até a última mensagem ao abrir. */
-export function RolarParaFim({ alvo }: { alvo: string }) {
+/** Rola a lista até a última mensagem ao abrir, ao trocar de conversa e quando chega mensagem (`chave`). */
+export function RolarParaFim({ alvo, chave = "" }: { alvo: string; chave?: string }) {
   useEffect(() => {
     const el = document.getElementById(alvo);
     if (el) el.scrollTop = el.scrollHeight;
-  }, [alvo]);
+  }, [alvo, chave]);
   return null;
 }

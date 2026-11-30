@@ -9,7 +9,7 @@ export function FormularioEntrarCliente({ linkEsqueci }: { linkEsqueci: string |
   const [estado, enviar, indo] = useActionState(entrarNoPainelCliente, null);
   const [ver, setVer] = useState(false);
   const [ajuda, setAjuda] = useState(false);
-  const campo = "mt-1.5 w-full rounded-2xl border border-linha bg-superficie px-4 py-3 text-base text-tinta outline-none transition placeholder:text-tinta-suave focus:border-[#3b82f6] focus:ring-4 focus:ring-[#3b82f6]/20";
+  const campo = "mt-1.5 w-full rounded-2xl border border-linha bg-superficie px-4 py-3 text-base text-tinta outline-none transition placeholder:text-tinta-suave focus:border-azul focus:ring-4 focus:ring-[#3b82f6]/20";
   return (
     <form action={enviar} className="space-y-4">
       <label className="block text-sm font-semibold text-tinta">
@@ -45,11 +45,11 @@ export function FormularioEntrarCliente({ linkEsqueci }: { linkEsqueci: string |
           {ajuda && <p className="syn-surgir mt-2 rounded-xl border border-linha bg-superficie px-3 py-2 text-left text-xs text-tinta-media">Fale com a SYN pelo WhatsApp de sempre: ela cria uma senha nova para você na hora.</p>}
         </div>
       </div>
-      {estado?.erro && <p className="syn-surgir rounded-2xl bg-[#ef4444]/15 px-4 py-3 text-sm font-semibold text-vermelho-suave">{estado.erro}</p>}
+      {estado?.erro && <p className="syn-surgir rounded-2xl bg-[#b4403a]/15 px-4 py-3 text-sm font-semibold text-vermelho-suave">{estado.erro}</p>}
       <button
         type="submit"
         disabled={indo}
-        className="syn-brilho w-full rounded-2xl bg-gradient-to-b from-[#2f6bff] to-[#1d4ed8] px-4 py-3.5 text-base font-bold text-white shadow-[0_10px_24px_-10px_rgb(37_99_235/0.9)] transition hover:brightness-110 disabled:opacity-60"
+        className="w-full rounded-2xl bg-marca px-4 py-3.5 text-base font-bold text-white  transition hover:brightness-110 disabled:opacity-60"
       >
         {indo ? "Entrando…" : "Entrar"}
       </button>

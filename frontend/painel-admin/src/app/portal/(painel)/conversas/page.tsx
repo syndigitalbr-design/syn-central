@@ -1,14 +1,13 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { ArrowLeft, BellDot, Bot, CircleCheck, MessagesSquare, PauseCircle, Search, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, PauseCircle, Search, UserRound } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
-import { configuracaoCliente, conversasPainel, fichaContato } from "@/lib/cliente/painel";
+import { configuracaoCliente, conversasPainel } from "@/lib/cliente/painel";
 import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { historicoDoContato } from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { CabecalhoTela, FotoContato, IconeWhatsapp } from "../ui";
+import { FotoContato, IconeWhatsapp } from "../ui";
 import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
 import { acaoDevolverIa, acaoPausarIa, acaoResolver } from "./acoes";
@@ -22,8 +21,10 @@ const diaCurto = (d: Date) => d.toLocaleDateString("pt-BR", { ...FUSO, day: "2-d
 const diaLongo = (d: Date) => d.toLocaleDateString("pt-BR", { ...FUSO, weekday: "long", day: "2-digit", month: "long" });
 const quando = (d: Date) => (diaCurto(d) === diaCurto(new Date()) ? hora(d) : diaCurto(d).slice(0, 5));
 
+const NOME_SITUACAO: Record<string, string> = { em_atendimento: "Atendida pela sua equipe", resolvida: "Resolvida", nova: "Atendida pela IA", ia: "Atendida pela IA" };
+
 /**
- * CONVERSAS (28/11/2026): juntou as antigas Atendimentos, Conversas e Clientes. Em cima, os números
+ * CONVERSAS (28/11/2026; enxugada em 29/11/2026: sem rolar a página e só com o que importa): juntou as antigas Atendimentos, Conversas e Clientes. Em cima, os números
  * (que também filtram a lista); embaixo, a lista à esquerda e a conversa aberta ao lado (`?c=`), com
  * cara de WhatsApp: fundo de desenhos, balões, quem está atendendo (IA ou equipe) e a ficha do contato.
  * No celular, a conversa ocupa a tela e tem "voltar".
@@ -52,13 +53,12 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
   // a conversa aberta: só se o contato for desta clínica (a lista vem filtrada pela sessão)
   const idAberto = texto(sp.c);
   const aberta = /^[0-9a-f-]{36}$/i.test(idAberto) ? ((await conversasPainel(banco, c.clinicaId, "todas")).lista.find((x) => x.id === idAberto) ?? null) : null;
-  const [historico, estado, ficha] = aberta
+  const [historico, estado] = aberta
     ? await Promise.all([
         historicoDoContato(banco, { tipo: "clinica", id: c.clinicaId }, aberta.id),
         estadoConversa(banco, c.clinicaId, aberta.id),
-        fichaContato(banco, c.clinicaId, aberta.id),
       ])
-    : [[], null, null];
+    : [[], null];
 
   const link = (o: { filtro?: Filtro; c?: string | null }) => {
     const f = o.filtro ?? filtro;
@@ -66,43 +66,36 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
     return `/conversas${q.size ? `?${q}` : ""}`;
   };
 
-  const numeros: [Filtro, string, number, typeof Bot, string][] = [
-    ["todas", "Conversas", contagem.todas, MessagesSquare, "text-azul bg-[#2563eb]/12"],
-    ["ia", "Com a IA agora", contagem.ia, Bot, "text-roxo-suave bg-[#8b5cf6]/12"],
-    ["equipe", "Com a sua equipe", contagem.equipe, UserRound, "text-laranja-suave bg-[#f97316]/12"],
-    ["nao_lidas", "Esperando resposta", contagem.nao_lidas, BellDot, "text-vermelho-suave bg-[#ef4444]/12"],
-    ["resolvidas", "Resolvidas", contagem.resolvidas, CircleCheck, "text-verde-suave bg-[#22c55e]/12"],
+  const filtros: [Filtro, string, number][] = [
+    ["todas", "Todas", contagem.todas],
+    ["nao_lidas", "Esperando resposta", contagem.nao_lidas],
+    ["ia", "Com a IA", contagem.ia],
+    ["equipe", "Com a equipe", contagem.equipe],
+    ["resolvidas", "Resolvidas", contagem.resolvidas],
   ];
   const situacao = aberta && estado ? (estado.pausadaAte ? "em_atendimento" : aberta.status) : "ia";
 
   return (
-    <div>
-      <div className={aberta ? "max-lg:hidden" : ""}>
-        <CabecalhoTela titulo="Conversas" subtitulo="Tudo o que a IA e a sua equipe conversaram com os seus clientes, como no WhatsApp." />
-        {/* os números também são os filtros */}
-        <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
-          {numeros.map(([f, nome, n, Icone, cor]) => (
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 lg:min-h-0 lg:flex-1">
+      {/* título e filtros numa linha só: a conversa fica com o resto da tela, sem rolar a página */}
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${aberta ? "max-lg:hidden" : ""}`}>
+        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">Conversas</h1>
+        <nav aria-label="Filtrar" className="flex flex-wrap gap-1 rounded-lg border border-linha bg-superficie p-1">
+          {filtros.map(([f, nome, n]) => (
             <Link
               key={f}
               href={link({ filtro: f })}
+              scroll={false}
               aria-current={filtro === f ? "true" : undefined}
-              className={`flex items-center gap-3 rounded-2xl border bg-superficie px-3.5 py-3 transition hover:-translate-y-0.5 ${
-                filtro === f ? "border-[#3b82f6] shadow-[0_8px_24px_-14px_rgb(37_99_235/0.8)]" : "border-linha hover:border-linha-forte"
-              }`}
+              className={`rounded-md px-3 py-1.5 text-[13px] transition ${filtro === f ? "bg-marca font-medium text-white" : "text-tinta-media hover:bg-realce hover:text-tinta"}`}
             >
-              <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${cor}`}>
-                <Icone className="size-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-xl leading-tight font-bold text-tinta">{n}</span>
-                <span className="block truncate text-[12px] text-tinta-suave">{nome}</span>
-              </span>
+              {nome} <span className={`tabular-nums ${filtro === f ? "text-white/75" : "text-tinta-suave"}`}>{n}</span>
             </Link>
           ))}
-        </div>
+        </nav>
       </div>
 
-      <div className="grid gap-4 lg:h-[calc(100dvh-17rem)] lg:min-h-[32rem] lg:grid-cols-[minmax(300px,380px)_1fr]">
+      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         {/* lista */}
         <section className={`cartao flex min-h-0 flex-col overflow-hidden ${aberta ? "max-lg:hidden" : ""}`}>
           <form method="get" className="border-b border-linha p-3">
@@ -122,14 +115,15 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                   <li key={x.id}>
                     <Link
                       href={link({ c: x.id })}
+                      scroll={false}
                       aria-current={atual ? "true" : undefined}
-                      className={`flex items-center gap-3 px-3.5 py-3 transition ${atual ? "bg-[#2563eb]/10" : "hover:bg-realce"}`}
+                      className={`flex items-center gap-3 px-3.5 py-3 transition ${atual ? "bg-azul/10" : "hover:bg-realce"}`}
                     >
                       <FotoContato foto={x.foto} className="size-11" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">{x.nome || telefone(x.telefone)}</span>
-                          <span className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#16a34a]" : "text-tinta-suave"}`}>{quando(x.ultimaEm)}</span>
+                          <span className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}>{quando(x.ultimaEm)}</span>
                         </span>
                         <span className="mt-0.5 flex items-center gap-2">
                           <span className="flex min-w-0 flex-1 items-center gap-1 text-[12.5px] text-tinta-suave">
@@ -143,9 +137,6 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                             </span>
                           )}
                         </span>
-                        <span className="mt-1 block">
-                          <QuemAtende status={x.status} pequeno />
-                        </span>
                       </span>
                     </Link>
                   </li>
@@ -156,72 +147,51 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
         </section>
 
         {/* conversa aberta, com cara de WhatsApp */}
-        <section className={`wa-painel flex min-h-0 flex-col overflow-hidden rounded-[18px] border border-linha max-lg:h-[calc(100dvh-6.5rem)] ${aberta ? "" : "max-lg:hidden"}`}>
+        <section className={`wa-painel flex min-h-0 flex-col overflow-hidden rounded-xl border border-linha max-lg:h-[calc(100dvh-7.5rem)] ${aberta ? "" : "max-lg:hidden"}`}>
           {!aberta || !estado ? (
             <div className="grid flex-1 place-items-center p-8 text-center">
               <div className="max-w-sm rounded-2xl bg-[var(--wa-topo)] px-6 py-8 text-[var(--wa-texto)] shadow-lg">
                 <IconeWhatsapp className="mx-auto size-14" />
                 <p className="mt-4 text-lg font-semibold">Escolha uma conversa</p>
-                <p className="mt-1 text-sm text-[var(--wa-suave)]">Clique em alguém na lista para ver a conversa aqui, com tudo o que a IA e a sua equipe responderam.</p>
+                
               </div>
             </div>
           ) : (
             <>
-              <header className="flex items-center gap-3 bg-[var(--wa-topo)] px-3 py-2.5 text-[var(--wa-texto)] sm:px-4">
+              <header className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-[var(--wa-topo)] px-3 py-2.5 text-[var(--wa-texto)] sm:px-4">
                 <Link href={link({ c: null })} aria-label="Voltar para a lista" className="rounded-full p-1.5 hover:bg-black/10 lg:hidden">
                   <ArrowLeft className="size-5" />
                 </Link>
                 <FotoContato foto={aberta.foto} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{aberta.nome || telefone(aberta.telefone)}</p>
-                  <p className="truncate text-xs text-[var(--wa-suave)]">{aberta.telefone.endsWith("@g.us") ? "Grupo" : telefone(aberta.telefone)}</p>
+                  <p className="truncate text-xs text-[var(--wa-suave)]">
+                    <span className="font-medium text-[var(--wa-texto)]">{NOME_SITUACAO[situacao] ?? ""}</span>
+                    <span className="max-sm:hidden"> {aberta.telefone.endsWith("@g.us") ? "Grupo" : telefone(aberta.telefone)}</span>
+                  </p>
                 </div>
-                <span className="max-sm:hidden">
-                  <QuemAtende status={situacao} />
-                </span>
-              </header>
-
-              {/* ficha do contato (a antiga tela Clientes) e o que dá para fazer */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-black/10 bg-[var(--wa-topo)] px-4 py-2.5 text-[12px] text-[var(--wa-suave)]">
-                <span className="sm:hidden">
-                  <QuemAtende status={situacao} pequeno />
-                </span>
-                {ficha && (
-                  <>
-                    <Dado>Cliente desde {diaCurto(ficha.desde)}</Dado>
-                    <Dado>
-                      {ficha.atendimentos} {ficha.atendimentos === 1 ? "atendimento" : "atendimentos"}
-                    </Dado>
-                    <Dado>
-                      <Bot className="size-3.5 text-[var(--wa-ia)]" /> {ficha.daIa} da IA
-                    </Dado>
-                    <Dado>
-                      <UserRound className="size-3.5 text-[var(--wa-equipe)]" /> {ficha.daEquipe} da equipe
-                    </Dado>
-                  </>
-                )}
-                <span className="ml-auto flex flex-wrap items-start gap-2">
-                  {estado.aberta &&
-                    (estado.pausadaAte ? (
+                {estado.aberta && (
+                  <span className="syn-acoes flex shrink-0 flex-wrap items-center justify-end gap-1.5 max-sm:basis-full max-sm:justify-start">
+                    {estado.pausadaAte ? (
                       <Formulario acao={acaoDevolverIa.bind(null, aberta.id)} textoBotao="Devolver para a IA" textoEnviando="Devolvendo…" variante="secundario" className="flex flex-col gap-1" />
                     ) : (
-                      <Formulario acao={acaoPausarIa.bind(null, aberta.id)} textoBotao="Vou atender eu" textoEnviando="Pausando…" variante="secundario" className="flex flex-col gap-1" />
-                    ))}
-                  {estado.aberta && (
+                      <Formulario acao={acaoPausarIa.bind(null, aberta.id)} textoBotao="Vou atender" textoEnviando="Pausando…" variante="secundario" className="flex flex-col gap-1" />
+                    )}
                     <Formulario
                       acao={acaoResolver.bind(null, aberta.id)}
-                      textoBotao="Marcar como resolvida"
+                      textoBotao="Resolver"
                       textoEnviando="Salvando…"
                       variante="discreto"
                       className="flex flex-col gap-1"
                       confirmar="Marcar esta conversa como resolvida? Se a pessoa escrever de novo, abre uma conversa nova."
                     />
-                  )}
-                </span>
-              </div>
+                  </span>
+                )}
+              </header>
+
               {estado.pausadaAte && (
-                <p className="flex items-center gap-2 bg-[#f59e0b] px-4 py-2 text-[13px] font-medium text-[#1f1400]">
-                  <PauseCircle className="size-4 shrink-0" /> A IA está pausada nesta conversa até {hora(estado.pausadaAte)}. Quem responde é a sua equipe.
+                <p className="flex items-center gap-2 bg-[#a9701f] px-4 py-2 text-[13px] font-medium text-[#1f1400]">
+                  <PauseCircle className="size-4 shrink-0" /> Sua equipe está atendendo. A IA volta às {hora(estado.pausadaAte)}.
                 </p>
               )}
 
@@ -268,18 +238,17 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                   );
                 })}
               </ol>
-              <RolarParaFim alvo="lista-mensagens" />
+              <RolarParaFim alvo="lista-mensagens" chave={`${aberta.id}:${historico.at(-1)?.id ?? ""}`} />
 
-              <footer className="flex flex-wrap items-center gap-3 bg-[var(--wa-topo)] px-4 py-3 text-[var(--wa-texto)]">
-                <p className="min-w-0 flex-1 basis-48 text-[13px] text-[var(--wa-suave)]">Para escrever para esta pessoa, use o WhatsApp da empresa. A conversa aparece aqui sozinha.</p>
-                {!aberta.telefone.endsWith("@g.us") && (
+              <footer className="flex justify-center bg-[var(--wa-topo)] px-4 py-2.5">
+                {aberta.telefone.endsWith("@g.us") ? null : (
                   <a
                     href={`https://wa.me/${aberta.telefone.replace(/\D/g, "")}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-4 py-2 text-[13px] font-semibold text-[#0b141a] transition hover:brightness-105"
+                    className="inline-flex items-center gap-2 rounded-lg border border-linha-forte bg-superficie px-4 py-2 text-[13px] font-medium text-tinta transition hover:bg-realce"
                   >
-                    Responder no WhatsApp
+                    <IconeWhatsapp className="size-5" /> Responder no WhatsApp
                   </a>
                 )}
               </footer>
@@ -288,26 +257,5 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
         </section>
       </div>
     </div>
-  );
-}
-
-function Dado({ children }: { children: ReactNode }) {
-  return <span className="inline-flex items-center gap-1 whitespace-nowrap">{children}</span>;
-}
-
-/** Quem está cuidando da conversa, bem visível: IA, equipe, contato novo ou resolvida. */
-function QuemAtende({ status, pequeno = false }: { status: string; pequeno?: boolean }) {
-  const [nome, Icone, cor]: [string, typeof Bot, string] =
-    status === "em_atendimento"
-      ? ["Sua equipe está atendendo", UserRound, "bg-[#f97316]/15 text-laranja-suave border-[#f97316]/40"]
-      : status === "resolvida"
-        ? ["Resolvida", CircleCheck, "bg-[#22c55e]/15 text-verde-suave border-[#22c55e]/40"]
-        : status === "nova"
-          ? ["Contato novo · com a IA", Bot, "bg-[#8b5cf6]/15 text-roxo-suave border-[#8b5cf6]/40"]
-          : ["A IA está atendendo", Bot, "bg-[#2563eb]/12 text-azul border-[#3b82f6]/40"];
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full border font-semibold whitespace-nowrap ${pequeno ? "px-2 py-0.5 text-[10.5px]" : "px-3 py-1 text-xs"} ${cor}`}>
-      <Icone className={pequeno ? "size-3" : "size-3.5"} /> {nome}
-    </span>
   );
 }
