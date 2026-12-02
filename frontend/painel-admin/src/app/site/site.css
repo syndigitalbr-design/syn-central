@@ -1160,51 +1160,50 @@ html:has(.site-syn) body {
   transform: translateY(-2px);
 }
 
-/* ═════════ 03/12/2026 (2): Como funciona e simulação leves (sem roxo, sem brilho, sem fundo escuro) ═════════ */
+/* ═════════ 03/12/2026 (3): Como funciona e simulação ESCUROS como antes, mas limpos:
+   um azul-marinho liso, sem roxo, sem manchas de brilho e sem sombra colorida ═════════ */
 .secao-como {
-  background: #f7f9fc;
-  border-top: 1px solid #e8edf4;
-  border-bottom: 1px solid #e8edf4;
+  background: #0b1120;
+  color: #fff;
 }
 .secao-como .passo-cartao {
-  background: #ffffff;
-  border: 1px solid #e3e8f0;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  background: #121a2c;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: none;
   min-height: 0;
   transition: border-color 0.4s ease;
 }
 .secao-como .passo[data-ativo] .passo-cartao {
-  border-color: rgb(26 93 240 / 0.3);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  border-color: rgb(122 162 255 / 0.35);
+  box-shadow: none;
 }
 .secao-como .passo-trilho {
   background: #1a5df0;
   box-shadow: none;
 }
 .secao-como .passo .passo-bolinha {
-  background: #ffffff;
-  color: #64748b;
-  border-color: #d5dce7;
-  box-shadow: 0 0 0 5px #f7f9fc;
+  background: #121a2c;
+  color: #8b95ab;
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 5px #0b1120;
   transform: none;
 }
 .secao-como .passo[data-ativo] .passo-bolinha {
   background: #1a5df0;
   border-color: #1a5df0;
-  color: #ffffff;
-  box-shadow: 0 0 0 5px #f7f9fc;
+  color: #fff;
+  box-shadow: 0 0 0 5px #0b1120;
   transform: none;
 }
 .secao-como .passo-cena {
   box-shadow: none !important;
 }
-/* simulação: área branca simples, borda fina */
 .secao-simulacao {
-  background: #ffffff;
-  color: inherit;
+  background: #0b1120 !important;
+  color: #fff;
 }
-.area-simulacao {
-  background: #ffffff !important;
-  border: 1px solid #e3e8f0 !important;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important;
+.secao-simulacao .area-simulacao {
+  background: #121a2c !important;
+  border: 1px solid rgb(255 255 255 / 0.08) !important;
+  box-shadow: none !important;
 }

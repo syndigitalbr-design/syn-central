@@ -53,12 +53,12 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
     };
   }, []);
 
-  // 03/12/2026: visual leve (pedido do Matheus: "pesado, roxo parece IA"): fundo claro, cartões
-  // brancos com borda fina, uma cor só (o azul da marca), sem brilho. O celular de exemplo continua.
+  // 03/12/2026: escuro como antes, mas limpo (pedido do Matheus: "pesado, roxo parece IA"): cartões
+  // lisos com borda fina, uma cor só (o azul da marca), sem roxo e sem brilho. O celular continua.
   return (
     <ol ref={lista} className="relative mt-10 space-y-6 sm:space-y-8">
       {/* o trilho (cinza claro) e o quanto já foi percorrido (azul) */}
-      <span aria-hidden className="absolute top-6 bottom-6 left-[19px] w-0.5 rounded-full bg-[#e3e8f0]" />
+      <span aria-hidden className="absolute top-6 bottom-6 left-[19px] w-0.5 rounded-full bg-white/10" />
       <span aria-hidden className="absolute top-6 bottom-6 left-[19px] w-0.5 overflow-hidden rounded-full">
         <span ref={trilho} className="passo-trilho block h-full w-full rounded-full" style={{ transform: "scaleY(0)" }} />
       </span>
@@ -71,16 +71,16 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
             </span>
             <div className="passo-cartao grid items-center gap-6 rounded-[20px] p-5 sm:p-7 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:p-8">
               <div>
-                <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold tracking-[0.1em] text-site-azul uppercase">
+                <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold tracking-[0.1em] text-[#7aa2ff] uppercase">
                   <Icone aria-hidden className="size-4" strokeWidth={2.2} /> Passo {i + 1}
                 </span>
-                <h3 className="mt-2 text-[21px] leading-snug font-semibold text-site-marinho sm:text-[24px]">{p.titulo}</h3>
-                <p className="mt-3 text-[16px] leading-relaxed text-site-texto">{p.texto}</p>
+                <h3 className="mt-2 text-[21px] leading-snug font-semibold text-white sm:text-[24px]">{p.titulo}</h3>
+                <p className="mt-3 text-[16px] leading-relaxed text-[#aab4c8]">{p.texto}</p>
                 {p.destaques && (
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {p.destaques.map((d) => (
-                      <li key={d} className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5fb] px-3 py-1.5 text-[13px] font-medium text-site-marinho">
-                        <Check aria-hidden className="size-3.5 text-[#1fa855]" strokeWidth={3} /> {d}
+                      <li key={d} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium text-[#dbe3f1]">
+                        <Check aria-hidden className="size-3.5 text-[#25d366]" strokeWidth={3} /> {d}
                       </li>
                     ))}
                   </ul>

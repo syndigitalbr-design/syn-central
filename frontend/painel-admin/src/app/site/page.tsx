@@ -338,6 +338,7 @@ export default function SiteSyn() {
           <div className={caixa}>
             <div className="revelar">
               <TituloSecao
+                claro
                 centro
                 id="titulo-como"
                 titulo="Como funciona"
@@ -453,9 +454,17 @@ export default function SiteSyn() {
                 id="titulo-planos"
                 centro
                 titulo="Planos para cada momento do seu negócio"
-                texto="Do pequeno negócio à operação completa, com o preço mais acessível do mercado: atende 24 horas e custa menos que um funcionário. O valor é passado pelo nosso time, sob medida, e antes de decidir você testa grátis."
+                texto="Do pequeno negócio à operação completa. Os valores são passados pelo nosso time, de acordo com o seu negócio. E antes de decidir, você testa grátis."
               />
             </div>
+            {/* 03/12/2026: o preço acessível dito de outro jeito, fora dos cartões */}
+            <ul className="revelar mx-auto mt-5 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-2 text-[14.5px] font-medium text-site-marinho">
+              {["Melhor custo-benefício do mercado", "Atende 24 horas por menos que um funcionário"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <BadgePercent aria-hidden className="size-4.5 text-[#1e8e3e]" strokeWidth={2.2} /> {t}
+                </li>
+              ))}
+            </ul>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
             {TESTE_GRATIS.ativo && (
               <div className="teste-gratis-faixa revelar mx-auto mt-5 flex max-w-3xl flex-col items-center gap-4 rounded-2xl px-5 py-4 text-center sm:flex-row sm:text-left">
@@ -744,7 +753,7 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
       className={`plano-card revelar relative flex shrink-0 snap-center flex-col rounded-[24px] bg-white p-5 sm:p-8 lg:p-6 2xl:p-7 ${
         como === "div" ? "w-full" : "w-[88%] max-w-[24rem] sm:w-[58%] sm:max-w-[26rem] lg:w-auto lg:max-w-none"
       } ${
-        destaque ? "plano-destaque z-10 border-2 border-[#f5b301] lg:-my-5 lg:scale-[1.04] lg:py-10" : "border border-site-linha"
+        destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
       }`}
     >
       {/* fundo: brilho da cor do plano e a diagonal do N da logo, bem clarinhos */}
@@ -764,7 +773,7 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           <Icone className="size-6" strokeWidth={1.9} />
         </span>
         {destaque ? (
-          <span className="rounded-full bg-gradient-to-r from-[#ffd34d] to-[#f5b301] px-4 py-1.5 text-[13.5px] font-bold text-[#5c3d00] shadow-[0_8px_18px_-10px_rgb(224_161_0/0.9)]">★ Mais escolhido</span>
+          <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">Recomendado</span>
         ) : v.nivel === null ? (
           <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">Do seu jeito</span>
         ) : (
@@ -773,18 +782,14 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
       </div>
 
       <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">{plano.selo}</p>
-      <h3 className={`relative mt-1 text-[26px] font-bold lg:text-[22px] xl:text-[25px] ${destaque ? "texto-ouro" : "text-site-marinho"}`}>{plano.nome}</h3>
+      <h3 className={`relative mt-1 text-[21px] font-semibold lg:text-[17.5px] xl:text-[19px] ${destaque ? "texto-ouro font-bold" : "text-site-marinho"}`}>{plano.nome}</h3>
       {destaque && <ConfeteElite />}
       <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
 
       {/* sem preço no site (02/12/2026): o valor é passado pelo time */}
       <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
-        {/* 03/12/2026: sem mostrar o valor, mas claro que é barato e vale a pena */}
-        <p className="flex items-center gap-1.5 text-[11.5px] font-bold tracking-[0.1em] text-[#1e8e3e] uppercase">
-          <BadgePercent aria-hidden className="size-4" strokeWidth={2.2} /> Melhor preço do mercado
-        </p>
-        <p className="mt-1 font-site-titulo text-[18px] leading-snug font-semibold text-site-marinho">Custa menos que uma recepcionista</p>
-        <p className="mt-0.5 text-[13px] text-site-texto">Valor acessível, sob medida para o seu negócio · {TESTE_GRATIS.dias} dias grátis</p>
+        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor com o nosso time</p>
+        <p className="mt-0.5 text-[13px] text-site-texto">De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias</p>
       </div>
 
       <div className="relative mt-5 flex-1">
