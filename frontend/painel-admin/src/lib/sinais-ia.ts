@@ -9,8 +9,8 @@ export type Sinais = { agendamento: { quando: string; servico: string } | null; 
 export const BLOCO_SINAL_AGENDA = [
   "Registro interno de horário (a pessoa nunca vê):",
   "Quando, e SOMENTE quando, um dia e horário ficar combinado e confirmado pela pessoa nesta mensagem, escreva a sua resposta normal e, na última linha, sozinha, a marca exata:",
-  "[[SYN:AGENDADO|dia e hora combinados|serviço]]",
-  "Exemplo: [[SYN:AGENDADO|terça 02/12 às 9h|Limpeza]]",
+  "[[SYN:AGENDADO|AAAA-MM-DD HH:MM|serviço]]",
+  "Exemplo: [[SYN:AGENDADO|2026-12-03 09:00|Limpeza]] (data e hora no horário de Brasília, nesse formato exato)",
   "Sugerir horários não é combinar: sem a confirmação da pessoa, não escreva a marca. Não repita a marca nas mensagens seguintes do mesmo horário e nunca fale dela.",
 ].join("\n");
 

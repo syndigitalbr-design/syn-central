@@ -1,5 +1,6 @@
 import { extrairSinais } from "./sinais-ia";
 import Anthropic from "@anthropic-ai/sdk";
+import { ROTULO_AGORA } from "./agenda-ia";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa } from "@/db/schema";
@@ -40,12 +41,19 @@ export const criarClienteIa = (apiKey: string): ClienteIa => new Anthropic({ api
  * - mensagens = as últimas falas (contato → "user", IA → "assistant") + a mensagem nova;
  * - começa sempre por uma fala do contato e junta falas seguidas do mesmo lado.
  */
+const dinamico = (t: string) => t.startsWith(ROTULO_AGORA) || t.startsWith("Agenda consultada agora");
+function ultimoFixo(blocos: string[]) {
+  for (let i = blocos.length - 1; i >= 0; i--) if (!dinamico(blocos[i])) return i;
+  return blocos.length - 1;
+}
+
 function montarSystem(sistema: string | string[]) {
   if (typeof sistema === "string") return sistema.trim() ? { system: sistema } : {};
   const blocos = sistema.filter((t) => t.trim());
   if (!blocos.length) return {};
   return {
-    system: blocos.map((text, i) => ({ type: "text" as const, text, ...(i === blocos.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}) })),
+    // a marca de cache vai no último bloco FIXO: data, hora e agenda (no fim) mudam a cada resposta
+    system: blocos.map((text, i) => ({ type: "text" as const, text, ...(i === ultimoFixo(blocos) ? { cache_control: { type: "ephemeral" as const } } : {}) })),
   };
 }
 
@@ -91,7 +99,7 @@ export async function simular(
 
   try {
     const { montarSistema } = await import("./ia-contexto");
-    const sistema = await montarSistema(db, clinicaId, p.prompt);
+    const sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
     const r = await criar(chave).beta.messages.create(montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem));
     if (r.stop_reason === "refusal") {
       return { ok: false, erro: "A IA se recusou a responder essa mensagem (filtro de segurança da Anthropic). Reformule o teste ou o prompt." };

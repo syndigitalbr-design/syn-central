@@ -9,7 +9,7 @@ import type { Evolution } from "./integracoes/evolution";
 import type { ClienteIa } from "./simulador";
 import { receberEvento } from "./whatsapp-entrada";
 import { apagarContexto, listarContatos } from "./conversas";
-import { contatos } from "@/db/schema";
+import { contatos, eventos } from "@/db/schema";
 
 let db: Db;
 let clinica: string;
@@ -125,5 +125,26 @@ describe("bugs de 01/12/2026", () => {
     await expect(apagarContexto(db, null, { tipo: "recurso", id: crypto.randomUUID() }, c.id)).rejects.toThrow(/não existe/);
     await receberEvento(db, msg(MARIA, "Oi de novo"), enviar);
     expect((await db.select().from(mensagens)).map((m) => m.texto)).toEqual(["Oi de novo"]);
+  });
+});
+
+describe("agenda real (02/12/2026)", () => {
+  it("a pessoa confirma o horário → o evento é criado na agenda do cliente e o aviso fica legível", async () => {
+    await db.update(clinicaIa).set({ agendaLigada: true, agendaCalendario: "agenda-bella@group.calendar.google.com", agendaDuracaoMin: 45 }).where(eq(clinicaIa.clinicaId, clinica));
+    const ia = atendente();
+    ia.d.criarEvento = vi.fn(async () => "EVT-1");
+    (ia.d.claude as unknown) = () => ({
+      beta: { messages: { create: async () => ({ model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "Combinado!\n[[SYN:AGENDADO|2026-12-03 09:00|Limpeza]]" }], usage: { input_tokens: 1, output_tokens: 1 } }) } },
+    });
+    await receberEvento(db, msg(MARIA, "Pode ser quinta às 9h"), enviar);
+    expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
+    expect((ia.enviarTexto.mock.calls[0] as unknown[])[2]).toBe("Combinado!");
+    expect(ia.d.criarEvento).toHaveBeenCalledWith(db, "agenda-bella@group.calendar.google.com", expect.objectContaining({
+      titulo: "Limpeza — Maria",
+      inicio: new Date("2026-12-03T12:00:00Z"),
+      fim: new Date("2026-12-03T12:45:00Z"),
+    }));
+    const [ev] = await db.select().from(eventos);
+    expect(ev.dados).toMatchObject({ quando: "qui 03/12 às 09:00", googleEvento: "EVT-1", servico: "Limpeza" });
   });
 });

@@ -8,6 +8,7 @@ import { querSinalDeEquipe } from "./avisos-grupo";
 import { catalogoComportamento } from "./comportamento-catalogo";
 import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
+import { blocoAgendaLivre, blocoAgora } from "./agenda-ia";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -287,7 +288,11 @@ export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
  * O `system` do pedido: uma lista de blocos e o prompt por último, intacto. O primeiro bloco é sempre
  * a regra fixa de segurança (27/11/2026); com nicho antijailbreak, ele vem logo depois e um lembrete fecha o pedido; antes dela, sem nada configurado, ia só o prompt.
  */
-export async function montarSistema(db: Db, clinicaId: string, prompt: string): Promise<string | string[]> {
+/**
+ * Com `agora` (atendimento, follow-up e simulador), vão no FIM a data e a hora de agora e, com a agenda
+ * real ligada, os horários livres. Ficam depois da marca de cache (mudam a cada resposta).
+ */
+export async function montarSistema(db: Db, clinicaId: string, prompt: string, agora?: Date): Promise<string | string[]> {
   const [ia] = await db
     .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds })
     .from(clinicaIa)
@@ -295,7 +300,9 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string): 
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
   const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
-  return [...extras, prompt, ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const fixo = [...extras, prompt, ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  if (!agora) return fixo;
+  return [...fixo, blocoAgora(agora), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
 }
 
 /** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */

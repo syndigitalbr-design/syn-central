@@ -21,6 +21,11 @@ import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
 import { anotarEnvioDaIa } from "./envios-ia";
+import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
+
+/** Cria o horário combinado na agenda do cliente (trocável nos testes). */
+export type CriarEvento = (db: Db, calendario: string, e: { titulo: string; inicio: Date; fim: Date; descricao: string }) => Promise<string>;
+const criarEventoGoogle: CriarEvento = async (db, calendario, e) => (await import("./integracoes/google")).criarEventoNaAgenda(db, calendario, e);
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
@@ -52,6 +57,8 @@ export type DepsAtendente = {
   claude: (apiKey: string) => ClienteIa;
   chave: (db: Db) => Promise<string | undefined>;
   agora: () => Date;
+  /** Cria o horário combinado na agenda do cliente (padrão: Google). */
+  criarEvento?: CriarEvento;
 };
 
 const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3
@@ -262,7 +269,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       .reverse();
     const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
     const nova = falas.pop()!;
-    const sistema = await montarSistema(db, l.c.id, l.ia.prompt);
+    const sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto));
     if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
     // a marca escondida (horário combinado, pediu uma pessoa) sai do texto ANTES de mandar ao contato
@@ -293,7 +300,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       saida: r.usage.output_tokens ?? 0,
       respostaMensagemId: enviada?.id ?? null,
     });
-    await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe });
+    await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe, agenda: { calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "", duracaoMin: l.ia.agendaDuracaoMin, contato: l.contato.nome ?? l.contato.telefone, telefone: l.contato.telefone } }, deps.criarEvento);
     return "respondidas";
   } catch (e) {
     await marcar("erro", { motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300) });
@@ -302,10 +309,38 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
 }
 
 /** Grava o que a IA sinalizou: vira evento (relatórios e avisos do grupo) e anda no CRM. Nunca derruba a resposta. */
-async function registrarSinais(db: Db, p: { clinicaId: string; conversaId: string; contatoId: string; agendamento: { quando: string; servico: string } | null; equipe: string | null }) {
+async function registrarSinais(
+  db: Db,
+  p: {
+    clinicaId: string;
+    conversaId: string;
+    contatoId: string;
+    agendamento: { quando: string; servico: string } | null;
+    equipe: string | null;
+    agenda?: { calendario: string; duracaoMin: number; contato: string; telefone: string };
+  },
+  criarEvento: CriarEvento = criarEventoGoogle,
+) {
   try {
     if (p.agendamento) {
-      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "agendamento", dados: { ...p.agendamento, origem: "ia" } });
+      // agenda real: data no formato combinado vira evento na agenda do cliente (02/12/2026)
+      const inicio = lerInicio(p.agendamento.quando);
+      const dados: Record<string, unknown> = { ...p.agendamento, origem: "ia", ...(inicio ? { quando: quandoLegivel(inicio), inicio: inicio.toISOString() } : {}) };
+      if (inicio && p.agenda?.calendario.trim()) {
+        try {
+          dados.googleEvento = await criarEvento(db, p.agenda.calendario.trim(), {
+            titulo: `${p.agendamento.servico || "Atendimento"} — ${p.agenda.contato}`,
+            inicio,
+            fim: new Date(inicio.getTime() + p.agenda.duracaoMin * 60_000),
+            descricao: `Marcado pela IA da SYN pelo WhatsApp.\nContato: ${p.agenda.contato}\nTelefone: ${p.agenda.telefone}`,
+          });
+          esquecerAgenda(p.clinicaId);
+        } catch (e) {
+          dados.erroAgenda = (e instanceof Error ? e.message : "erro").slice(0, 200);
+          console.error("[agenda da IA] não criou o evento", dados.erroAgenda);
+        }
+      }
+      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "agendamento", dados });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
     if (p.equipe) {

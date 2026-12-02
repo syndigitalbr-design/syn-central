@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 02/12/2026
+
+- **IA** — **A IA agora consulta a agenda de verdade e sabe a data e a hora de agora.** Na aba Agenda do cliente, vocês colam o ID da agenda do Google da clínica (compartilhada com o Google da SYN) e a duração do atendimento. A cada resposta, o sistema lê os horários ocupados, calcula os livres dentro do horário de atendimento e a IA só oferece esses. Quando a pessoa confirma, o horário vira evento na agenda da clínica e o grupo de avisos recebe "qui 03/12 às 09:00". Se a agenda não puder ser lida, a IA não confirma nada e diz que a equipe vai confirmar. Ver em admin.syngroup.online/clinicas → cliente → Agenda
+
 ## 01/12/2026
 
 - **admin** — **Servidor e Capacidade e custos agora mostram "Medindo o servidor…" enquanto carregam**, com uma bolinha girando, para ninguém achar que travou. Ver em admin.syngroup.online/servidor

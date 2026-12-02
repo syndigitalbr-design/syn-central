@@ -152,6 +152,14 @@ export const clinicaIa = pgTable("clinica_ia", {
   /** A IA pode falar de agendamento? (24/11/2026) Desligado = ela nunca agenda, mesmo se o prompt mandar. */
   agendaLigada: boolean("agenda_ligada").notNull().default(false),
   /**
+   * Agenda real (02/12/2026): o ID da agenda do Google deste cliente (compartilhada com o Google da
+   * SYN). Com ele, o sistema lê os horários ocupados, a IA recebe só os livres e o horário combinado
+   * vira evento nessa agenda. Vazio = a IA não consulta agenda nenhuma.
+   */
+  agendaCalendario: text("agenda_calendario").notNull().default(""),
+  /** Quanto dura um atendimento, em minutos (tamanho de cada horário livre). */
+  agendaDuracaoMin: integer("agenda_duracao_min").notNull().default(60),
+  /**
    * Comportamento da IA deste cliente (25/11/2026): ids das categorias de Configurações → Comportamento
    * da IA que valem para ele. null = o padrão (as marcadas como "Padrão" lá).
    */

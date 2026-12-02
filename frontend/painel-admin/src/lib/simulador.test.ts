@@ -91,7 +91,9 @@ describe("simulador (Claude direto pelo painel)", () => {
     expect(f.criar).toHaveBeenCalledWith("sk-ant-teste");
     // a regra fixa de segurança vai antes; o prompt, intacto, por último
     expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5" });
-    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system.at(-1)).toMatchObject({ text: "Você é a Bia." });
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system.at(-2)).toMatchObject({ text: "Você é a Bia.", cache_control: { type: "ephemeral" } });
+    // a data e a hora de agora vão no fim, depois da marca de cache
+    expect((f.create.mock.calls[0][0] as { system: { text: string }[] }).system.at(-1)!.text).toMatch(/^Data e hora agora: /);
     expect((f.create.mock.calls[0][0] as { system: unknown[] }).system[0]).toMatchObject({ text: BLOCO_SEGURANCA });
     expect(await db.select().from(contatos)).toHaveLength(0);
     expect(await db.select().from(mensagens)).toHaveLength(0);
@@ -112,6 +114,7 @@ describe("simulador (Claude direto pelo painel)", () => {
     expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toEqual([
       { type: "text", text: BLOCO_SEGURANCA },
       { type: "text", text: BLOCO_SINAL_AGENDA, cache_control: { type: "ephemeral" } },
+      { type: "text", text: expect.stringMatching(/^Data e hora agora: /) },
     ]);
   });
 

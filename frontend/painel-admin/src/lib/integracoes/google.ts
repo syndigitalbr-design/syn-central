@@ -242,6 +242,42 @@ export async function apagarEventoSyn(db: Db, eventoId: string) {
   await chamar(db, "syn", "DELETE", `${AGENDA}/${encodeURIComponent(eventoId)}?sendUpdates=all`);
 }
 
+// ── Agenda de um CLIENTE (02/12/2026): agenda compartilhada com o Google da SYN ──
+const agendaDe = (calendario: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendario)}/events`;
+
+/** Horários ocupados da agenda (eventos que bloqueiam; dia inteiro bloqueia o dia). */
+export async function ocupadosDaAgenda(db: Db, calendario: string, de: Date, ate: Date): Promise<{ inicio: Date; fim: Date }[]> {
+  const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: ate.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  const r = await chamar<{ items?: { status?: string; transparency?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } }[] }>(
+    db,
+    "syn",
+    "GET",
+    `${agendaDe(calendario)}?${q}`,
+  ).catch((e) => {
+    if (e instanceof ErroGoogle && (e.status === 404 || e.status === 403)) {
+      throw new ErroGoogle("O Google da SYN não enxerga essa agenda. Confira o ID e se a agenda foi compartilhada com o e-mail Google da SYN.", e.status);
+    }
+    throw e;
+  });
+  const quando = (x?: { dateTime?: string; date?: string }) => (x?.dateTime ? new Date(x.dateTime) : x?.date ? new Date(`${x.date}T03:00:00Z`) : null);
+  return (r.items ?? []).flatMap((i) => {
+    const inicio = quando(i.start);
+    const fim = quando(i.end);
+    return i.status !== "cancelled" && i.transparency !== "transparent" && inicio && fim ? [{ inicio, fim }] : [];
+  });
+}
+
+/** Cria o atendimento combinado pela IA na agenda do cliente. Devolve o id do evento. */
+export async function criarEventoNaAgenda(db: Db, calendario: string, e: { titulo: string; inicio: Date; fim: Date; descricao: string }) {
+  const r = await chamar<{ id: string }>(db, "syn", "POST", agendaDe(calendario), {
+    summary: e.titulo,
+    description: e.descricao,
+    start: { dateTime: e.inicio.toISOString(), timeZone: "America/Sao_Paulo" },
+    end: { dateTime: e.fim.toISOString(), timeZone: "America/Sao_Paulo" },
+  });
+  return r.id;
+}
+
 export type EventoGoogle = { id: string; titulo: string; inicio: Date; fim: Date | null; link: string | null; meet: string | null };
 
 /** Eventos do Google da SYN no período (sem os que vieram das tarefas da Operação). */

@@ -112,7 +112,7 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
         .orderBy(asc(mensagens.criadaEm))
     ).slice(-30);
     const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
-    const base = await montarSistema(db, l.c.id, l.ia.prompt);
+    const base = await montarSistema(db, l.c.id, l.ia.prompt, deps.agora());
     const extra = [INSTRUCAO_BASE(horas), l.ia.followupInstrucao.trim() ? `Como fazer o follow-up (pedido do cliente): ${l.ia.followupInstrucao.trim()}` : ""].filter(Boolean).join("\n\n");
     const sistema = typeof base === "string" ? [extra, base].filter((t) => t.trim()) : [extra, ...base];
     // a "mensagem nova" é um aviso interno (não é do contato): pede o follow-up agora

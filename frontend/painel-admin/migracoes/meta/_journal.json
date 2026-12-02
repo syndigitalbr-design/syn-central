@@ -267,6 +267,13 @@
       "when": 1796005889717,
       "tag": "0037_crm_completo_e_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796180453982,
+      "tag": "0038_agenda_google",
+      "breakpoints": true
     }
   ]
 }
