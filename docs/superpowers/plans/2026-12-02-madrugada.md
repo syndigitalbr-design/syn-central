@@ -38,7 +38,7 @@
 - [x] Follow-ups: mais detalhado e fácil, com grupos
 - [x] Agenda: todos os horários (0h–24h)
 - [x] Reuniões: sem horário específico, histórico de todas, duração e total de horas
-- [ ] Relatórios: mais cores
+- [x] Relatórios: mais cores
 - [x] Metas: muito fácil de criar e passar para os outros, com instruções
 - [x] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"
 - [ ] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)

@@ -47,6 +47,24 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
     ["Números indisponíveis", String(t.numerosInvalidos), "telefone errado ou fora de serviço"],
   ];
 
+  // cores (03/12/2026): verde = bom, vermelho = ruim, e uma cor própria para cada número
+  const TOM: Record<string, string> = {
+    "Contatos feitos": "#3b82f6",
+    Respostas: "var(--ok)",
+    "Reuniões marcadas": "#8b5cf6",
+    "Leads novos": "#06b6d4",
+    Fechados: "var(--ok)",
+    Perdidos: "var(--falha)",
+    Ligações: "#f59e0b",
+    WhatsApp: "#22c55e",
+    "Sem resposta": "var(--atencao)",
+    "Números indisponíveis": "var(--falha)",
+  };
+  const CORES_FUNIL = ["#64748b", "#3b82f6", "#06b6d4", "#8b5cf6", "#eab308", "#f97316", "#ec4899"];
+  const corFunil = (etapa: string, i: number) => (etapa === "fechado" ? "var(--ok)" : etapa === "perdido" ? "var(--falha)" : CORES_FUNIL[i % CORES_FUNIL.length]);
+  const maxMotivo = Math.max(1, ...r.motivosPerda.map((m) => m.n));
+  const taxaCor = (a: number, b: number) => (!b ? "" : a / b >= 0.3 ? "text-ok" : a / b >= 0.1 ? "text-atencao" : "text-falha");
+
   return (
     <>
       <Cabecalho titulo="Operação" descricao="Relatórios: quanto contato foi feito, quantos responderam, reuniões e fechamentos no período." />
@@ -98,9 +116,14 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {tiles.map(([nome, valor, sub]) => (
-            <div key={nome} className="cartao p-3">
-              <p className="text-xs font-bold text-tinta-suave uppercase">{nome}</p>
-              <p className="font-titulo text-3xl font-extrabold tabular-nums">{valor}</p>
+            <div key={nome} className="cartao border-l-[6px] p-3" style={{ borderLeftColor: TOM[nome] }}>
+              <p className="flex items-center gap-1.5 text-xs font-bold text-tinta-suave uppercase">
+                <span className="size-2.5 rounded-full" style={{ background: TOM[nome] }} aria-hidden />
+                {nome}
+              </p>
+              <p className="font-titulo text-3xl font-extrabold tabular-nums" style={{ color: valor === "0" ? undefined : TOM[nome] }}>
+                {valor}
+              </p>
               {sub && <p className="text-xs text-tinta-suave">{sub}</p>}
             </div>
           ))}
@@ -116,7 +139,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                 {r.porDia.map((d) => (
                   <div key={d.dia} role="listitem" className="group relative flex h-full min-w-0 flex-1 items-end" aria-label={`${diaCurto(d.dia)}: ${d.n} contatos`}>
                     <div
-                      className="w-full rounded-t-[4px] bg-acao transition-opacity group-hover:opacity-80"
+                      className="w-full rounded-t-[4px] bg-gradient-to-t from-[#3b82f6] to-[#8b5cf6] transition-opacity group-hover:opacity-80"
                       style={{ height: d.n ? `${Math.max(3, (d.n / maxDia) * 100)}%` : 0 }}
                     />
                     <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-lg border-2 border-contorno bg-superficie px-2 py-0.5 text-xs font-bold whitespace-nowrap shadow-[2px_2px_0_var(--sombra)] group-hover:block">
@@ -194,7 +217,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                       <td className="py-1.5 font-bold">{NOMES_TIPO[c.tipo]}</td>
                       <td className="py-1.5 text-right">{c.contatos}</td>
                       <td className="py-1.5 text-right">{c.respostas}</td>
-                      <td className="py-1.5 text-right">{pct(c.respostas, c.contatos)}</td>
+                      <td className={`py-1.5 text-right font-bold ${taxaCor(c.respostas, c.contatos)}`}>{pct(c.respostas, c.contatos)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -231,7 +254,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                       <td className="py-1.5 text-right">{x.ligacoes}</td>
                       <td className="py-1.5 text-right">{x.atendidas}</td>
                       <td className="py-1.5 text-right">{x.reunioes}</td>
-                      <td className="py-1.5 text-right">{x.fechados}</td>
+                      <td className={`py-1.5 text-right font-bold ${x.fechados ? "text-ok" : ""}`}>{x.fechados}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -241,11 +264,11 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
 
           <Painel titulo="Funil agora" descricao="Quantos leads estão em cada etapa hoje (não depende do período).">
             <ul className="space-y-1.5 text-sm">
-              {r.funil.map((f) => (
+              {r.funil.map((f, i) => (
                 <li key={f.etapa} className="grid grid-cols-[9.5rem_1fr_2rem] items-center gap-2">
                   <span className="truncate font-bold">{NOMES_ETAPA[f.etapa]}</span>
                   <span className="h-3 overflow-hidden rounded-r-[4px]">
-                    <span className="block h-full rounded-r-[4px] bg-acao" style={{ width: `${(f.n / maxFunil) * 100}%` }} />
+                    <span className="block h-full rounded-r-[4px]" style={{ width: `${(f.n / maxFunil) * 100}%`, background: corFunil(f.etapa, i) }} />
                   </span>
                   <span className="text-right tabular-nums">{f.n}</span>
                 </li>
@@ -259,9 +282,14 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
             ) : (
               <ul className="divide-y-2 divide-dashed divide-linha text-sm">
                 {r.motivosPerda.map((m) => (
-                  <li key={m.motivo} className="flex justify-between gap-3 py-1.5">
-                    <span>{m.motivo}</span>
-                    <b className="tabular-nums">{m.n}</b>
+                  <li key={m.motivo} className="py-1.5">
+                    <span className="flex justify-between gap-3">
+                      <span>{m.motivo}</span>
+                      <b className="text-falha tabular-nums">{m.n}</b>
+                    </span>
+                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
+                      <span className="block h-full bg-falha/80" style={{ width: `${(m.n / maxMotivo) * 100}%` }} />
+                    </span>
                   </li>
                 ))}
               </ul>
