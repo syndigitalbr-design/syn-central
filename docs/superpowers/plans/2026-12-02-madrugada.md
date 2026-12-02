@@ -32,7 +32,7 @@
 ## 4. Admin: limpeza e visual
 - [x] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)
 - [x] Comportamento da IA: cartões do mesmo tamanho, verde quando certo
-- [ ] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
+- [x] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
 - [x] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
 - [x] Prospecção: colar lista grande de números → lista clicável (abre WhatsApp) → vira grupo/tabela
 - [x] Follow-ups: mais detalhado e fácil, com grupos

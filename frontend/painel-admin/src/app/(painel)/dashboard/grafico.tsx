@@ -14,11 +14,11 @@ const METRICAS: Record<Metrica, { nome: string; dinheiro: boolean; series: Serie
     nome: "Receita × despesas",
     dinheiro: true,
     series: [
-      { campo: "receita", nome: "Receita", cor: "var(--serie-1)" },
-      { campo: "despesa", nome: "Despesas", cor: "var(--serie-2)" },
+      { campo: "receita", nome: "Receita", cor: "var(--ok)" },
+      { campo: "despesa", nome: "Despesas", cor: "var(--falha)" },
     ],
   },
-  lucro: { nome: "Lucro", dinheiro: true, series: [{ campo: "lucro", nome: "Lucro", cor: "var(--serie-1)" }] },
+  lucro: { nome: "Lucro", dinheiro: true, series: [{ campo: "lucro", nome: "Lucro", cor: "var(--ok)" }] },
   atendimento: {
     nome: "Atendimento",
     dinheiro: false,

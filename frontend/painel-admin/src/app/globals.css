@@ -88,7 +88,7 @@
   --lateral-realce: rgb(255 255 255 / 0.1);
   --lateral-ativo: rgb(255 255 255 / 0.15);
   --secundaria: #35d6b0;
-  --ok: #35d6b0;
+  --ok: #34d36b; /* 03/12/2026: verde de verdade (era verde-água) */
   --atencao: #ff9f43;
   --falha: #ff6b6b;
   --apagado: #4d4680;
@@ -122,7 +122,7 @@
   --lateral-realce: rgb(33 29 58 / 0.08);
   --lateral-ativo: #ffffff;
   --secundaria: #35d6b0;
-  --ok: #138a6d;
+  --ok: #15803d;
   --atencao: #c2620c;
   --falha: #d63c42;
   --apagado: #9ca3af;

@@ -27,7 +27,7 @@ import { GraficoInterativo } from "./grafico";
 const dataBr = (d: string) => d.split("-").reverse().join("/");
 
 /** Mini-gráfico de tendência para os cartões. */
-function Tendencia({ valores }: { valores: number[] }) {
+function Tendencia({ valores, tom = "" }: { valores: number[]; tom?: "ok" | "falha" | "" }) {
   if (valores.length < 2) return null;
   const min = Math.min(...valores);
   const max = Math.max(...valores);
@@ -36,7 +36,7 @@ function Tendencia({ valores }: { valores: number[] }) {
     .join(" ");
   return (
     <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
-      <polyline points={pts} fill="none" className="stroke-secundaria" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      <polyline points={pts} fill="none" className={tom === "ok" ? "stroke-ok" : tom === "falha" ? "stroke-falha" : "stroke-secundaria"} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -87,6 +87,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const a = anterior.totais;
   const serie = (campo: keyof Ponto) => atual.pontos.map((p) => p[campo] as number);
   const maiorDespesa = Math.max(1, ...despesas.map((d) => d.centavos));
+  // 03/12/2026: verde = bom, vermelho = ruim (usa --ok/--falha, que seguem a paleta e o tema)
+  const tomDe = (at: number, an: number, menorMelhor = false): "ok" | "falha" | "" => {
+    if (an === 0) return at > 0 && !menorMelhor ? "ok" : "";
+    if (Math.round(((at - an) / Math.abs(an)) * 100) === 0) return ""; // "sem mudança"
+    return (menorMelhor ? at < an : at > an) ? "ok" : "falha";
+  };
+  const saiu = Math.max(0, t.receita - t.lucro);
+  const totalBarra = Math.max(1, t.receita + saiu);
+  const margem = t.receita > 0 ? Math.round((t.lucro / t.receita) * 100) : null;
+  const maiorSobra = Math.max(1, ...clinicas.linhas.map((c) => Math.abs(c.lucro)));
 
   const cartoes = [
     { nome: "Receita", valor: reais(t.receita), ant: reais(a.receita), at: t.receita, an: a.receita, campo: "receita" as const },
@@ -104,23 +114,51 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         De {dataBr(periodo.de)} a {dataBr(periodo.ate)}, comparando com {dataBr(anteriorP.de)} a {dataBr(anteriorP.ate)}.
       </p>
 
-      {/* números principais */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        {cartoes.map((c, i) => (
-          <div key={c.campo} className={`cartao flex flex-col gap-1 border-t-[6px] p-3 ${["border-t-secundaria", "border-t-acao", "border-t-secundaria", "border-t-acao", "border-t-[#9d8cf0]", "border-t-acao"][i]}`}>
-            <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
-            <p
-              className={`font-titulo text-lg leading-tight font-extrabold tabular-nums sm:text-2xl ${c.campo === "lucro" ? (t.lucro >= 0 ? "text-ok" : "text-falha") : ""}`}
-            >
-              {c.valor}
-            </p>
-            <p className="text-xs">
-              <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} />{" "}
-              <span className="text-tinta-suave">(antes {c.ant})</span>
-            </p>
-            <Tendencia valores={serie(c.campo)} />
+      {/* resultado do período em destaque (03/12/2026) */}
+      <section className={`cartao grid gap-4 border-l-8 p-4 sm:p-5 lg:grid-cols-[1fr_1.6fr] ${t.lucro >= 0 ? "border-l-ok" : "border-l-falha"}`}>
+        <div>
+          <p className="text-sm font-bold text-tinta-suave">Resultado do período</p>
+          <p className={`font-titulo text-4xl font-extrabold tabular-nums sm:text-5xl ${t.lucro >= 0 ? "text-ok" : "text-falha"}`}>
+            {t.lucro >= 0 ? "+" : "−"} {reais(Math.abs(t.lucro))}
+          </p>
+          <p className="mt-1 text-sm">
+            <span className={`rounded-full px-2 py-0.5 font-bold ${t.lucro >= 0 ? "bg-ok/15 text-ok" : "bg-falha/15 text-falha"}`}>{t.lucro >= 0 ? "Lucro" : "Prejuízo"}</span>{" "}
+            {margem !== null && <span className="text-tinta-suave">margem de {margem}%</span>} · <Variacao atual={t.lucro} anterior={a.lucro} />
+          </p>
+        </div>
+        <div className="space-y-2 self-center">
+          <div className="flex h-5 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
+            <div className="h-full bg-ok" style={{ width: `${(t.receita / totalBarra) * 100}%` }} />
+            <div className="h-full bg-falha" style={{ width: `${(saiu / totalBarra) * 100}%` }} />
           </div>
-        ))}
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-ok" aria-hidden />
+              Entrou <b className="tabular-nums text-ok">{reais(t.receita)}</b>
+            </span>
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-falha" aria-hidden />
+              Saiu (despesas + IA) <b className="tabular-nums text-falha">{reais(saiu)}</b>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* números principais: a cor diz se melhorou (verde) ou piorou (vermelho) */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        {cartoes.map((c) => {
+          const tom = tomDe(c.at, c.an, c.menorMelhor);
+          return (
+            <div key={c.campo} className={`cartao flex flex-col gap-1 border-l-[6px] p-3 ${tom === "ok" ? "border-l-ok" : tom === "falha" ? "border-l-falha" : "border-l-linha-forte"}`}>
+              <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
+              <p className={`font-titulo text-lg leading-tight font-extrabold tabular-nums sm:text-2xl ${c.campo === "lucro" ? (t.lucro >= 0 ? "text-ok" : "text-falha") : ""}`}>{c.valor}</p>
+              <p className="text-xs">
+                <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} /> <span className="text-tinta-suave">(antes {c.ant})</span>
+              </p>
+              <Tendencia valores={serie(c.campo)} tom={tom} />
+            </div>
+          );
+        })}
       </div>
 
       {/* previsão: quanto deve entrar e sair por mês e por ano */}
@@ -138,7 +176,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               [previsao.lucroMes >= 0 ? "Lucro previsto" : "Prejuízo previsto", previsao.lucroMes, previsao.lucroMes >= 0 ? "text-ok" : "text-falha"],
             ] as const
           ).map(([rotulo, v, cor]) => (
-            <div key={rotulo} className="rounded-xl border-2 border-linha bg-superficie-2/50 px-3 py-2">
+            <div key={rotulo} className={`rounded-xl border-2 px-3 py-2 ${cor === "text-ok" ? "border-ok/40 bg-ok/10" : "border-falha/40 bg-falha/10"}`}>
               <p className="text-xs font-bold text-tinta-suave">{rotulo}</p>
               <p className={`font-titulo text-xl font-extrabold tabular-nums ${cor}`}>{reais(Math.abs(v))}<span className="text-sm font-bold text-tinta-suave"> /mês</span></p>
               <p className="text-xs text-tinta-suave tabular-nums">{reais(Math.abs(v) * 12)} por ano</p>
@@ -190,7 +228,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                   </div>
                   <div className="h-3 rounded-full bg-superficie-2">
                     <div
-                      className="h-full rounded-full bg-grafico-barra"
+                      className="h-full rounded-full bg-falha/80"
                       style={{ width: `${Math.max(3, (d.centavos / maiorDespesa) * 100)}%` }}
                     />
                   </div>
@@ -210,7 +248,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                 ["Novas no período", clinicas.contagem.novas],
               ] as const
             ).map(([rotulo, valor]) => (
-              <span key={rotulo} className="rounded-full border-2 border-contorno bg-superficie-2 px-3 py-0.5">
+              <span key={rotulo} className={`rounded-full border-2 px-3 py-0.5 ${rotulo === "Ativas" || rotulo === "Novas no período" ? "border-ok/50 bg-ok/10" : rotulo === "Pausadas" ? "border-falha/50 bg-falha/10" : "border-atencao/50 bg-atencao/10"}`}>
                 <strong className="tabular-nums">{valor}</strong> {rotulo}
               </span>
             ))}
@@ -237,7 +275,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                     <td className="px-2 py-2 text-tinta-suave">{nomeStatus(c.status)}</td>
                     <td className="px-2 py-2 text-right">{reais(c.receita)}</td>
                     <td className="px-2 py-2 text-right">{reais(c.custoIa)}</td>
-                    <td className={`px-2 py-2 text-right font-bold ${c.lucro < 0 ? "text-falha" : "text-ok"}`}>{reais(c.lucro)}</td>
+                    <td className={`px-2 py-2 text-right font-bold ${c.lucro < 0 ? "text-falha" : "text-ok"}`}>
+                      {reais(c.lucro)}
+                      <span className="mt-0.5 ml-auto block h-1.5 max-w-24 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
+                        <span className={`block h-full ${c.lucro < 0 ? "bg-falha" : "bg-ok"}`} style={{ width: `${(Math.abs(c.lucro) / maiorSobra) * 100}%` }} />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
