@@ -69,7 +69,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       >
         {ola}
         <QuemOnline />
-        <Navegacao vertical selos={selos} />
+        <Navegacao vertical selos={selos} bloqueadas={admin.areasBloqueadas} />
         {rodape}
       </GavetaCelular>
 
@@ -79,7 +79,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         <aside className="relative hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
           {ola}
           <QuemOnline />
-          <Navegacao vertical selos={selos} />
+          <Navegacao vertical selos={selos} bloqueadas={admin.areasBloqueadas} />
           {rodape}
         </aside>
 

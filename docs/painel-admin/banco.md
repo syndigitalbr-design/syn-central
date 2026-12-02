@@ -467,3 +467,4 @@ clínica nunca é lido nem alterado. Integração com outro CRM (do cliente): a 
 - Antes de uma migration que apaga ou renomeia algo: fazer backup (ver [operacao.md](operacao.md)).
 
 - `0038_agenda_google.sql` (02/12/2026): `clinica_ia.agenda_calendario` (ID da agenda do Google do cliente, compartilhada com o Google da SYN; vazio = sem agenda real) e `clinica_ia.agenda_duracao_min` (duração de um atendimento, padrão 60). Só acrescenta.
+- `0039_areas_por_pessoa.sql` (02/12/2026): `admins.areas_bloqueadas` (text[], padrão vazio): áreas do painel que a pessoa não vê. Só acrescenta.

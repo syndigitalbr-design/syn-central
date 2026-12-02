@@ -137,3 +137,7 @@ Em produção, toda resposta leva HSTS (2 anos, com subdomínios e preload), `X-
 - **`/.well-known/security.txt`** (RFC 9116) em `public/.well-known`, aberto em qualquer endereço. Renovar o `Expires` antes de 01/12/2027.
 - **Depende da hospedagem:** os cabeçalhos internos `X-Middleware-Rewrite` e `X-Nextjs-*` são do próprio Next e não dá para tirar pelo código sem quebrar o roteamento. Para esconder, crie no Easypanel (Traefik) um middleware de cabeçalhos que os remova da resposta, ou ligue a nuvem laranja da Cloudflare com uma Transform Rule de cabeçalhos de resposta.
 - **Teste:** `curl -I https://syngroup.online`, `curl -I https://clientes.syngroup.online/entrar` e `curl -I https://admin.syngroup.online/entrar`; e securityheaders.com e developer.mozilla.org/observatory.
+
+## Áreas por pessoa (02/12/2026)
+
+O dono marca, em Configurações → Acessos, quais áreas cada pessoa vê (`admins.areas_bloqueadas`, `src/lib/auth/areas.ts`). O porteiro (`src/proxy.ts`) sempre escreve o endereço da tela no cabeçalho interno `x-syn-caminho` (o que vier de fora é trocado), e `exigirAdmin` (que roda em toda tela e em toda ação) manda para a primeira área liberada quando a área está bloqueada. Configurações e as rotas `/api` não são áreas. O dono nunca é bloqueado.

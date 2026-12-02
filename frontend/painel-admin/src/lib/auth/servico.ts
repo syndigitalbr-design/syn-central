@@ -10,7 +10,7 @@ import { normalizarEmail, SENHA_MINIMA } from "./admins";
 const MAX_FALHAS = 5;
 const BLOQUEIO_MS = 15 * 60_000;
 
-export type AdminLogado = { id: string; nome: string; email: string; fotoUrl: string | null; papel: "total" | "leitura" };
+export type AdminLogado = { id: string; nome: string; email: string; fotoUrl: string | null; papel: "total" | "leitura"; areasBloqueadas: string[] };
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 const novoToken = () => randomBytes(32).toString("base64url");
@@ -104,10 +104,10 @@ export async function sessaoAtual(
   if (renovar && agora.getTime() - linha.sessao.ultimoUso.getTime() > 60_000) {
     await db.update(sessoes).set({ ultimoUso: agora }).where(eq(sessoes.id, linha.sessao.id));
   }
-  const { id, nome, email, fotoUrl, papel } = linha.admin;
-  // o dono nunca fica só leitura (proteção extra, além da tela)
+  const { id, nome, email, fotoUrl, papel, areasBloqueadas } = linha.admin;
+  // o dono nunca fica só leitura nem com área bloqueada (proteção extra, além da tela)
   const { ehDono } = await import("./acessos");
-  return { id, nome, email, fotoUrl, papel: ehDono(email) ? "total" : papel };
+  return { id, nome, email, fotoUrl, papel: ehDono(email) ? "total" : papel, areasBloqueadas: ehDono(email) ? [] : (areasBloqueadas ?? []) };
 }
 
 export async function sair(db: Db, token: string): Promise<void> {

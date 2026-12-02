@@ -33,6 +33,8 @@ export const admins = pgTable("admins", {
   fotoUrl: text("foto_url"),
   /** "total" = muda tudo (menos acessos, que são do dono) · "leitura" = só vê (item K). */
   papel: text("papel", { enum: ["total", "leitura"] }).notNull().default("total"),
+  /** Áreas que esta pessoa NÃO vê (02/12/2026; ver src/lib/auth/areas.ts). Vazio = vê tudo. */
+  areasBloqueadas: text("areas_bloqueadas").array().notNull().default([]),
   criadoEm: quando("criado_em"),
 });
 

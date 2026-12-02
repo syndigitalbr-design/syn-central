@@ -6,6 +6,7 @@
 
 ## 02/12/2026
 
+- **acessos** — **O dono agora escolhe quais áreas cada pessoa vê** (Início, Clientes, Servidor, Dashboard, Operação, Auditoria, Controle). A área desmarcada some do menu dessa pessoa e, se ela tentar abrir pelo endereço, volta para uma área liberada. Configurações sempre fica, e o dono nunca é bloqueado. Ver em admin.syngroup.online/configuracoes?aba=acessos
 - **Dashboard** — **Nova aba "Resultados dos clientes"**: mês a mês, quantas mensagens cada cliente recebeu, quantas a IA respondeu, contatos atendidos, quantos foram resolvidos sem ninguém da equipe, pedidos de pessoa, horários combinados, follow-ups, horas economizadas (3 min por resposta) e o custo da IA. Ver em admin.syngroup.online/dashboard/resultados
 - **Dashboard** — **"Por cliente" agora divide os custos fixos do mês entre os clientes que pagam** (servidor, Claude Pro e tudo que estiver em Lançamentos com "repete todo mês") e mostra o "Lucro real no mês" de cada um. Em Lançamentos, o botão "O que é isto?" explica o que são lançamentos, automáticos e "todo mês". Ver em admin.syngroup.online/dashboard/clinicas
 - **Operação** — **Em Metas, novas "Atividades de cada pessoa"**: escrevam o que cada um precisa fazer e até quando, e marquem "Feito" quando terminar. A atividade aparece também no Hoje e na Agenda da pessoa. A "Nova meta" explica o que é contado. Ver em admin.syngroup.online/operacao/metas

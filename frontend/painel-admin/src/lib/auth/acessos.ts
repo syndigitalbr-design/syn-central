@@ -29,7 +29,7 @@ async function lerAlvo(db: Db, id: string) {
 /** Lista de quem tem acesso (o dono primeiro). */
 export async function listarAcessos(db: Db) {
   const lista = await db
-    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, papel: admins.papel, criadoEm: admins.criadoEm })
+    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, papel: admins.papel, areasBloqueadas: admins.areasBloqueadas, criadoEm: admins.criadoEm })
     .from(admins)
     .orderBy(asc(admins.nome));
   return lista
@@ -72,6 +72,16 @@ export async function mudarPapel(db: Db, porId: string, alvoId: string, papel: s
   if (papel !== "total" && papel !== "leitura") throw new Error("Tipo de acesso inválido.");
   await db.update(admins).set({ papel }).where(eq(admins.id, alvoId));
   await registrarAuditoria(db, { adminId: porId, acao: "acesso.papel", alvo: alvo.email, antes: { papel: alvo.papel }, depois: { papel }, sucesso: true });
+}
+
+/** O dono escolhe quais áreas a pessoa NÃO vê. Vale na próxima tela que ela abrir. */
+export async function definirAreas(db: Db, porId: string, alvoId: string, bloqueadas: string[]) {
+  await exigirDono(db, porId);
+  const alvo = await lerAlvo(db, alvoId);
+  const { limparAreas } = await import("./areas");
+  const lista = limparAreas(bloqueadas);
+  await db.update(admins).set({ areasBloqueadas: lista }).where(eq(admins.id, alvoId));
+  await registrarAuditoria(db, { adminId: porId, acao: "acesso.areas", alvo: alvo.email, antes: { bloqueadas: alvo.areasBloqueadas }, depois: { bloqueadas: lista }, sucesso: true });
 }
 
 /** O dono define uma senha nova para outra pessoa (e derruba as sessões dela). */

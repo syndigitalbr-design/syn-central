@@ -19,6 +19,7 @@ import {
   acaoRemoverOpcao,
   acaoRenomearOpcao,
   acaoMudarPapel,
+  acaoDefinirAreas,
   acaoRemoverAcesso,
   acaoSairOutros,
   acaoSalvarApi,
@@ -28,6 +29,7 @@ import {
   acaoVerificarGrupo,
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
+import { AREAS } from "@/lib/auth/areas";
 import { CampoFoto } from "@/components/campo-foto";
 import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
@@ -322,6 +324,26 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
                         variante="secundario"
                       />
                     </div>
+                    {/* áreas que a pessoa vê (02/12/2026): desmarcada some do menu e fica bloqueada */}
+                    <Formulario
+                      key={(p.areasBloqueadas ?? []).join(",")}
+                      acao={acaoDefinirAreas.bind(null, p.id)}
+                      textoBotao="Salvar áreas"
+                      textoEnviando="…"
+                      variante="secundario"
+                      className="mt-3 space-y-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs"
+                    >
+                      <p className="font-bold">Áreas que essa pessoa vê</p>
+                      <div className="flex flex-wrap gap-2">
+                        {AREAS.map(([a, nomeArea]) => (
+                          <label key={a} className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-linha px-2.5 py-1 has-[:checked]:border-contorno has-[:checked]:bg-acao/15">
+                            <input type="checkbox" name="area" value={a} defaultChecked={!(p.areasBloqueadas ?? []).includes(a)} className="size-4" />
+                            {nomeArea}
+                          </label>
+                        ))}
+                      </div>
+                      <p className="text-xs text-tinta-suave">Desmarcada, a área some do menu dessa pessoa e fica bloqueada. Configurações sempre fica (perfil e senha).</p>
+                    </Formulario>
                     <div className="mt-2 grid gap-3 sm:grid-cols-2">
                       <Formulario
                         acao={acaoSenhaDeOutro.bind(null, p.id)}

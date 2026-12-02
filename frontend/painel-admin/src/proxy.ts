@@ -98,7 +98,11 @@ export function proxy(req: NextRequest) {
   if (!PUBLICO_ADMIN.test(caminho) && !req.cookies.has("syn_sessao")) {
     return NextResponse.redirect(enderecoPublico(req, "/entrar"));
   }
-  return NextResponse.next();
+  // o endereço vai junto para o servidor conferir a área de cada pessoa (exigirAdmin). É sempre
+  // escrito aqui: o que vier de fora com esse nome é descartado.
+  const cabecalhos = new Headers(req.headers);
+  cabecalhos.set("x-syn-caminho", caminho);
+  return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
 export const config = {

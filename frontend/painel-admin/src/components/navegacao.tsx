@@ -16,7 +16,7 @@ const itens = [
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 
-export function Navegacao({ vertical = false, selos = {} }: { vertical?: boolean; selos?: Record<string, number> }) {
+export function Navegacao({ vertical = false, selos = {}, bloqueadas = [] }: { vertical?: boolean; selos?: Record<string, number>; bloqueadas?: string[] }) {
   const caminho = usePathname();
   // onde os sócios estão agora (24/11/2026): borda na cor deles + a foto no item do menu
   const equipe = useEquipe();
@@ -25,7 +25,7 @@ export function Navegacao({ vertical = false, selos = {} }: { vertical?: boolean
       aria-label="Seções do painel"
       className={vertical ? "flex flex-col gap-1" : "-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0"}
     >
-      {itens.map(({ href, texto, Icone, cor }) => {
+      {itens.filter(({ href }) => !bloqueadas.includes(href.slice(1))).map(({ href, texto, Icone, cor }) => {
         const ativo = caminho === href || caminho.startsWith(`${href}/`);
         const aqui = equipe.filter((p) => p.rota === href || p.rota.startsWith(`${href}/`));
         return (

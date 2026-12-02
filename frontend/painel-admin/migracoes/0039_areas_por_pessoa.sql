@@ -1,0 +1,1 @@
+ALTER TABLE "admins" ADD COLUMN "areas_bloqueadas" text[] DEFAULT '{}' NOT NULL;

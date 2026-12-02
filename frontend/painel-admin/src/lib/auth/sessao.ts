@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { sessaoAtual, type AdminLogado } from "./servico";
@@ -34,6 +34,12 @@ export const adminAtual = cache(async (): Promise<AdminLogado | null> => {
 export async function exigirAdmin(): Promise<AdminLogado> {
   const a = await adminAtual();
   if (!a) redirect("/entrar");
+  // área bloqueada para esta pessoa (Configurações → Acessos): volta para uma liberada (02/12/2026)
+  if (a.areasBloqueadas.length) {
+    const { areaDoCaminho, primeiraLiberada } = await import("./areas");
+    const area = areaDoCaminho((await headers()).get("x-syn-caminho") ?? "");
+    if (area && a.areasBloqueadas.includes(area)) redirect(primeiraLiberada(a.areasBloqueadas));
+  }
   return a;
 }
 

@@ -7,7 +7,7 @@ import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { COOKIE_SESSAO, exigirAdmin, exigirEscrita } from "@/lib/auth/sessao";
 import { atualizarPerfil, trocarSenha } from "@/lib/auth/servico";
-import { criarAcesso, mudarPapel, redefinirSenhaDeOutro, removerAcesso } from "@/lib/auth/acessos";
+import { criarAcesso, definirAreas, mudarPapel, redefinirSenhaDeOutro, removerAcesso } from "@/lib/auth/acessos";
 
 export async function acaoCriarAcesso(_: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
@@ -21,6 +21,17 @@ export async function acaoCriarAcesso(_: Resultado, form: FormData): Promise<Res
       senhaConfirmacao: String(form.get("senhaConfirmacao") ?? ""),
       papel: String(form.get("papel") ?? "total"),
     }),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoDefinirAreas(alvoId: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { AREAS } = await import("@/lib/auth/areas");
+  const liberadas = f.getAll("area").map(String);
+  const r = await tentar("Áreas salvas. Vale na próxima tela que a pessoa abrir.", async () =>
+    definirAreas(await db(), admin.id, alvoId, AREAS.map(([a]) => a).filter((a) => !liberadas.includes(a))),
   );
   revalidatePath("/configuracoes");
   return r;
