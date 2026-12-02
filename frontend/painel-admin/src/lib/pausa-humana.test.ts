@@ -8,6 +8,8 @@ import { rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import type { Evolution } from "./integracoes/evolution";
 import type { ClienteIa } from "./simulador";
 import { receberEvento } from "./whatsapp-entrada";
+import { apagarContexto, listarContatos } from "./conversas";
+import { contatos } from "@/db/schema";
 
 let db: Db;
 let clinica: string;
@@ -93,5 +95,35 @@ describe("humano assumiu: a IA para na hora", () => {
     expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
     expect(enviar).not.toHaveBeenCalled();
     expect(await db.select().from(mensagens)).toHaveLength(2);
+  });
+});
+
+describe("bugs de 01/12/2026", () => {
+  it("a cópia da resposta da IA que o WhatsApp devolve NÃO pausa a conversa, nem chegando antes da gravação", async () => {
+    const ia = atendente();
+    // o WhatsApp devolve a resposta ("Olá!") ANTES de a IA gravá-la
+    ia.enviarTexto.mockImplementation(async () => {
+      await receberEvento(db, msg(MARIA, "Olá!", true, { id: "OUT-ECO" }), enviar);
+      return "OUT-ECO"; // a cópia tem o mesmo código do envio
+    });
+    await receberEvento(db, msg(MARIA, "Oi, quanto custa?"), enviar);
+    expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
+    expect((await conversaDaMaria()).iaPausadaAte).toBeNull();
+    expect(enviar).not.toHaveBeenCalled();
+    expect((await db.select().from(mensagens)).map((m) => m.origem).sort()).toEqual(["ia", "paciente"]);
+    // a equipe responder de verdade continua pausando
+    await receberEvento(db, msg(MARIA, "Oi Maria, aqui é a Ana!", true), enviar);
+    expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
+    expect((await listarContatos(db, { tipo: "clinica", id: clinica }))[0].pausadaAte).not.toBeNull();
+  });
+
+  it("apagar a conversa tira todo o contexto; a próxima mensagem começa do zero", async () => {
+    await receberEvento(db, msg(MARIA, "Oi, quanto custa?"), enviar);
+    const [c] = await db.select().from(contatos);
+    expect(await apagarContexto(db, null, { tipo: "clinica", id: clinica }, c.id)).toBe(1);
+    expect(await db.select().from(mensagens)).toHaveLength(0);
+    await expect(apagarContexto(db, null, { tipo: "recurso", id: crypto.randomUUID() }, c.id)).rejects.toThrow(/não existe/);
+    await receberEvento(db, msg(MARIA, "Oi de novo"), enviar);
+    expect((await db.select().from(mensagens)).map((m) => m.texto)).toEqual(["Oi de novo"]);
   });
 });

@@ -28,6 +28,8 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
       ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) => (v ? new Date(v) : null)),
       total: count(mensagens.id),
       // conversa aberta passada para humano?
+      // IA parada nesta conversa (humano assumiu ou pediu uma pessoa)
+      pausadaAte: sql<Date | null>`max(case when ${conversas.status} = 'aberta' then ${conversas.iaPausadaAte} end)`.mapWith((v) => (v ? new Date(v) : null)),
       transferida: sql<boolean>`coalesce(bool_or(${conversas.status} = 'aberta' and ${conversas.transferida}), false)`,
       ultimoTexto: sql<string | null>`(
         select m2.texto from mensagens m2
@@ -48,6 +50,26 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
     .orderBy(sql`max(${mensagens.criadaEm}) desc nulls last`, desc(contatos.criadoEm))
     .limit(limite);
   return linhas.map((l) => ({ ...l, total: Number(l.total), transferida: !!l.transferida }));
+}
+
+/**
+ * Apaga TODO o contexto de um contato (01/12/2026): as conversas dele com as mensagens, as respostas e
+ * os follow-ups da IA. O contato continua; a próxima mensagem começa do zero, sem a IA lembrar de nada.
+ */
+export async function apagarContexto(db: Db, adminId: string | null, dono: Dono, contatoId: string) {
+  const [c] = await db.select().from(contatos).where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
+  if (!c) throw new Error("Esse contato não existe mais. Atualize a página.");
+  const apagadas = await db.delete(conversas).where(eq(conversas.contatoId, contatoId)).returning({ id: conversas.id });
+  await registrarAuditoria(db, {
+    adminId,
+    acao: "conversa.apagar",
+    alvo: dono.tipo === "clinica" ? dono.id : null,
+    depois: { contato: c.nome ?? c.telefone, conversas: apagadas.length },
+    sucesso: true,
+  });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+  return apagadas.length;
 }
 
 export type ContatoDaLista = Awaited<ReturnType<typeof listarContatos>>[number];

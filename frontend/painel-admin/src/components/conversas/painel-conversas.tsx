@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
-import { acaoIaContato, acaoIaGeral, acaoVoltarIa } from "@/app/(painel)/_conversas/acoes";
+import { acaoApagarConversa, acaoIaContato, acaoIaGeral, acaoVoltarIa } from "@/app/(painel)/_conversas/acoes";
 import { Formulario } from "../formulario";
 import { db } from "@/db";
 import { clinicaIa, conversas } from "@/db/schema";
@@ -183,6 +183,9 @@ export async function PainelConversas({
                             <Headset aria-hidden className="size-3" /> esperando humano
                           </span>
                         )}
+                        {c.iaLigada && c.pausadaAte && c.pausadaAte > agora && (
+                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">IA parada nesta conversa</span>
+                        )}
                         {!c.iaLigada && (
                           <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">Resposta desligada aqui</span>
                         )}
@@ -215,11 +218,23 @@ export async function PainelConversas({
                       IA nesta conversa: {fmtTokens(gastoConversa.tokens)} tokens · {usd(gastoConversa.micro)}
                     </p>
                   )}
+                  {/* parada por humano assumiu/pediu uma pessoa = desligado; ligar aqui religa e avisa o grupo */}
                   <BotaoIa
                     tamanho="pequeno"
-                    ligada={atual.iaLigada}
+                    ligada={atual.iaLigada && !(aberta?.ate && aberta.ate > agora)}
                     rotulo="Resposta neste contato"
-                    acao={acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)}
+                    acao={
+                      atual.iaLigada && aberta?.ate && aberta.ate > agora
+                        ? acaoVoltarIa.bind(null, dono, aberta.id)
+                        : acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)
+                    }
+                  />
+                  <Formulario
+                    acao={acaoApagarConversa.bind(null, dono, atual.id)}
+                    textoBotao="Apagar conversa"
+                    textoEnviando="Apagando…"
+                    variante="discreto"
+                    confirmar={`Apagar TODA a conversa com ${nomeDoContato(atual)}? As mensagens somem do painel e a IA esquece tudo o que foi falado. No celular, apague a conversa no próprio WhatsApp. Não dá para desfazer.`}
                   />
                 </header>
                 {aberta?.ate && aberta.ate > agora && (

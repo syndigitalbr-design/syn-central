@@ -20,6 +20,9 @@ import { registrarAuditoria } from "./auditoria";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
+import { anotarEnvioDaIa } from "./envios-ia";
+import { humanoAssumiu } from "./pausa-humana";
+import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
 import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
 
@@ -268,6 +271,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
 
     // "digitando…" proporcional ao tamanho da resposta (entre 1,5 s e 5 s)
     const atraso = Math.min(5_000, 1_500 + texto.length * 25);
+    anotarEnvioDaIa(ultima.conversaId, texto); // a cópia que o WhatsApp devolve não é "humano assumiu"
     const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia, l.contato.telefone, texto, atraso);
     // se o n8n já gravou esta mesma mensagem (veio pelo webhook antes), corrige a origem para "ia"
     // (senão contaria como alguém da empresa respondendo e ligaria a pausa humana)
@@ -304,7 +308,11 @@ async function registrarSinais(db: Db, p: { clinicaId: string; conversaId: strin
       await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "agendamento", dados: { ...p.agendamento, origem: "ia" } });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
-    if (p.equipe) await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: p.equipe, origem: "ia" } });
+    if (p.equipe) {
+      // pediu uma pessoa (ou a IA passou): a IA para SÓ nesta conversa, se o grupo de avisos quiser (padrão)
+      if (await pausaAoPedirHumano(db, p.clinicaId)) await humanoAssumiu(db, { conversaId: p.conversaId, clinicaId: p.clinicaId, contatoId: p.contatoId });
+      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: p.equipe, origem: "ia" } });
+    }
   } catch (e) {
     console.error("[sinais da IA]", e instanceof Error ? e.message : e);
   }

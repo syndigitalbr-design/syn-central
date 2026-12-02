@@ -39,6 +39,14 @@ async function gruposDeAlerta(db: Db, clinicaId: string) {
   });
 }
 
+/** Grupos que ficam sabendo quando a IA volta pela Central: os de alerta e os de "pediu uma pessoa". */
+async function gruposDaVolta(db: Db, clinicaId: string) {
+  const alerta = await gruposDeAlerta(db, clinicaId);
+  const todos = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  const pedido = todos.filter((g) => g.whatsappGrupoId && grupoQuer(g, clinicaId, "pediu_humano") && !alerta.some((a) => a.id === g.id));
+  return [...alerta, ...pedido];
+}
+
 /** Por qual instância o grupo fala: a escolhida no grupo, ou a instância do Controle ligada a ele. */
 async function instanciaDoGrupo(db: Db, g: Recurso): Promise<string | null> {
   const cfg = g.config as { instancia?: string };
@@ -135,8 +143,8 @@ async function avisarGrupos(
   return avisou;
 }
 
-/** A IA volta a atender a conversa (botão em Conversas ou código no grupo). */
-export async function voltarIa(db: Db, conversaId: string, adminId: string | null, como: "painel" | "grupo") {
+/** A IA volta a atender a conversa (botão em Conversas ou código no grupo). Pela Central, com `enviar`, o grupo fica sabendo. */
+export async function voltarIa(db: Db, conversaId: string, adminId: string | null, como: "painel" | "grupo", enviar?: Enviar) {
   const [cv] = await db
     .update(conversas)
     .set({ iaPausadaAte: null, iaPausaCodigo: null })
@@ -145,6 +153,21 @@ export async function voltarIa(db: Db, conversaId: string, adminId: string | nul
   if (!cv) return false;
   await registrarAuditoria(db, { adminId, acao: "ia.voltar", alvo: cv.clinicaId, depois: { conversaId, como }, sucesso: true });
   avisarTelaMudou();
+  if (como === "painel" && enviar && cv.clinicaId) {
+    const clinicaId = cv.clinicaId;
+    void (async () => {
+      const [c] = await db
+        .select({ nome: contatos.nome, tel: contatos.telefone })
+        .from(conversas)
+        .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+        .where(eq(conversas.id, conversaId));
+      const quem = c?.nome ?? formatarTelefone(c?.tel ?? "");
+      for (const g of await gruposDaVolta(db, clinicaId)) {
+        const inst = await instanciaDoGrupo(db, g);
+        if (inst) await enviar(inst, g.whatsappGrupoId!, `✅ A IA voltou a atender *${quem}* (religada pela Central).`).catch(() => undefined);
+      }
+    })().catch((e) => console.error("[volta da IA]", e instanceof Error ? e.message : e));
+  }
   return true;
 }
 
@@ -157,7 +180,7 @@ export async function codigoNoGrupo(db: Db, recursoId: string, texto: string, en
   if (!m) return false;
   const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
   const cfg = (g?.config ?? {}) as { clinicaId?: string };
-  if (!g || !(funcao(g) === "alerta_humano" || (cfg.clinicaId && grupoQuer(g, cfg.clinicaId, "humano_assumiu")))) return false;
+  if (!g || !(funcao(g) === "alerta_humano" || (cfg.clinicaId && (grupoQuer(g, cfg.clinicaId, "humano_assumiu") || grupoQuer(g, cfg.clinicaId, "pediu_humano"))))) return false;
   const [cv] = await db
     .select({ id: conversas.id, nome: contatos.nome, tel: contatos.telefone })
     .from(conversas)

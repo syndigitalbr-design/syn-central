@@ -52,9 +52,10 @@ function Editar({ c }: { c: Categoria }) {
 
 function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ultimo: boolean }) {
   const prioridade = ehPrioridade(n);
-  const vai = n.subs.some((s) => (s.ativo || prioridade) && s.texto.trim());
+  // verde = algum subnicho tem prompt; vermelho = nenhum (01/12/2026)
+  const configurado = n.subs.some((s) => s.texto.trim());
   return (
-    <Painel titulo={n.nome} faixa={vai ? "verde" : undefined} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"} · ${n.subs.filter((s) => s.texto.trim()).length} com prompt · ${prioridade ? "prioridade máxima: vale sempre, para todos os clientes" : n.escolha === "uma" ? "escolhe só um" : "pode combinar vários"}` : "Ainda sem subnichos"}>
+    <Painel titulo={n.nome} className={configurado ? "!border-ok bg-ok/5" : "!border-falha bg-falha/5"} descricao={n.subs.length ? `${n.subs.length} ${n.subs.length === 1 ? "subnicho" : "subnichos"} · ${n.subs.filter((s) => s.texto.trim()).length} com prompt · ${prioridade ? "prioridade máxima: vale sempre, para todos os clientes" : n.escolha === "uma" ? "escolhe só um" : "pode combinar vários"}` : "Ainda sem subnichos"}>
       <details className="rounded-xl border-2 border-linha p-3">
         <summary className="cursor-pointer text-sm font-bold">Editar o nicho</summary>
         <div className="mt-3 space-y-2">
@@ -77,7 +78,7 @@ function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ult
       <ul className="mt-3 space-y-2">
         {n.subs.map((s, i) => (
           <li key={s.id}>
-            <details className="rounded-xl border-2 border-linha p-3">
+            <details className={`rounded-xl border-2 p-3 ${s.texto.trim() ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
               <summary className="cursor-pointer">
                 <span className="inline-flex flex-wrap items-center gap-2 font-bold">
                   {s.nome} <Situacao c={s} /> <span className="text-sm underline">Editar</span>

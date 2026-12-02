@@ -68,6 +68,7 @@ export async function acaoConfigAvisos(id: string, _: Resultado, f: FormData): P
       minutosEspera: Number(f.get("minutosEspera")),
       horaResumo: Number(f.get("horaResumo")),
       mostrarMensagem: f.get("mostrarMensagem") === "on",
+      pausarIa: f.get("pausarIa") === "on",
     }),
   );
   revalidatePath("/controle", "layout");

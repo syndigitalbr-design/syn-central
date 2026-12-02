@@ -4,6 +4,7 @@ import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversa
 import { avisarTelaMudou } from "./ao-vivo";
 import { extrairSinais } from "./sinais-ia";
 import { contarCusto, dentroDoHorario, type DepsAtendente } from "./ia-atendente";
+import { anotarEnvioDaIa } from "./envios-ia";
 import { montarSistema } from "./ia-contexto";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import { mesmoNumero } from "./numero-clinica";
@@ -124,6 +125,7 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
       return "pulado";
     }
     const atraso = Math.min(5_000, 1_500 + texto.length * 25);
+    anotarEnvioDaIa(conversaId, texto);
     const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia, l.contato.telefone, texto, atraso);
     const [enviada] = await db
       .insert(mensagens)

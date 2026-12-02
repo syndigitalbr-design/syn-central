@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
+import { foiEnvioDaIa } from "./envios-ia";
 import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
 
@@ -233,6 +234,8 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
     .from(conversas)
     .where(and(eq(conversas.contatoId, contato.id), eq(conversas.status, "aberta")));
   if (!conversa) return "ignorado: conversa";
+  // cópia de uma resposta que a IA acabou de mandar: é da IA, não da equipe
+  const daIa = deMim && foiEnvioDaIa(conversa.id, texto);
 
   const [m] = await db
     .insert(mensagens)
@@ -240,7 +243,7 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
       ...dono,
       conversaId: conversa.id,
       direcao: deMim ? "saida" : "entrada",
-      origem: deMim ? "humano" : "paciente",
+      origem: daIa ? "ia" : deMim ? "humano" : "paciente",
       texto,
       whatsappId: k.id,
       autorNome: grupo && !deMim ? d.pushName?.trim() || null : null,
@@ -252,7 +255,7 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
   if (!m) return "repetida";
   try {
     // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
-    if (deMim && !grupo && dono.clinicaId) {
+    if (deMim && !daIa && !grupo && dono.clinicaId) {
       await humanoAssumiu(db, { conversaId: conversa.id, clinicaId: dono.clinicaId, contatoId: contato.id }, enviar, resumir);
     }
     // "IA 4821" no grupo de alertas: a IA volta naquela conversa

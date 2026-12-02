@@ -22,7 +22,7 @@ import type { N8n } from "./integracoes/n8n";
 export const TIPOS_AVISO = {
   contato_novo: { nome: "Novo contato atendido pela IA", explica: "A IA respondeu alguém pela primeira vez.", padrao: true },
   agendado: { nome: "Horário combinado pela IA", explica: "A IA combinou um dia e horário com o contato.", padrao: true },
-  pediu_humano: { nome: "Contato pediu uma pessoa", explica: "Pediu para falar com alguém da equipe, ou a IA não soube resolver.", padrao: true },
+  pediu_humano: { nome: "Contato pediu uma pessoa (vendedor ou equipe)", explica: "Pediu para falar com alguém, ou a IA achou melhor passar. A IA para nessa conversa e a pessoa aguarda a resposta.", padrao: true },
   humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
   followup_voltou: { nome: "Voltou depois do follow-up", explica: "O contato respondeu a mensagem de retomada da IA.", padrao: true },
@@ -33,7 +33,7 @@ export const TIPOS_AVISO = {
 export type TipoAviso = keyof typeof TIPOS_AVISO;
 const TODOS = Object.keys(TIPOS_AVISO) as TipoAviso[];
 
-export type ConfigAvisos = { tipos: Record<TipoAviso, boolean>; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; desde: string | null; webhook: string | null };
+export type ConfigAvisos = { tipos: Record<TipoAviso, boolean>; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa: boolean; desde: string | null; webhook: string | null };
 type Recurso = typeof recursosControle.$inferSelect;
 type Bruta = { funcao?: string; clinicaId?: string; instancia?: string; avisos?: Partial<Omit<ConfigAvisos, "tipos">> & { tipos?: Partial<Record<TipoAviso, boolean>> } };
 const bruta = (r: Pick<Recurso, "config">) => r.config as Bruta;
@@ -45,6 +45,7 @@ export function configAvisos(r: Pick<Recurso, "config">): ConfigAvisos {
     minutosEspera: a.minutosEspera ?? 30,
     horaResumo: a.horaResumo ?? 19,
     mostrarMensagem: a.mostrarMensagem ?? true,
+    pausarIa: a.pausarIa ?? true,
     desde: a.desde ?? null,
     webhook: a.webhook ?? null,
   };
@@ -61,12 +62,12 @@ async function gravarAvisos(db: Db, g: Recurso, avisos: Partial<ConfigAvisos>) {
   avisarTelaMudou();
 }
 
-export async function salvarConfigAvisos(db: Db, adminId: string | null, id: string, d: { tipos: string[]; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean }) {
+export async function salvarConfigAvisos(db: Db, adminId: string | null, id: string, d: { tipos: string[]; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa?: boolean }) {
   if (!Number.isInteger(d.minutosEspera) || d.minutosEspera < 5 || d.minutosEspera > 1440) throw new Error("O tempo de espera vai de 5 a 1.440 minutos.");
   if (!Number.isInteger(d.horaResumo) || d.horaResumo < 0 || d.horaResumo > 23) throw new Error("A hora do resumo vai de 0 a 23.");
   const g = await grupoPorId(db, id);
   const tipos = Object.fromEntries(TODOS.map((t) => [t, d.tipos.includes(t)])) as Record<TipoAviso, boolean>;
-  await gravarAvisos(db, g, { tipos, minutosEspera: d.minutosEspera, horaResumo: d.horaResumo, mostrarMensagem: d.mostrarMensagem });
+  await gravarAvisos(db, g, { tipos, minutosEspera: d.minutosEspera, horaResumo: d.horaResumo, mostrarMensagem: d.mostrarMensagem, pausarIa: d.pausarIa ?? true });
   await registrarAuditoria(db, { adminId, acao: "controle.grupo.avisos", alvo: id, depois: { ...d }, sucesso: true });
 }
 
@@ -75,6 +76,19 @@ export function grupoQuer(r: Pick<Recurso, "config">, clinicaId: string, tipo: T
   const c = bruta(r);
   const a = configAvisos(r);
   return c.funcao === "avisos" && !!c.clinicaId && c.clinicaId === clinicaId && !!a.desde && a.tipos[tipo];
+}
+
+/** Última linha do aviso de "pediu uma pessoa": se a IA parou, como fazê-la voltar. */
+async function linhaDaPausa(db: Db, conversaId: string | null) {
+  const [cv] = conversaId ? await db.select({ ate: conversas.iaPausadaAte, codigo: conversas.iaPausaCodigo }).from(conversas).where(eq(conversas.id, conversaId)) : [];
+  if (cv?.ate && cv.ate > new Date() && cv.codigo) return `A IA parou nesta conversa e o contato aguarda a resposta de vocês pelo WhatsApp da empresa. Para a IA voltar, responda aqui: *IA ${cv.codigo}*`;
+  return "Responda pelo WhatsApp da empresa: a IA para sozinha nesta conversa.";
+}
+
+/** Quando pedem uma pessoa, a IA para na conversa? Sim se algum grupo do cliente avisa isso e não desligou a opção. */
+export async function pausaAoPedirHumano(db: Db, clinicaId: string) {
+  const l = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  return l.some((r) => grupoQuer(r, clinicaId, "pediu_humano") && configAvisos(r).pausarIa);
 }
 
 /** Algum grupo deste cliente quer saber quando pedem uma pessoa? (só então a IA recebe a regra da marca) */
@@ -194,7 +208,7 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
         l.push({ tipo: "agendado", chave: `agenda:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("📅", "Horário combinado pela IA"), `Contato: ${quem(e)}`, d.quando ? `Quando: *${d.quando}*` : null, d.servico ? `Para: ${d.servico}` : null, "Confira e coloque na agenda.") });
       }
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {
-        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato pediu uma pessoa"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), "Responda pelo WhatsApp da empresa: a IA para sozinha nesta conversa.") });
+        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato pediu uma pessoa"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
       }
     }
   }

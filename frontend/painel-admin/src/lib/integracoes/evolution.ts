@@ -139,7 +139,10 @@ export function criarEvolution(cfg: Config) {
         participants: participantes,
         ...(descricao ? { description: descricao } : {}),
       });
-      if (status >= 400) throw new Error(`O WhatsApp não criou o grupo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+      if (status >= 400) {
+        console.error("[evolution] criar grupo", status, motivoDe(dados));
+        throw new Error("O WhatsApp não criou o grupo. Confira se os números estão certos, com DDD, e se essas pessoas têm o número que cria o grupo salvo nos contatos delas (a privacidade do WhatsApp pode não deixar adicionar quem não tem).");
+      }
       const id = (dados.id ?? (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
       if (typeof id !== "string" || !id.endsWith("@g.us")) throw new Error("O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.");
       return id;

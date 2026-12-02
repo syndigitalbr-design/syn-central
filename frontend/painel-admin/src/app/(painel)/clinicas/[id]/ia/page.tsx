@@ -170,7 +170,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
               const uma = n.escolha === "uma";
               if (ehPrioridade(n)) {
                 return (
-                  <li key={n.id} className="rounded-xl border-2 border-linha p-3">
+                  <li key={n.id} className={`rounded-xl border-2 p-3 ${n.subs.some((s) => s.texto.trim()) ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
                     <span className="block font-bold">{n.nome}</span>
                     <span className="block text-xs text-tinta-suave">
                       {n.subs.some((s) => s.texto.trim()) ? "Prioridade máxima: sempre ligado, para todos os clientes." : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
@@ -180,7 +180,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
               }
               const opcao = "flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10";
               return (
-                <li key={n.id} className="rounded-xl border-2 border-linha p-3">
+                <li key={n.id} className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
                   <details>
                     <summary className="cursor-pointer">
                       <span className="font-bold">{n.nome}</span>{" "}

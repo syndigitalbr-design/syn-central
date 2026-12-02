@@ -4,6 +4,15 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 01/12/2026
+
+- **IA** — Corrigido: **a IA parava de responder depois da primeira resposta**, em qualquer conversa, e parecia que tinha desligado em todas. O WhatsApp devolve ao painel a própria resposta da IA, e às vezes ela chegava antes de o painel anotar que tinha sido a IA; aí o sistema achava que alguém da equipe tinha respondido pelo celular e pausava aquela conversa por 12 horas. Agora a resposta da IA é reconhecida, e a pausa só acontece quando alguém da equipe responde de verdade, e só naquela conversa.
+- **IA** — Quando o contato **pede uma pessoa (vendedor ou equipe)** ou a IA acha melhor passar, **a IA para só naquela conversa** e o grupo de avisos do cliente recebe o aviso com o código para ela voltar. O contato fica aguardando a resposta de vocês. Dá para desligar essa parada no grupo, em "Quando pedirem uma pessoa…". Ver em admin.syngroup.online/controle/grupos
+- **Conversas** — O botão **"Resposta neste contato" mostra desligado quando a IA está parada** naquela conversa. Ligando por ele, a IA volta e o grupo recebe "religada pela Central". Na lista, aparece "IA parada nesta conversa". Ver em admin.syngroup.online/clinicas → cliente → Conversas
+- **Conversas** — Novo botão **"Apagar conversa"**: apaga todas as mensagens daquele contato no painel e a IA esquece tudo o que foi falado; a próxima mensagem começa do zero. No celular, apague também no próprio WhatsApp: o painel não consegue apagar lá. Ver em admin.syngroup.online/clinicas → cliente → Conversas
+- **Grupos** — Ao criar grupo, o painel **tira sozinho o número que está criando** (ele já entra como administrador; colocá-lo dava erro) e explica que **cada participante precisa ter esse número salvo nos contatos**. O erro enorme do WhatsApp virou uma explicação curta. Ver em admin.syngroup.online/controle/grupos
+- **admin** — No Comportamento da IA, **verde = configurado, vermelho = falta**: em Configurações, pelo prompt escrito; na aba IA do cliente, por ter algum subnicho escolhido. Ver em admin.syngroup.online/configuracoes?aba=comportamento
+
 ## 30/11/2026
 
 - **admin** — Nicho com a palavra **"Antijailbreak"** no nome agora é **prioridade máxima da IA: vale sempre, para todos os clientes**, mesmo sem marcar nada. Serve para a pessoa não conseguir enganar a IA, tirar informações ou usá-la para outros assuntos. Fica ligado enquanto tiver prompt; para desligar, apague o prompt. Ver em admin.syngroup.online/configuracoes?aba=comportamento

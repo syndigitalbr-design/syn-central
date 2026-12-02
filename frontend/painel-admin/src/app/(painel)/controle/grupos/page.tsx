@@ -133,7 +133,7 @@ export default async function GruposControle({ searchParams }: { searchParams: P
                 rows={3}
                 required
                 placeholder={"(11) 98888-7777\n(15) 99189-6694"}
-                ajuda="Um por linha, com DDD. Quem cria já entra sozinho."
+                ajuda="Um por linha, com DDD. Não coloque o número que cria: ele já entra sozinho, como administrador. Cada participante precisa ter esse número salvo nos contatos dele, senão a privacidade do WhatsApp pode impedir a entrada."
               />
               <div className="flex flex-wrap gap-2">
                 {selecaoFuncao()}
@@ -185,6 +185,9 @@ function AvisosDoGrupo({ grupo, historico }: { grupo: Awaited<ReturnType<typeof 
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="mostrarMensagem" defaultChecked={cfg.mostrarMensagem} className="size-4" /> Mostrar o que o contato escreveu
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="pausarIa" defaultChecked={cfg.pausarIa} className="mt-0.5 size-4" /> Quando pedirem uma pessoa (vendedor ou equipe), a IA para só naquela conversa e o contato aguarda a resposta de vocês
         </label>
       </Formulario>
       <div className="space-y-4">

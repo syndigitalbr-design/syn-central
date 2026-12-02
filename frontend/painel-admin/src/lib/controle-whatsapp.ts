@@ -6,6 +6,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import type { Evolution } from "./integracoes/evolution";
 import { lerListaNumeros } from "./numeros";
+import { mesmoNumero } from "./numero-clinica";
 
 /**
  * WhatsApp do Controle (24/11/2026):
@@ -176,7 +177,14 @@ export async function criarGrupoWhatsapp(db: Db, evo: Evolution, adminId: string
   if (invalidos.length) throw new Error(`Não entendi ${invalidos.length === 1 ? "este número" : "estes números"}: ${invalidos.join(", ")}.`);
   if (!numeros.length) throw new Error("Coloque pelo menos um participante (o WhatsApp não cria grupo vazio).");
   const origem = await resolverOrigem(db, d.origem);
-  const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), numeros);
+  // o número que cria já entra como administrador: pedir para adicioná-lo dava erro no WhatsApp (01/12/2026)
+  const eu = await Promise.resolve()
+    .then(() => evo.perfil(origem.instancia))
+    .then((p) => p?.numero ?? null)
+    .catch(() => null);
+  const outros = eu ? numeros.filter((n) => !mesmoNumero(n, eu)) : numeros;
+  if (!outros.length) throw new Error("Esse é o próprio número que cria o grupo: ele já entra sozinho, como administrador. Coloque pelo menos outra pessoa.");
+  const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), outros);
   return gravarGrupo(db, adminId, d, jid, origem, true);
 }
 
