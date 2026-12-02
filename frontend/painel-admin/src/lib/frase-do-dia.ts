@@ -87,10 +87,10 @@ export function fraseDaVez(agora: Date): string {
 
 /** A frase de filósofo/gênio da vez (100, embaixo da frase de destaque): troca a cada 30 minutos. */
 export function fraseSabiaDaVez(agora: Date): FraseSabia {
-  return FRASES_SABIAS[ORDEM_SABIAS[Math.floor(agora.getTime() / TROCA_MS) % ORDEM_SABIAS.length]];
+  return FRASES_SABIAS[
+    ORDEM_SABIAS[Math.floor(agora.getTime() / TROCA_MS) % ORDEM_SABIAS.length]
+  ];
 }
-
-
 
 export type DadosFrase = {
   agora: Date;
@@ -105,13 +105,59 @@ export type DadosFrase = {
   sorteio?: number;
 };
 
+/**
+ * A frase do Início (03/12/2026, pedido do Matheus: "uma mistura, ou uma ou outra"): vem UMA frase,
+ * alternando entre as de prospecção e as de filósofos e gênios (com o autor). Cada lista segue a sua
+ * ordem embaralhada, sem repetir até passar por todas. `vez` = a vez número tal.
+ */
+export function fraseMisturadaPorVez(vez: number): {
+  texto: string;
+  autor?: string;
+} {
+  const n = Math.floor(vez / 2);
+  if (vez % 2 === 1) {
+    const s = FRASES_SABIAS[ORDEM_SABIAS[n % ORDEM_SABIAS.length]];
+    return { texto: s.texto, autor: s.autor };
+  }
+  return { texto: FRASES[ORDEM[n % ORDEM.length]] };
+}
+
+/** A mistura trocando a cada 30 minutos (pelo relógio). */
+export const fraseMisturadaDaVez = (agora: Date) =>
+  fraseMisturadaPorVez(Math.floor(agora.getTime() / TROCA_MS));
+
+/**
+ * Uma frase NOVA a cada vez que a página abre (F5, sair e voltar): um contador que só anda, começando
+ * num ponto sorteado quando o painel liga. A tela segura a primeira que recebeu enquanto fica aberta
+ * (a atualização automática de 10 s não troca a frase).
+ */
+const contador = globalThis as unknown as { __synVezFrase?: number };
+export function proximaFraseDoInicio(): { texto: string; autor?: string } {
+  contador.__synVezFrase ??= Math.floor(Math.random() * 2 * FRASES.length);
+  return fraseMisturadaPorVez(contador.__synVezFrase++);
+}
+
+/** A frase do Início com o autor (quando é de filósofo); aniversário e datas especiais vêm antes. */
+export function fraseDoInicio(d: DadosFrase): {
+  texto: string;
+  autor?: string;
+} {
+  const texto = fraseDoDia(d);
+  if (d.sorteio !== undefined) return { texto };
+  return texto === fraseDaVez(d.agora) ? proximaFraseDoInicio() : { texto };
+}
+
 export function fraseDoDia(d: DadosFrase): string {
   const local = new Date(d.agora.getTime() - 3 * 3600_000);
   const hoje = `${dois(local.getUTCDate())}/${dois(local.getUTCMonth() + 1)}`;
-  const quem = d.aniversarios.filter((a) => a.diaMes === hoje).map((a) => a.nome.trim().split(/\s+/)[0]);
+  const quem = d.aniversarios
+    .filter((a) => a.diaMes === hoje)
+    .map((a) => a.nome.trim().split(/\s+/)[0]);
   if (quem.length) return `Feliz aniversário, ${quem.join(" e ")}! 🎂`;
   const especial = dataEspecial(local);
   if (especial) return especial;
   // sem data especial: a frase de destaque da vez (troca a cada 30 min, sem repetir)
-  return d.sorteio !== undefined ? FRASES[d.sorteio % FRASES.length] : fraseDaVez(d.agora);
+  return d.sorteio !== undefined
+    ? FRASES[d.sorteio % FRASES.length]
+    : fraseDaVez(d.agora);
 }

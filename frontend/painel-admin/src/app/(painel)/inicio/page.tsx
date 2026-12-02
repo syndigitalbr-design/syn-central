@@ -27,7 +27,8 @@ import { Relogio, Saudacao } from "./saudacao";
 import { horaBrasilia } from "@/lib/hora";
 import { FaixaBoasVindas } from "./faixa";
 import { NOMES_META, NOMES_PERIODO_META, resumoMetas } from "@/lib/crm-metas";
-import { fraseDoDia, fraseSabiaDaVez } from "@/lib/frase-do-dia";
+import { fraseDoInicio } from "@/lib/frase-do-dia";
+import { FraseInicio } from "./frase";
 import { cotacaoDolar } from "@/lib/cotacao-dolar";
 import { DolarAoVivo } from "./dolar";
 import { lt } from "drizzle-orm";
@@ -135,8 +136,7 @@ export default async function Inicio() {
       ? Math.round((fechados / (fechados + perdidos)) * 100)
       : null;
   const metaHoje = metas.find((m) => m.periodo === "dia" && m.feito < m.alvo);
-  const sabia = fraseSabiaDaVez(agora);
-  const frase = fraseDoDia({
+  const frase = fraseDoInicio({
     agora,
     aniversarios,
     metasHoje: metas
@@ -189,7 +189,13 @@ export default async function Inicio() {
         direita={<Relogio inicio={agora.toISOString()} />}
         acima={
           // dólar (03/12/2026): em cima da temperatura, no mesmo vidro, em tempo real
-          <DolarAoVivo inicial={{ valor: dolar.valor, variacao: dolar.variacao, aoVivo: dolar.aoVivo }} />
+          <DolarAoVivo
+            inicial={{
+              valor: dolar.valor,
+              variacao: dolar.variacao,
+              aoVivo: dolar.aoVivo,
+            }}
+          />
         }
       >
         <Avatar
@@ -199,15 +205,9 @@ export default async function Inicio() {
         />
         <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto sm:flex-1">
           <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
-          {/* frase de destaque (03/12/2026): grande, em itálico, aleatória */}
-          <p className="mt-2 max-w-xl border-l-4 border-acao pl-3 font-titulo text-lg leading-snug font-extrabold italic sm:text-xl">
-            “{frase}”
-          </p>
-          {/* filósofos e gênios (03/12/2026): 100 frases profundas, com o autor, trocam a cada 30 min */}
-          <figure className="mt-3 max-w-xl pl-4">
-            <blockquote className="text-[15px] leading-snug font-semibold opacity-90">“{sabia.texto}”</blockquote>
-            <figcaption className="mt-0.5 text-xs font-bold opacity-70">— {sabia.autor}</figcaption>
-          </figure>
+          {/* frase de destaque (03/12/2026): UMA por vez, ao lado da barrinha, alternando entre as de
+              prospecção e as de filósofos e gênios (com o autor embaixo); muda a cada F5 ou visita */}
+          <FraseInicio frase={frase} />
         </div>
       </FaixaBoasVindas>
 

@@ -6,6 +6,7 @@
 
 ## 03/12/2026
 
+- **Início** — **O Início agora mostra uma frase só, ao lado da barrinha, misturando as de prospecção com as de filósofos e gênios (com o autor).** A frase muda toda vez que você aperta F5 ou sai e volta para o Início. Enquanto a página fica aberta, ela não muda sozinha. Ver em admin.syngroup.online/inicio
 - **IA** — **A conversa de teste da IA agora funciona igual ao WhatsApp, nos tempos também.** Ela espera o mesmo tempo de resposta escolhido. Junta as mensagens mandadas seguidas e responde tudo de uma vez. No modo humanizado, mostra "digitando…" e manda a resposta em partes, uma por uma. Ela já usava o mesmo comportamento, base de dados e agenda do WhatsApp. Agora dá para mandar várias mensagens seguidas, como um contato de verdade. Ver em admin.syngroup.online/clinicas (abrir o cliente → IA)
 - **Configurações** — **A barra de pesquisa do Comportamento da IA não fica mais flutuando por cima da tela ao descer.** Ela fica parada no lugar dela, acima da lista. Ver em admin.syngroup.online/configuracoes?aba=comportamento
 - **Painel do cliente** — **A saudação do Início ("Bom dia, …") agora é sempre para o cliente, mesmo quando um admin abre o painel.** Ela usa o nome do responsável cadastrado no cliente e, se não tiver, o nome da empresa. Ver em clientes.syngroup.online
