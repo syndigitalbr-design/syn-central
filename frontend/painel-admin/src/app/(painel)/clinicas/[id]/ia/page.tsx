@@ -248,7 +248,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         <Painel
           titulo="Modo IA: prompt (como a IA responde)"
           faixa="verde"
-          descricao="Aqui vai só o negócio do cliente: o que a empresa é, o que oferece, preços, horários, regras e quando chamar um humano. O jeito de conversar vem do Comportamento da IA, acima. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
+          descricao="Aqui vai só o negócio do cliente: o que a empresa é, o que oferece, preços, horários, regras e quando chamar um humano. O jeito de conversar vem do Comportamento da IA, acima. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita (o teste usa o mesmo tempo de resposta, modo humanizado e comportamento do WhatsApp) e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
         >
           <Simulador
             publicado={ia.prompt}

@@ -1,28 +1,47 @@
 "use server";
 
+import type { RespostaSimulacao } from "@/lib/simulador";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { conferirEdicao } from "@/lib/edicao";
 import { exigirEscrita } from "@/lib/auth/sessao";
-import { alternarIa, definirModo, MODOS_DO_PAINEL, type ModoResposta, salvarIa } from "@/lib/ia";
+import {
+  alternarIa,
+  definirModo,
+  MODOS_DO_PAINEL,
+  type ModoResposta,
+  salvarIa,
+} from "@/lib/ia";
 
-export async function acaoSalvarIa(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+export async function acaoSalvarIa(
+  id: string,
+  _: Resultado,
+  form: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("Configuração da IA salva. Vale a partir da próxima mensagem.", async () => {
-    await conferirEdicao(await db(), admin.id, id, ["ia.salvar"], form);
-    return salvarIa(await db(), admin.id, id, {
-      prompt: form.has("prompt") ? String(form.get("prompt")) : undefined,
-      modelo: String(form.get("modelo") ?? ""),
-      limiteDolares: String(form.get("limiteDolares") ?? ""),
-    });
-  });
+  const r = await tentar(
+    "Configuração da IA salva. Vale a partir da próxima mensagem.",
+    async () => {
+      await conferirEdicao(await db(), admin.id, id, ["ia.salvar"], form);
+      return salvarIa(await db(), admin.id, id, {
+        prompt: form.has("prompt") ? String(form.get("prompt")) : undefined,
+        modelo: String(form.get("modelo") ?? ""),
+        limiteDolares: String(form.get("limiteDolares") ?? ""),
+      });
+    },
+  );
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
 
-export async function acaoAlternarIa(id: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+export async function acaoAlternarIa(
+  id: string,
+  ligar: boolean,
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const r = await tentar(ligar ? "IA ligada." : "IA desligada.", async () =>
     alternarIa(await db(), admin.id, id, ligar),
@@ -32,15 +51,23 @@ export async function acaoAlternarIa(id: string, ligar: boolean, _: Resultado, _
 }
 
 const OK_MODO: Record<ModoResposta, string> = {
-  desligado: "Atendimento desligado. As mensagens continuam sendo gravadas e aparecem em Conversas.",
-  teste: "Modo teste ligado. O cliente responde com a mensagem de teste, sem IA.",
+  desligado:
+    "Atendimento desligado. As mensagens continuam sendo gravadas e aparecem em Conversas.",
+  teste:
+    "Modo teste ligado. O cliente responde com a mensagem de teste, sem IA.",
   ia: "IA ligada. Ela responde sozinha no WhatsApp.",
 };
 
-export async function acaoDefinirModo(id: string, modo: ModoResposta, _: Resultado, _f: FormData): Promise<Resultado> {
+export async function acaoDefinirModo(
+  id: string,
+  modo: ModoResposta,
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const r = await tentar(OK_MODO[modo] ?? "Modo trocado.", async () => {
-    if (!(MODOS_DO_PAINEL as readonly string[]).includes(modo)) throw new Error("O modo Teste saiu do painel. Use Desligado ou IA.");
+    if (!(MODOS_DO_PAINEL as readonly string[]).includes(modo))
+      throw new Error("O modo Teste saiu do painel. Use Desligado ou IA.");
     return definirModo(await db(), admin.id, id, modo);
   });
   revalidatePath(`/clinicas/${id}`, "layout");
@@ -48,10 +75,16 @@ export async function acaoDefinirModo(id: string, modo: ModoResposta, _: Resulta
 }
 
 // ── Simulador de prompt (item J): rascunho, publicar, descartar e simular ──
-export async function acaoPublicarPrompt(id: string, texto: string): Promise<Resultado> {
+export async function acaoPublicarPrompt(
+  id: string,
+  texto: string,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { publicarPrompt } = await import("@/lib/prompt-versoes");
-  const r = await tentar("Publicado. Vale a partir da próxima mensagem do WhatsApp.", async () => publicarPrompt(await db(), admin.id, id, texto));
+  const r = await tentar(
+    "Publicado. Vale a partir da próxima mensagem do WhatsApp.",
+    async () => publicarPrompt(await db(), admin.id, id, texto),
+  );
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
@@ -59,53 +92,83 @@ export async function acaoPublicarPrompt(id: string, texto: string): Promise<Res
 export async function acaoDescartarRascunho(id: string): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { descartarRascunho } = await import("@/lib/prompt-versoes");
-  const r = await tentar("Rascunho descartado.", async () => descartarRascunho(await db(), admin.id, id));
+  const r = await tentar("Rascunho descartado.", async () =>
+    descartarRascunho(await db(), admin.id, id),
+  );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
 
 /** Simula uma resposta (não envia no WhatsApp, não grava conversa). Gasta IA: só quem pode mudar. */
 /** Rascunho salvo sozinho enquanto alguém digita (sem Auditoria a cada letra); aparece ao vivo para todos. */
-export async function acaoAutosalvarRascunho(id: string, texto: string): Promise<Resultado> {
+export async function acaoAutosalvarRascunho(
+  id: string,
+  texto: string,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { autosalvarRascunho } = await import("@/lib/prompt-versoes");
-  return tentar("", async () => autosalvarRascunho(await db(), admin.id, id, texto));
+  return tentar("", async () =>
+    autosalvarRascunho(await db(), admin.id, id, texto),
+  );
 }
 
 /**
  * Conversa de teste (gasta tokens de verdade, não vai para o WhatsApp). A conversa é uma só por
- * cliente, guardada no servidor: todos na tela veem a pergunta, o "pensando" e a resposta.
+ * cliente, guardada no servidor: todos na tela veem a pergunta, o "digitando" e a resposta.
+ * 03/12/2026: segue o MESMO ritmo do WhatsApp (tempo de resposta, juntar mensagens seguidas, modo
+ * humanizado com partes). A mensagem entra na hora e a resposta sai em segundo plano
+ * (src/lib/teste-ia.ts): dá para mandar várias seguidas, como um contato de verdade.
  */
-export async function acaoSimular(id: string, pedido: { mensagem: string; prompt: string; versaoPrompt: "rascunho" | "publicado" }) {
+export async function acaoSimular(
+  id: string,
+  pedido: {
+    mensagem: string;
+    prompt: string;
+    versaoPrompt: "rascunho" | "publicado";
+  },
+): Promise<RespostaSimulacao> {
   const admin = await exigirEscrita();
-  const { simular } = await import("@/lib/simulador");
+  const msg = pedido.mensagem.trim();
+  if (!msg) return { ok: false, erro: "Escreva uma mensagem." };
   const c = await import("@/lib/conversa-teste");
   const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  const { simular } = await import("@/lib/simulador");
+  const { responderTeste } = await import("@/lib/teste-ia");
   const quem = admin.nome.trim().split(/\s+/)[0];
-  const historico = c.historicoDaConversa(id);
-  c.adicionarFala(id, { de: "cliente", texto: pedido.mensagem.trim(), em: new Date().toISOString(), quem });
-  c.marcarPensando(id, quem);
+  c.adicionarFala(id, {
+    de: "cliente",
+    texto: msg,
+    em: new Date().toISOString(),
+    quem,
+  });
+  const rodada = c.novaRodada(id);
   avisarTelaMudou();
-  const r = await simular(await db(), id, { ...pedido, historico });
-  // modo realista: cada parte num balão, como o contato vê no WhatsApp
-  if (r.ok && (r.partes?.length ?? 0) > 1) for (const parte of r.partes!.slice(0, -1)) c.adicionarFala(id, { de: "ia", texto: parte, em: new Date().toISOString() });
-  c.adicionarFala(
+  const banco = await db();
+  void responderTeste(
+    banco,
     id,
-    r.ok
-      ? {
-          de: "ia",
-          texto: (r.partes?.length ?? 0) > 1 ? r.partes!.at(-1)! : r.resposta,
-          em: new Date().toISOString(),
-          aviso: [r.custoUsd !== null ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}` : "", `${r.tokensEntrada + r.tokensSaida} tokens`, pedido.versaoPrompt === "publicado" ? "prompt publicado" : "prompt escrito"]
-              .filter(Boolean)
-              .join(" · "),
-        }
-      : { de: "ia", texto: r.erro, em: new Date().toISOString(), erro: true },
-  );
-  c.marcarPensando(id, null);
-  avisarTelaMudou();
-  revalidatePath(`/clinicas/${id}/ia`);
-  return r;
+    rodada,
+    { prompt: pedido.prompt, versaoPrompt: pedido.versaoPrompt, quem },
+    {
+      esperar: (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms))),
+      agora: () => new Date(),
+      avisar: avisarTelaMudou,
+      simular,
+    },
+  ).catch((e) => {
+    console.error("[teste da IA]", e instanceof Error ? e.message : e);
+    c.marcarSituacao(id, null);
+    c.liberar(id);
+    avisarTelaMudou();
+  });
+  return {
+    ok: true,
+    resposta: "",
+    modelo: "",
+    custoUsd: null,
+    tokensEntrada: 0,
+    tokensSaida: 0,
+  };
 }
 
 /** Recomeçar a conversa de teste (para todos). */
@@ -118,69 +181,132 @@ export async function acaoRecomecarTeste(id: string): Promise<void> {
   revalidatePath(`/clinicas/${id}/ia`);
 }
 
-export async function acaoSalvarEspera(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+export async function acaoSalvarEspera(
+  id: string,
+  _: Resultado,
+  form: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { salvarEspera } = await import("@/lib/ia");
-  const r = await tentar("Tempo salvo. Vale a partir da próxima mensagem.", async () =>
-    salvarEspera(await db(), admin.id, id, String(form.get("segundos") ?? "")),
+  const r = await tentar(
+    "Tempo salvo. Vale a partir da próxima mensagem.",
+    async () =>
+      salvarEspera(
+        await db(),
+        admin.id,
+        id,
+        String(form.get("segundos") ?? ""),
+      ),
   );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
 
-export async function acaoSalvarNumerosIa(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+export async function acaoSalvarNumerosIa(
+  id: string,
+  _: Resultado,
+  form: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { salvarNumerosIa } = await import("@/lib/ia");
   let n = 0;
   const r = await tentar("", async () => {
-    n = await salvarNumerosIa(await db(), admin.id, id, String(form.get("numeros") ?? ""));
+    n = await salvarNumerosIa(
+      await db(),
+      admin.id,
+      id,
+      String(form.get("numeros") ?? ""),
+    );
   });
   revalidatePath(`/clinicas/${id}/ia`);
   if (r?.erro) return r;
-  return { ok: n ? `Pronto: a IA responde só ${n === 1 ? "este número" : `estes ${n} números`}.` : "Pronto: a IA responde todo mundo." };
+  return {
+    ok: n
+      ? `Pronto: a IA responde só ${n === 1 ? "este número" : `estes ${n} números`}.`
+      : "Pronto: a IA responde todo mundo.",
+  };
 }
 
-export async function acaoComportamentoCliente(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+export async function acaoComportamentoCliente(
+  id: string,
+  _: Resultado,
+  form: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { definirComportamentoCliente } = await import("@/lib/ia-contexto");
   const padrao = form.get("modo") !== "escolher";
-  const r = await tentar(padrao ? "Pronto: este cliente usa o comportamento padrão." : "Comportamento salvo. Vale a partir da próxima resposta.", async () =>
-    definirComportamentoCliente(await db(), admin.id, id, padrao ? null : 
-      // nicho de várias opções = caixinhas "ids"; de uma opção só = bolinhas "uma:<nicho>" (vazio = nenhuma)
-      [...form].flatMap(([campo, v]) => ((campo === "ids" || campo.startsWith("uma:")) && v ? [String(v)] : []))),
+  const r = await tentar(
+    padrao
+      ? "Pronto: este cliente usa o comportamento padrão."
+      : "Comportamento salvo. Vale a partir da próxima resposta.",
+    async () =>
+      definirComportamentoCliente(
+        await db(),
+        admin.id,
+        id,
+        padrao
+          ? null
+          : // nicho de várias opções = caixinhas "ids"; de uma opção só = bolinhas "uma:<nicho>" (vazio = nenhuma)
+            [...form].flatMap(([campo, v]) =>
+              (campo === "ids" || campo.startsWith("uma:")) && v
+                ? [String(v)]
+                : [],
+            ),
+      ),
   );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
 
 /** Ritmo das respostas: modo padrão (tempo total) ou realista humanizado (todos os ajustes). */
-export async function acaoSalvarRitmo(id: string, _: Resultado, f: FormData): Promise<Resultado> {
+export async function acaoSalvarRitmo(
+  id: string,
+  _: Resultado,
+  f: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { salvarRitmo } = await import("@/lib/ia");
   const n = (k: string) => Number(String(f.get(k) ?? "").replace(",", "."));
-  const andamento = (p: string) => ({ juntarSeg: n(`${p}_juntar`), silencioSeg: n(`${p}_silencio`), letrasPorSeg: n(`${p}_letras`), maxDigitandoSeg: n(`${p}_max`) });
-  const r = await tentar("Ritmo salvo. Vale a partir da próxima resposta.", async () =>
-    salvarRitmo(await db(), admin.id, id, {
-      modo: String(f.get("modo") ?? ""),
-      segundos: String(f.get("segundos") ?? ""),
-      ritmo: {
-        janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
-        normal: andamento("n"),
-        rapido: andamento("r"),
-        pausaEntrePartesSeg: n("pausa"),
-        maxPartes: n("partes"),
-      },
-    }),
+  const andamento = (p: string) => ({
+    juntarSeg: n(`${p}_juntar`),
+    silencioSeg: n(`${p}_silencio`),
+    letrasPorSeg: n(`${p}_letras`),
+    maxDigitandoSeg: n(`${p}_max`),
+  });
+  const r = await tentar(
+    "Ritmo salvo. Vale a partir da próxima resposta.",
+    async () =>
+      salvarRitmo(await db(), admin.id, id, {
+        modo: String(f.get("modo") ?? ""),
+        segundos: String(f.get("segundos") ?? ""),
+        ritmo: {
+          janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
+          normal: andamento("n"),
+          rapido: andamento("r"),
+          pausaEntrePartesSeg: n("pausa"),
+          maxPartes: n("partes"),
+        },
+      }),
   );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
 
 /** A IA ouve áudio (transcreve e responde): liga ou desliga. */
-export async function acaoAudio(id: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+export async function acaoAudio(
+  id: string,
+  ligar: boolean,
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { definirAudio } = await import("@/lib/audio-ia");
-  const r = await tentar(ligar ? "Pronto: a IA ouve os áudios deste cliente." : "Pronto: a IA não ouve mais áudio.", async () => definirAudio(await db(), admin.id, id, ligar));
+  const r = await tentar(
+    ligar
+      ? "Pronto: a IA ouve os áudios deste cliente."
+      : "Pronto: a IA não ouve mais áudio.",
+    async () => definirAudio(await db(), admin.id, id, ligar),
+  );
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }

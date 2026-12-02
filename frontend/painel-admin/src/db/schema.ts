@@ -334,6 +334,8 @@ export const conversas = pgTable(
   },
   (t) => [
     index("conversas_clinica_idx").on(t.clinicaId, t.iniciadaEm),
+    // histórico de um contato (03/12/2026): todas as conversas dele
+    index("conversas_contato_idx").on(t.contatoId),
     // no máximo UMA conversa aberta por contato (o n8n usa isso para não abrir duas)
     uniqueIndex("conversas_uma_aberta").on(t.contatoId).where(sql`status = 'aberta'`),
     umDono("conversas_um_dono", t),
@@ -359,7 +361,12 @@ export const mensagens = pgTable(
     autorNumero: text("autor_numero"),
     criadaEm: quando("criada_em"),
   },
-  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm), umDono("mensagens_um_dono", t)],
+  (t) => [
+    index("mensagens_conversa_idx").on(t.conversaId, t.criadaEm),
+    // conversas pesadas e relatórios (03/12/2026): mensagens de um cliente por data
+    index("mensagens_clinica_data_idx").on(t.clinicaId, t.criadaEm),
+    umDono("mensagens_um_dono", t),
+  ],
 );
 
 /**

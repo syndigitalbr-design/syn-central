@@ -4,7 +4,11 @@ import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
 import { configuracaoCliente, conversasPainel } from "@/lib/cliente/painel";
 import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
-import { historicoDoContato } from "@/lib/conversas";
+import {
+  historicoPaginado,
+  PAGINA_MENSAGENS,
+  quantasVer,
+} from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { FotoContato, IconeWhatsapp } from "../ui";
@@ -15,13 +19,37 @@ import { acaoDevolverIa, acaoPausarIa, acaoResolver } from "./acoes";
 type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas";
 const FILTROS: Filtro[] = ["todas", "nao_lidas", "ia", "equipe", "resolvidas"];
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
-const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
-const hora = (d: Date) => d.toLocaleTimeString("pt-BR", { ...FUSO, hour: "2-digit", minute: "2-digit" });
-const diaCurto = (d: Date) => d.toLocaleDateString("pt-BR", { ...FUSO, day: "2-digit", month: "2-digit", year: "numeric" });
-const diaLongo = (d: Date) => d.toLocaleDateString("pt-BR", { ...FUSO, weekday: "long", day: "2-digit", month: "long" });
-const quando = (d: Date) => (diaCurto(d) === diaCurto(new Date()) ? hora(d) : diaCurto(d).slice(0, 5));
+const texto = (v: string | string[] | undefined) =>
+  typeof v === "string" ? v : "";
+const hora = (d: Date) =>
+  d.toLocaleTimeString("pt-BR", {
+    ...FUSO,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const diaCurto = (d: Date) =>
+  d.toLocaleDateString("pt-BR", {
+    ...FUSO,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+const diaLongo = (d: Date) =>
+  d.toLocaleDateString("pt-BR", {
+    ...FUSO,
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+  });
+const quando = (d: Date) =>
+  diaCurto(d) === diaCurto(new Date()) ? hora(d) : diaCurto(d).slice(0, 5);
 
-const NOME_SITUACAO: Record<string, string> = { em_atendimento: "Atendida pela sua equipe", resolvida: "Resolvida", nova: "Atendida pela IA", ia: "Atendida pela IA" };
+const NOME_SITUACAO: Record<string, string> = {
+  em_atendimento: "Atendida pela sua equipe",
+  resolvida: "Resolvida",
+  nova: "Atendida pela IA",
+  ia: "Atendida pela IA",
+};
 
 /**
  * CONVERSAS (28/11/2026; enxugada em 29/11/2026: sem rolar a página e só com o que importa): juntou as antigas Atendimentos, Conversas e Clientes. Em cima, os números
@@ -29,14 +57,30 @@ const NOME_SITUACAO: Record<string, string> = { em_atendimento: "Atendida pela s
  * cara de WhatsApp: fundo de desenhos, balões, quem está atendendo (IA ou equipe) e a ficha do contato.
  * No celular, a conversa ocupa a tela e tem "voltar".
  */
-export default async function ConversasCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ConversasCliente({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const c = await exigirCliente();
   const sp = await searchParams;
-  const filtro: Filtro = FILTROS.includes(sp.filtro as Filtro) ? (sp.filtro as Filtro) : "todas";
+  const filtro: Filtro = FILTROS.includes(sp.filtro as Filtro)
+    ? (sp.filtro as Filtro)
+    : "todas";
   const busca = texto(sp.busca);
   const banco = await db();
-  if (travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)) return <WhatsappPrimeiro oQue="as suas conversas" clinicaNome={c.clinicaNome} />;
-  const { lista: todas } = await conversasPainel(banco, c.clinicaId, "todas", busca);
+  if (
+    travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)
+  )
+    return (
+      <WhatsappPrimeiro oQue="as suas conversas" clinicaNome={c.clinicaNome} />
+    );
+  const { lista: todas } = await conversasPainel(
+    banco,
+    c.clinicaId,
+    "todas",
+    busca,
+  );
 
   const daIa = (s: string) => s === "ia" || s === "nova";
   const contagem: Record<Filtro, number> = {
@@ -47,22 +91,47 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
     resolvidas: todas.filter((x) => x.status === "resolvida").length,
   };
   const lista = todas.filter((x) =>
-    filtro === "nao_lidas" ? x.naoLidas > 0 : filtro === "ia" ? daIa(x.status) : filtro === "equipe" ? x.status === "em_atendimento" : filtro === "resolvidas" ? x.status === "resolvida" : true,
+    filtro === "nao_lidas"
+      ? x.naoLidas > 0
+      : filtro === "ia"
+        ? daIa(x.status)
+        : filtro === "equipe"
+          ? x.status === "em_atendimento"
+          : filtro === "resolvidas"
+            ? x.status === "resolvida"
+            : true,
   );
 
   // a conversa aberta: só se o contato for desta clínica (a lista vem filtrada pela sessão)
   const idAberto = texto(sp.c);
-  const aberta = /^[0-9a-f-]{36}$/i.test(idAberto) ? ((await conversasPainel(banco, c.clinicaId, "todas")).lista.find((x) => x.id === idAberto) ?? null) : null;
-  const [historico, estado] = aberta
+  const aberta = /^[0-9a-f-]{36}$/i.test(idAberto)
+    ? ((await conversasPainel(banco, c.clinicaId, "todas")).lista.find(
+        (x) => x.id === idAberto,
+      ) ?? null)
+    : null;
+  // conversas pesadas (03/12/2026): as 100 mais recentes; "Ver mensagens anteriores" traz mais
+  const quantas = quantasVer(sp.ver);
+  const [{ mensagens: historico, temMais }, estado] = aberta
     ? await Promise.all([
-        historicoDoContato(banco, { tipo: "clinica", id: c.clinicaId }, aberta.id),
+        historicoPaginado(
+          banco,
+          { tipo: "clinica", id: c.clinicaId },
+          aberta.id,
+          quantas,
+        ),
         estadoConversa(banco, c.clinicaId, aberta.id),
       ])
-    : [[], null];
+    : [{ mensagens: [], temMais: false }, null];
 
   const link = (o: { filtro?: Filtro; c?: string | null }) => {
     const f = o.filtro ?? filtro;
-    const q = new URLSearchParams(Object.entries({ filtro: f === "todas" ? "" : f, busca, c: o.c === undefined ? (aberta?.id ?? "") : (o.c ?? "") }).filter(([, v]) => v));
+    const q = new URLSearchParams(
+      Object.entries({
+        filtro: f === "todas" ? "" : f,
+        busca,
+        c: o.c === undefined ? (aberta?.id ?? "") : (o.c ?? ""),
+      }).filter(([, v]) => v),
+    );
     return `/conversas${q.size ? `?${q}` : ""}`;
   };
 
@@ -73,14 +142,26 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
     ["equipe", "Com a equipe", contagem.equipe],
     ["resolvidas", "Resolvidas", contagem.resolvidas],
   ];
-  const situacao = aberta && estado ? (estado.pausadaAte ? "em_atendimento" : aberta.status) : "ia";
+  const situacao =
+    aberta && estado
+      ? estado.pausadaAte
+        ? "em_atendimento"
+        : aberta.status
+      : "ia";
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 lg:min-h-0 lg:flex-1">
       {/* título e filtros numa linha só: a conversa fica com o resto da tela, sem rolar a página */}
-      <div className={`flex flex-wrap items-center justify-between gap-3 ${aberta ? "max-lg:hidden" : ""}`}>
-        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">Conversas</h1>
-        <nav aria-label="Filtrar" className="flex flex-wrap gap-1 rounded-lg border border-linha bg-superficie p-1">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${aberta ? "max-lg:hidden" : ""}`}
+      >
+        <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">
+          Conversas
+        </h1>
+        <nav
+          aria-label="Filtrar"
+          className="flex flex-wrap gap-1 rounded-lg border border-linha bg-superficie p-1"
+        >
           {filtros.map(([f, nome, n]) => (
             <Link
               key={f}
@@ -89,7 +170,12 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
               aria-current={filtro === f ? "true" : undefined}
               className={`rounded-md px-3 py-1.5 text-[13px] transition ${filtro === f ? "bg-marca font-medium text-white" : "text-tinta-media hover:bg-realce hover:text-tinta"}`}
             >
-              {nome} <span className={`tabular-nums ${filtro === f ? "text-white/75" : "text-tinta-suave"}`}>{n}</span>
+              {nome}{" "}
+              <span
+                className={`tabular-nums ${filtro === f ? "text-white/75" : "text-tinta-suave"}`}
+              >
+                {n}
+              </span>
             </Link>
           ))}
         </nav>
@@ -97,16 +183,29 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
 
       <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         {/* lista */}
-        <section className={`cartao flex min-h-0 flex-col overflow-hidden ${aberta ? "max-lg:hidden" : ""}`}>
+        <section
+          className={`cartao flex min-h-0 flex-col overflow-hidden ${aberta ? "max-lg:hidden" : ""}`}
+        >
           <form method="get" className="border-b border-linha p-3">
-            {filtro !== "todas" && <input type="hidden" name="filtro" value={filtro} />}
+            {filtro !== "todas" && (
+              <input type="hidden" name="filtro" value={filtro} />
+            )}
             <label className="flex items-center gap-2 rounded-full border border-linha bg-superficie-2 px-3.5 py-2 text-sm text-tinta-suave">
               <Search className="size-4 shrink-0" />
-              <input name="busca" defaultValue={busca} placeholder="Buscar por nome ou número" className="min-w-0 flex-1 bg-transparent text-tinta outline-none placeholder:text-tinta-suave" />
+              <input
+                name="busca"
+                defaultValue={busca}
+                placeholder="Buscar por nome ou número"
+                className="min-w-0 flex-1 bg-transparent text-tinta outline-none placeholder:text-tinta-suave"
+              />
             </label>
           </form>
           {lista.length === 0 ? (
-            <p className="p-6 text-center text-sm text-tinta-suave">{busca ? "Ninguém com esse nome ou número." : "Nenhuma conversa aqui."}</p>
+            <p className="p-6 text-center text-sm text-tinta-suave">
+              {busca
+                ? "Ninguém com esse nome ou número."
+                : "Nenhuma conversa aqui."}
+            </p>
           ) : (
             <ul className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto">
               {lista.map((x) => {
@@ -122,13 +221,29 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                       <FotoContato foto={x.foto} className="size-11" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">{x.nome || telefone(x.telefone)}</span>
-                          <span className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}>{quando(x.ultimaEm)}</span>
+                          <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">
+                            {x.nome || telefone(x.telefone)}
+                          </span>
+                          <span
+                            className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}
+                          >
+                            {quando(x.ultimaEm)}
+                          </span>
                         </span>
                         <span className="mt-0.5 flex items-center gap-2">
                           <span className="flex min-w-0 flex-1 items-center gap-1 text-[12.5px] text-tinta-suave">
-                            {x.ultimaOrigem === "ia" && <Bot aria-label="IA:" className="size-3.5 shrink-0 text-azul" />}
-                            {x.ultimaOrigem === "humano" && <UserRound aria-label="Equipe:" className="size-3.5 shrink-0 text-laranja-suave" />}
+                            {x.ultimaOrigem === "ia" && (
+                              <Bot
+                                aria-label="IA:"
+                                className="size-3.5 shrink-0 text-azul"
+                              />
+                            )}
+                            {x.ultimaOrigem === "humano" && (
+                              <UserRound
+                                aria-label="Equipe:"
+                                className="size-3.5 shrink-0 text-laranja-suave"
+                              />
+                            )}
                             <span className="truncate">{x.ultimoTexto}</span>
                           </span>
                           {x.naoLidas > 0 && (
@@ -147,35 +262,63 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
         </section>
 
         {/* conversa aberta, com cara de WhatsApp */}
-        <section className={`wa-painel flex min-h-0 flex-col overflow-hidden rounded-xl border border-linha max-lg:h-[calc(100dvh-7.5rem)] ${aberta ? "" : "max-lg:hidden"}`}>
+        <section
+          className={`wa-painel flex min-h-0 flex-col overflow-hidden rounded-xl border border-linha max-lg:h-[calc(100dvh-7.5rem)] ${aberta ? "" : "max-lg:hidden"}`}
+        >
           {!aberta || !estado ? (
             <div className="grid flex-1 place-items-center p-8 text-center">
               <div className="max-w-sm rounded-2xl bg-[var(--wa-topo)] px-6 py-8 text-[var(--wa-texto)] shadow-lg">
                 <IconeWhatsapp className="mx-auto size-14" />
-                <p className="mt-4 text-lg font-semibold">Escolha uma conversa</p>
-                
+                <p className="mt-4 text-lg font-semibold">
+                  Escolha uma conversa
+                </p>
               </div>
             </div>
           ) : (
             <>
               <header className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-[var(--wa-topo)] px-3 py-2.5 text-[var(--wa-texto)] sm:px-4">
-                <Link href={link({ c: null })} aria-label="Voltar para a lista" className="rounded-full p-1.5 hover:bg-black/10 lg:hidden">
+                <Link
+                  href={link({ c: null })}
+                  aria-label="Voltar para a lista"
+                  className="rounded-full p-1.5 hover:bg-black/10 lg:hidden"
+                >
                   <ArrowLeft className="size-5" />
                 </Link>
                 <FotoContato foto={aberta.foto} className="size-10" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{aberta.nome || telefone(aberta.telefone)}</p>
+                  <p className="truncate font-semibold">
+                    {aberta.nome || telefone(aberta.telefone)}
+                  </p>
                   <p className="truncate text-xs text-[var(--wa-suave)]">
-                    <span className="font-medium text-[var(--wa-texto)]">{NOME_SITUACAO[situacao] ?? ""}</span>
-                    <span className="max-sm:hidden"> {aberta.telefone.endsWith("@g.us") ? "Grupo" : telefone(aberta.telefone)}</span>
+                    <span className="font-medium text-[var(--wa-texto)]">
+                      {NOME_SITUACAO[situacao] ?? ""}
+                    </span>
+                    <span className="max-sm:hidden">
+                      {" "}
+                      {aberta.telefone.endsWith("@g.us")
+                        ? "Grupo"
+                        : telefone(aberta.telefone)}
+                    </span>
                   </p>
                 </div>
                 {estado.aberta && (
                   <span className="syn-acoes flex shrink-0 flex-wrap items-center justify-end gap-1.5 max-sm:basis-full max-sm:justify-start">
                     {estado.pausadaAte ? (
-                      <Formulario acao={acaoDevolverIa.bind(null, aberta.id)} textoBotao="Devolver para a IA" textoEnviando="Devolvendo…" variante="secundario" className="flex flex-col gap-1" />
+                      <Formulario
+                        acao={acaoDevolverIa.bind(null, aberta.id)}
+                        textoBotao="Devolver para a IA"
+                        textoEnviando="Devolvendo…"
+                        variante="secundario"
+                        className="flex flex-col gap-1"
+                      />
                     ) : (
-                      <Formulario acao={acaoPausarIa.bind(null, aberta.id)} textoBotao="Vou atender" textoEnviando="Pausando…" variante="secundario" className="flex flex-col gap-1" />
+                      <Formulario
+                        acao={acaoPausarIa.bind(null, aberta.id)}
+                        textoBotao="Vou atender"
+                        textoEnviando="Pausando…"
+                        variante="secundario"
+                        className="flex flex-col gap-1"
+                      />
                     )}
                     <Formulario
                       acao={acaoResolver.bind(null, aberta.id)}
@@ -193,21 +336,45 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
               {historico.length > 0 && (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-black/5 bg-[var(--wa-topo)] px-4 pb-2 text-[12px] text-[var(--wa-suave)]">
                   <span>
-                    <b className="text-[var(--wa-texto)]">{historico.length}</b> mensagens
+                    <b className="text-[var(--wa-texto)]">{historico.length}</b>{" "}
+                    mensagens
                   </span>
                   <span>
-                    🙋 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "paciente").length}</b> do contato
+                    🙋{" "}
+                    <b className="text-[var(--wa-texto)]">
+                      {historico.filter((m) => m.origem === "paciente").length}
+                    </b>{" "}
+                    do contato
                   </span>
                   <span>
-                    🤖 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "ia").length}</b> da IA
+                    🤖{" "}
+                    <b className="text-[var(--wa-texto)]">
+                      {historico.filter((m) => m.origem === "ia").length}
+                    </b>{" "}
+                    da IA
                   </span>
                   <span>
-                    👤 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "humano").length}</b> da equipe
+                    👤{" "}
+                    <b className="text-[var(--wa-texto)]">
+                      {historico.filter((m) => m.origem === "humano").length}
+                    </b>{" "}
+                    da equipe
                   </span>
                   <span>
-                    primeira mensagem em <b className="text-[var(--wa-texto)]">{historico[0].criadaEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" })}</b>
+                    primeira mensagem em{" "}
+                    <b className="text-[var(--wa-texto)]">
+                      {historico[0].criadaEm.toLocaleDateString("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "2-digit",
+                      })}
+                    </b>
                   </span>
-                  <Link href={`/crm?busca=${encodeURIComponent(aberta.telefone.replace(/\D/g, "").slice(-8))}`} className="font-semibold text-azul hover:underline">
+                  <Link
+                    href={`/crm?busca=${encodeURIComponent(aberta.telefone.replace(/\D/g, "").slice(-8))}`}
+                    className="font-semibold text-azul hover:underline"
+                  >
                     Ver no CRM →
                   </Link>
                 </p>
@@ -215,38 +382,68 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
 
               {estado.pausadaAte && (
                 <p className="flex items-center gap-2 bg-[#a9701f] px-4 py-2 text-[13px] font-medium text-[#1f1400]">
-                  <PauseCircle className="size-4 shrink-0" /> Sua equipe está atendendo. A IA volta às {hora(estado.pausadaAte)}.
+                  <PauseCircle className="size-4 shrink-0" /> Sua equipe está
+                  atendendo. A IA volta às {hora(estado.pausadaAte)}.
                 </p>
               )}
 
-              <ol id="lista-mensagens" className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-[6%]">
-                {historico.length === 0 && <li className="py-10 text-center text-sm text-[var(--wa-suave)]">Nenhuma mensagem ainda.</li>}
+              <ol
+                id="lista-mensagens"
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-[6%]"
+              >
+                {historico.length === 0 && (
+                  <li className="py-10 text-center text-sm text-[var(--wa-suave)]">
+                    Nenhuma mensagem ainda.
+                  </li>
+                )}
+                {temMais && (
+                  <li className="mb-3 text-center">
+                    <Link
+                      href={`${link({})}&ver=${quantas + PAGINA_MENSAGENS}`}
+                      scroll={false}
+                      className="inline-flex rounded-full bg-[var(--wa-balao-ela,#ffffff1a)] px-3 py-1 text-xs font-semibold text-[var(--wa-suave)] shadow-sm hover:text-[var(--wa-texto)]"
+                    >
+                      Ver mensagens anteriores
+                    </Link>
+                  </li>
+                )}
                 {historico.map((m, i) => {
-                  const novoDia = i === 0 || diaLongo(historico[i - 1].criadaEm) !== diaLongo(m.criadaEm);
+                  const novoDia =
+                    i === 0 ||
+                    diaLongo(historico[i - 1].criadaEm) !==
+                      diaLongo(m.criadaEm);
                   const deles = m.origem === "paciente";
                   // mensagens seguidas do mesmo lado ficam juntinhas, sem "rabinho" (igual ao WhatsApp)
-                  const seguida = i > 0 && !novoDia && historico[i - 1].origem === m.origem;
+                  const seguida =
+                    i > 0 && !novoDia && historico[i - 1].origem === m.origem;
                   return (
                     <li key={m.id} className={seguida ? "mt-0.5" : "mt-2"}>
                       {novoDia && (
                         <p className="my-3 text-center">
-                          <span className="rounded-lg bg-[var(--wa-data)] px-3 py-1.5 text-[11.5px] text-[var(--wa-suave)] shadow-sm first-letter:uppercase">{diaLongo(m.criadaEm)}</span>
+                          <span className="rounded-lg bg-[var(--wa-data)] px-3 py-1.5 text-[11.5px] text-[var(--wa-suave)] shadow-sm first-letter:uppercase">
+                            {diaLongo(m.criadaEm)}
+                          </span>
                         </p>
                       )}
-                      <div className={`flex ${deles ? "justify-start" : "justify-end"}`}>
+                      <div
+                        className={`flex ${deles ? "justify-start" : "justify-end"}`}
+                      >
                         <div
                           data-lado={deles ? "ela" : "eu"}
                           className={`wa-balao min-w-0 max-w-[85%] rounded-lg px-2.5 pt-1.5 pb-1 text-[14.2px] leading-snug sm:max-w-[65%] ${seguida ? "!rounded-lg before:hidden" : ""}`}
                         >
                           {!deles && !seguida && (
-                            <p className={`mb-0.5 flex items-center gap-1 text-[12px] font-semibold ${m.origem === "ia" ? "text-[var(--wa-ia)]" : "text-[var(--wa-equipe)]"}`}>
+                            <p
+                              className={`mb-0.5 flex items-center gap-1 text-[12px] font-semibold ${m.origem === "ia" ? "text-[var(--wa-ia)]" : "text-[var(--wa-equipe)]"}`}
+                            >
                               {m.origem === "ia" ? (
                                 <>
                                   <Bot className="size-3.5" /> IA
                                 </>
                               ) : (
                                 <>
-                                  <UserRound className="size-3.5" /> {m.autorNome || "Sua equipe"}
+                                  <UserRound className="size-3.5" />{" "}
+                                  {m.autorNome || "Sua equipe"}
                                 </>
                               )}
                             </p>
@@ -254,7 +451,9 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                           {/* wrap-anywhere: link ou palavra enorme quebra dentro do balão no celular */}
                           <p className="flow-root whitespace-pre-wrap wrap-anywhere">
                             {m.texto}
-                            <span className="float-right mt-1.5 ml-3 text-[10.5px] text-[var(--wa-suave)]">{hora(m.criadaEm)}</span>
+                            <span className="float-right mt-1.5 ml-3 text-[10.5px] text-[var(--wa-suave)]">
+                              {hora(m.criadaEm)}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -262,7 +461,10 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                   );
                 })}
               </ol>
-              <RolarParaFim alvo="lista-mensagens" chave={`${aberta.id}:${historico.at(-1)?.id ?? ""}`} />
+              <RolarParaFim
+                alvo="lista-mensagens"
+                chave={`${aberta.id}:${historico.at(-1)?.id ?? ""}`}
+              />
 
               <footer className="flex justify-center bg-[var(--wa-topo)] px-4 py-2.5">
                 {aberta.telefone.endsWith("@g.us") ? null : (

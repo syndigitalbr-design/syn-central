@@ -1,12 +1,40 @@
 # SYN — Contexto completo do projeto
 
-> **Última atualização:** 19/11/2026
+> **Última atualização:** 03/12/2026 (resumo do estado atual logo abaixo; o histórico detalhado continua nas seções 1 a 10)
 > **Para quem é este arquivo:** Matheus e Breno (sócios), o Claude do VS Code (Claude Code) e o Claude do navegador (Chrome).
 > **Como usar:** quando abrir uma conversa nova com qualquer Claude, ou quando algo der erro, mande este arquivo primeiro. Ele resume tudo o que foi feito desde o início.
 >
 > ⚠️ **Este arquivo NÃO contém senhas, tokens nem chaves.** Ele diz apenas **onde** cada segredo está guardado. Nunca cole segredos aqui.
 >
 > 📌 **Fonte única da verdade.** Este arquivo e os documentos linkados abaixo valem mais que qualquer outro documento antigo. Toda mudança importante no projeto atualiza a documentação **no mesmo commit** e ganha uma linha no [registro de mudanças](CHANGELOG.md).
+
+## Estado atual em 03/12/2026 (resumo rápido)
+
+- **No ar e atualizando sozinho a cada envio ao GitHub:**
+  - painel admin (admin.syngroup.online);
+  - painel do cliente (clientes.syngroup.online);
+  - site de vendas (syngroup.online).
+- **A IA atende no WhatsApp pelo próprio painel**, não pelo n8n, usando o Claude pela API da Anthropic.
+  - Ela tem regra de segurança, comportamento por categorias, base de dados do cliente e agenda real
+    no Google Agenda.
+  - A **base da agenda** inclui serviços com duração, quem atende, regras, dias fechados, o que pedir
+    e os combinados.
+  - Também tem áudio (transcrito pela OpenAI), follow-up e pedido de humano.
+  - Tudo explicado em [areas/ia.md](areas/ia.md).
+- **O Telegram saiu do painel.** Os avisos de cada cliente vão para grupos de WhatsApp (grupos de
+  avisos). Os fluxos de Telegram no n8n (WF 01 e WF 01b) ainda precisam ser desligados lá.
+- **Painel admin:**
+  - Início ao vivo: dólar, clima, frases, pendências.
+  - Clientes com abas IA, Agenda, Base de dados, Regras, Conversas, Contrato.
+  - Operação: pipeline, prospecção, follow-ups, agenda, reuniões, metas, relatórios.
+  - Dashboard financeiro, Contratos, Auditoria e Configurações: aparência, acessos, APIs,
+    comportamento da IA, painel do cliente.
+- **Painel do cliente:**
+  - Início, Conversas (carregam aos poucos), CRM, Relatórios, Painéis BI (PRO e ELITE), Minha IA,
+    WhatsApp, Contrato e Configurações.
+  - Um login por cliente, criado pela SYN.
+- **Banco:** migrations até a `0047` (índices das conversas). Lista em [painel-admin/banco.md](painel-admin/banco.md).
+- **O que mudou, dia a dia:** [CHANGELOG.md](CHANGELOG.md).
 
 ## 0. Mapa da documentação
 

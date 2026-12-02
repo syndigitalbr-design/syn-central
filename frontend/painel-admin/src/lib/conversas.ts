@@ -1,6 +1,14 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, contatos, conversas, gastosIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import {
+  clinicaIa,
+  contatos,
+  conversas,
+  gastosIa,
+  mensagens,
+  recursosControle,
+  respostasIa,
+} from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 
 /**
@@ -11,9 +19,13 @@ import { registrarAuditoria } from "./auditoria";
 export type Dono = { tipo: "clinica" | "recurso"; id: string };
 
 const contatoDoDonoSql = (dono: Dono) =>
-  dono.tipo === "clinica" ? eq(contatos.clinicaId, dono.id) : eq(contatos.recursoId, dono.id);
+  dono.tipo === "clinica"
+    ? eq(contatos.clinicaId, dono.id)
+    : eq(contatos.recursoId, dono.id);
 const mensagemDoDonoSql = (dono: Dono) =>
-  dono.tipo === "clinica" ? eq(mensagens.clinicaId, dono.id) : eq(mensagens.recursoId, dono.id);
+  dono.tipo === "clinica"
+    ? eq(mensagens.clinicaId, dono.id)
+    : eq(mensagens.recursoId, dono.id);
 
 /** Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. */
 export async function listarContatos(db: Db, dono: Dono, limite = 200) {
@@ -25,11 +37,16 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
       iaLigada: contatos.iaLigada,
       foto: contatos.foto,
       criadoEm: contatos.criadoEm,
-      ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) => (v ? new Date(v) : null)),
+      ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) =>
+        v ? new Date(v) : null,
+      ),
       total: count(mensagens.id),
       // conversa aberta passada para humano?
       // IA parada nesta conversa (humano assumiu ou pediu uma pessoa)
-      pausadaAte: sql<Date | null>`max(case when ${conversas.status} = 'aberta' then ${conversas.iaPausadaAte} end)`.mapWith((v) => (v ? new Date(v) : null)),
+      pausadaAte:
+        sql<Date | null>`max(case when ${conversas.status} = 'aberta' then ${conversas.iaPausadaAte} end)`.mapWith(
+          (v) => (v ? new Date(v) : null),
+        ),
       transferida: sql<boolean>`coalesce(bool_or(${conversas.status} = 'aberta' and ${conversas.transferida}), false)`,
       ultimoTexto: sql<string | null>`(
         select m2.texto from mensagens m2
@@ -47,19 +64,37 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
     .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
     .where(contatoDoDonoSql(dono))
     .groupBy(contatos.id)
-    .orderBy(sql`max(${mensagens.criadaEm}) desc nulls last`, desc(contatos.criadoEm))
+    .orderBy(
+      sql`max(${mensagens.criadaEm}) desc nulls last`,
+      desc(contatos.criadoEm),
+    )
     .limit(limite);
-  return linhas.map((l) => ({ ...l, total: Number(l.total), transferida: !!l.transferida }));
+  return linhas.map((l) => ({
+    ...l,
+    total: Number(l.total),
+    transferida: !!l.transferida,
+  }));
 }
 
 /**
  * Apaga TODO o contexto de um contato (01/12/2026): as conversas dele com as mensagens, as respostas e
  * os follow-ups da IA. O contato continua; a próxima mensagem começa do zero, sem a IA lembrar de nada.
  */
-export async function apagarContexto(db: Db, adminId: string | null, dono: Dono, contatoId: string) {
-  const [c] = await db.select().from(contatos).where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
+export async function apagarContexto(
+  db: Db,
+  adminId: string | null,
+  dono: Dono,
+  contatoId: string,
+) {
+  const [c] = await db
+    .select()
+    .from(contatos)
+    .where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
   if (!c) throw new Error("Esse contato não existe mais. Atualize a página.");
-  const apagadas = await db.delete(conversas).where(eq(conversas.contatoId, contatoId)).returning({ id: conversas.id });
+  const apagadas = await db
+    .delete(conversas)
+    .where(eq(conversas.contatoId, contatoId))
+    .returning({ id: conversas.id });
   await registrarAuditoria(db, {
     adminId,
     acao: "conversa.apagar",
@@ -75,7 +110,12 @@ export async function apagarContexto(db: Db, adminId: string | null, dono: Dono,
 export type ContatoDaLista = Awaited<ReturnType<typeof listarContatos>>[number];
 
 /** Histórico do contato (todas as conversas dele), só se ele for deste dono. Mais antigas primeiro. */
-export async function historicoDoContato(db: Db, dono: Dono, contatoId: string, limite = 300) {
+export async function historicoDoContato(
+  db: Db,
+  dono: Dono,
+  contatoId: string,
+  limite = 300,
+) {
   const linhas = await db
     .select({
       id: mensagens.id,
@@ -86,7 +126,9 @@ export async function historicoDoContato(db: Db, dono: Dono, contatoId: string, 
       autorNumero: mensagens.autorNumero,
       criadaEm: mensagens.criadaEm,
       // resposta da IA: tokens e custo (24/11/2026)
-      tokens: sql<number | null>`${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}`,
+      tokens: sql<
+        number | null
+      >`${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}`,
       custoMicro: respostasIa.custoMicrodolares,
     })
     .from(mensagens)
@@ -98,11 +140,39 @@ export async function historicoDoContato(db: Db, dono: Dono, contatoId: string, 
   return linhas.reverse();
 }
 
-export type MensagemDoHistorico = Awaited<ReturnType<typeof historicoDoContato>>[number];
+export type MensagemDoHistorico = Awaited<
+  ReturnType<typeof historicoDoContato>
+>[number];
+
+/** Conversas pesadas (03/12/2026): abrem com as 100 mais recentes; "Ver anteriores" traz mais 100. */
+export const PAGINA_MENSAGENS = 100;
+
+/** Quantas mensagens mostrar, pelo `?ver=` da URL (100, 200, 300… até 5000). */
+export function quantasVer(v: unknown) {
+  const n = Math.round(Number(Array.isArray(v) ? v[0] : v));
+  return Number.isFinite(n) && n > PAGINA_MENSAGENS
+    ? Math.min(5000, Math.ceil(n / PAGINA_MENSAGENS) * PAGINA_MENSAGENS)
+    : PAGINA_MENSAGENS;
+}
+
+/** As últimas `quantas` mensagens do contato e se existem mais antigas que essas. */
+export async function historicoPaginado(
+  db: Db,
+  dono: Dono,
+  contatoId: string,
+  quantas = PAGINA_MENSAGENS,
+) {
+  const linhas = await historicoDoContato(db, dono, contatoId, quantas + 1);
+  const temMais = linhas.length > quantas;
+  return { mensagens: temMais ? linhas.slice(1) : linhas, temMais };
+}
 
 /** O contato é deste dono? (protege as ações de ligar/desligar) */
 async function contatoDoDono(db: Db, dono: Dono, contatoId: string) {
-  const [c] = await db.select().from(contatos).where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
+  const [c] = await db
+    .select()
+    .from(contatos)
+    .where(and(eq(contatos.id, contatoId), contatoDoDonoSql(dono)));
   if (!c) throw new Error("Contato não encontrado.");
   return c;
 }
@@ -110,18 +180,33 @@ async function contatoDoDono(db: Db, dono: Dono, contatoId: string) {
 /** IA geral do dono: a da clínica (clinica_ia.ligada) ou a do recurso do Controle. */
 export async function iaGeral(db: Db, dono: Dono): Promise<boolean> {
   if (dono.tipo === "clinica") {
-    const [ia] = await db.select({ ligada: clinicaIa.ligada }).from(clinicaIa).where(eq(clinicaIa.clinicaId, dono.id));
+    const [ia] = await db
+      .select({ ligada: clinicaIa.ligada })
+      .from(clinicaIa)
+      .where(eq(clinicaIa.clinicaId, dono.id));
     return !!ia?.ligada;
   }
-  const [r] = await db.select({ ligada: recursosControle.iaLigada }).from(recursosControle).where(eq(recursosControle.id, dono.id));
+  const [r] = await db
+    .select({ ligada: recursosControle.iaLigada })
+    .from(recursosControle)
+    .where(eq(recursosControle.id, dono.id));
   return !!r?.ligada;
 }
 
 /** Liga/desliga a IA só para um contato. Fica na Auditoria (quem mudou). */
-export async function alternarIaContato(db: Db, adminId: string | null, dono: Dono, contatoId: string, ligada: boolean) {
+export async function alternarIaContato(
+  db: Db,
+  adminId: string | null,
+  dono: Dono,
+  contatoId: string,
+  ligada: boolean,
+) {
   const c = await contatoDoDono(db, dono, contatoId);
   if (c.iaLigada === ligada) return;
-  await db.update(contatos).set({ iaLigada: ligada }).where(eq(contatos.id, contatoId));
+  await db
+    .update(contatos)
+    .set({ iaLigada: ligada })
+    .where(eq(contatos.id, contatoId));
   await registrarAuditoria(db, {
     adminId,
     acao: ligada ? "ia.contato.ligar" : "ia.contato.desligar",
@@ -133,11 +218,22 @@ export async function alternarIaContato(db: Db, adminId: string | null, dono: Do
 }
 
 /** Liga/desliga a IA de um recurso do Controle. (Clínica: usa alternarIa, que exige prompt e modelo.) */
-export async function alternarIaRecurso(db: Db, adminId: string | null, recursoId: string, ligada: boolean) {
-  const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
+export async function alternarIaRecurso(
+  db: Db,
+  adminId: string | null,
+  recursoId: string,
+  ligada: boolean,
+) {
+  const [r] = await db
+    .select()
+    .from(recursosControle)
+    .where(eq(recursosControle.id, recursoId));
   if (!r) throw new Error("Recurso não encontrado.");
   if (r.iaLigada === ligada) return;
-  await db.update(recursosControle).set({ iaLigada: ligada }).where(eq(recursosControle.id, recursoId));
+  await db
+    .update(recursosControle)
+    .set({ iaLigada: ligada })
+    .where(eq(recursosControle.id, recursoId));
   await registrarAuditoria(db, {
     adminId,
     acao: ligada ? "ia.recurso.ligar" : "ia.recurso.desligar",
@@ -151,14 +247,25 @@ export async function alternarIaRecurso(db: Db, adminId: string | null, recursoI
 /** Recursos do Controle que podem ter conversas (grupos e instâncias), para escolher na tela. */
 export function recursosComConversas(db: Db) {
   return db
-    .select({ id: recursosControle.id, nome: recursosControle.nome, tipo: recursosControle.tipo, iaLigada: recursosControle.iaLigada })
+    .select({
+      id: recursosControle.id,
+      nome: recursosControle.nome,
+      tipo: recursosControle.tipo,
+      iaLigada: recursosControle.iaLigada,
+    })
     .from(recursosControle)
-    .where(sql`${recursosControle.excluidoEm} is null and ${recursosControle.tipo} in ('grupo_whatsapp', 'instancia', 'grupo_telegram')`)
+    .where(
+      sql`${recursosControle.excluidoEm} is null and ${recursosControle.tipo} in ('grupo_whatsapp', 'instancia', 'grupo_telegram')`,
+    )
     .orderBy(asc(recursosControle.criadoEm));
 }
 
 /** Tokens e custo da IA: de um contato (todas as conversas dele) ou do cliente inteiro. */
-export async function gastoIaConversas(db: Db, clinicaId: string, contatoId?: string) {
+export async function gastoIaConversas(
+  db: Db,
+  clinicaId: string,
+  contatoId?: string,
+) {
   const [r] = await db
     .select({
       tokens: sql<number>`coalesce(sum(${gastosIa.tokensEntrada} + ${gastosIa.tokensSaida}), 0)::bigint`,
@@ -167,6 +274,15 @@ export async function gastoIaConversas(db: Db, clinicaId: string, contatoId?: st
     })
     // livro de gastos (03/12/2026): continua contando mesmo depois de apagar a conversa
     .from(gastosIa)
-    .where(and(eq(gastosIa.clinicaId, clinicaId), contatoId ? eq(gastosIa.contatoId, contatoId) : undefined));
-  return { tokens: Number(r?.tokens ?? 0), micro: Number(r?.micro ?? 0), respostas: Number(r?.respostas ?? 0) };
+    .where(
+      and(
+        eq(gastosIa.clinicaId, clinicaId),
+        contatoId ? eq(gastosIa.contatoId, contatoId) : undefined,
+      ),
+    );
+  return {
+    tokens: Number(r?.tokens ?? 0),
+    micro: Number(r?.micro ?? 0),
+    respostas: Number(r?.respostas ?? 0),
+  };
 }

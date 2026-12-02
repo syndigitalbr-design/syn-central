@@ -1,0 +1,202 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicaIa } from "@/db/schema";
+import * as conversa from "./conversa-teste";
+import {
+  contatoRapido,
+  lerRitmo,
+  planoPadrao,
+  planoRealista,
+  type ParteAgendada,
+} from "./ritmo-ia";
+import type {
+  FalaSimulada,
+  PedidoSimulacao,
+  RespostaSimulacao,
+} from "./simulador";
+
+/**
+ * TESTE DA IA COM O RITMO DO WHATSAPP (03/12/2026, pedido do Matheus: "o que eu mudar para o
+ * WhatsApp também vale no teste, até o comportamento"). A montagem do pedido já era a mesma
+ * (comportamento, base, agenda, prompt: ver simulador.ts). Agora os tempos também:
+ * 1. espera o contato parar de mandar (junta as mensagens picadas), igual ao WhatsApp;
+ * 2. a IA pensa;
+ * 3. "digitando…" e cada parte chega no tempo dela (modo padrão = tempo total escolhido; modo
+ *    humanizado = silêncio, digitação pelo tamanho e pausa entre as partes, normal ou rápido).
+ * Roda no servidor, em segundo plano: quem está na tela acompanha ao vivo.
+ */
+export type ConfigTeste = {
+  espera: number;
+  ritmoModo: "padrao" | "realista";
+  ritmo: unknown;
+};
+
+/** Quanto esperar o contato parar de mandar e como agendar as partes (o mesmo cálculo do WhatsApp). */
+export function ritmoDoTeste(
+  ia: ConfigTeste,
+  historico: FalaSimulada[],
+  primeiraPendente: Date,
+) {
+  if (ia.ritmoModo !== "realista") {
+    return {
+      juntarMs: ia.espera * 300,
+      rapido: false,
+      plano: (
+        partes: string[],
+        ultimaDoContato: Date,
+        agora: Date,
+      ): ParteAgendada[] =>
+        planoPadrao(partes.join("\n\n"), ultimaDoContato, ia.espera, agora),
+    };
+  }
+  const cfg = lerRitmo(ia.ritmo);
+  const ultimaDaIa = [...historico].reverse().find((f) => f.de === "ia");
+  const rapido = contatoRapido(
+    ultimaDaIa?.em ? new Date(ultimaDaIa.em) : null,
+    primeiraPendente,
+    cfg.janelaRapida,
+  );
+  const a = rapido ? cfg.rapido : cfg.normal;
+  return {
+    juntarMs: a.juntarSeg * 1000,
+    rapido,
+    plano: (partes: string[], ultimaDoContato: Date, agora: Date) =>
+      planoRealista(partes, a, cfg.pausaEntrePartesSeg, ultimaDoContato, agora),
+  };
+}
+
+export type DepsTeste = {
+  esperar: (ms: number) => Promise<void>;
+  agora: () => Date;
+  avisar: () => void;
+  simular: (
+    db: Db,
+    clinicaId: string,
+    p: PedidoSimulacao,
+  ) => Promise<RespostaSimulacao>;
+};
+
+const OCUPADA_MAX_MS = 180_000;
+
+export async function responderTeste(
+  db: Db,
+  clinicaId: string,
+  rodada: number,
+  pedido: {
+    prompt: string;
+    versaoPrompt: "rascunho" | "publicado";
+    quem: string;
+  },
+  deps: DepsTeste,
+) {
+  const [ia] = await db
+    .select({
+      espera: clinicaIa.esperaSegundos,
+      ritmoModo: clinicaIa.ritmoModo,
+      ritmo: clinicaIa.ritmo,
+    })
+    .from(clinicaIa)
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  if (!ia) return;
+
+  // 1. espera o contato parar de mandar (se ele mandar outra, a rodada nova é que responde)
+  const antes = conversa.separarPendentes(
+    conversa.historicoDaConversa(clinicaId),
+  );
+  if (!antes.pendentes.length) return;
+  const inicial = ritmoDoTeste(
+    ia,
+    antes.historico,
+    new Date(antes.pendentes[0].em),
+  );
+  if (!conversa.lerConversaTeste(clinicaId).situacao)
+    conversa.marcarSituacao(clinicaId, "esperando", null);
+  deps.avisar();
+  await deps.esperar(inicial.juntarMs);
+  if (conversa.rodadaAtual(clinicaId) !== rodada) return;
+
+  // uma resposta por vez: se outra ainda está saindo, espera ela terminar
+  const limite = deps.agora().getTime() + OCUPADA_MAX_MS;
+  while (!conversa.ocupar(clinicaId)) {
+    if (
+      deps.agora().getTime() > limite ||
+      conversa.rodadaAtual(clinicaId) !== rodada
+    )
+      return;
+    await deps.esperar(400);
+  }
+  try {
+    const { historico, pendentes } = conversa.separarPendentes(
+      conversa.historicoDaConversa(clinicaId),
+    );
+    if (!pendentes.length) return;
+    const ritmo = ritmoDoTeste(ia, historico, new Date(pendentes[0].em));
+    const total = historico.length + pendentes.length;
+
+    // 2. a IA pensa
+    conversa.marcarSituacao(clinicaId, "pensando", pedido.quem);
+    deps.avisar();
+    const r = await deps.simular(db, clinicaId, {
+      prompt: pedido.prompt,
+      versaoPrompt: pedido.versaoPrompt,
+      historico,
+      mensagem: pendentes.map((p) => p.texto).join("\n"),
+    });
+    // recomeçaram a conversa enquanto a IA pensava: a resposta não entra na conversa nova
+    if (conversa.historicoDaConversa(clinicaId).length < total) return;
+    if (!r.ok) {
+      conversa.adicionarFala(clinicaId, {
+        de: "ia",
+        texto: r.erro,
+        em: deps.agora().toISOString(),
+        erro: true,
+      });
+      return;
+    }
+
+    // 3. "digitando…" e as partes no tempo de cada uma
+    const partes = (r.partes?.length ? r.partes : [r.resposta]).filter(Boolean);
+    const plano = ritmo.plano(
+      partes,
+      new Date(pendentes.at(-1)!.em),
+      deps.agora(),
+    );
+    const aviso = [
+      r.custoUsd !== null
+        ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}`
+        : "",
+      `${r.tokensEntrada + r.tokensSaida} tokens`,
+      pedido.versaoPrompt === "publicado"
+        ? "prompt publicado"
+        : "prompt escrito",
+      ia.ritmoModo === "realista"
+        ? `humanizado${ritmo.rapido ? " (rápido)" : ""}`
+        : `tempo de resposta ${ia.espera} s`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    for (const [i, p] of plano.entries()) {
+      const falta = p.iniciarEm.getTime() - deps.agora().getTime();
+      if (falta > 0) {
+        conversa.marcarSituacao(clinicaId, "pensando", pedido.quem);
+        deps.avisar();
+        await deps.esperar(falta);
+      }
+      conversa.marcarSituacao(clinicaId, "digitando", pedido.quem);
+      deps.avisar();
+      await deps.esperar(p.digitarMs);
+      if (conversa.historicoDaConversa(clinicaId).length < total) return;
+      conversa.adicionarFala(clinicaId, {
+        de: "ia",
+        texto: p.texto,
+        em: deps.agora().toISOString(),
+        ...(i === plano.length - 1 ? { aviso } : {}),
+      });
+      deps.avisar();
+    }
+  } finally {
+    conversa.marcarSituacao(clinicaId, null);
+    conversa.liberar(clinicaId);
+    deps.avisar();
+  }
+}

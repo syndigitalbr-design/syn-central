@@ -2,11 +2,24 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
-import { acaoApagarConversa, acaoIaContato, acaoIaGeral, acaoVoltarIa } from "@/app/(painel)/_conversas/acoes";
+import {
+  acaoApagarConversa,
+  acaoIaContato,
+  acaoIaGeral,
+  acaoVoltarIa,
+} from "@/app/(painel)/_conversas/acoes";
 import { Formulario } from "../formulario";
 import { db } from "@/db";
 import { clinicaIa, conversas } from "@/db/schema";
-import { gastoIaConversas, historicoDoContato, iaGeral, listarContatos, type Dono, type MensagemDoHistorico } from "@/lib/conversas";
+import {
+  gastoIaConversas,
+  historicoPaginado,
+  iaGeral,
+  PAGINA_MENSAGENS,
+  listarContatos,
+  type Dono,
+  type MensagemDoHistorico,
+} from "@/lib/conversas";
 import { tokens as fmtTokens, usd } from "@/lib/gasto-ia";
 import { haQuanto, hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
@@ -23,9 +36,11 @@ const SEM_RESPOSTA_APOS_MS = 2 * 60_000;
 const ehGrupo = (t: string) => t.endsWith("@g.us");
 // "…@lid": o WhatsApp escondeu o número e mandou só um código interno (não é telefone)
 const ehLid = (t: string) => t.endsWith("@lid");
-const numeroVisivel = (t: string) => (ehLid(t) ? "Número escondido pelo WhatsApp" : telefone(t));
+const numeroVisivel = (t: string) =>
+  ehLid(t) ? "Número escondido pelo WhatsApp" : telefone(t);
 const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
-  c.nome ?? (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone));
+  c.nome ??
+  (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone));
 
 // cores leves (item D): balões claros, sem contorno grosso nem sombra
 const QUEM = {
@@ -36,7 +51,9 @@ const QUEM = {
 
 /** No Controle quem escreve não é cliente: é participante do grupo (ex.: os sócios). */
 const nomeDeQuem = (origem: keyof typeof QUEM, dono: Dono) =>
-  origem === "paciente" && dono.tipo === "recurso" ? "Participante" : QUEM[origem].nome;
+  origem === "paciente" && dono.tipo === "recurso"
+    ? "Participante"
+    : QUEM[origem].nome;
 
 const FUSO = "America/Sao_Paulo";
 const diaDe = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO });
@@ -44,7 +61,12 @@ function rotuloDia(d: Date, agora: Date) {
   const dia = diaDe(d);
   if (dia === diaDe(agora)) return "Hoje";
   if (dia === diaDe(new Date(agora.getTime() - 86_400_000))) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
+  return d.toLocaleDateString("pt-BR", {
+    timeZone: FUSO,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 }
 
 /**
@@ -61,6 +83,7 @@ export async function PainelConversas({
   avisoLigarGeral,
   alturaFixa = false,
   topo,
+  ver,
 }: {
   dono: Dono;
   nomeDono: string;
@@ -74,6 +97,8 @@ export async function PainelConversas({
   alturaFixa?: boolean;
   /** Algo para a mesma linha do botão da IA (ex.: a escolha do recurso no Controle). */
   topo?: ReactNode;
+  /** Quantas mensagens mostrar (`?ver=`); começa com as 100 mais recentes. */
+  ver?: number;
 }) {
   const banco = await db();
   const [lista, geral, modo] = await Promise.all([
@@ -88,37 +113,66 @@ export async function PainelConversas({
       : Promise.resolve(null),
   ]);
   const respondendo = modo ? modo !== "desligado" : geral;
-  const atual = selecionado ? lista.find((c) => c.id === selecionado) : undefined;
-  const historico = atual ? await historicoDoContato(banco, dono, atual.id) : [];
+  const atual = selecionado
+    ? lista.find((c) => c.id === selecionado)
+    : undefined;
+  const quantas = ver ?? PAGINA_MENSAGENS;
+  const { mensagens: historico, temMais } = atual
+    ? await historicoPaginado(banco, dono, atual.id, quantas)
+    : { mensagens: [], temMais: false };
   // tokens da IA: do cliente inteiro (topo da aba) e da conversa aberta (topo do chat)
   const [gastoCliente, gastoConversa] =
     dono.tipo === "clinica"
-      ? await Promise.all([gastoIaConversas(banco, dono.id), atual ? gastoIaConversas(banco, dono.id, atual.id) : null])
+      ? await Promise.all([
+          gastoIaConversas(banco, dono.id),
+          atual ? gastoIaConversas(banco, dono.id, atual.id) : null,
+        ])
       : [null, null];
   // humano assumiu: a IA está parada nesta conversa até esta hora
   const [aberta] = atual
     ? await banco
-        .select({ id: conversas.id, ate: conversas.iaPausadaAte, codigo: conversas.iaPausaCodigo })
+        .select({
+          id: conversas.id,
+          ate: conversas.iaPausadaAte,
+          codigo: conversas.iaPausaCodigo,
+        })
         .from(conversas)
-        .where(and(eq(conversas.contatoId, atual.id), eq(conversas.status, "aberta")))
+        .where(
+          and(
+            eq(conversas.contatoId, atual.id),
+            eq(conversas.status, "aberta"),
+          ),
+        )
     : [];
   const agora = new Date();
 
   // altura fixa: a coluna ocupa o pai (lg:h-full) e cada lado rola sozinho; no celular continua como antes
-  const coluna = alturaFixa ? "max-h-[72dvh] lg:h-full lg:max-h-none" : "max-h-[72dvh]";
+  const coluna = alturaFixa
+    ? "max-h-[72dvh] lg:h-full lg:max-h-none"
+    : "max-h-[72dvh]";
 
   return (
-    <div className={alturaFixa ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0" : "space-y-3"}>
+    <div
+      className={
+        alturaFixa
+          ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0"
+          : "space-y-3"
+      }
+    >
       <AtualizarSozinho segundos={ATUALIZA_A_CADA_S} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {topo ?? null}
         <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
-          Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s · {lista.length}{" "}
-          {lista.length === 1 ? "contato" : "contatos"}
+          Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
+          {lista.length} {lista.length === 1 ? "contato" : "contatos"}
           {gastoCliente && gastoCliente.respostas > 0 && (
-            <span className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta" title="Soma de todas as respostas da IA deste cliente">
-              IA no total: {fmtTokens(gastoCliente.tokens)} tokens · {usd(gastoCliente.micro)} · {gastoCliente.respostas}{" "}
+            <span
+              className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
+              title="Soma de todas as respostas da IA deste cliente"
+            >
+              IA no total: {fmtTokens(gastoCliente.tokens)} tokens ·{" "}
+              {usd(gastoCliente.micro)} · {gastoCliente.respostas}{" "}
               {gastoCliente.respostas === 1 ? "resposta" : "respostas"}
             </span>
           )}
@@ -131,7 +185,9 @@ export async function PainelConversas({
           >
             <Sinal estado={sinalModo[modo][0]} rotulo={sinalModo[modo][1]} />
             <span className="text-left leading-tight">
-              <span className="block text-[0.8em] font-semibold text-tinta-suave">Trocar o modo na aba IA →</span>
+              <span className="block text-[0.8em] font-semibold text-tinta-suave">
+                Trocar o modo na aba IA →
+              </span>
             </span>
           </Link>
         ) : (
@@ -147,13 +203,18 @@ export async function PainelConversas({
 
       {lista.length === 0 ? (
         <div className="cartao px-4 py-8 text-center">
-          <p className="font-titulo text-lg font-semibold">Nenhuma conversa ainda</p>
+          <p className="font-titulo text-lg font-semibold">
+            Nenhuma conversa ainda
+          </p>
           <p className="mx-auto mt-1 max-w-prose text-tinta-suave">
-            As conversas aparecem aqui sozinhas quando o n8n começar a gravar as mensagens no banco do painel.
+            As conversas aparecem aqui sozinhas quando o n8n começar a gravar as
+            mensagens no banco do painel.
           </p>
         </div>
       ) : (
-        <div className={`grid gap-4 lg:grid-cols-[320px_1fr] ${alturaFixa ? "lg:min-h-0 lg:flex-1" : ""}`}>
+        <div
+          className={`grid gap-4 lg:grid-cols-[320px_1fr] ${alturaFixa ? "lg:min-h-0 lg:flex-1" : ""}`}
+        >
           {/* lista de contatos (no celular, some quando uma conversa está aberta) */}
           <ul
             aria-label="Contatos"
@@ -161,7 +222,11 @@ export async function PainelConversas({
           >
             {lista.map((c) => {
               const aberto = c.id === atual?.id;
-              const Icone = ehGrupo(c.telefone) ? Users : c.nome ? null : UserRound;
+              const Icone = ehGrupo(c.telefone)
+                ? Users
+                : c.nome
+                  ? null
+                  : UserRound;
               return (
                 <li key={c.id}>
                   <Link
@@ -173,24 +238,37 @@ export async function PainelConversas({
                     <AvatarContato c={c} Icone={Icone} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-bold">{nomeDoContato(c)}</span>
-                        {c.ultimaEm && <span className="shrink-0 text-xs text-tinta-suave">{haQuanto(c.ultimaEm, agora)}</span>}
+                        <span className="truncate font-bold">
+                          {nomeDoContato(c)}
+                        </span>
+                        {c.ultimaEm && (
+                          <span className="shrink-0 text-xs text-tinta-suave">
+                            {haQuanto(c.ultimaEm, agora)}
+                          </span>
+                        )}
                       </span>
                       <span className="block truncate text-sm text-tinta-suave">
-                        {c.ultimaOrigem && c.ultimaOrigem !== "paciente" && <strong>{nomeDeQuem(c.ultimaOrigem, dono)}: </strong>}
+                        {c.ultimaOrigem && c.ultimaOrigem !== "paciente" && (
+                          <strong>{nomeDeQuem(c.ultimaOrigem, dono)}: </strong>
+                        )}
                         {c.ultimoTexto ?? "Sem mensagens"}
                       </span>
                       <span className="flex flex-wrap gap-1 empty:hidden [&:not(:empty)]:mt-1">
                         {c.transferida && (
                           <span className="inline-flex items-center gap-1 rounded-full border-2 border-contorno bg-atencao px-1.5 text-[11px] font-bold text-[#211d3a]">
-                            <Headset aria-hidden className="size-3" /> esperando humano
+                            <Headset aria-hidden className="size-3" /> esperando
+                            humano
                           </span>
                         )}
                         {c.iaLigada && c.pausadaAte && c.pausadaAte > agora && (
-                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">IA parada nesta conversa</span>
+                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">
+                            IA parada nesta conversa
+                          </span>
                         )}
                         {!c.iaLigada && (
-                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">Resposta desligada aqui</span>
+                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">
+                            Resposta desligada aqui
+                          </span>
                         )}
                       </span>
                     </span>
@@ -201,35 +279,68 @@ export async function PainelConversas({
           </ul>
 
           {/* histórico */}
-          <section className={`cartao flex ${coluna} min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`} aria-label="Histórico">
+          <section
+            className={`cartao flex ${coluna} min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`}
+            aria-label="Histórico"
+          >
             {atual ? (
               <>
                 <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha px-3 py-2">
-                  <Link href={hrefLista} scroll={false} className="grid size-8 place-items-center rounded-full hover:bg-superficie-2 lg:hidden" aria-label="Voltar para os contatos">
+                  <Link
+                    href={hrefLista}
+                    scroll={false}
+                    className="grid size-8 place-items-center rounded-full hover:bg-superficie-2 lg:hidden"
+                    aria-label="Voltar para os contatos"
+                  >
                     <ArrowLeft className="size-5" />
                   </Link>
-                  <AvatarContato c={atual} Icone={ehGrupo(atual.telefone) ? Users : atual.nome ? null : UserRound} />
+                  <AvatarContato
+                    c={atual}
+                    Icone={
+                      ehGrupo(atual.telefone)
+                        ? Users
+                        : atual.nome
+                          ? null
+                          : UserRound
+                    }
+                  />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-extrabold">{nomeDoContato(atual)}</p>
+                    <p className="truncate font-extrabold">
+                      {nomeDoContato(atual)}
+                    </p>
                     <p className="truncate text-xs text-tinta-suave">
-                      {ehGrupo(atual.telefone) ? atual.telefone : numeroVisivel(atual.telefone)} · {atual.total}{" "}
+                      {ehGrupo(atual.telefone)
+                        ? atual.telefone
+                        : numeroVisivel(atual.telefone)}{" "}
+                      · {atual.total}{" "}
                       {atual.total === 1 ? "mensagem" : "mensagens"}
                     </p>
                   </div>
                   {gastoConversa && gastoConversa.respostas > 0 && (
-                    <p className="rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums" title="Tokens e custo da IA nesta conversa">
-                      IA nesta conversa: {fmtTokens(gastoConversa.tokens)} tokens · {usd(gastoConversa.micro)}
+                    <p
+                      className="rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums"
+                      title="Tokens e custo da IA nesta conversa"
+                    >
+                      IA nesta conversa: {fmtTokens(gastoConversa.tokens)}{" "}
+                      tokens · {usd(gastoConversa.micro)}
                     </p>
                   )}
                   {/* parada por humano assumiu/pediu uma pessoa = desligado; ligar aqui religa e avisa o grupo */}
                   <BotaoIa
                     tamanho="pequeno"
-                    ligada={atual.iaLigada && !(aberta?.ate && aberta.ate > agora)}
+                    ligada={
+                      atual.iaLigada && !(aberta?.ate && aberta.ate > agora)
+                    }
                     rotulo="Resposta neste contato"
                     acao={
                       atual.iaLigada && aberta?.ate && aberta.ate > agora
                         ? acaoVoltarIa.bind(null, dono, aberta.id)
-                        : acaoIaContato.bind(null, dono, atual.id, !atual.iaLigada)
+                        : acaoIaContato.bind(
+                            null,
+                            dono,
+                            atual.id,
+                            !atual.iaLigada,
+                          )
                     }
                   />
                   <Formulario
@@ -243,9 +354,17 @@ export async function PainelConversas({
                 {aberta?.ate && aberta.ate > agora && (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha bg-atencao/20 px-3 py-2 text-sm">
                     <p className="min-w-0 flex-1 basis-60">
-                      <strong>🙋 Humano assumiu:</strong> a IA está parada nesta conversa. Volta sozinha às{" "}
-                      {aberta.ate.toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" })}
-                      {aberta.codigo ? ` ou com “IA ${aberta.codigo}” no grupo de alertas` : ""}.
+                      <strong>🙋 Humano assumiu:</strong> a IA está parada nesta
+                      conversa. Volta sozinha às{" "}
+                      {aberta.ate.toLocaleTimeString("pt-BR", {
+                        timeZone: FUSO,
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      {aberta.codigo
+                        ? ` ou com “IA ${aberta.codigo}” no grupo de alertas`
+                        : ""}
+                      .
                     </p>
                     <Formulario
                       acao={acaoVoltarIa.bind(null, dono, aberta.id)}
@@ -257,12 +376,24 @@ export async function PainelConversas({
                 )}
                 {!respondendo && atual.iaLigada && (
                   <p className="border-b-2 border-dashed border-linha bg-superficie-2 px-3 py-1.5 text-xs">
-                    As respostas de {nomeDono} estão desligadas, então ninguém recebe resposta automática (nem este contato).
+                    As respostas de {nomeDono} estão desligadas, então ninguém
+                    recebe resposta automática (nem este contato).
                   </p>
                 )}
                 {/* coluna invertida: abre já no fim e continua no fim quando chega mensagem nova */}
                 <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto rounded-b-[inherit] bg-superficie-2/40 px-3 py-3">
                   <ol className="space-y-2">
+                    {temMais && atual && (
+                      <li className="text-center">
+                        <Link
+                          href={`${hrefContato(atual.id)}&ver=${quantas + PAGINA_MENSAGENS}`}
+                          scroll={false}
+                          className="inline-flex rounded-full border-2 border-linha bg-superficie px-3 py-1 text-xs font-bold text-tinta-suave hover:text-tinta"
+                        >
+                          Ver mensagens anteriores
+                        </Link>
+                      </li>
+                    )}
                     {historico.map((m, i) => (
                       <Mensagem
                         key={m.id}
@@ -277,7 +408,9 @@ export async function PainelConversas({
                 </div>
               </>
             ) : (
-              <p className="m-auto px-6 text-center text-tinta-suave">Escolha um contato para ler a conversa.</p>
+              <p className="m-auto px-6 text-center text-tinta-suave">
+                Escolha um contato para ler a conversa.
+              </p>
             )}
           </section>
         </div>
@@ -304,7 +437,10 @@ function Mensagem({
   const novoDia = !anterior || diaDe(anterior.criadaEm) !== diaDe(m.criadaEm);
   const direita = quem.lado === "direita";
   // o n8n às vezes grava o autor igual à origem ("IA"): não repetir "IA · IA"
-  const autor = m.autorNome && m.autorNome.trim().toLowerCase() !== rotulo.toLowerCase() ? m.autorNome : null;
+  const autor =
+    m.autorNome && m.autorNome.trim().toLowerCase() !== rotulo.toLowerCase()
+      ? m.autorNome
+      : null;
   // mensagem do cliente que ninguém respondeu (a seguinte também é do cliente, ou não veio nada)
   const semResposta =
     m.origem === "paciente" &&
@@ -320,20 +456,28 @@ function Mensagem({
         </li>
       )}
       <li className={`flex ${direita ? "justify-end" : "justify-start"}`}>
-        <div className={`max-w-[85%] rounded-2xl border border-linha px-3 py-1.5 text-[15px] ${quem.cor}`}>
+        <div
+          className={`max-w-[85%] rounded-2xl border border-linha px-3 py-1.5 text-[15px] ${quem.cor}`}
+        >
           <p className="text-xs font-extrabold">
             {rotulo}
-            {autor && <span className="font-semibold text-tinta-suave"> · {autor}</span>}
+            {autor && (
+              <span className="font-semibold text-tinta-suave"> · {autor}</span>
+            )}
           </p>
           {m.origem === "ia" && m.tokens !== null && (
             <p className="text-[11px] font-semibold text-tinta-suave tabular-nums">
-              {Number(m.tokens).toLocaleString("pt-BR")} tokens · {usd(Number(m.custoMicro ?? 0))}
+              {Number(m.tokens).toLocaleString("pt-BR")} tokens ·{" "}
+              {usd(Number(m.custoMicro ?? 0))}
             </p>
           )}
           <TextoWhatsapp texto={m.texto} />
           <p className="mt-0.5 flex items-center justify-end gap-2 text-[11px] text-tinta-suave tabular-nums">
             {semResposta && (
-              <span className="inline-flex items-center gap-0.5 font-bold" title="Ninguém respondeu esta mensagem (resposta automática desligada ou fora das regras).">
+              <span
+                className="inline-flex items-center gap-0.5 font-bold"
+                title="Ninguém respondeu esta mensagem (resposta automática desligada ou fora das regras)."
+              >
                 <BellOff aria-hidden className="size-3" /> sem resposta
               </span>
             )}
@@ -355,14 +499,24 @@ function AvatarContato({
 }) {
   if (c.foto) {
     // eslint-disable-next-line @next/next/no-img-element -- imagem pequena guardada no banco (data URL)
-    return <img src={c.foto} alt="" className="size-10 shrink-0 rounded-full border-2 border-contorno object-cover" />;
+    return (
+      <img
+        src={c.foto}
+        alt=""
+        className="size-10 shrink-0 rounded-full border-2 border-contorno object-cover"
+      />
+    );
   }
   return (
     <span
       aria-hidden
       className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-contorno bg-secundaria font-titulo font-extrabold text-[#211d3a]"
     >
-      {Icone ? <Icone className="size-5" strokeWidth={2.5} /> : nomeDoContato(c).slice(0, 1).toUpperCase()}
+      {Icone ? (
+        <Icone className="size-5" strokeWidth={2.5} />
+      ) : (
+        nomeDoContato(c).slice(0, 1).toUpperCase()
+      )}
     </span>
   );
 }

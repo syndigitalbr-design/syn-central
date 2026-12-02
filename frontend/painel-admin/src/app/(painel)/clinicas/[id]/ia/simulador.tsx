@@ -98,20 +98,21 @@ export function Simulador({
   const quantas = conversa.falas.length;
   useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });
-  }, [quantas, conversa.pensando]);
+  }, [quantas, conversa.pensando, conversa.situacao]);
 
   // publicado vazio também vale (24/11/2026): a IA responde "crua", sem instruções do cliente
   const jaPublicou = !!publicado.trim() || versoes.length > 0;
   const publicadoNoAr = jaPublicou && texto === publicado;
-  const estado = publicadoNoAr && !publicado.trim()
-    ? "Publicado VAZIO: a IA responde sem instruções"
-    : publicadoNoAr
-    ? "Publicado: é o que a IA usa no WhatsApp"
-    : !texto.trim()
-      ? "Vazio: o publicado continua valendo"
-      : salvandoSozinho || (editei && texto !== doServidor)
-        ? "Salvando…"
-        : "Rascunho salvo sozinho · ainda não publicado";
+  const estado =
+    publicadoNoAr && !publicado.trim()
+      ? "Publicado VAZIO: a IA responde sem instruções"
+      : publicadoNoAr
+        ? "Publicado: é o que a IA usa no WhatsApp"
+        : !texto.trim()
+          ? "Vazio: o publicado continua valendo"
+          : salvandoSozinho || (editei && texto !== doServidor)
+            ? "Salvando…"
+            : "Rascunho salvo sozinho · ainda não publicado";
 
   const fazer = (trabalho: () => Promise<Resultado>) =>
     comecarSalvar(async () => {
@@ -120,7 +121,8 @@ export function Simulador({
 
   async function enviar() {
     const msg = mensagem.trim();
-    if (!msg || enviando || conversa.pensando) return;
+    // 03/12/2026: dá para mandar várias seguidas enquanto a IA espera/pensa (junta, como no WhatsApp)
+    if (!msg || enviando) return;
     setMensagem("");
     setEnviando(true);
     await simular({
@@ -189,9 +191,7 @@ export function Simulador({
           <button
             type="button"
             className="botao botao-primario px-3 py-1.5 text-sm"
-            disabled={
-              salvando || somenteLeitura || publicadoNoAr
-            }
+            disabled={salvando || somenteLeitura || publicadoNoAr}
             onClick={() => setConfirmando("publicar")}
           >
             Publicar
@@ -307,7 +307,7 @@ export function Simulador({
               type="button"
               className="inline-flex items-center gap-1 font-bold hover:underline disabled:opacity-50"
               onClick={() => void recomecar()}
-              disabled={!!conversa.pensando || somenteLeitura}
+              disabled={somenteLeitura}
             >
               <RotateCcw aria-hidden className="size-4" /> Recomeçar conversa
             </button>
@@ -355,10 +355,27 @@ export function Simulador({
               </div>
             </div>
           ))}
-          {conversa.pensando && (
+          {conversa.situacao === "digitando" ? (
+            <div className="flex justify-end">
+              <span
+                className="inline-flex items-center gap-1 rounded-2xl border border-linha bg-acao/15 px-3 py-2"
+                aria-label="IA digitando"
+              >
+                <span className="size-1.5 animate-bounce rounded-full bg-tinta-suave [animation-delay:-0.3s]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-tinta-suave [animation-delay:-0.15s]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-tinta-suave" />
+              </span>
+            </div>
+          ) : conversa.situacao === "esperando" ? (
             <p className="text-right text-sm text-tinta-suave">
-              IA pensando… (pergunta de {conversa.pensando})
+              Esperando o contato terminar de escrever… (igual ao WhatsApp)
             </p>
+          ) : (
+            conversa.pensando && (
+              <p className="text-right text-sm text-tinta-suave">
+                IA pensando… (pergunta de {conversa.pensando})
+              </p>
+            )
           )}
           <div ref={fim} />
         </div>
@@ -381,12 +398,7 @@ export function Simulador({
           <button
             type="submit"
             className="botao botao-primario px-4"
-            disabled={
-              enviando ||
-              !!conversa.pensando ||
-              !mensagem.trim() ||
-              somenteLeitura
-            }
+            disabled={enviando || !mensagem.trim() || somenteLeitura}
             aria-label="Enviar"
           >
             <Send aria-hidden className="size-4" />

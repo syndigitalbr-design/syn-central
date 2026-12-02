@@ -8,7 +8,9 @@ import {
   MessageSquareText,
   Percent,
 } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { clinicas } from "@/db/schema";
 import { primeiroNomeCliente } from "@/lib/cliente/auth";
 import {
   atendimentosPorDia,
@@ -23,7 +25,7 @@ import {
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { FalarComSyn } from "./suporte";
 import { WhatsappPrimeiro } from "./trava";
-import { GraficoLinha } from "./ui";
+import { GraficoAtendimentos } from "./grafico-atendimentos";
 import { Contador } from "./vivo";
 
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
@@ -91,7 +93,13 @@ export default async function InicioCliente({
   // pulou o QR e nunca conectou: boas-vindas + convite, sem números
   const travado = travadoSemWhatsapp(cfg, c.admin);
   const iaLigada = cfg?.modo === "ia";
-  const nome = primeiroNomeCliente(c.nome) || c.clinicaNome;
+  // 03/12/2026 (pedido do Matheus): a saudação é sempre para o CLIENTE, mesmo quando quem abriu é um
+  // admin ou outro login: o responsável cadastrado na clínica (primeiro nome) ou, sem ele, o nome da empresa
+  const [dono] = await banco
+    .select({ responsavel: clinicas.responsavel })
+    .from(clinicas)
+    .where(eq(clinicas.id, c.clinicaId));
+  const nome = primeiroNomeCliente(dono?.responsavel ?? "") || c.clinicaNome;
   const foto = cfg?.foto || c.fotoUrl;
   const mes = MESES[Number(retorno.mes.slice(5)) - 1];
 
@@ -219,13 +227,13 @@ export default async function InicioCliente({
                 Ver o relatório
               </Link>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-y-4 lg:grid-cols-4 lg:divide-x lg:divide-linha">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {retornoItens.map(
                 ({ valor, casas, sufixo, rotulo, ajuda, Icone, cor }) => (
                   <div
                     key={rotulo}
                     title={ajuda}
-                    className="flex items-start gap-3 lg:pl-6 lg:first:pl-0"
+                    className="flex items-start gap-3 rounded-xl bg-superficie-2 px-3.5 py-3"
                   >
                     <span
                       className="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -247,7 +255,7 @@ export default async function InicioCliente({
               )}
               <div
                 title="Das mensagens recebidas nos últimos 7 dias"
-                className="flex items-start gap-3 lg:pl-6"
+                className="flex items-start gap-3 rounded-xl bg-superficie-2 px-3.5 py-3"
               >
                 <span
                   className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f59e0b]/15 text-[#f59e0b]"
@@ -272,7 +280,7 @@ export default async function InicioCliente({
           </section>
 
           {/* gráfico */}
-          <section className="cartao flex flex-col p-5 lg:min-h-[210px] lg:flex-1">
+          <section className="cartao flex flex-col p-5 sm:px-7">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
                 <ChartNoAxesColumn
@@ -297,12 +305,13 @@ export default async function InicioCliente({
                 ))}
               </div>
             </div>
-            <div className="mx-auto flex w-full max-w-[900px] items-center lg:min-h-0 lg:flex-1 lg:basis-0">
-              <GraficoLinha
+            <div className="mt-3 flex w-full items-center">
+              <GraficoAtendimentos
                 key={dias}
-                pontos={serie.map((d) => ({
+                pontos={serie.map((d, i) => ({
                   rotulo: rotuloDia(d.dia, dias === 7),
                   valor: d.n,
+                  hoje: i === serie.length - 1,
                 }))}
               />
             </div>

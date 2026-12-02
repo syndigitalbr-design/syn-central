@@ -14,11 +14,52 @@ Fazer a IA atender bem, no tom de cada empresa, sem inventar informação e com 
 ## O que NÃO é desta área
 - Montar os fluxos no n8n (é do /n8n; aqui se entrega o prompt pronto)
 
-## Estado atual
-Ainda não começou.
+## Estado atual (03/12/2026)
+A IA **já atende no WhatsApp**, e quem responde é o **próprio painel** (não o n8n). O código fica
+em `frontend/painel-admin/src/lib`.
+
+**Quem responde e quanto custa**
+- O Claude é chamado pela API da Anthropic (`ia-atendente.ts`). O modelo é escolhido por cliente na
+  aba IA (`ia-modelos.ts`; Haiku é o padrão barato), com limite de gasto por mês em dólar.
+- Todo gasto vai para o **livro de gastos** (`gastos_ia`, `gasto-ia.ts`), que nunca é apagado, nem
+  quando as conversas são apagadas.
+
+**O que vai junto com o prompt** (`ia-contexto.ts → montarSistema`), nesta ordem:
+1. A regra fixa de segurança, que barra manipulação ("antijailbreak"), preço inventado e dados de
+   outros clientes.
+2. O **comportamento**, por categorias, em Configurações → Comportamento da IA; cada cliente pode
+   ter o seu.
+3. A trava de agenda: sem agenda liberada, a IA nunca marca horário.
+4. As marcas escondidas de horário marcado e de pedido de humano (`sinais-ia.ts`).
+5. As **regras da agenda** (base da agenda, `agenda-config.ts`).
+6. A **base de dados** do cliente.
+7. O prompt publicado.
+8. No fim, a data e a hora de agora e os **horários livres reais** do Google Agenda (`agenda-ia.ts`).
+
+**Agenda real**
+- O sistema lê o Google Agenda do cliente e entrega à IA só os horários livres. A conta lida é a
+  agenda compartilhada com o Google da SYN.
+- Os horários livres respeitam o horário de atendimento, a antecedência mínima, os dias à frente, a
+  folga entre atendimentos e os dias fechados.
+- Quando a pessoa confirma, o horário vira evento no Google com a duração do serviço. O CRM avança
+  sozinho para "agendado".
+- A aba **Agenda** tem a base completa e uma ficha para o cliente preencher pelo WhatsApp.
+
+**Outras funções**
+- **Áudio** (planos PRO e ELITE, `audio-ia.ts`): o áudio é transcrito pela OpenAI (Whisper) e o
+  Claude responde. A API do Claude não recebe áudio; por isso a chave da OpenAI precisa estar em
+  Configurações → APIs.
+- **Follow-up com IA** (`ia-followup.ts`): quando o contato para de responder, a IA retoma a conversa
+  depois de X horas, no máximo N vezes.
+- **Ritmo realista** (`ritmo-ia.ts`): a IA espera e aparece como "digitando" igual uma pessoa.
+- **Pedido de humano**: a IA para naquela conversa e avisa o grupo de avisos do cliente.
+- **Simulador** na aba IA: é fiel ao WhatsApp, inclusive no tempo de resposta, em juntar as mensagens e no modo humanizado com partes (`teste-ia.ts`). Tem rascunho, "Publicar" e histórico de versões.
+- **Painel do cliente → Minha IA**: o cliente vê o que a IA sabe e pede ajustes.
 
 ## Próximos passos
-- (definir na primeira conversa)
+- A IA remarcar e cancelar o horário que ela marcou no Google, e mandar lembrete antes do atendimento.
+- Bateria automática de testes da montagem da IA: comportamento, antijailbreak, agenda e prompt.
+- Teste cego Claude × GPT, se ainda fizer sentido.
 
 ## Pendências para outras áreas
 - (nenhuma)
