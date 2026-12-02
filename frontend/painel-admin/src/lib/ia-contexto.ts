@@ -7,6 +7,8 @@ import { registrarAuditoria } from "./auditoria";
 import { querSinalDeEquipe } from "./avisos-grupo";
 import { catalogoComportamento } from "./comportamento-catalogo";
 import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
+import { PROMPTS_V2 } from "./comportamento-prompts-v2";
+import { slug } from "./comportamento-catalogo";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 import { blocoAgendaLivre, blocoAgora } from "./agenda-ia";
 
@@ -134,6 +136,38 @@ export async function instalarPrompts(db: Db): Promise<boolean> {
   return feito;
 }
 
+/** Prompts v2 por id do subnicho (02/12/2026). */
+export const promptsV2PorId = (): Record<string, string> =>
+  Object.fromEntries(Object.entries(PROMPTS_V2).flatMap(([n, subs]) => Object.entries(subs).map(([s, t]) => [`syn:${slug(n)}:${slug(s)}`, t])));
+
+/**
+ * Troca UMA vez os prompts do catálogo pela v2 (feita para o Haiku seguir), só onde o texto ainda é o
+ * original (v1, a versão simples anterior ou vazio). O que os sócios editaram fica como está.
+ */
+export async function instalarPromptsV2(db: Db): Promise<boolean> {
+  const v2 = promptsV2PorId();
+  const feito = await db.transaction(async (tx) => {
+    const [p] = await tx.select().from(preferencias).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO)).for("update");
+    if (!Array.isArray(p?.valor)) return false;
+    const antes = p.valor as Categoria[];
+    const [marca] = await tx
+      .insert(preferencias)
+      .values({ chave: "ia.comportamento.prompts.v2", valor: { antes } })
+      .onConflictDoNothing()
+      .returning({ chave: preferencias.chave });
+    if (!marca) return false;
+    const valor = antes.map((c) => {
+      const atual = c.texto.trim();
+      const original = !atual || atual === PROMPTS[c.id] || atual === PROMPTS_ANTERIORES[c.id];
+      return v2[c.id] && original ? { ...c, texto: v2[c.id] } : c;
+    });
+    await tx.update(preferencias).set({ valor, atualizadoEm: new Date(), atualizadoPor: null }).where(eq(preferencias.chave, CHAVE_COMPORTAMENTO));
+    return true;
+  });
+  if (feito) avisarTelaMudou();
+  return feito;
+}
+
 /** Os nichos, na ordem, cada um com os seus subnichos (subnicho sem nicho vira nicho: nada se perde). */
 export function arvoreComportamento(cats: Categoria[]): Nicho[] {
   const nichos = new Set(cats.filter((c) => !c.nichoId).map((c) => c.id));
@@ -234,22 +268,34 @@ export const LEMBRETE_PRIORIDADE =
 
 /** O que faz os subnichos valerem como UM texto só e não brigarem com o prompt da empresa. */
 export const ABERTURA_COMPORTAMENTO = [
-  "Comportamento (como você conversa). Os itens abaixo formam um único jeito de ser, e não ordens separadas:",
+  "REGRAS DE CONVERSA (OBRIGATÓRIAS). Siga TODAS as regras numeradas abaixo em TODA mensagem que você escrever. Elas formam um único jeito de conversar:",
   "- Combine todos ao mesmo tempo, com naturalidade. Nunca cite, explique nem liste estes itens para a pessoa.",
-  "- Aplique cada item só quando a situação dele aparecer na conversa.",
+  "- Regras de situações (reclamação, objeção, emergência, pessoa irritada…) valem quando a situação aparece. Todas as outras (tom, tamanho, emojis, formato, perguntas) valem em TODA mensagem, sem exceção.",
   "- Se dois itens parecerem pedir coisas diferentes, responda de um jeito que respeite os dois. Se for impossível, naquele ponto vale o que está mais abaixo, e o outro continua valendo no resto.",
   "- As instruções da empresa, que vêm depois, e a base de dados dizem o que ela é, o que oferece, preços, horários, nomes, regras e proibições: isso sempre vale como está lá. O jeito de conversar vem daqui: se as instruções da empresa descreverem outro jeito de falar, siga o daqui.",
 ].join("\n");
 
 /** Texto do bloco de comportamento (vazio = nada configurado). Recebe as categorias que valem. */
 export function blocoComportamento(cats: Categoria[]): string {
-  const partes = arvoreComportamento(cats).flatMap((n) => {
-    const subs = n.subs.filter((x) => x.texto.trim());
-    if (!subs.length) return [];
-    // subnicho com o nome do nicho (o texto antigo): não repete o título
-    return [[`## ${n.nome}`, ...subs.map((x) => (x.nome === n.nome ? x.texto.trim() : `### ${x.nome}\n${x.texto.trim()}`))].join("\n")];
-  });
-  return partes.length ? [ABERTURA_COMPORTAMENTO, ...partes].join("\n\n") : "";
+  // 02/12/2026: uma regra numerada por subnicho ("N. Nicho — Subnicho: texto"); o Haiku segue melhor
+  // uma lista numerada de obrigatórias do que seções soltas
+  let n = 0;
+  const regras = arvoreComportamento(cats).flatMap((nicho) =>
+    nicho.subs
+      .filter((x) => x.texto.trim())
+      .map((x) => `${++n}. ${x.nome === nicho.nome ? nicho.nome : `${nicho.nome} — ${x.nome}`}: ${x.texto.trim()}`),
+  );
+  return regras.length ? [ABERTURA_COMPORTAMENTO, "", ...regras].join("\n") : "";
+}
+
+/**
+ * CHECKLIST (02/12/2026): vai depois das instruções da empresa (o que a IA lê por último pesa mais).
+ * Só os nomes do que foi escolhido, para ela conferir antes de enviar. Vazio = sem comportamento.
+ */
+export function checklistComportamento(cats: Categoria[]): string {
+  const itens = arvoreComportamento(cats).flatMap((nicho) => nicho.subs.filter((x) => x.texto.trim()).map((x) => (x.nome === nicho.nome ? nicho.nome : `${nicho.nome}: ${x.nome}`)));
+  if (!itens.length) return "";
+  return `CHECKLIST antes de enviar cada mensagem: confira que você seguiu TODAS as regras de conversa numeradas (${itens.join("; ")}). Se alguma não foi seguida, reescreva antes de enviar.`;
 }
 
 export const BLOCO_SEM_AGENDA =
@@ -300,7 +346,8 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
   const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
-  const fixo = [...extras, prompt, ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
+  const fixo = [...extras, prompt, ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
   return [...fixo, blocoAgora(agora), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
 }

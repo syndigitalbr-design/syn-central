@@ -34,19 +34,22 @@ describe("o que vai para a IA junto com o prompt", () => {
     await adicionarCategoria(db, null, { nome: "Simpática", texto: "Simpática e direta.", nichoId: tom.id, ativo: true });
     await adicionarNaBase(db, null, id, { nome: "Tabela de preços", texto: "Limpeza: R$ 150", origem: "texto" });
     const s = (await montarSistema(db, id, "Você é a Bia.")) as string[];
-    expect(s).toHaveLength(5);
+    expect(s).toHaveLength(6);
     expect(s[0]).toBe(BLOCO_SEGURANCA);
-    expect(s[1]).toContain("Simpática e direta.");
+    expect(s[1]).toContain("1. Tom de voz — Simpática: Simpática e direta.");
     expect(s[2]).toBe(BLOCO_SINAL_AGENDA);
     expect(s[3]).toContain("### Tabela de preços\nLimpeza: R$ 150");
     expect(s[4]).toBe("Você é a Bia.");
+    // checklist das regras escolhidas DEPOIS das instruções da empresa (02/12/2026)
+    expect(s[5]).toMatch(/^CHECKLIST antes de enviar cada mensagem: .*Tom de voz: Simpática/);
     const pedido = montarPedidoIa("claude-haiku-5-5", s, [], "Quanto custa?");
     expect(pedido.system).toEqual([
       { type: "text", text: s[0] },
       { type: "text", text: s[1] },
       { type: "text", text: s[2] },
       { type: "text", text: s[3] },
-      { type: "text", text: "Você é a Bia.", cache_control: { type: "ephemeral" } },
+      { type: "text", text: "Você é a Bia." },
+      { type: "text", text: s[5], cache_control: { type: "ephemeral" } },
     ]);
   });
 
@@ -120,12 +123,12 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
       ["Personalidade", "", [["Alegre", "Alegre!", false]]], // o nicho estava fora do padrão
     ]);
     expect(normalizar(lidas)).toEqual(lidas);
-    const topo = `${ABERTURA_COMPORTAMENTO}\n\n`;
-    expect(await bloco(null)).toBe(`${topo}## Tom de voz\nSimpática.`);
+    const topo = `${ABERTURA_COMPORTAMENTO}\n\n`; // regras numeradas (02/12/2026)
+    expect(await bloco(null)).toBe(`${topo}1. Tom de voz: Simpática.`);
     // cliente que tinha escolhido pela categoria antiga, antes e depois de alguém salvar a lista nova
-    expect(await bloco(["formal"])).toBe(`${topo}## Tom formal\nFormal.`);
+    expect(await bloco(["formal"])).toBe(`${topo}1. Tom formal: Formal.`);
     await adicionarCategoria(db, null, { nome: "Outro" });
-    expect(await bloco(["formal"])).toBe(`${topo}## Tom formal\nFormal.`);
+    expect(await bloco(["formal"])).toBe(`${topo}1. Tom formal: Formal.`);
     await definirComportamentoCliente(db, null, id, ["formal"]);
     expect(String(await montarSistema(db, id, "P"))).toContain("Formal.");
   });
@@ -137,10 +140,10 @@ describe("comportamento em nichos e subnichos (30/11/2026)", () => {
     const alegre = await adicionarCategoria(db, null, { nome: "Alegre", texto: "Fale com alegria.", nichoId: n });
     await adicionarCategoria(db, null, { nome: "Vazio", nichoId: n, ativo: true });
     expect(await bloco(null)).toBe("");
-    expect(await bloco([alegre])).toBe(`${ABERTURA_COMPORTAMENTO}\n\n## Personalidade e tom\n### Alegre\nFale com alegria.`);
+    expect(await bloco([alegre])).toBe(`${ABERTURA_COMPORTAMENTO}\n\n1. Personalidade e tom — Alegre: Fale com alegria.`);
     expect(await bloco([])).toBe("");
     await salvarCategoria(db, null, alegre, { nome: "Alegre", texto: "Alegre!", ativo: true });
-    expect(await bloco(null)).toContain("### Alegre\nAlegre!");
+    expect(await bloco(null)).toContain("— Alegre: Alegre!");
     await definirComportamentoCliente(db, null, id, [alegre]);
     expect(String(await montarSistema(db, id, "P"))).toContain("Alegre!");
   });
@@ -253,5 +256,24 @@ describe("nicho antijailbreak = prioridade máxima (30/11/2026)", () => {
     }
     await removerCategoria(db, null, n);
     expect((await montarSistema(db, id, "P")).at(-1)).toBe("P");
+  });
+});
+
+describe("prompts v2 (02/12/2026)", () => {
+  it("todo prompt v2 é de um subnicho do catálogo; troca só o que ainda é o texto original, uma vez", async () => {
+    const { promptsV2PorId, instalarPromptsV2 } = await import("./ia-contexto");
+    const v2 = promptsV2PorId();
+    const ids = new Set(catalogoComportamento().map((c) => c.id));
+    expect(Object.keys(v2).every((k) => ids.has(k))).toBe(true);
+    expect(Object.keys(v2).length).toBeGreaterThan(90);
+    await instalarCatalogo(db);
+    await instalarPrompts(db);
+    const [meu, original] = ["syn:emojis:raros", "syn:emojis:frequentes"];
+    await salvarCategoria(db, null, meu, { nome: "Raros", texto: "Texto meu." });
+    expect(await instalarPromptsV2(db)).toBe(true);
+    const lista = await lerComportamento(db);
+    expect(lista.find((c) => c.id === meu)!.texto).toBe("Texto meu.");
+    expect(lista.find((c) => c.id === original)!.texto).toBe(v2[original]);
+    expect(await instalarPromptsV2(db)).toBe(false);
   });
 });

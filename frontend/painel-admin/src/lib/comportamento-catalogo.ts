@@ -294,7 +294,7 @@ const CATALOGO: Linha[] = [
   ]],
 ];
 
-const slug = (t: string) =>
+export const slug = (t: string) =>
   t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** A lista pronta, com ids fixos. Nada vem como Padrão: prompt novo não muda a IA de todos sem querer. */

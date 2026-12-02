@@ -4,9 +4,10 @@ export async function register() {
   // os nichos e subnichos prontos do Comportamento da IA (só na primeira vez); falhar aqui não derruba o painel
   try {
     const { db } = await import("./db");
-    const { instalarCatalogo, instalarPrompts } = await import("./lib/ia-contexto");
+    const { instalarCatalogo, instalarPrompts, instalarPromptsV2 } = await import("./lib/ia-contexto");
     await instalarCatalogo(await db());
     await instalarPrompts(await db());
+    await instalarPromptsV2(await db());
   } catch (e) {
     console.error("[comportamento da IA]", e instanceof Error ? e.message : e);
   }
