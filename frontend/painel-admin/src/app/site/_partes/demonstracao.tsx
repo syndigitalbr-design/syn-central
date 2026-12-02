@@ -254,7 +254,7 @@ export function Demonstracao() {
                 <div key={i} className={`bolha-entra flex ${eu ? "justify-end" : "justify-start"}`}>
                   <div
                     data-lado={eu ? "eu" : "ela"}
-                    className={`wa-bolha relative max-w-[82%] rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] ${
+                    className={`wa-bolha relative flow-root max-w-[82%] rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] ${
                       eu ? "rounded-tr-none bg-[#005c4b]" : "rounded-tl-none bg-[#202c33]"
                     }`}
                   >

@@ -158,7 +158,7 @@ export function ConversaHero() {
                       )}
                       <div
                         data-lado={ia ? "ela" : "eu"}
-                        className={`wa-bolha relative rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] transition-[opacity,transform] duration-300 ${
+                        className={`wa-bolha relative flow-root rounded-lg px-2.5 pt-1.5 pb-1 text-[14.5px] leading-snug text-[#e9edef] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] transition-[opacity,transform] duration-300 ${
                           ia ? "rounded-tl-none bg-[#202c33]" : "rounded-tr-none bg-[#005c4b]"
                         } ${mostrar ? "opacity-100" : "translate-y-1.5 opacity-0"}`}
                       >

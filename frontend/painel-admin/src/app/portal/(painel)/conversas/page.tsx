@@ -252,7 +252,7 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                             </p>
                           )}
                           {/* wrap-anywhere: link ou palavra enorme quebra dentro do balão no celular */}
-                          <p className="whitespace-pre-wrap wrap-anywhere">
+                          <p className="flow-root whitespace-pre-wrap wrap-anywhere">
                             {m.texto}
                             <span className="float-right mt-1.5 ml-3 text-[10.5px] text-[var(--wa-suave)]">{hora(m.criadaEm)}</span>
                           </p>
