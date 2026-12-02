@@ -1,5 +1,16 @@
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import type { GoogleAgenda } from "./agenda-contato";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  lte,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   clinicaIa,
@@ -13,23 +24,46 @@ import {
   mensagens,
   preferencias,
   respostasIa,
-  type Horarios, eventos, enviosIa, gastosIa, TIPOS_GASTO_IA } from "@/db/schema";
+  type Horarios,
+  eventos,
+  enviosIa,
+  gastosIa,
+  TIPOS_GASTO_IA,
+} from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
 import { extrairSinais } from "./sinais-ia";
 import { registrarAuditoria } from "./auditoria";
-import { custoDoUso, modeloDaTabela, tokensEscritos, tokensLidos } from "./ia-modelos";
+import {
+  custoDoUso,
+  modeloDaTabela,
+  tokensEscritos,
+  tokensLidos,
+} from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
 import { conversaOcupada, rodarCarteiro } from "./carteiro-ia";
-import { BLOCO_PARTES, contatoRapido, dividirResposta, lerRitmo, MARCA_PARTE, planoPadrao, planoRealista } from "./ritmo-ia";
+import {
+  BLOCO_PARTES,
+  contatoRapido,
+  dividirResposta,
+  lerRitmo,
+  MARCA_PARTE,
+  planoPadrao,
+  planoRealista,
+} from "./ritmo-ia";
 import { ROTULO_AGORA } from "./agenda-ia";
 import { ESPERA_TRANSCRICAO_MS, TRANSCREVENDO } from "./audio-ia";
 import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
 
 /** Cria o horário combinado na agenda do cliente (trocável nos testes). */
-export type CriarEvento = (db: Db, calendario: string, e: { titulo: string; inicio: Date; fim: Date; descricao: string }) => Promise<string>;
-const criarEventoGoogle: CriarEvento = async (db, calendario, e) => (await import("./integracoes/google")).criarEventoNaAgenda(db, calendario, e);
+export type CriarEvento = (
+  db: Db,
+  calendario: string,
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string },
+) => Promise<string>;
+const criarEventoGoogle: CriarEvento = async (db, calendario, e) =>
+  (await import("./integracoes/google")).criarEventoNaAgenda(db, calendario, e);
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
@@ -63,6 +97,8 @@ export type DepsAtendente = {
   agora: () => Date;
   /** Cria o horário combinado na agenda do cliente (padrão: Google). */
   criarEvento?: CriarEvento;
+  /** Remarca e apaga o horário na agenda do cliente (padrão: Google; nos testes, de mentira). */
+  googleAgenda?: GoogleAgenda;
   /**
    * Produção: o carteiro roda no próprio relógio (ia-atendente-loop) e a rodada só agenda. Sem isto
    * (testes), a rodada já manda as partes vencidas e espera terminar.
@@ -74,29 +110,48 @@ const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3
 const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
 
 /** Dentro do horário de atendimento? Sem horário configurado nenhum = sempre aberto. */
-export function dentroDoHorario(horarios: Partial<Horarios>, agora: Date): boolean {
-  const configurado = Object.values(horarios).some((faixas) => (faixas ?? []).length > 0);
+export function dentroDoHorario(
+  horarios: Partial<Horarios>,
+  agora: Date,
+): boolean {
+  const configurado = Object.values(horarios).some(
+    (faixas) => (faixas ?? []).length > 0,
+  );
   if (!configurado) return true;
   const local = new Date(agora.getTime() - FUSO_MS);
   const dia = DIAS_SEMANA[local.getUTCDay()];
   const hhmm = `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
-  return (horarios[dia] ?? []).some(([abre, fecha]) => hhmm >= abre && hhmm < fecha);
+  return (horarios[dia] ?? []).some(
+    ([abre, fecha]) => hhmm >= abre && hhmm < fecha,
+  );
 }
 
 /** Zera o gasto quando vira o mês (o painel cuida sozinho; não depende do n8n). */
 async function virarMesSePreciso(db: Db, agora: Date) {
   const mes = new Date(agora.getTime() - FUSO_MS).toISOString().slice(0, 7);
-  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.mes_do_gasto"));
+  const [p] = await db
+    .select()
+    .from(preferencias)
+    .where(eq(preferencias.chave, "ia.mes_do_gasto"));
   if (p?.valor === mes) return;
-  if (p) await db.update(clinicaIa).set({ gastoMesCentavos: 0, gastoMesMicrodolares: 0 });
+  if (p)
+    await db
+      .update(clinicaIa)
+      .set({ gastoMesCentavos: 0, gastoMesMicrodolares: 0 });
   await db
     .insert(preferencias)
     .values({ chave: "ia.mes_do_gasto", valor: mes })
-    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: mes, atualizadoEm: new Date() } });
+    .onConflictDoUpdate({
+      target: preferencias.chave,
+      set: { valor: mes, atualizadoEm: new Date() },
+    });
 }
 
 async function cotacao(db: Db): Promise<number> {
-  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.cotacao_dolar"));
+  const [p] = await db
+    .select()
+    .from(preferencias)
+    .where(eq(preferencias.chave, "ia.cotacao_dolar"));
   const v = Number(p?.valor);
   return Number.isFinite(v) && v > 0 ? v : 5.5;
 }
@@ -114,7 +169,12 @@ export type DetalheGasto = {
   contatoId?: string | null;
 };
 
-export async function contarCusto(db: Db, clinicaId: string, micro: number, detalhe: DetalheGasto = { tipo: "outro" }) {
+export async function contarCusto(
+  db: Db,
+  clinicaId: string,
+  micro: number,
+  detalhe: DetalheGasto = { tipo: "outro" },
+) {
   // LIVRO DE GASTOS (03/12/2026): toda chamada paga fica registrada para sempre, mesmo se a conversa for apagada
   if (micro > 0 || (detalhe.entrada ?? 0) > 0) {
     await db.insert(gastosIa).values({
@@ -131,7 +191,10 @@ export async function contarCusto(db: Db, clinicaId: string, micro: number, deta
   }
   if (micro <= 0) return;
   const [ia] = await db
-    .select({ gasto: clinicaIa.gastoMesMicrodolares, pendente: clinicaIa.custoPendenteMicroreais })
+    .select({
+      gasto: clinicaIa.gastoMesMicrodolares,
+      pendente: clinicaIa.custoPendenteMicroreais,
+    })
     .from(clinicaIa)
     .where(eq(clinicaIa.clinicaId, clinicaId));
   if (!ia) return;
@@ -146,20 +209,44 @@ export async function contarCusto(db: Db, clinicaId: string, micro: number, deta
       custoPendenteMicroreais: pendenteReais - centavosReais * 10_000,
     })
     .where(eq(clinicaIa.clinicaId, clinicaId));
-  if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId, centavos: centavosReais });
+  if (centavosReais > 0)
+    await db.insert(custosIa).values({ clinicaId, centavos: centavosReais });
 }
 
-type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; texto: string; espera: number; ritmoModo: "padrao" | "realista"; ritmo: unknown };
+type Pendente = {
+  id: string;
+  conversaId: string;
+  clinicaId: string;
+  criadaEm: Date;
+  texto: string;
+  espera: number;
+  ritmoModo: "padrao" | "realista";
+  ritmo: unknown;
+};
 
 /** Uma rodada: responde o que tiver para responder. Devolve quantas respondeu e pulou. */
-export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ respondidas: number; puladas: number; erros: number }> {
+export async function rodarAtendente(
+  db: Db,
+  deps: DepsAtendente,
+): Promise<{ respondidas: number; puladas: number; erros: number }> {
   const agora = deps.agora();
   await virarMesSePreciso(db, agora);
-  const desde = new Date(agora.getTime() - (JANELA_MIN * 60 + ESPERA_MAX_S) * 1000);
+  const desde = new Date(
+    agora.getTime() - (JANELA_MIN * 60 + ESPERA_MAX_S) * 1000,
+  );
 
   // mensagens de contatos, recentes, de clientes no modo IA, que o atendente ainda não viu
   const candidatas = await db
-    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, texto: mensagens.texto, espera: clinicaIa.esperaSegundos, ritmoModo: clinicaIa.ritmoModo, ritmo: clinicaIa.ritmo })
+    .select({
+      id: mensagens.id,
+      conversaId: mensagens.conversaId,
+      clinicaId: mensagens.clinicaId,
+      criadaEm: mensagens.criadaEm,
+      texto: mensagens.texto,
+      espera: clinicaIa.esperaSegundos,
+      ritmoModo: clinicaIa.ritmoModo,
+      ritmo: clinicaIa.ritmo,
+    })
     .from(mensagens)
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, mensagens.clinicaId))
     .where(
@@ -185,7 +272,14 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
   for (const [, pendentes] of porConversa) {
     const ultima = pendentes.at(-1)!;
     // áudio ainda sendo transcrito: espera ele virar texto (no máximo 90 s)
-    if (pendentes.some((p) => p.texto === TRANSCREVENDO && agora.getTime() - p.criadaEm.getTime() < ESPERA_TRANSCRICAO_MS)) continue;
+    if (
+      pendentes.some(
+        (p) =>
+          p.texto === TRANSCREVENDO &&
+          agora.getTime() - p.criadaEm.getTime() < ESPERA_TRANSCRICAO_MS,
+      )
+    )
+      continue;
     // ainda tem partes da resposta anterior para sair: termina o assunto antes (responde depois, tudo junto)
     if (await conversaOcupada(db, ultima.conversaId)) continue;
     // quanto esperar o contato parar de mandar (junta as mensagens picadas e responde de uma vez):
@@ -205,32 +299,68 @@ type RitmoDaVez = { juntarMs: number; rapido: boolean; pendente: Pendente };
 /** O ritmo desta resposta: padrão (30% do tempo em silêncio) ou realista (normal ou rápido). */
 async function ritmoDaVez(db: Db, pendentes: Pendente[]): Promise<RitmoDaVez> {
   const ultima = pendentes.at(-1)!;
-  if (ultima.ritmoModo !== "realista") return { juntarMs: ultima.espera * 300, rapido: false, pendente: ultima };
+  if (ultima.ritmoModo !== "realista")
+    return { juntarMs: ultima.espera * 300, rapido: false, pendente: ultima };
   const cfg = lerRitmo(ultima.ritmo);
   // o contato respondeu a última fala da IA dentro da janela? → ritmo rápido (só acelera)
   const [ia] = await db
     .select({ em: mensagens.criadaEm })
     .from(mensagens)
-    .where(and(eq(mensagens.conversaId, ultima.conversaId), eq(mensagens.origem, "ia"), lte(mensagens.criadaEm, pendentes[0].criadaEm)))
+    .where(
+      and(
+        eq(mensagens.conversaId, ultima.conversaId),
+        eq(mensagens.origem, "ia"),
+        lte(mensagens.criadaEm, pendentes[0].criadaEm),
+      ),
+    )
     .orderBy(desc(mensagens.criadaEm))
     .limit(1);
-  const rapido = contatoRapido(ia?.em ?? null, pendentes[0].criadaEm, cfg.janelaRapida);
-  return { juntarMs: (rapido ? cfg.rapido : cfg.normal).juntarSeg * 1000, rapido, pendente: ultima };
+  const rapido = contatoRapido(
+    ia?.em ?? null,
+    pendentes[0].criadaEm,
+    cfg.janelaRapida,
+  );
+  return {
+    juntarMs: (rapido ? cfg.rapido : cfg.normal).juntarSeg * 1000,
+    rapido,
+    pendente: ultima,
+  };
 }
 
-async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[], agora: Date, ritmo?: RitmoDaVez): Promise<"respondidas" | "puladas" | "erros"> {
+async function atenderConversa(
+  db: Db,
+  deps: DepsAtendente,
+  pendentes: Pendente[],
+  agora: Date,
+  ritmo?: RitmoDaVez,
+): Promise<"respondidas" | "puladas" | "erros"> {
   const ultima = pendentes.at(-1)!;
   // "pega" as mensagens (se duas rodadas se cruzarem, só uma responde)
   const pegas = await db
     .insert(respostasIa)
-    .values(pendentes.map((p) => ({ mensagemId: p.id, clinicaId: p.clinicaId, conversaId: p.conversaId, status: "processando" as const })))
+    .values(
+      pendentes.map((p) => ({
+        mensagemId: p.id,
+        clinicaId: p.clinicaId,
+        conversaId: p.conversaId,
+        status: "processando" as const,
+      })),
+    )
     .onConflictDoNothing({ target: respostasIa.mensagemId })
     .returning({ mensagemId: respostasIa.mensagemId });
   if (!pegas.some((p) => p.mensagemId === ultima.id)) return "puladas";
 
   const marcar = async (
     status: "respondida" | "pulada" | "erro",
-    campos: { motivo?: string; resposta?: string; modelo?: string; custo?: number; entrada?: number; saida?: number; respostaMensagemId?: string | null } = {},
+    campos: {
+      motivo?: string;
+      resposta?: string;
+      modelo?: string;
+      custo?: number;
+      entrada?: number;
+      saida?: number;
+      respostaMensagemId?: string | null;
+    } = {},
   ) => {
     await db
       .update(respostasIa)
@@ -249,7 +379,10 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     if (outras.length) {
       await db
         .update(respostasIa)
-        .set({ status: status === "respondida" ? "agrupada" : status, motivo: campos.motivo ?? null })
+        .set({
+          status: status === "respondida" ? "agrupada" : status,
+          motivo: campos.motivo ?? null,
+        })
         .where(inArray(respostasIa.mensagemId, outras));
     }
   };
@@ -259,7 +392,14 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   };
 
   const [l] = await db
-    .select({ c: clinicas, ia: clinicaIa, w: clinicaWhatsapp, regras: clinicaRegras, contato: contatos, cv: conversas })
+    .select({
+      c: clinicas,
+      ia: clinicaIa,
+      w: clinicaWhatsapp,
+      regras: clinicaRegras,
+      contato: contatos,
+      cv: conversas,
+    })
     .from(conversas)
     .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
@@ -272,27 +412,56 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
   if (l.ia.modoResposta !== "ia") return pular("o cliente não está no modo IA");
   if (l.c.excluidaEm) return pular("cliente na lixeira");
   if (l.c.status === "pausada") return pular("cliente pausado");
-  if (!l.w.instancia || l.w.status !== "conectado") return pular("o cliente não tem WhatsApp conectado");
-  if (l.contato.telefone.endsWith("@g.us")) return pular("grupo: a IA não responde em grupo");
+  if (!l.w.instancia || l.w.status !== "conectado")
+    return pular("o cliente não tem WhatsApp conectado");
+  if (l.contato.telefone.endsWith("@g.us"))
+    return pular("grupo: a IA não responde em grupo");
   if (!l.contato.iaLigada) return pular("resposta desligada para este contato");
-  if ((l.regras?.numerosIgnorados ?? []).some((n) => mesmoNumero(n, l.contato.telefone))) return pular("número na lista de ignorados");
-  if (l.ia.numerosIa.length && !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))) {
+  if (
+    (l.regras?.numerosIgnorados ?? []).some((n) =>
+      mesmoNumero(n, l.contato.telefone),
+    )
+  )
+    return pular("número na lista de ignorados");
+  if (
+    l.ia.numerosIa.length &&
+    !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))
+  ) {
     return pular("fora da lista de números que a IA responde");
   }
-  if (!l.regras?.responderForaHorario && !dentroDoHorario(l.regras?.horarios ?? {}, agora)) return pular("fora do horário de atendimento");
+  if (
+    !l.regras?.responderForaHorario &&
+    !dentroDoHorario(l.regras?.horarios ?? {}, agora)
+  )
+    return pular("fora do horário de atendimento");
   // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta em 12 h, com o código no
   // grupo de alertas ou pelo botão em Conversas)
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) {
-    return pular(`pausa humana: alguém da empresa assumiu a conversa (a IA volta às ${l.cv.iaPausadaAte.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })})`);
+    return pular(
+      `pausa humana: alguém da empresa assumiu a conversa (a IA volta às ${l.cv.iaPausadaAte.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })})`,
+    );
   }
   if (!modeloDaTabela(l.ia.modelo)) return pular("modelo da IA não escolhido");
-  if (l.ia.limiteMensalCentavos > 0 && l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos) {
-    await db.update(clinicaIa).set({ modoResposta: "desligado", ligada: false }).where(eq(clinicaIa.clinicaId, l.c.id));
-    await registrarAuditoria(db, { adminId: null, acao: "ia.limite", alvo: l.c.id, depois: { limite: l.ia.limiteMensalCentavos }, sucesso: true });
+  if (
+    l.ia.limiteMensalCentavos > 0 &&
+    l.ia.gastoMesCentavos >= l.ia.limiteMensalCentavos
+  ) {
+    await db
+      .update(clinicaIa)
+      .set({ modoResposta: "desligado", ligada: false })
+      .where(eq(clinicaIa.clinicaId, l.c.id));
+    await registrarAuditoria(db, {
+      adminId: null,
+      acao: "ia.limite",
+      alvo: l.c.id,
+      depois: { limite: l.ia.limiteMensalCentavos },
+      sucesso: true,
+    });
     return pular("limite de gasto do mês atingido: a IA foi desligada");
   }
   const chave = await deps.chave(db);
-  if (!chave) return pular("falta a chave da Anthropic em Configurações → APIs");
+  if (!chave)
+    return pular("falta a chave da Anthropic em Configurações → APIs");
 
   try {
     // as últimas 30 mensagens da conversa: contato → "user", IA/equipe → "assistant". Respostas
@@ -302,21 +471,36 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
         await db
           .select({ r: respostasIa.resposta })
           .from(respostasIa)
-          .where(and(eq(respostasIa.conversaId, ultima.conversaId), eq(respostasIa.status, "respondida")))
+          .where(
+            and(
+              eq(respostasIa.conversaId, ultima.conversaId),
+              eq(respostasIa.status, "respondida"),
+            ),
+          )
       ).map((x) => (x.r ?? "").trim()),
     );
     // as partes que o carteiro mandou (modo realista) também são falas dela
     for (const e of await db
       .select({ t: enviosIa.texto })
       .from(enviosIa)
-      .where(and(eq(enviosIa.conversaId, ultima.conversaId), eq(enviosIa.status, "enviada")))) {
+      .where(
+        and(
+          eq(enviosIa.conversaId, ultima.conversaId),
+          eq(enviosIa.status, "enviada"),
+        ),
+      )) {
       daIa.add(e.t.trim());
     }
     // os follow-ups da IA (25/11/2026) também são falas dela
     for (const f of await db
       .select({ t: followupsIa.texto })
       .from(followupsIa)
-      .where(and(eq(followupsIa.conversaId, ultima.conversaId), eq(followupsIa.status, "enviado")))) {
+      .where(
+        and(
+          eq(followupsIa.conversaId, ultima.conversaId),
+          eq(followupsIa.status, "enviado"),
+        ),
+      )) {
       if (f.t) daIa.add(f.t.trim());
     }
     // o histórico vai até AGORA (no realista, partes da IA podem ter saído depois de o contato
@@ -324,22 +508,63 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     const ids = new Set(pendentes.map((p) => p.id));
     const ultimas = (
       await db
-        .select({ id: mensagens.id, origem: mensagens.origem, direcao: mensagens.direcao, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
+        .select({
+          id: mensagens.id,
+          origem: mensagens.origem,
+          direcao: mensagens.direcao,
+          texto: mensagens.texto,
+          criadaEm: mensagens.criadaEm,
+        })
         .from(mensagens)
-        .where(and(eq(mensagens.conversaId, ultima.conversaId), lte(mensagens.criadaEm, agora)))
+        .where(
+          and(
+            eq(mensagens.conversaId, ultima.conversaId),
+            lte(mensagens.criadaEm, agora),
+          ),
+        )
         .orderBy(desc(mensagens.criadaEm))
         .limit(40 + ids.size)
     )
-      .filter((m) => !(m.direcao === "saida" && m.origem === "ia" && !daIa.has(m.texto.trim())))
+      .filter(
+        (m) =>
+          !(
+            m.direcao === "saida" &&
+            m.origem === "ia" &&
+            !daIa.has(m.texto.trim())
+          ),
+      )
       .reverse();
     const novas = ultimas.filter((m) => ids.has(m.id));
     const falas: FalaSimulada[] = ultimas
       .filter((m) => !ids.has(m.id))
       .slice(-30)
-      .map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
-    const nova = { de: "cliente" as const, texto: (novas.length ? novas : ultimas.slice(-1)).map((m) => m.texto).join("\n"), em: "" };
+      .map((m) => ({
+        de: m.origem === "paciente" ? "cliente" : "ia",
+        texto: m.texto,
+        em: m.criadaEm.toISOString(),
+      }));
+    const nova = {
+      de: "cliente" as const,
+      texto: (novas.length ? novas : ultimas.slice(-1))
+        .map((m) => m.texto)
+        .join("\n"),
+      em: "",
+    };
     const realista = l.ia.ritmoModo === "realista";
     let sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
+    // horários que o contato já tem (03/12/2026): a IA pode remarcar ou cancelar
+    if (l.ia.agendaLigada) {
+      const { blocoHorariosDoContato, horariosDoContato } =
+        await import("./agenda-contato");
+      const bloco = blocoHorariosDoContato(
+        await horariosDoContato(db, l.c.id, l.contato.id, agora),
+      );
+      if (bloco)
+        sistema = [
+          ...(typeof sistema === "string" ? [sistema] : sistema),
+          bloco,
+        ];
+    }
     // realista: a IA marca onde quebrar a resposta. Vai antes da data e da agenda (que mudam a cada resposta)
     if (realista) {
       const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
@@ -347,28 +572,77 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
-    const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto));
-    if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
+    const r = await deps
+      .claude(chave)
+      .beta.messages.create(
+        montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto),
+      );
+    if (r.stop_reason === "refusal")
+      return pular(
+        "a IA se recusou a responder (filtro de segurança da Anthropic)",
+      );
     // a marca escondida (horário combinado, pediu uma pessoa) sai do texto ANTES de mandar ao contato
-    const { texto: comPartes, agendamento, equipe } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""), true);
+    const {
+      texto: comPartes,
+      agendamento,
+      remarcado,
+      cancelado,
+      equipe,
+    } = extrairSinais(
+      r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
+      true,
+    );
     const cfg = lerRitmo(l.ia.ritmo);
-    const partes = realista ? dividirResposta(comPartes, cfg.maxPartes) : [comPartes.split(MARCA_PARTE).map((p) => p.trim()).filter(Boolean).join("\n\n")].filter(Boolean);
+    const partes = realista
+      ? dividirResposta(comPartes, cfg.maxPartes)
+      : [
+          comPartes
+            .split(MARCA_PARTE)
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .join("\n\n"),
+        ].filter(Boolean);
     const texto = partes.join("\n\n");
     if (!texto) return pular("a IA não escreveu nada");
 
     // a resposta vira a fila de envios: o carteiro manda cada parte com o "digitando" do tamanho dela
     const ultimaDoContato = ritmo?.pendente.criadaEm ?? ultima.criadaEm;
     const plano = realista
-      ? planoRealista(partes, ritmo?.rapido ? cfg.rapido : cfg.normal, cfg.pausaEntrePartesSeg, ultimaDoContato, deps.agora())
+      ? planoRealista(
+          partes,
+          ritmo?.rapido ? cfg.rapido : cfg.normal,
+          cfg.pausaEntrePartesSeg,
+          ultimaDoContato,
+          deps.agora(),
+        )
       : planoPadrao(texto, ultimaDoContato, l.ia.esperaSegundos, deps.agora());
-    await db.insert(enviosIa).values(
-      plano.map((p) => ({ clinicaId: l.c.id, conversaId: ultima.conversaId, mensagemId: ultima.id, ordem: p.ordem, texto: p.texto, iniciarEm: p.iniciarEm, digitarMs: p.digitarMs })),
-    );
+    await db
+      .insert(enviosIa)
+      .values(
+        plano.map((p) => ({
+          clinicaId: l.c.id,
+          conversaId: ultima.conversaId,
+          mensagemId: ultima.id,
+          ordem: p.ordem,
+          texto: p.texto,
+          iniciarEm: p.iniciarEm,
+          digitarMs: p.digitarMs,
+        })),
+      );
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     // custo com o cache (03/12/2026): o que a IA leu do cache também é pago (mais barato) e conta
-    const micro = Math.round((custoDoUso(l.ia.modelo, r.usage) ?? 0) * 1_000_000);
-    await contarCusto(db, l.c.id, micro, { tipo: "resposta", modelo: r.model, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage), conversaId: ultima.conversaId, contatoId: l.contato.id });
+    const micro = Math.round(
+      (custoDoUso(l.ia.modelo, r.usage) ?? 0) * 1_000_000,
+    );
+    await contarCusto(db, l.c.id, micro, {
+      tipo: "resposta",
+      modelo: r.model,
+      entrada: tokensLidos(r.usage),
+      saida: tokensEscritos(r.usage),
+      conversaId: ultima.conversaId,
+      contatoId: l.contato.id,
+    });
 
     await marcar("respondida", {
       resposta: texto,
@@ -377,10 +651,36 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       entrada: tokensLidos(r.usage),
       saida: tokensEscritos(r.usage),
     });
-    await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe, agenda: { calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "", duracaoMin: l.ia.agendaDuracaoMin, contato: l.contato.nome ?? l.contato.telefone, telefone: l.contato.telefone } }, deps.criarEvento);
+    await registrarSinais(
+      db,
+      {
+        clinicaId: l.c.id,
+        conversaId: ultima.conversaId,
+        contatoId: l.contato.id,
+        agendamento,
+        remarcado,
+        cancelado,
+        equipe,
+        agenda: {
+          calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "",
+          duracaoMin: l.ia.agendaDuracaoMin,
+          contato: l.contato.nome ?? l.contato.telefone,
+          telefone: l.contato.telefone,
+          empresa: l.c.nome,
+          agora: deps.agora(),
+        },
+      },
+      deps.criarEvento,
+      deps.googleAgenda,
+    );
     return "respondidas";
   } catch (e) {
-    await marcar("erro", { motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300) });
+    await marcar("erro", {
+      motivo: (e instanceof Error ? e.message : "erro desconhecido").slice(
+        0,
+        300,
+      ),
+    });
     return "erros";
   }
 }
@@ -393,38 +693,125 @@ async function registrarSinais(
     conversaId: string;
     contatoId: string;
     agendamento: { quando: string; servico: string } | null;
+    remarcado?: { quando: string; servico: string } | null;
+    cancelado?: string | null;
     equipe: string | null;
-    agenda?: { calendario: string; duracaoMin: number; contato: string; telefone: string };
+    agenda?: {
+      calendario: string;
+      duracaoMin: number;
+      contato: string;
+      telefone: string;
+      empresa?: string;
+      agora?: Date;
+    };
   },
   criarEvento: CriarEvento = criarEventoGoogle,
+  googleAgenda?: GoogleAgenda,
 ) {
   try {
+    // remarcar / cancelar o horário que o contato já tinha (03/12/2026)
+    if ((p.remarcado || p.cancelado) && p.agenda) {
+      const { cancelarHorario, remarcarHorario } =
+        await import("./agenda-contato");
+      const ctx = {
+        clinicaId: p.clinicaId,
+        contatoId: p.contatoId,
+        conversaId: p.conversaId,
+        calendario: p.agenda.calendario.trim(),
+        duracaoPadrao: p.agenda.duracaoMin,
+        nome: p.agenda.contato,
+        empresa: p.agenda.empresa ?? "",
+        agora: p.agenda.agora ?? new Date(),
+      };
+      const r = p.remarcado
+        ? await remarcarHorario(db, ctx, p.remarcado, googleAgenda)
+        : await cancelarHorario(db, ctx, p.cancelado ?? "", googleAgenda);
+      if (!r.ok)
+        console.error(
+          "[agenda da IA] não",
+          p.remarcado ? "remarcou" : "cancelou",
+          r.motivo,
+        );
+    }
     if (p.agendamento) {
       // agenda real: data no formato combinado vira evento na agenda do cliente (02/12/2026)
       const inicio = lerInicio(p.agendamento.quando);
-      const dados: Record<string, unknown> = { ...p.agendamento, origem: "ia", ...(inicio ? { quando: quandoLegivel(inicio), inicio: inicio.toISOString() } : {}) };
+      const dados: Record<string, unknown> = {
+        ...p.agendamento,
+        origem: "ia",
+        ...(inicio
+          ? { quando: quandoLegivel(inicio), inicio: inicio.toISOString() }
+          : {}),
+      };
       if (inicio && p.agenda?.calendario.trim()) {
         try {
-          dados.googleEvento = await criarEvento(db, p.agenda.calendario.trim(), {
-            titulo: `${p.agendamento.servico || "Atendimento"} — ${p.agenda.contato}`,
-            inicio,
-            // a duração do serviço combinado, se estiver na base da agenda (03/12/2026)
-            fim: new Date(inicio.getTime() + duracaoDoServico(p.agendamento.servico, (await lerConfigAgenda(db, p.clinicaId)).servicos, p.agenda.duracaoMin) * 60_000),
-            descricao: `Marcado pela IA da SYN pelo WhatsApp.\nContato: ${p.agenda.contato}\nTelefone: ${p.agenda.telefone}`,
-          });
+          dados.googleEvento = await criarEvento(
+            db,
+            p.agenda.calendario.trim(),
+            {
+              titulo: `${p.agendamento.servico || "Atendimento"} — ${p.agenda.contato}`,
+              inicio,
+              // a duração do serviço combinado, se estiver na base da agenda (03/12/2026)
+              fim: new Date(
+                inicio.getTime() +
+                  duracaoDoServico(
+                    p.agendamento.servico,
+                    (await lerConfigAgenda(db, p.clinicaId)).servicos,
+                    p.agenda.duracaoMin,
+                  ) *
+                    60_000,
+              ),
+              descricao: `Marcado pela IA da SYN pelo WhatsApp.\nContato: ${p.agenda.contato}\nTelefone: ${p.agenda.telefone}`,
+            },
+          );
           esquecerAgenda(p.clinicaId);
         } catch (e) {
-          dados.erroAgenda = (e instanceof Error ? e.message : "erro").slice(0, 200);
+          dados.erroAgenda = (e instanceof Error ? e.message : "erro").slice(
+            0,
+            200,
+          );
           console.error("[agenda da IA] não criou o evento", dados.erroAgenda);
         }
       }
-      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "agendamento", dados });
+      // lembrete no WhatsApp X horas antes (03/12/2026; base da agenda → Lembrete)
+      if (inicio && p.agenda) {
+        const { agendarLembrete } = await import("./agenda-contato");
+        dados.lembreteId = await agendarLembrete(db, {
+          clinicaId: p.clinicaId,
+          conversaId: p.conversaId,
+          inicio,
+          servico: p.agendamento.servico,
+          nome: p.agenda.contato,
+          empresa: p.agenda.empresa ?? "",
+          agora: p.agenda.agora ?? new Date(),
+        });
+      }
+      await db
+        .insert(eventos)
+        .values({
+          clinicaId: p.clinicaId,
+          conversaId: p.conversaId,
+          tipo: "agendamento",
+          dados,
+        });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
     if (p.equipe) {
       // pediu uma pessoa (ou a IA passou): a IA para SÓ nesta conversa, se o grupo de avisos quiser (padrão)
-      if (await pausaAoPedirHumano(db, p.clinicaId)) await humanoAssumiu(db, { conversaId: p.conversaId, clinicaId: p.clinicaId, contatoId: p.contatoId });
-      await db.insert(eventos).values({ clinicaId: p.clinicaId, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: p.equipe, origem: "ia" } });
+      if (await pausaAoPedirHumano(db, p.clinicaId))
+        await humanoAssumiu(db, {
+          conversaId: p.conversaId,
+          clinicaId: p.clinicaId,
+          contatoId: p.contatoId,
+        });
+      await db
+        .insert(eventos)
+        .values({
+          clinicaId: p.clinicaId,
+          conversaId: p.conversaId,
+          tipo: "transferencia",
+          dados: { motivo: p.equipe, origem: "ia" },
+        });
     }
   } catch (e) {
     console.error("[sinais da IA]", e instanceof Error ? e.message : e);

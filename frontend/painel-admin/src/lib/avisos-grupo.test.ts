@@ -2,8 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicaWhatsapp, contatos, conversas, crmCliente, eventos, followupsIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
-import { avisoDeTeste, configAvisos, criarPassarPeloN8n, montarN8nDoGrupo, rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
+import {
+  avisosGrupo,
+  clinicaWhatsapp,
+  contatos,
+  conversas,
+  crmCliente,
+  eventos,
+  followupsIa,
+  mensagens,
+  recursosControle,
+  respostasIa,
+} from "@/db/schema";
+import {
+  avisoDeTeste,
+  configAvisos,
+  criarPassarPeloN8n,
+  montarN8nDoGrupo,
+  rodarAvisos,
+  salvarConfigAvisos,
+  type DepsAvisos,
+} from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp, editarGrupo } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
@@ -21,43 +40,140 @@ let grupo: string;
 
 function deps(p: Partial<DepsAvisos> = {}) {
   const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
-  return { d: { enviar, n8n: null, agora: () => AGORA, ...p } as DepsAvisos, enviar, textos: () => enviar.mock.calls.map((c) => c[2]) };
+  return {
+    d: { enviar, n8n: null, agora: () => AGORA, ...p } as DepsAvisos,
+    enviar,
+    textos: () => enviar.mock.calls.map((c) => c[2]),
+  };
 }
 async function conversa(clinicaId: string, nome: string) {
-  const [ct] = await db.insert(contatos).values({ clinicaId, nome, telefone: `55119${Math.floor(1e7 + Math.random() * 8e7)}` }).returning();
-  const [cv] = await db.insert(conversas).values({ clinicaId, contatoId: ct.id }).returning();
-  const msg = async (origem: "paciente" | "ia" | "humano", texto: string, em: Date) =>
-    (await db.insert(mensagens).values({ clinicaId, conversaId: cv.id, direcao: origem === "paciente" ? "entrada" : "saida", origem, texto, criadaEm: em }).returning())[0].id;
-  const respondeu = async (mensagemId: string, em: Date, status: "respondida" | "erro" = "respondida") => void (await db.insert(respostasIa).values({ mensagemId, clinicaId, conversaId: cv.id, status, criadoEm: em }));
+  const [ct] = await db
+    .insert(contatos)
+    .values({
+      clinicaId,
+      nome,
+      telefone: `55119${Math.floor(1e7 + Math.random() * 8e7)}`,
+    })
+    .returning();
+  const [cv] = await db
+    .insert(conversas)
+    .values({ clinicaId, contatoId: ct.id })
+    .returning();
+  const msg = async (
+    origem: "paciente" | "ia" | "humano",
+    texto: string,
+    em: Date,
+  ) =>
+    (
+      await db
+        .insert(mensagens)
+        .values({
+          clinicaId,
+          conversaId: cv.id,
+          direcao: origem === "paciente" ? "entrada" : "saida",
+          origem,
+          texto,
+          criadaEm: em,
+        })
+        .returning()
+    )[0].id;
+  const respondeu = async (
+    mensagemId: string,
+    em: Date,
+    status: "respondida" | "erro" = "respondida",
+  ) =>
+    void (await db
+      .insert(respostasIa)
+      .values({
+        mensagemId,
+        clinicaId,
+        conversaId: cv.id,
+        status,
+        criadoEm: em,
+      }));
   return { contato: ct.id, conversa: cv.id, msg, respondeu };
 }
 /** O grupo foi ligado há 2 horas. */
 async function ligadoHa(min: number) {
-  const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
-  await db.update(recursosControle).set({ config: { ...g.config, avisos: { ...(g.config as { avisos?: object }).avisos, desde: ha(min).toISOString() } } }).where(eq(recursosControle.id, grupo));
+  const [g] = await db
+    .select()
+    .from(recursosControle)
+    .where(eq(recursosControle.id, grupo));
+  await db
+    .update(recursosControle)
+    .set({
+      config: {
+        ...g.config,
+        avisos: {
+          ...(g.config as { avisos?: object }).avisos,
+          desde: ha(min).toISOString(),
+        },
+      },
+    })
+    .where(eq(recursosControle.id, grupo));
 }
 
 beforeEach(async () => {
   db = await criarDbTeste();
   alfa = await criarClinica(db, null, { nome: "Alfa", nicho: "odontologia" });
   beta = await criarClinica(db, null, { nome: "Beta", nicho: "estetica" });
-  await db.update(clinicaWhatsapp).set({ instancia: "syn-alfa", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, alfa));
-  const evo = { criarGrupo: async () => "120363001@g.us" } as unknown as Evolution;
-  grupo = await criarGrupoWhatsapp(db, evo, null, { nome: "Avisos Alfa", origem: alfa, funcao: "avisos", clinicaId: alfa, participantes: "11988887777" });
+  await db
+    .update(clinicaWhatsapp)
+    .set({ instancia: "syn-alfa", status: "conectado" })
+    .where(eq(clinicaWhatsapp.clinicaId, alfa));
+  const evo = {
+    criarGrupo: async () => "120363001@g.us",
+  } as unknown as Evolution;
+  grupo = await criarGrupoWhatsapp(db, evo, null, {
+    nome: "Avisos Alfa",
+    origem: alfa,
+    funcao: "avisos",
+    clinicaId: alfa,
+    participantes: "11988887777",
+  });
   await ligadoHa(120);
 });
 
 describe("avisos do atendimento no grupo", () => {
   it("contato novo, horário combinado, pediu pessoa, venda e erro: avisa uma vez só e nada de outro cliente", async () => {
     const m = await conversa(alfa, "Maria");
-    await m.respondeu(await m.msg("paciente", "Oi, *quero* preço", ha(50)), ha(49));
+    await m.respondeu(
+      await m.msg("paciente", "Oi, *quero* preço", ha(50)),
+      ha(49),
+    );
     await db.insert(eventos).values([
-      { clinicaId: alfa, conversaId: m.conversa, tipo: "agendamento", dados: { quando: "terça 9h", servico: "Limpeza", origem: "ia" }, criadoEm: ha(40) },
-      { clinicaId: alfa, conversaId: m.conversa, tipo: "transferencia", dados: { motivo: "reclamação", origem: "ia" }, criadoEm: ha(39) },
+      {
+        clinicaId: alfa,
+        conversaId: m.conversa,
+        tipo: "agendamento",
+        dados: { quando: "terça 9h", servico: "Limpeza", origem: "ia" },
+        criadoEm: ha(40),
+      },
+      {
+        clinicaId: alfa,
+        conversaId: m.conversa,
+        tipo: "transferencia",
+        dados: { motivo: "reclamação", origem: "ia" },
+        criadoEm: ha(39),
+      },
       // transferência que não veio da IA não vira "pediu uma pessoa"
-      { clinicaId: alfa, conversaId: m.conversa, tipo: "transferencia", dados: {}, criadoEm: ha(38) },
+      {
+        clinicaId: alfa,
+        conversaId: m.conversa,
+        tipo: "transferencia",
+        dados: {},
+        criadoEm: ha(38),
+      },
     ]);
-    await db.insert(crmCliente).values({ clinicaId: alfa, contatoId: m.contato, etapa: "cliente", valorCentavos: 18000, etapaDesde: ha(30) });
+    await db
+      .insert(crmCliente)
+      .values({
+        clinicaId: alfa,
+        contatoId: m.contato,
+        etapa: "cliente",
+        valorCentavos: 18000,
+        etapaDesde: ha(30),
+      });
     await m.respondeu(await m.msg("paciente", "e aí?", ha(20)), ha(19), "erro");
     await m.msg("ia", "Olá!", ha(18));
     const x = await conversa(beta, "Segredo");
@@ -73,7 +189,11 @@ describe("avisos do atendimento no grupo", () => {
     expect(t).toContain("Valor: *R$");
     expect(t).toContain("não conseguiu responder");
     expect(t).not.toContain("Segredo");
-    expect(f.enviar.mock.calls.every((c) => c[0] === "syn-alfa" && c[1] === "120363001@g.us")).toBe(true);
+    expect(
+      f.enviar.mock.calls.every(
+        (c) => c[0] === "syn-alfa" && c[1] === "120363001@g.us",
+      ),
+    ).toBe(true);
     expect(await rodarAvisos(db, f.d)).toEqual({ enviados: 0, erros: 0 });
   });
 
@@ -89,9 +209,21 @@ describe("avisos do atendimento no grupo", () => {
 
   it("esperando resposta, volta do follow-up e resumo no horário escolhido", async () => {
     const m = await conversa(alfa, "Maria");
-    await db.insert(followupsIa).values({ conversaId: m.conversa, clinicaId: alfa, status: "enviado", criadoEm: ha(90) });
+    await db
+      .insert(followupsIa)
+      .values({
+        conversaId: m.conversa,
+        clinicaId: alfa,
+        status: "enviado",
+        criadoEm: ha(90),
+      });
     await m.msg("paciente", "quero sim", ha(45));
-    await salvarConfigAvisos(db, null, grupo, { tipos: ["sem_resposta", "followup_voltou", "resumo_dia"], minutosEspera: 30, horaResumo: 10, mostrarMensagem: false });
+    await salvarConfigAvisos(db, null, grupo, {
+      tipos: ["sem_resposta", "followup_voltou", "resumo_dia"],
+      minutosEspera: 30,
+      horaResumo: 10,
+      mostrarMensagem: false,
+    });
     const f = deps();
     expect((await rodarAvisos(db, f.d)).enviados).toBe(3);
     const t = f.textos().join("\n");
@@ -105,34 +237,76 @@ describe("avisos do atendimento no grupo", () => {
     const m = await conversa(alfa, "Maria");
     await m.respondeu(await m.msg("paciente", "oi", ha(50)), ha(49));
     await m.msg("ia", "olá", ha(48));
-    await salvarConfigAvisos(db, null, grupo, { tipos: [], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+    await salvarConfigAvisos(db, null, grupo, {
+      tipos: [],
+      minutosEspera: 30,
+      horaResumo: 19,
+      mostrarMensagem: true,
+    });
     expect((await rodarAvisos(db, deps().d)).enviados).toBe(0);
-    await db.update(recursosControle).set({ config: { funcao: "avisos", clinicaId: alfa, instancia: "syn-alfa" } }).where(eq(recursosControle.id, grupo));
+    await db
+      .update(recursosControle)
+      .set({
+        config: { funcao: "avisos", clinicaId: alfa, instancia: "syn-alfa" },
+      })
+      .where(eq(recursosControle.id, grupo));
     expect((await rodarAvisos(db, deps().d)).enviados).toBe(0);
     // salvar de novo liga os avisos, daqui para a frente
     await editarGrupo(db, null, grupo, { funcao: "avisos", clinicaId: alfa });
-    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
+    const [g] = await db
+      .select()
+      .from(recursosControle)
+      .where(eq(recursosControle.id, grupo));
     expect(configAvisos(g).desde).not.toBeNull();
   });
 
   it("n8n: muda o texto, barra, e se cair o painel manda direto", async () => {
-    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
-    await db.update(recursosControle).set({ config: { ...g.config, avisos: { ...(g.config as { avisos: object }).avisos, webhook: "syn-avisos-x" } } }).where(eq(recursosControle.id, grupo));
+    const [g] = await db
+      .select()
+      .from(recursosControle)
+      .where(eq(recursosControle.id, grupo));
+    await db
+      .update(recursosControle)
+      .set({
+        config: {
+          ...g.config,
+          avisos: {
+            ...(g.config as { avisos: object }).avisos,
+            webhook: "syn-avisos-x",
+          },
+        },
+      })
+      .where(eq(recursosControle.id, grupo));
     const a = deps({ n8n: async (_c, b) => `n8n: ${b.texto.slice(0, 5)}` });
     expect(await avisoDeTeste(db, a.d, grupo)).toMatchObject({ via: "n8n" });
     expect(a.textos()[0]).toMatch(/^n8n: /);
-    const b = deps({ n8n: async () => null, agora: () => new Date(AGORA.getTime() + 1) });
-    expect(await avisoDeTeste(db, b.d, grupo)).toMatchObject({ silenciado: true });
+    const b = deps({
+      n8n: async () => null,
+      agora: () => new Date(AGORA.getTime() + 1),
+    });
+    expect(await avisoDeTeste(db, b.d, grupo)).toMatchObject({
+      silenciado: true,
+    });
     expect(b.enviar).not.toHaveBeenCalled();
-    const c = deps({ n8n: async () => Promise.reject(new Error("fora do ar")), agora: () => new Date(AGORA.getTime() + 2) });
+    const c = deps({
+      n8n: async () => Promise.reject(new Error("fora do ar")),
+      agora: () => new Date(AGORA.getTime() + 2),
+    });
     expect(await avisoDeTeste(db, c.d, grupo)).toMatchObject({ via: "painel" });
     expect(c.enviar).toHaveBeenCalledOnce();
   });
 
   it("WhatsApp fora: fica registrado como erro, com o motivo", async () => {
-    const f = deps({ enviar: async () => Promise.reject(new Error("número desconectado")) });
-    await expect(avisoDeTeste(db, f.d, grupo)).rejects.toThrow("número desconectado");
-    expect((await db.select().from(avisosGrupo))[0]).toMatchObject({ status: "erro", detalhe: "número desconectado" });
+    const f = deps({
+      enviar: async () => Promise.reject(new Error("número desconectado")),
+    });
+    await expect(avisoDeTeste(db, f.d, grupo)).rejects.toThrow(
+      "número desconectado",
+    );
+    expect((await db.select().from(avisosGrupo))[0]).toMatchObject({
+      status: "erro",
+      detalhe: "número desconectado",
+    });
   });
 
   it("monta pasta e fluxo uma vez só, mesmo falhando no meio", async () => {
@@ -142,33 +316,66 @@ describe("avisos do atendimento no grupo", () => {
     const n8n = {
       projetoId: async () => "p",
       pastas: async () => pastas,
-      criarPasta: async (_: string, nome: string) => (pastas.push({ id: "pasta1", nome }), "pasta1"),
-      fluxo: async (id: string) => (fluxos.has(id) ? { id, nome: fluxos.get(id)!, arquivado: false, bruto: {} } : null),
+      criarPasta: async (_: string, nome: string) => (
+        pastas.push({ id: "pasta1", nome }),
+        "pasta1"
+      ),
+      fluxo: async (id: string) =>
+        fluxos.has(id)
+          ? { id, nome: fluxos.get(id)!, arquivado: false, bruto: {} }
+          : null,
       criarFluxoAvisos: async (nome: string) => (fluxos.set("f1", nome), "f1"),
       ativarFluxo: async () => {
         if (falhar) throw new Error("não ligou");
       },
     } as unknown as N8n;
-    await expect(montarN8nDoGrupo(db, n8n, null, grupo)).rejects.toThrow("não ligou");
+    await expect(montarN8nDoGrupo(db, n8n, null, grupo)).rejects.toThrow(
+      "não ligou",
+    );
     falhar = false;
-    expect(await montarN8nDoGrupo(db, n8n, null, grupo)).toEqual({ pasta: "pasta1", fluxo: "f1" });
+    expect(await montarN8nDoGrupo(db, n8n, null, grupo)).toEqual({
+      pasta: "pasta1",
+      fluxo: "f1",
+    });
     expect(pastas.map((p) => p.nome)).toEqual(["Grupo — Avisos Alfa"]);
-    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
+    const [g] = await db
+      .select()
+      .from(recursosControle)
+      .where(eq(recursosControle.id, grupo));
     expect(configAvisos(g).webhook).toMatch(/^syn-avisos-[0-9a-f]{32}$/);
   });
 });
 
 describe("n8n dos avisos", () => {
   it("o modelo não leva senha, e o passador entende a resposta do fluxo", async () => {
-    expect(JSON.stringify(modeloFluxoAvisos("Avisos — X", "caminho"))).not.toMatch(/apikey|senha secreta|token/i);
+    expect(
+      JSON.stringify(modeloFluxoAvisos("Avisos — X", "caminho")),
+    ).not.toMatch(/apikey|senha secreta|token/i);
     const passar = (resposta: unknown, status = 200) => {
-      const buscar = vi.fn(async (_u: string | URL | Request, _o?: RequestInit) => new Response(JSON.stringify(resposta), { status }));
-      return { f: criarPassarPeloN8n("https://webhook.teste/webhook/outro", buscar as typeof fetch), buscar };
+      const buscar = vi.fn(
+        async (_u: string | URL | Request, _o?: RequestInit) =>
+          new Response(JSON.stringify(resposta), { status }),
+      );
+      return {
+        f: criarPassarPeloN8n(
+          "https://webhook.teste/webhook/outro",
+          buscar as typeof fetch,
+        ),
+        buscar,
+      };
     };
-    const corpo = { tipo: "venda", cliente: "A", grupo: "G", texto: "oi", dados: {} };
+    const corpo = {
+      tipo: "venda",
+      cliente: "A",
+      grupo: "G",
+      texto: "oi",
+      dados: {},
+    };
     const a = passar([{ enviar: true, texto: "novo" }]);
     expect(await a.f("abc", corpo)).toBe("novo");
-    expect(String(a.buscar.mock.calls[0][0])).toBe("https://webhook.teste/webhook/abc");
+    expect(String(a.buscar.mock.calls[0][0])).toBe(
+      "https://webhook.teste/webhook/abc",
+    );
     expect(await passar({ enviar: false }).f("abc", corpo)).toBeNull();
     await expect(passar({}).f("abc", corpo)).rejects.toThrow(/texto/);
     await expect(passar({}, 404).f("abc", corpo)).rejects.toThrow(/404/);
@@ -178,21 +385,58 @@ describe("n8n dos avisos", () => {
     const chamadas: string[] = [];
     const buscar = vi.fn(async (u: string | URL | Request, o?: RequestInit) => {
       chamadas.push(`${o?.method ?? "GET"} ${new URL(String(u)).pathname}`);
-      return new Response(JSON.stringify({ id: "w1", active: false }), { status: 200 });
+      return new Response(JSON.stringify({ id: "w1", active: false }), {
+        status: 200,
+      });
     });
-    const n = criarN8n({ url: "https://n8n.teste", chave: "k", fetch: buscar as typeof fetch });
+    const n = criarN8n({
+      url: "https://n8n.teste",
+      chave: "k",
+      fetch: buscar as typeof fetch,
+    });
     expect(await n.criarFluxoAvisos("Avisos — X", "pasta1", "abc")).toBe("w1");
     await n.ativarFluxo("w1");
-    expect(chamadas).toEqual(["POST /api/v1/workflows", "GET /api/v1/workflows/w1", "POST /api/v1/workflows/w1/activate"]);
+    expect(chamadas).toEqual([
+      "POST /api/v1/workflows",
+      "GET /api/v1/workflows/w1",
+      "POST /api/v1/workflows/w1/activate",
+    ]);
   });
 });
 
 describe("marcas escondidas da IA", () => {
   it("tira sempre do texto e lê o que aconteceu", () => {
-    expect(extrairSinais("Marcado! Te espero.\n[[SYN:AGENDADO|terça 02/12 às 9h|Limpeza]]")).toEqual({ texto: "Marcado! Te espero.", agendamento: { quando: "terça 02/12 às 9h", servico: "Limpeza" }, equipe: null });
-    expect(extrairSinais("Vou chamar a equipe.\n[[ syn:equipe|reclamação ]]")).toMatchObject({ texto: "Vou chamar a equipe.", equipe: "reclamação" });
-    expect(extrairSinais("Oi\n[[SYN:AGENDADO|ter")).toEqual({ texto: "Oi", agendamento: null, equipe: null });
-    expect(extrairSinais("Oi [[SYN:AGENDADO||]] tudo bem?")).toMatchObject({ agendamento: null });
-    expect(extrairSinais("Preço [promoção] R$ 10")).toMatchObject({ texto: "Preço [promoção] R$ 10" });
+    expect(
+      extrairSinais(
+        "Marcado! Te espero.\n[[SYN:AGENDADO|terça 02/12 às 9h|Limpeza]]",
+      ),
+    ).toEqual({
+      texto: "Marcado! Te espero.",
+      agendamento: { quando: "terça 02/12 às 9h", servico: "Limpeza" },
+      equipe: null,
+      remarcado: null,
+      cancelado: null,
+    });
+    expect(
+      extrairSinais("Vou chamar a equipe.\n[[ syn:equipe|reclamação ]]"),
+    ).toMatchObject({
+      texto: "Vou chamar a equipe.",
+      equipe: "reclamação",
+      remarcado: null,
+      cancelado: null,
+    });
+    expect(extrairSinais("Oi\n[[SYN:AGENDADO|ter")).toEqual({
+      texto: "Oi",
+      agendamento: null,
+      equipe: null,
+      remarcado: null,
+      cancelado: null,
+    });
+    expect(extrairSinais("Oi [[SYN:AGENDADO||]] tudo bem?")).toMatchObject({
+      agendamento: null,
+    });
+    expect(extrairSinais("Preço [promoção] R$ 10")).toMatchObject({
+      texto: "Preço [promoção] R$ 10",
+    });
   });
 });

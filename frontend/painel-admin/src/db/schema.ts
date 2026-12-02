@@ -268,6 +268,10 @@ export const clinicaAgenda = pgTable("clinica_agenda", {
   /** O que a IA pede à pessoa antes de confirmar (ids de PEDIR_AO_AGENDAR em src/lib/agenda-config.ts). */
   pedir: text("pedir").array().notNull().default(["nome"]),
   combinados: jsonb("combinados").$type<CombinadosAgenda>().notNull().default({}),
+  /** Lembrete no WhatsApp antes do horário marcado pela IA (03/12/2026): quantas horas antes. 0 = sem lembrete. */
+  lembreteHoras: integer("lembrete_horas").notNull().default(24),
+  /** Texto do lembrete ("" = o padrão). Pode usar {nome}, {servico}, {quando} e {empresa}. */
+  lembreteTexto: text("lembrete_texto").notNull().default(""),
   atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
 });
 

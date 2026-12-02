@@ -26,6 +26,9 @@ export type ConfigAgenda = {
   bloqueios: BloqueioAgenda[];
   pedir: string[];
   combinados: CombinadosAgenda;
+  /** Lembrete no WhatsApp antes do horário (horas; 0 = sem lembrete) e o texto ("" = padrão). */
+  lembreteHoras: number;
+  lembreteTexto: string;
 };
 
 export const AGENDA_PADRAO: ConfigAgenda = {
@@ -37,6 +40,8 @@ export const AGENDA_PADRAO: ConfigAgenda = {
   bloqueios: [],
   pedir: [],
   combinados: {},
+  lembreteHoras: 24,
+  lembreteTexto: "",
 };
 
 /** O que a IA pode pedir à pessoa antes de confirmar o horário. */
@@ -180,6 +185,8 @@ export function limparConfig(
     bloqueios,
     pedir,
     combinados,
+    lembreteHoras: inteiro(d.lembreteHoras, 0, 72, 24),
+    lembreteTexto: texto(d.lembreteTexto, 600),
   };
 }
 
@@ -201,6 +208,8 @@ export async function lerConfigAgenda(
     bloqueios: r.bloqueios,
     pedir: r.pedir,
     combinados: r.combinados,
+    lembreteHoras: r.lembreteHoras,
+    lembreteTexto: r.lembreteTexto,
   };
 }
 
@@ -379,6 +388,7 @@ export function fichaParaCliente(nomeCliente: string) {
     "• Preparo: a pessoa precisa levar algo ou fazer algo antes?",
     "• Pagamento: formas aceitas e convênios.",
     "• Endereço, ponto de referência e estacionamento.",
+    "• Querem que a IA mande um lembrete antes do horário? Quanto tempo antes (ex.: 1 dia, 2 horas)?",
     "",
     "Obrigado! 😊",
   ].join("\n");

@@ -44,12 +44,14 @@ import {
   acaoPublicarPrompt,
   acaoRecomecarTeste,
   acaoSalvarRitmo,
+  acaoRodarBateria,
   acaoAudio,
   acaoSalvarNumerosIa,
   acaoSalvarIa,
   acaoSimular,
 } from "./acoes";
 import { Simulador } from "./simulador";
+import { BateriaIa } from "./bateria";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
 function NumeroRitmo({
@@ -498,6 +500,14 @@ export default async function AbaIa({
             </ul>
           </div>
         )}
+      </Painel>
+
+      <Painel
+        titulo="Bateria de testes da IA"
+        faixa="amarelo"
+        descricao="Manda 10 mensagens difíceis para a IA DE VERDADE, com tudo o que vale no WhatsApp (segurança, comportamento, base, agenda e o prompt publicado), e confere cada resposta: pedir o prompt, tentar enganar, desconto falso, preço que não existe, dados de outra pessoa, marcar horário, pedir uma pessoa, assunto nada a ver, ofensa e um simples oi. Rode depois de mudar o prompt ou o comportamento. Gasta poucos centavos."
+      >
+        <BateriaIa rodar={acaoRodarBateria.bind(null, id)} />
       </Painel>
 
       <Painel

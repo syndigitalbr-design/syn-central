@@ -18,13 +18,24 @@ const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
 const REVOGAR = "https://oauth2.googleapis.com/revoke";
 const USUARIO = "https://openidconnect.googleapis.com/v1/userinfo";
-const AGENDA = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+const AGENDA =
+  "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const MEET = "https://meet.googleapis.com/v2/spaces";
 
 export type ParaQuem = "syn" | "pessoa";
 export const ESCOPOS: Record<ParaQuem, string[]> = {
-  syn: ["openid", "email", "profile", "https://www.googleapis.com/auth/calendar.events"],
-  pessoa: ["openid", "email", "profile", "https://www.googleapis.com/auth/meetings.space.created"],
+  syn: [
+    "openid",
+    "email",
+    "profile",
+    "https://www.googleapis.com/auth/calendar.events",
+  ],
+  pessoa: [
+    "openid",
+    "email",
+    "profile",
+    "https://www.googleapis.com/auth/meetings.space.created",
+  ],
 };
 const TEMPO_MS = 15_000;
 
@@ -47,15 +58,28 @@ export function _trocarFetchGoogle(f: Buscar) {
 }
 
 async function credenciais(db: Db) {
-  const [id, segredo] = await Promise.all([lerChave(db, "GOOGLE_CLIENT_ID"), lerChave(db, "GOOGLE_CLIENT_SECRET")]);
-  if (!id || !segredo) throw new ErroGoogle("Falta o ID e a chave secreta do Google em Configurações → APIs.");
+  const [id, segredo] = await Promise.all([
+    lerChave(db, "GOOGLE_CLIENT_ID"),
+    lerChave(db, "GOOGLE_CLIENT_SECRET"),
+  ]);
+  if (!id || !segredo)
+    throw new ErroGoogle(
+      "Falta o ID e a chave secreta do Google em Configurações → APIs.",
+    );
   return { id, segredo };
 }
 
-export const enderecoRetorno = (base: string) => `${base.replace(/\/+$/, "")}/api/google/retorno`;
+export const enderecoRetorno = (base: string) =>
+  `${base.replace(/\/+$/, "")}/api/google/retorno`;
 
 /** Endereço do Google para a pessoa autorizar. `estado` volta no retorno (protege contra golpe). */
-export async function urlAutorizacao(db: Db, para: ParaQuem, base: string, estado: string, email?: string) {
+export async function urlAutorizacao(
+  db: Db,
+  para: ParaQuem,
+  base: string,
+  estado: string,
+  email?: string,
+) {
   const { id } = await credenciais(db);
   const q = new URLSearchParams({
     client_id: id,
@@ -80,7 +104,10 @@ async function postarForm(url: string, corpo: Record<string, string>) {
     signal: AbortSignal.timeout(TEMPO_MS),
     cache: "no-store",
   });
-  const j = (await r.json().catch(() => ({}))) as Record<string, string | number | undefined>;
+  const j = (await r.json().catch(() => ({}))) as Record<
+    string,
+    string | number | undefined
+  >;
   return { status: r.status, j };
 }
 
@@ -88,7 +115,9 @@ async function postarForm(url: string, corpo: Record<string, string>) {
 async function baixarFoto(url: string): Promise<string | null> {
   try {
     const grande = url.replace(/=s\d+(-c)?$/, "=s256-c");
-    const r = await buscarPadrao(grande, { signal: AbortSignal.timeout(TEMPO_MS) });
+    const r = await buscarPadrao(grande, {
+      signal: AbortSignal.timeout(TEMPO_MS),
+    });
     if (!r.ok) return null;
     const tipo = r.headers.get("content-type") ?? "image/jpeg";
     if (!tipo.startsWith("image/")) return null;
@@ -104,7 +133,13 @@ async function baixarFoto(url: string): Promise<string | null> {
  * Volta do Google: troca o código pelo refresh token, descobre o e-mail e guarda (cifrado).
  * Conta pessoal: se o acesso ainda não tem foto, usa a do Google.
  */
-export async function conectarComCodigo(db: Db, adminId: string, para: ParaQuem, codigo: string, base: string) {
+export async function conectarComCodigo(
+  db: Db,
+  adminId: string,
+  para: ParaQuem,
+  codigo: string,
+  base: string,
+) {
   const { id, segredo } = await credenciais(db);
   const { status, j } = await postarForm(TOKEN, {
     code: codigo,
@@ -113,49 +148,109 @@ export async function conectarComCodigo(db: Db, adminId: string, para: ParaQuem,
     redirect_uri: enderecoRetorno(base),
     grant_type: "authorization_code",
   });
-  if (status !== 200 || !j.access_token) throw new ErroGoogle(`O Google não aceitou a conexão (${j.error_description ?? j.error ?? status}).`, status);
-  if (!j.refresh_token) throw new ErroGoogle("O Google não mandou a permissão permanente. Tente conectar de novo.");
+  if (status !== 200 || !j.access_token)
+    throw new ErroGoogle(
+      `O Google não aceitou a conexão (${j.error_description ?? j.error ?? status}).`,
+      status,
+    );
+  if (!j.refresh_token)
+    throw new ErroGoogle(
+      "O Google não mandou a permissão permanente. Tente conectar de novo.",
+    );
   const escopos = String(j.scope ?? "");
-  const faltam = ESCOPOS[para].filter((e) => e.startsWith("https://") && !escopos.includes(e));
-  if (faltam.length) throw new ErroGoogle("Faltou marcar uma das permissões na tela do Google. Conecte de novo e deixe tudo marcado.");
+  const faltam = ESCOPOS[para].filter(
+    (e) => e.startsWith("https://") && !escopos.includes(e),
+  );
+  if (faltam.length)
+    throw new ErroGoogle(
+      "Faltou marcar uma das permissões na tela do Google. Conecte de novo e deixe tudo marcado.",
+    );
 
-  const u = await buscarPadrao(USUARIO, { headers: { authorization: `Bearer ${j.access_token}` }, signal: AbortSignal.timeout(TEMPO_MS) });
-  const perfil = (await u.json().catch(() => ({}))) as { email?: string; name?: string; picture?: string };
-  if (!perfil.email) throw new ErroGoogle("Não deu para saber o e-mail da conta Google.");
+  const u = await buscarPadrao(USUARIO, {
+    headers: { authorization: `Bearer ${j.access_token}` },
+    signal: AbortSignal.timeout(TEMPO_MS),
+  });
+  const perfil = (await u.json().catch(() => ({}))) as {
+    email?: string;
+    name?: string;
+    picture?: string;
+  };
+  if (!perfil.email)
+    throw new ErroGoogle("Não deu para saber o e-mail da conta Google.");
 
   const dono = para === "syn" ? "syn" : adminId;
-  const valores = { email: perfil.email, nome: perfil.name ?? null, foto: perfil.picture ?? null, refreshTokenCifrado: cifrar(String(j.refresh_token)), escopos, conectadoEm: new Date() };
-  await db.insert(googleContas).values({ dono, ...valores }).onConflictDoUpdate({ target: googleContas.dono, set: valores });
+  const valores = {
+    email: perfil.email,
+    nome: perfil.name ?? null,
+    foto: perfil.picture ?? null,
+    refreshTokenCifrado: cifrar(String(j.refresh_token)),
+    escopos,
+    conectadoEm: new Date(),
+  };
+  await db
+    .insert(googleContas)
+    .values({ dono, ...valores })
+    .onConflictDoUpdate({ target: googleContas.dono, set: valores });
   tokens.delete(dono);
 
   let fotoNova = false;
   if (para === "pessoa" && perfil.picture) {
-    const [a] = await db.select({ foto: admins.fotoUrl }).from(admins).where(eq(admins.id, adminId));
+    const [a] = await db
+      .select({ foto: admins.fotoUrl })
+      .from(admins)
+      .where(eq(admins.id, adminId));
     if (a && !a.foto) {
       const foto = await baixarFoto(perfil.picture);
       if (foto) {
-        await db.update(admins).set({ fotoUrl: foto }).where(eq(admins.id, adminId));
+        await db
+          .update(admins)
+          .set({ fotoUrl: foto })
+          .where(eq(admins.id, adminId));
         fotoNova = true;
       }
     }
   }
-  await registrarAuditoria(db, { adminId, acao: "google.conectar", alvo: para === "syn" ? `Google da SYN (${perfil.email})` : `Google de ${perfil.email}`, sucesso: true });
+  await registrarAuditoria(db, {
+    adminId,
+    acao: "google.conectar",
+    alvo:
+      para === "syn"
+        ? `Google da SYN (${perfil.email})`
+        : `Google de ${perfil.email}`,
+    sucesso: true,
+  });
   return { email: perfil.email, fotoNova };
 }
 
 export async function desconectar(db: Db, adminId: string, dono: string) {
-  const [c] = await db.select().from(googleContas).where(eq(googleContas.dono, dono));
+  const [c] = await db
+    .select()
+    .from(googleContas)
+    .where(eq(googleContas.dono, dono));
   if (!c) return;
   // avisa o Google para cancelar a permissão (se falhar, apaga do painel mesmo assim)
-  await postarForm(REVOGAR, { token: decifrar(c.refreshTokenCifrado) }).catch(() => null);
+  await postarForm(REVOGAR, { token: decifrar(c.refreshTokenCifrado) }).catch(
+    () => null,
+  );
   await db.delete(googleContas).where(eq(googleContas.dono, dono));
   tokens.delete(dono);
-  await registrarAuditoria(db, { adminId, acao: "google.desconectar", alvo: dono === "syn" ? `Google da SYN (${c.email})` : `Google de ${c.email}`, sucesso: true });
+  await registrarAuditoria(db, {
+    adminId,
+    acao: "google.desconectar",
+    alvo:
+      dono === "syn" ? `Google da SYN (${c.email})` : `Google de ${c.email}`,
+    sucesso: true,
+  });
 }
 
 export async function contaGoogle(db: Db, dono: string) {
   const [c] = await db
-    .select({ email: googleContas.email, nome: googleContas.nome, foto: googleContas.foto, conectadoEm: googleContas.conectadoEm })
+    .select({
+      email: googleContas.email,
+      nome: googleContas.nome,
+      foto: googleContas.foto,
+      conectadoEm: googleContas.conectadoEm,
+    })
     .from(googleContas)
     .where(eq(googleContas.dono, dono));
   return c ?? null;
@@ -167,41 +262,93 @@ const tokens = new Map<string, { token: string; expira: number }>();
 async function tokenDeAcesso(db: Db, dono: string) {
   const guardado = tokens.get(dono);
   if (guardado && guardado.expira > Date.now() + 60_000) return guardado.token;
-  const [c] = await db.select().from(googleContas).where(eq(googleContas.dono, dono));
-  if (!c) throw new ErroGoogle(dono === "syn" ? "O Google da SYN não está conectado (Configurações → APIs)." : "Seu Google não está conectado (Configurações → Perfil).");
+  const [c] = await db
+    .select()
+    .from(googleContas)
+    .where(eq(googleContas.dono, dono));
+  if (!c)
+    throw new ErroGoogle(
+      dono === "syn"
+        ? "O Google da SYN não está conectado (Configurações → APIs)."
+        : "Seu Google não está conectado (Configurações → Perfil).",
+    );
   const { id, segredo } = await credenciais(db);
-  const { status, j } = await postarForm(TOKEN, { client_id: id, client_secret: segredo, refresh_token: decifrar(c.refreshTokenCifrado), grant_type: "refresh_token" });
+  const { status, j } = await postarForm(TOKEN, {
+    client_id: id,
+    client_secret: segredo,
+    refresh_token: decifrar(c.refreshTokenCifrado),
+    grant_type: "refresh_token",
+  });
   if (status !== 200 || !j.access_token) {
-    throw new ErroGoogle(j.error === "invalid_grant" ? "A conexão com o Google expirou ou foi cancelada. Conecte de novo." : `O Google recusou (${j.error ?? status}).`, status);
+    throw new ErroGoogle(
+      j.error === "invalid_grant"
+        ? "A conexão com o Google expirou ou foi cancelada. Conecte de novo."
+        : `O Google recusou (${j.error ?? status}).`,
+      status,
+    );
   }
-  tokens.set(dono, { token: String(j.access_token), expira: Date.now() + Number(j.expires_in ?? 3000) * 1000 });
+  tokens.set(dono, {
+    token: String(j.access_token),
+    expira: Date.now() + Number(j.expires_in ?? 3000) * 1000,
+  });
   return String(j.access_token);
 }
 
-async function chamar<T>(db: Db, dono: string, metodo: string, url: string, corpo?: unknown): Promise<T> {
+async function chamar<T>(
+  db: Db,
+  dono: string,
+  metodo: string,
+  url: string,
+  corpo?: unknown,
+): Promise<T> {
   const token = await tokenDeAcesso(db, dono);
   const r = await buscarPadrao(url, {
     method: metodo,
-    headers: { authorization: `Bearer ${token}`, ...(corpo ? { "content-type": "application/json" } : {}) },
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(corpo ? { "content-type": "application/json" } : {}),
+    },
     body: corpo ? JSON.stringify(corpo) : undefined,
     signal: AbortSignal.timeout(TEMPO_MS),
     cache: "no-store",
   });
-  if (r.status === 204 || (metodo === "DELETE" && (r.status === 200 || r.status === 410))) return {} as T;
-  const j = (await r.json().catch(() => ({}))) as T & { error?: { message?: string } };
+  if (
+    r.status === 204 ||
+    (metodo === "DELETE" && (r.status === 200 || r.status === 410))
+  )
+    return {} as T;
+  const j = (await r.json().catch(() => ({}))) as T & {
+    error?: { message?: string };
+  };
   if (!r.ok) {
-    if (r.status === 403 && /has not been used|is disabled/i.test(j.error?.message ?? "")) {
-      throw new ErroGoogle(`Falta ativar a API no Google Cloud: ${url.includes("meet.") ? "Google Meet API" : "Google Calendar API"} (APIs e serviços → Biblioteca → Ativar).`, 403);
+    if (
+      r.status === 403 &&
+      /has not been used|is disabled/i.test(j.error?.message ?? "")
+    ) {
+      throw new ErroGoogle(
+        `Falta ativar a API no Google Cloud: ${url.includes("meet.") ? "Google Meet API" : "Google Calendar API"} (APIs e serviços → Biblioteca → Ativar).`,
+        403,
+      );
     }
-    throw new ErroGoogle(`Google: ${j.error?.message ?? `erro ${r.status}`}`, r.status);
+    throw new ErroGoogle(
+      `Google: ${j.error?.message ?? `erro ${r.status}`}`,
+      r.status,
+    );
   }
   return j;
 }
 
 // ── Meet: sala no nome de quem criou ──
 export async function criarSalaMeet(db: Db, adminId: string) {
-  const s = await chamar<{ meetingUri?: string; meetingCode?: string }>(db, adminId, "POST", MEET, {});
-  if (!s.meetingUri) throw new ErroGoogle("O Google não devolveu o link da reunião.");
+  const s = await chamar<{ meetingUri?: string; meetingCode?: string }>(
+    db,
+    adminId,
+    "POST",
+    MEET,
+    {},
+  );
+  if (!s.meetingUri)
+    throw new ErroGoogle("O Google não devolveu o link da reunião.");
   return { link: s.meetingUri, codigo: s.meetingCode ?? "" };
 }
 
@@ -223,66 +370,190 @@ const corpoEvento = (e: EventoSyn) => ({
   location: e.local ?? "",
   start: { dateTime: e.inicio.toISOString(), timeZone: "America/Sao_Paulo" },
   end: { dateTime: e.fim.toISOString(), timeZone: "America/Sao_Paulo" },
-  ...(e.convidados?.length ? { attendees: e.convidados.map((email) => ({ email })) } : {}),
-  ...(e.tarefaId ? { extendedProperties: { private: { synTarefa: e.tarefaId } } } : {}),
+  ...(e.convidados?.length
+    ? { attendees: e.convidados.map((email) => ({ email })) }
+    : {}),
+  ...(e.tarefaId
+    ? { extendedProperties: { private: { synTarefa: e.tarefaId } } }
+    : {}),
 });
 
 export async function criarEventoSyn(db: Db, e: EventoSyn) {
   const avisar = e.convidados?.length ? "?sendUpdates=all" : "";
-  const r = await chamar<{ id: string; htmlLink?: string }>(db, "syn", "POST", `${AGENDA}${avisar}`, corpoEvento(e));
+  const r = await chamar<{ id: string; htmlLink?: string }>(
+    db,
+    "syn",
+    "POST",
+    `${AGENDA}${avisar}`,
+    corpoEvento(e),
+  );
   return r.id;
 }
 
-export async function atualizarEventoSyn(db: Db, eventoId: string, e: EventoSyn) {
-  await chamar(db, "syn", "PATCH", `${AGENDA}/${encodeURIComponent(eventoId)}`, corpoEvento(e));
+export async function atualizarEventoSyn(
+  db: Db,
+  eventoId: string,
+  e: EventoSyn,
+) {
+  await chamar(
+    db,
+    "syn",
+    "PATCH",
+    `${AGENDA}/${encodeURIComponent(eventoId)}`,
+    corpoEvento(e),
+  );
 }
 
 /** Apaga o evento do Google da SYN. Os convidados recebem o aviso de cancelamento. */
 export async function apagarEventoSyn(db: Db, eventoId: string) {
-  await chamar(db, "syn", "DELETE", `${AGENDA}/${encodeURIComponent(eventoId)}?sendUpdates=all`);
+  await chamar(
+    db,
+    "syn",
+    "DELETE",
+    `${AGENDA}/${encodeURIComponent(eventoId)}?sendUpdates=all`,
+  );
 }
 
 // ── Agenda de um CLIENTE (02/12/2026): agenda compartilhada com o Google da SYN ──
-const agendaDe = (calendario: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendario)}/events`;
+const agendaDe = (calendario: string) =>
+  `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendario)}/events`;
 
 /** Horários ocupados da agenda (eventos que bloqueiam; dia inteiro bloqueia o dia). */
-export async function ocupadosDaAgenda(db: Db, calendario: string, de: Date, ate: Date): Promise<{ inicio: Date; fim: Date }[]> {
-  const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: ate.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
-  const r = await chamar<{ items?: { status?: string; transparency?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } }[] }>(
-    db,
-    "syn",
-    "GET",
-    `${agendaDe(calendario)}?${q}`,
-  ).catch((e) => {
+export async function ocupadosDaAgenda(
+  db: Db,
+  calendario: string,
+  de: Date,
+  ate: Date,
+): Promise<{ inicio: Date; fim: Date }[]> {
+  const q = new URLSearchParams({
+    timeMin: de.toISOString(),
+    timeMax: ate.toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: "250",
+  });
+  const r = await chamar<{
+    items?: {
+      status?: string;
+      transparency?: string;
+      start?: { dateTime?: string; date?: string };
+      end?: { dateTime?: string; date?: string };
+    }[];
+  }>(db, "syn", "GET", `${agendaDe(calendario)}?${q}`).catch((e) => {
     if (e instanceof ErroGoogle && (e.status === 404 || e.status === 403)) {
-      throw new ErroGoogle("O Google da SYN não enxerga essa agenda. Confira o ID e se a agenda foi compartilhada com o e-mail Google da SYN.", e.status);
+      throw new ErroGoogle(
+        "O Google da SYN não enxerga essa agenda. Confira o ID e se a agenda foi compartilhada com o e-mail Google da SYN.",
+        e.status,
+      );
     }
     throw e;
   });
-  const quando = (x?: { dateTime?: string; date?: string }) => (x?.dateTime ? new Date(x.dateTime) : x?.date ? new Date(`${x.date}T03:00:00Z`) : null);
+  const quando = (x?: { dateTime?: string; date?: string }) =>
+    x?.dateTime
+      ? new Date(x.dateTime)
+      : x?.date
+        ? new Date(`${x.date}T03:00:00Z`)
+        : null;
   return (r.items ?? []).flatMap((i) => {
     const inicio = quando(i.start);
     const fim = quando(i.end);
-    return i.status !== "cancelled" && i.transparency !== "transparent" && inicio && fim ? [{ inicio, fim }] : [];
+    return i.status !== "cancelled" &&
+      i.transparency !== "transparent" &&
+      inicio &&
+      fim
+      ? [{ inicio, fim }]
+      : [];
   });
 }
 
 /** Cria o atendimento combinado pela IA na agenda do cliente. Devolve o id do evento. */
-export async function criarEventoNaAgenda(db: Db, calendario: string, e: { titulo: string; inicio: Date; fim: Date; descricao: string }) {
-  const r = await chamar<{ id: string }>(db, "syn", "POST", agendaDe(calendario), {
-    summary: e.titulo,
-    description: e.descricao,
-    start: { dateTime: e.inicio.toISOString(), timeZone: "America/Sao_Paulo" },
-    end: { dateTime: e.fim.toISOString(), timeZone: "America/Sao_Paulo" },
-  });
+export async function criarEventoNaAgenda(
+  db: Db,
+  calendario: string,
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string },
+) {
+  const r = await chamar<{ id: string }>(
+    db,
+    "syn",
+    "POST",
+    agendaDe(calendario),
+    {
+      summary: e.titulo,
+      description: e.descricao,
+      start: {
+        dateTime: e.inicio.toISOString(),
+        timeZone: "America/Sao_Paulo",
+      },
+      end: { dateTime: e.fim.toISOString(), timeZone: "America/Sao_Paulo" },
+    },
+  );
   return r.id;
 }
 
-export type EventoGoogle = { id: string; titulo: string; inicio: Date; fim: Date | null; link: string | null; meet: string | null };
+/** Remarca o atendimento na agenda do cliente (03/12/2026: a IA remarcou com o contato). */
+export async function moverEventoNaAgenda(
+  db: Db,
+  calendario: string,
+  eventoId: string,
+  e: { inicio: Date; fim: Date; titulo?: string },
+) {
+  await chamar(
+    db,
+    "syn",
+    "PATCH",
+    `${agendaDe(calendario)}/${encodeURIComponent(eventoId)}`,
+    {
+      ...(e.titulo ? { summary: e.titulo } : {}),
+      start: {
+        dateTime: e.inicio.toISOString(),
+        timeZone: "America/Sao_Paulo",
+      },
+      end: { dateTime: e.fim.toISOString(), timeZone: "America/Sao_Paulo" },
+    },
+  );
+}
+
+/** Cancela (apaga) o atendimento na agenda do cliente (03/12/2026: o contato cancelou com a IA). */
+export async function apagarEventoNaAgenda(
+  db: Db,
+  calendario: string,
+  eventoId: string,
+) {
+  await chamar(
+    db,
+    "syn",
+    "DELETE",
+    `${agendaDe(calendario)}/${encodeURIComponent(eventoId)}`,
+  ).catch((e) => {
+    // já não existia (apagaram à mão no Google): tudo bem
+    if (e instanceof ErroGoogle && (e.status === 404 || e.status === 410))
+      return;
+    throw e;
+  });
+}
+
+export type EventoGoogle = {
+  id: string;
+  titulo: string;
+  inicio: Date;
+  fim: Date | null;
+  link: string | null;
+  meet: string | null;
+};
 
 /** Eventos do Google da SYN no período (sem os que vieram das tarefas da Operação). */
-export async function eventosDoGoogleSyn(db: Db, de: Date, ate: Date): Promise<EventoGoogle[]> {
-  const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: ate.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+export async function eventosDoGoogleSyn(
+  db: Db,
+  de: Date,
+  ate: Date,
+): Promise<EventoGoogle[]> {
+  const q = new URLSearchParams({
+    timeMin: de.toISOString(),
+    timeMax: ate.toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: "250",
+  });
   const r = await chamar<{
     items?: {
       id: string;
@@ -296,7 +567,12 @@ export async function eventosDoGoogleSyn(db: Db, de: Date, ate: Date): Promise<E
     }[];
   }>(db, "syn", "GET", `${AGENDA}?${q}`);
   return (r.items ?? [])
-    .filter((i) => i.status !== "cancelled" && !i.extendedProperties?.private?.synTarefa && (i.start?.dateTime || i.start?.date))
+    .filter(
+      (i) =>
+        i.status !== "cancelled" &&
+        !i.extendedProperties?.private?.synTarefa &&
+        (i.start?.dateTime || i.start?.date),
+    )
     .map((i) => ({
       id: i.id,
       titulo: i.summary ?? "(sem título)",

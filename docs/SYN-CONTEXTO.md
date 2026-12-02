@@ -133,7 +133,7 @@
 
 - [ ] Confirmar se o swap de 2 GB está ativo (`free -h` no console da VPS)
 - [ ] Ativar a licença grátis do n8n (Settings → Usage and plan)
-- [ ] **Backup automático** dos bancos (n8n-db, evolution-api-db, syn-central-db). **Prioridade alta.**
+- [ ] **Backup automático** dos bancos (n8n-db, evolution-api-db, syn-central-db). **Prioridade alta.** Script pronto em 03/12/2026: [infra/backup/LEIA-ME.md](../infra/backup/LEIA-ME.md) (falta ligar na VPS, 5 minutos).
 - [ ] Monitoramento (Uptime Kuma) com alerta no Telegram
 - [ ] Verificação em 2 etapas: Easypanel, GitHub, Cloudflare, painel admin
 

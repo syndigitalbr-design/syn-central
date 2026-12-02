@@ -3,8 +3,15 @@
  * painel saber o que aconteceu na conversa: combinou um horário ou o contato pediu uma pessoa. A marca
  * é SEMPRE tirada antes de mandar ao contato (inclusive se vier quebrada). É o que alimenta os avisos
  * do grupo, o CRM e "Horários combinados" nos relatórios. Antes disso nada registrava agendamento.
+ *
+ * 03/12/2026: também REMARCADO (muda o horário que já estava marcado) e CANCELADO (desmarca).
  */
-export type Sinais = { agendamento: { quando: string; servico: string } | null; equipe: string | null };
+export type Sinais = {
+  agendamento: { quando: string; servico: string } | null;
+  remarcado: { quando: string; servico: string } | null;
+  cancelado: string | null;
+  equipe: string | null;
+};
 
 export const BLOCO_SINAL_AGENDA = [
   "Registro interno de horário (a pessoa nunca vê):",
@@ -12,6 +19,11 @@ export const BLOCO_SINAL_AGENDA = [
   "[[SYN:AGENDADO|AAAA-MM-DD HH:MM|serviço]]",
   "Exemplo: [[SYN:AGENDADO|2026-12-03 09:00|Limpeza]] (data e hora no horário de Brasília, nesse formato exato)",
   "Sugerir horários não é combinar: sem a confirmação da pessoa, não escreva a marca. Não repita a marca nas mensagens seguintes do mesmo horário e nunca fale dela.",
+  "Se a pessoa JÁ TEM um horário marcado (veja a lista de horários dela, quando houver) e confirmar que quer MUDAR para outro dia ou hora livre, use, em vez de AGENDADO:",
+  "[[SYN:REMARCADO|AAAA-MM-DD HH:MM|serviço]] (o NOVO dia e hora)",
+  "Se ela confirmar que quer CANCELAR o horário marcado (sem marcar outro), use:",
+  "[[SYN:CANCELADO|motivo em poucas palavras]]",
+  "Só escreva REMARCADO ou CANCELADO depois de a pessoa confirmar. Antes de cancelar, ofereça remarcar.",
 ].join("\n");
 
 export const BLOCO_SINAL_EQUIPE = [
@@ -21,23 +33,41 @@ export const BLOCO_SINAL_EQUIPE = [
   "Escreva a marca uma vez só por pedido e nunca fale dela.",
 ].join("\n");
 
-const limpo = (v: string | undefined, max: number) => (v ?? "").replace(/[\r\n*_~`]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const limpo = (v: string | undefined, max: number) =>
+  (v ?? "")
+    .replace(/[\r\n*_~`]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
 
-export function extrairSinais(bruto: string, manterPartes = false): { texto: string } & Sinais {
+export function extrairSinais(
+  bruto: string,
+  manterPartes = false,
+): { texto: string } & Sinais {
   let agendamento: Sinais["agendamento"] = null;
+  let remarcado: Sinais["remarcado"] = null;
+  let cancelado: string | null = null;
   let equipe: string | null = null;
   const texto = bruto
     .replace(/\[\[\s*SYN:([^\]]*)\]\]?/gi, (_, dentro: string) => {
       const [tipo, a, b] = dentro.split("|");
+      const t = tipo.trim();
       // marca de "quebre aqui" (modo realista, src/lib/ritmo-ia.ts): fica para o sistema dividir
-      if (/^parte$/i.test(tipo.trim())) return manterPartes ? "\n[[SYN:PARTE]]\n" : "\n\n";
-      if (/^agendado$/i.test(tipo.trim()) && limpo(a, 80)) agendamento = { quando: limpo(a, 80), servico: limpo(b, 80) };
-      if (/^equipe$/i.test(tipo.trim())) equipe = limpo(a, 160) || "pediu atendimento humano";
+      if (/^parte$/i.test(t))
+        return manterPartes ? "\n[[SYN:PARTE]]\n" : "\n\n";
+      if (/^agendado$/i.test(t) && limpo(a, 80))
+        agendamento = { quando: limpo(a, 80), servico: limpo(b, 80) };
+      if (/^remarcado$/i.test(t) && limpo(a, 80))
+        remarcado = { quando: limpo(a, 80), servico: limpo(b, 80) };
+      if (/^cancelado$/i.test(t))
+        cancelado = limpo(a, 160) || "cancelou pelo WhatsApp";
+      if (/^equipe$/i.test(t))
+        equipe = limpo(a, 160) || "pediu atendimento humano";
       return "";
     })
     // marca cortada no meio (resposta truncada): some também
     .replace(/\[\[\s*SYN:(?!PARTE\]\])[\s\S]*$/i, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { texto, agendamento, equipe };
+  return { texto, agendamento, remarcado, cancelado, equipe };
 }

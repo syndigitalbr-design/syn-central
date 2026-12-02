@@ -10,6 +10,7 @@ import {
   Trash2,
   UserRound,
   Handshake,
+  BellRing,
 } from "lucide-react";
 import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import type { ConfigAgenda } from "@/lib/agenda-config";
@@ -540,6 +541,56 @@ export function EditorAgenda({
               />
             </label>
           ))}
+        </div>
+      </Bloco>
+
+      {/* lembrete (03/12/2026): mensagem automática no WhatsApp antes do horário marcado pela IA */}
+      <Bloco
+        n={10}
+        id="lembrete"
+        Icone={BellRing}
+        titulo="Lembrete antes do horário"
+        ajuda="Quando a IA marca um horário, ela manda um lembrete no WhatsApp da pessoa antes. Se o horário for remarcado, o lembrete muda junto; se for cancelado, não sai."
+      >
+        <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">
+              Mandar quanto tempo antes
+            </span>
+            <select
+              className={campo}
+              value={c.lembreteHoras}
+              onChange={(e) => mudar("lembreteHoras", Number(e.target.value))}
+            >
+              {[0, 2, 3, 6, 12, 24, 48].map((h) => (
+                <option key={h} value={h}>
+                  {h === 0
+                    ? "Não mandar lembrete"
+                    : h === 24
+                      ? "1 dia antes"
+                      : h === 48
+                        ? "2 dias antes"
+                        : `${h} horas antes`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={`block ${c.lembreteHoras ? "" : "opacity-50"}`}>
+            <span className="mb-1 block text-sm font-bold">
+              Texto do lembrete (deixe vazio para usar o padrão)
+            </span>
+            <textarea
+              className={`${campo} min-h-[76px] leading-relaxed`}
+              disabled={!c.lembreteHoras}
+              placeholder="Oi, {nome}! Passando para lembrar do seu horário de {servico} {quando} na {empresa}. Se precisar remarcar, é só responder aqui. 😊"
+              value={c.lembreteTexto}
+              onChange={(e) => mudar("lembreteTexto", e.target.value)}
+            />
+            <span className="mt-1 block text-xs text-tinta-suave">
+              Use {"{nome}"}, {"{servico}"}, {"{quando}"} e {"{empresa}"}: o
+              painel troca pelos dados de cada pessoa.
+            </span>
+          </label>
         </div>
       </Bloco>
     </Formulario>

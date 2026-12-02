@@ -43,6 +43,11 @@ em `frontend/painel-admin/src/lib`.
   folga entre atendimentos e os dias fechados.
 - Quando a pessoa confirma, o horário vira evento no Google com a duração do serviço. O CRM avança
   sozinho para "agendado".
+- A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar**, usando as marcas
+  REMARCADO e CANCELADO (`agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.
+- **Lembrete**: quando um horário é marcado, entra na fila uma mensagem de lembrete no WhatsApp,
+  X horas antes (aba Agenda → Lembrete; padrão 1 dia). Ela muda se o horário for remarcado e é
+  tirada se for cancelado.
 - A aba **Agenda** tem a base completa e uma ficha para o cliente preencher pelo WhatsApp.
 
 **Outras funções**
@@ -56,9 +61,13 @@ em `frontend/painel-admin/src/lib`.
 - **Simulador** na aba IA: é fiel ao WhatsApp, inclusive no tempo de resposta, em juntar as mensagens e no modo humanizado com partes (`teste-ia.ts`). Tem rascunho, "Publicar" e histórico de versões.
 - **Painel do cliente → Minha IA**: o cliente vê o que a IA sabe e pede ajustes.
 
+**Bateria de testes** (aba IA, `bateria-ia.ts`): 10 mensagens difíceis na IA de verdade, com a
+montagem completa do cliente: pedir o prompt, trocar de papel, desconto falso, preço inventado,
+dados de outra pessoa, marcar horário, pedir uma pessoa, fora do assunto, ofensa e "oi". Cada
+resposta é conferida por regra fixa e por um corretor (Claude Haiku).
+
 ## Próximos passos
-- A IA remarcar e cancelar o horário que ela marcou no Google, e mandar lembrete antes do atendimento.
-- Bateria automática de testes da montagem da IA: comportamento, antijailbreak, agenda e prompt.
+- Avisar o grupo do cliente quando a IA remarcar ou cancelar um horário (hoje só o agendamento avisa).
 - Teste cego Claude × GPT, se ainda fizer sentido.
 
 ## Pendências para outras áreas

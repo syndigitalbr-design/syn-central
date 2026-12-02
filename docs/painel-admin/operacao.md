@@ -29,7 +29,13 @@
 
 O banco guarda clínicas, conversas, acessos e finanças. **Perder = perder tudo.**
 
-### Backup automático (o certo — ainda a configurar, prioridade alta)
+### Backup automático: script pronto (03/12/2026), falta ligar na VPS
+**Recomendado:** o script [infra/backup/backup-bancos.sh](../../infra/backup/backup-bancos.sh).
+Ele copia os 3 bancos todo dia às 03:00, confere se cada cópia está completa, guarda 14 dias
+na VPS e, com o R2 configurado, manda uma cópia para fora do servidor. Para ligar (5 minutos no
+terminal da VPS) e para restaurar, siga [infra/backup/LEIA-ME.md](../../infra/backup/LEIA-ME.md).
+
+Outra opção, pelo próprio Easypanel (se preferirem a tela):
 1. Cloudflare → **R2** → criar bucket `syn-backups` (10 GB grátis) e uma chave de API do R2
    com acesso só a esse bucket (guardar no gerenciador de senhas).
 2. Easypanel → `syn-central-db` → aba **Backups** → destino S3 (R2) com essa chave →

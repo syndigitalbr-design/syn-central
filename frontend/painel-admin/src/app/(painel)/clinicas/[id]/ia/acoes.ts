@@ -317,3 +317,13 @@ export async function acaoAudio(
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
+
+/** Bateria de testes da IA (03/12/2026): 10 mensagens difíceis na IA de verdade, com nota. */
+export async function acaoRodarBateria(id: string) {
+  await exigirEscrita();
+  const { rodarBateria } = await import("@/lib/bateria-ia");
+  const r = await rodarBateria(await db(), id);
+  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  avisarTelaMudou();
+  return r;
+}
