@@ -91,6 +91,8 @@ describe("atendente de IA no WhatsApp", () => {
 
   it("espera o contato parar de digitar e responde várias mensagens de uma vez", async () => {
     const f = deps();
+    // tempo padrão de 10 s: espera os 30% (3 s) de silêncio do contato antes de começar
+    await db.update(clinicaIa).set({ esperaSegundos: 10 }).where(eq(clinicaIa.clinicaId, clinica));
     await chegou("Oi", 12);
     await chegou("quanto custa a limpeza?", 2);
     expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 0, puladas: 0, erros: 0 });
@@ -171,13 +173,15 @@ describe("atendente de IA no WhatsApp", () => {
 });
 
 describe("tempo para responder e histórico limpo", () => {
-  it("espera os segundos escolhidos na aba IA", async () => {
+  it("tempo padrão (02/12/2026): 30% em silêncio, o resto digitando, e chega no fim do tempo escolhido", async () => {
     const f = deps();
     await db.update(clinicaIa).set({ esperaSegundos: 30 }).where(eq(clinicaIa.clinicaId, clinica));
-    await chegou("Oi", 10);
-    expect((await rodarAtendente(db, f.d)).respondidas).toBe(0);
-    f.d.agora = () => new Date(AGORA.getTime() + 21_000);
+    await chegou("Oi", 5);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(0); // 5 s < 9 s (30% de 30 s)
+    f.d.agora = () => new Date(AGORA.getTime() + 5_000);
     expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+    // começou aos 10 s: digita os 20 s que faltam para fechar os 30 s
+    expect((f.enviarTexto.mock.calls[0] as unknown[])[3]).toBe(20_000);
   });
 
   it("0 segundos: responde na hora", async () => {
@@ -245,4 +249,3 @@ describe("horário de atendimento", () => {
     expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
   });
 });
-

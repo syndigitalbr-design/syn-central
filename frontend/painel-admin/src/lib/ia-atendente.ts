@@ -12,7 +12,7 @@ import {
   mensagens,
   preferencias,
   respostasIa,
-  type Horarios, eventos } from "@/db/schema";
+  type Horarios, eventos, enviosIa } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
 import { extrairSinais } from "./sinais-ia";
@@ -20,7 +20,9 @@ import { registrarAuditoria } from "./auditoria";
 import { custoUsd, modeloDaTabela } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
-import { anotarEnvioDaIa } from "./envios-ia";
+import { conversaOcupada, rodarCarteiro } from "./carteiro-ia";
+import { BLOCO_PARTES, contatoRapido, dividirResposta, lerRitmo, MARCA_PARTE, planoPadrao, planoRealista } from "./ritmo-ia";
+import { ROTULO_AGORA } from "./agenda-ia";
 import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
 
 /** Cria o horário combinado na agenda do cliente (trocável nos testes). */
@@ -59,6 +61,11 @@ export type DepsAtendente = {
   agora: () => Date;
   /** Cria o horário combinado na agenda do cliente (padrão: Google). */
   criarEvento?: CriarEvento;
+  /**
+   * Produção: o carteiro roda no próprio relógio (ia-atendente-loop) e a rodada só agenda. Sem isto
+   * (testes), a rodada já manda as partes vencidas e espera terminar.
+   */
+  carteiroSeparado?: boolean;
 };
 
 const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3
@@ -117,7 +124,7 @@ export async function contarCusto(db: Db, clinicaId: string, micro: number) {
   if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId, centavos: centavosReais });
 }
 
-type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; espera: number };
+type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; espera: number; ritmoModo: "padrao" | "realista"; ritmo: unknown };
 
 /** Uma rodada: responde o que tiver para responder. Devolve quantas respondeu e pulou. */
 export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ respondidas: number; puladas: number; erros: number }> {
@@ -127,7 +134,7 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
 
   // mensagens de contatos, recentes, de clientes no modo IA, que o atendente ainda não viu
   const candidatas = await db
-    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, espera: clinicaIa.esperaSegundos })
+    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, espera: clinicaIa.esperaSegundos, ritmoModo: clinicaIa.ritmoModo, ritmo: clinicaIa.ritmo })
     .from(mensagens)
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, mensagens.clinicaId))
     .where(
@@ -152,16 +159,39 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
   const total = { respondidas: 0, puladas: 0, erros: 0 };
   for (const [, pendentes] of porConversa) {
     const ultima = pendentes.at(-1)!;
-    // espera os segundos escolhidos na aba IA (o contato pode mandar mais): responde tudo de uma vez
-    if (agora.getTime() - ultima.criadaEm.getTime() < ultima.espera * 1000) continue;
-    const r = await atenderConversa(db, deps, pendentes, agora);
+    // ainda tem partes da resposta anterior para sair: termina o assunto antes (responde depois, tudo junto)
+    if (await conversaOcupada(db, ultima.conversaId)) continue;
+    // quanto esperar o contato parar de mandar (junta as mensagens picadas e responde de uma vez):
+    // padrão = os 30% de silêncio do tempo escolhido; realista = o "juntar" do ritmo (normal ou rápido)
+    const ritmo = await ritmoDaVez(db, pendentes);
+    if (agora.getTime() - ultima.criadaEm.getTime() < ritmo.juntarMs) continue;
+    const r = await atenderConversa(db, deps, pendentes, agora, ritmo);
     total[r]++;
   }
+  if (!deps.carteiroSeparado) await rodarCarteiro(db, deps, true);
   if (total.respondidas || total.puladas || total.erros) avisarTelaMudou();
   return total;
 }
 
-async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[], agora: Date): Promise<"respondidas" | "puladas" | "erros"> {
+type RitmoDaVez = { juntarMs: number; rapido: boolean; pendente: Pendente };
+
+/** O ritmo desta resposta: padrão (30% do tempo em silêncio) ou realista (normal ou rápido). */
+async function ritmoDaVez(db: Db, pendentes: Pendente[]): Promise<RitmoDaVez> {
+  const ultima = pendentes.at(-1)!;
+  if (ultima.ritmoModo !== "realista") return { juntarMs: ultima.espera * 300, rapido: false, pendente: ultima };
+  const cfg = lerRitmo(ultima.ritmo);
+  // o contato respondeu a última fala da IA dentro da janela? → ritmo rápido (só acelera)
+  const [ia] = await db
+    .select({ em: mensagens.criadaEm })
+    .from(mensagens)
+    .where(and(eq(mensagens.conversaId, ultima.conversaId), eq(mensagens.origem, "ia"), lte(mensagens.criadaEm, pendentes[0].criadaEm)))
+    .orderBy(desc(mensagens.criadaEm))
+    .limit(1);
+  const rapido = contatoRapido(ia?.em ?? null, pendentes[0].criadaEm, cfg.janelaRapida);
+  return { juntarMs: (rapido ? cfg.rapido : cfg.normal).juntarSeg * 1000, rapido, pendente: ultima };
+}
+
+async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[], agora: Date, ritmo?: RitmoDaVez): Promise<"respondidas" | "puladas" | "erros"> {
   const ultima = pendentes.at(-1)!;
   // "pega" as mensagens (se duas rodadas se cruzarem, só uma responde)
   const pegas = await db
@@ -248,6 +278,13 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
           .where(and(eq(respostasIa.conversaId, ultima.conversaId), eq(respostasIa.status, "respondida")))
       ).map((x) => (x.r ?? "").trim()),
     );
+    // as partes que o carteiro mandou (modo realista) também são falas dela
+    for (const e of await db
+      .select({ t: enviosIa.texto })
+      .from(enviosIa)
+      .where(and(eq(enviosIa.conversaId, ultima.conversaId), eq(enviosIa.status, "enviada")))) {
+      daIa.add(e.t.trim());
+    }
     // os follow-ups da IA (25/11/2026) também são falas dela
     for (const f of await db
       .select({ t: followupsIa.texto })
@@ -255,38 +292,51 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       .where(and(eq(followupsIa.conversaId, ultima.conversaId), eq(followupsIa.status, "enviado")))) {
       if (f.t) daIa.add(f.t.trim());
     }
+    // o histórico vai até AGORA (no realista, partes da IA podem ter saído depois de o contato
+    // escrever de novo); as mensagens que estão sendo respondidas entram no fim, juntas, como a "nova"
+    const ids = new Set(pendentes.map((p) => p.id));
     const ultimas = (
       await db
-        .select({ origem: mensagens.origem, direcao: mensagens.direcao, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
+        .select({ id: mensagens.id, origem: mensagens.origem, direcao: mensagens.direcao, texto: mensagens.texto, criadaEm: mensagens.criadaEm })
         .from(mensagens)
-        // até a mensagem que está sendo respondida (ela é a última, a "nova")
-        .where(and(eq(mensagens.conversaId, ultima.conversaId), lte(mensagens.criadaEm, ultima.criadaEm)))
+        .where(and(eq(mensagens.conversaId, ultima.conversaId), lte(mensagens.criadaEm, agora)))
         .orderBy(desc(mensagens.criadaEm))
-        .limit(40)
+        .limit(40 + ids.size)
     )
       .filter((m) => !(m.direcao === "saida" && m.origem === "ia" && !daIa.has(m.texto.trim())))
-      .slice(0, 30)
       .reverse();
-    const falas: FalaSimulada[] = ultimas.map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
-    const nova = falas.pop()!;
-    const sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
+    const novas = ultimas.filter((m) => ids.has(m.id));
+    const falas: FalaSimulada[] = ultimas
+      .filter((m) => !ids.has(m.id))
+      .slice(-30)
+      .map((m) => ({ de: m.origem === "paciente" ? "cliente" : "ia", texto: m.texto, em: m.criadaEm.toISOString() }));
+    const nova = { de: "cliente" as const, texto: (novas.length ? novas : ultimas.slice(-1)).map((m) => m.texto).join("\n"), em: "" };
+    const realista = l.ia.ritmoModo === "realista";
+    let sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
+    // realista: a IA marca onde quebrar a resposta. Vai antes da data e da agenda (que mudam a cada resposta)
+    if (realista) {
+      const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
+      const i = blocos.findIndex((b) => b.startsWith(ROTULO_AGORA));
+      blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
+      sistema = blocos;
+    }
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto));
     if (r.stop_reason === "refusal") return pular("a IA se recusou a responder (filtro de segurança da Anthropic)");
     // a marca escondida (horário combinado, pediu uma pessoa) sai do texto ANTES de mandar ao contato
-    const { texto, agendamento, equipe } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
+    const { texto: comPartes, agendamento, equipe } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""), true);
+    const cfg = lerRitmo(l.ia.ritmo);
+    const partes = realista ? dividirResposta(comPartes, cfg.maxPartes) : [comPartes.split(MARCA_PARTE).map((p) => p.trim()).filter(Boolean).join("\n\n")].filter(Boolean);
+    const texto = partes.join("\n\n");
     if (!texto) return pular("a IA não escreveu nada");
 
-    // "digitando…" proporcional ao tamanho da resposta (entre 1,5 s e 5 s)
-    const atraso = Math.min(5_000, 1_500 + texto.length * 25);
-    anotarEnvioDaIa(ultima.conversaId, texto); // a cópia que o WhatsApp devolve não é "humano assumiu"
-    const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia, l.contato.telefone, texto, atraso);
-    // se o n8n já gravou esta mesma mensagem (veio pelo webhook antes), corrige a origem para "ia"
-    // (senão contaria como alguém da empresa respondendo e ligaria a pausa humana)
-    const [enviada] = await db
-      .insert(mensagens)
-      .values({ clinicaId: l.c.id, conversaId: ultima.conversaId, direcao: "saida", origem: "ia", texto, whatsappId: idWhats, criadaEm: deps.agora() })
-      .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } })
-      .returning({ id: mensagens.id });
+    // a resposta vira a fila de envios: o carteiro manda cada parte com o "digitando" do tamanho dela
+    const ultimaDoContato = ritmo?.pendente.criadaEm ?? ultima.criadaEm;
+    const plano = realista
+      ? planoRealista(partes, ritmo?.rapido ? cfg.rapido : cfg.normal, cfg.pausaEntrePartesSeg, ultimaDoContato, deps.agora())
+      : planoPadrao(texto, ultimaDoContato, l.ia.esperaSegundos, deps.agora());
+    await db.insert(enviosIa).values(
+      plano.map((p) => ({ clinicaId: l.c.id, conversaId: ultima.conversaId, mensagemId: ultima.id, ordem: p.ordem, texto: p.texto, iniciarEm: p.iniciarEm, digitarMs: p.digitarMs })),
+    );
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
@@ -298,7 +348,6 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
       custo: micro,
       entrada: r.usage.input_tokens ?? 0,
       saida: r.usage.output_tokens ?? 0,
-      respostaMensagemId: enviada?.id ?? null,
     });
     await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe, agenda: { calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "", duracaoMin: l.ia.agendaDuracaoMin, contato: l.contato.nome ?? l.contato.telefone, telefone: l.contato.telefone } }, deps.criarEvento);
     return "respondidas";

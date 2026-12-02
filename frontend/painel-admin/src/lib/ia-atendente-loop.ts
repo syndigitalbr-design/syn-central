@@ -83,7 +83,24 @@ export async function iniciarAtendente() {
     claude: criarClienteIa,
     chave: (banco) => lerChave(banco, "ANTHROPIC_API_KEY"),
     agora: () => new Date(),
+    // o carteiro manda as partes no relógio dele (abaixo): a rodada só agenda e nunca fica presa num "digitando"
+    carteiroSeparado: true,
   };
+  // CARTEIRO DA IA (02/12/2026): de 1 em 1 s manda as partes vencidas da fila, cada conversa no seu ritmo
+  const { rodarCarteiro } = await import("./carteiro-ia");
+  let carteiroRodando = false;
+  const carteiro = setInterval(async () => {
+    if (carteiroRodando) return;
+    carteiroRodando = true;
+    try {
+      await rodarCarteiro(await db(), deps);
+    } catch (e) {
+      console.error("[carteiro da IA]", e instanceof Error ? e.message : e);
+    } finally {
+      carteiroRodando = false;
+    }
+  }, 1_000);
+  carteiro.unref?.();
   let rodando = false;
   // follow-up com IA (25/11/2026): olha as conversas paradas no máximo uma vez por minuto
   let ultimoFollowup = 0;

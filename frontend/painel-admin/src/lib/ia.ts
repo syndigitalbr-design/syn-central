@@ -202,6 +202,23 @@ export async function contarIasLigadas(db: Db) {
  * Quantos segundos a IA espera depois da última mensagem do contato para responder (23/11/2026).
  * Se o contato mandar mais nesse tempo, a IA responde tudo de uma vez. 0 = responde na hora.
  */
+/** Ritmo das respostas (02/12/2026): modo, tempo do padrão e os ajustes do realista (src/lib/ritmo-ia.ts). */
+export async function salvarRitmo(db: Db, adminId: string | null, clinicaId: string, d: { modo: string; segundos: string; ritmo: unknown }) {
+  const { lerRitmo, MODOS_RITMO } = await import("./ritmo-ia");
+  if (!(MODOS_RITMO as readonly string[]).includes(d.modo)) throw new Error("Escolha o modo: padrão ou realista.");
+  const n = Number(d.segundos.trim().replace(",", "."));
+  if (!Number.isInteger(n) || n < 0 || n > 300) throw new Error("O tempo do modo padrão vai de 0 a 300 segundos (número inteiro).");
+  const ritmo = lerRitmo(d.ritmo);
+  const antes = await lerIa(db, clinicaId);
+  await db.update(clinicaIa).set({ ritmoModo: d.modo as "padrao" | "realista", esperaSegundos: n, ritmo }).where(eq(clinicaIa.clinicaId, clinicaId));
+  await registrarAuditoria(db, {
+    adminId, acao: "ia.ritmo", alvo: clinicaId,
+    antes: { modo: antes.ritmoModo, segundos: antes.esperaSegundos, ritmo: antes.ritmo }, depois: { modo: d.modo, segundos: n, ritmo }, sucesso: true,
+  });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+}
+
 export async function salvarEspera(db: Db, adminId: string | null, clinicaId: string, valor: string) {
   const t = valor.trim().replace(",", ".");
   const n = Number(t);

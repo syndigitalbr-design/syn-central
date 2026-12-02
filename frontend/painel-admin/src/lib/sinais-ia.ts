@@ -23,18 +23,20 @@ export const BLOCO_SINAL_EQUIPE = [
 
 const limpo = (v: string | undefined, max: number) => (v ?? "").replace(/[\r\n*_~`]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
-export function extrairSinais(bruto: string): { texto: string } & Sinais {
+export function extrairSinais(bruto: string, manterPartes = false): { texto: string } & Sinais {
   let agendamento: Sinais["agendamento"] = null;
   let equipe: string | null = null;
   const texto = bruto
     .replace(/\[\[\s*SYN:([^\]]*)\]\]?/gi, (_, dentro: string) => {
       const [tipo, a, b] = dentro.split("|");
+      // marca de "quebre aqui" (modo realista, src/lib/ritmo-ia.ts): fica para o sistema dividir
+      if (/^parte$/i.test(tipo.trim())) return manterPartes ? "\n[[SYN:PARTE]]\n" : "\n\n";
       if (/^agendado$/i.test(tipo.trim()) && limpo(a, 80)) agendamento = { quando: limpo(a, 80), servico: limpo(b, 80) };
       if (/^equipe$/i.test(tipo.trim())) equipe = limpo(a, 160) || "pediu atendimento humano";
       return "";
     })
     // marca cortada no meio (resposta truncada): some também
-    .replace(/\[\[\s*SYN:[\s\S]*$/i, "")
+    .replace(/\[\[\s*SYN:(?!PARTE\]\])[\s\S]*$/i, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { texto, agendamento, equipe };

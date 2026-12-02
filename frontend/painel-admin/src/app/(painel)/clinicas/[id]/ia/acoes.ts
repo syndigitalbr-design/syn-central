@@ -150,3 +150,26 @@ export async function acaoComportamentoCliente(id: string, _: Resultado, form: F
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
+
+/** Ritmo das respostas: modo padrão (tempo total) ou realista humanizado (todos os ajustes). */
+export async function acaoSalvarRitmo(id: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarRitmo } = await import("@/lib/ia");
+  const n = (k: string) => Number(String(f.get(k) ?? "").replace(",", "."));
+  const andamento = (p: string) => ({ juntarSeg: n(`${p}_juntar`), silencioSeg: n(`${p}_silencio`), letrasPorSeg: n(`${p}_letras`), maxDigitandoSeg: n(`${p}_max`) });
+  const r = await tentar("Ritmo salvo. Vale a partir da próxima resposta.", async () =>
+    salvarRitmo(await db(), admin.id, id, {
+      modo: String(f.get("modo") ?? ""),
+      segundos: String(f.get("segundos") ?? ""),
+      ritmo: {
+        janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
+        normal: andamento("n"),
+        rapido: andamento("r"),
+        pausaEntrePartesSeg: n("pausa"),
+        maxPartes: n("partes"),
+      },
+    }),
+  );
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}

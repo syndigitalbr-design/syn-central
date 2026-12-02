@@ -14,6 +14,7 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
+import { lerRitmo } from "@/lib/ritmo-ia";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
@@ -24,12 +25,26 @@ import {
   acaoDescartarRascunho,
   acaoPublicarPrompt,
   acaoRecomecarTeste,
-  acaoSalvarEspera,
+  acaoSalvarRitmo,
   acaoSalvarNumerosIa,
   acaoSalvarIa,
   acaoSimular,
 } from "./acoes";
 import { Simulador } from "./simulador";
+
+/** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
+function NumeroRitmo({ nome, rotulo, sufixo, valor, min, max, ajuda }: { nome: string; rotulo: string; sufixo: string; valor: number; min: number; max: number; ajuda?: string }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-bold">{rotulo}</span>
+      <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
+        <input name={nome} type="number" min={min} max={max} step="any" inputMode="decimal" defaultValue={valor} required className="w-20 bg-transparent px-3 py-2 tabular-nums outline-none" />
+        <span className="pr-3 font-bold text-tinta-suave">{sufixo}</span>
+      </span>
+      {ajuda && <span className="mt-1 block text-xs text-tinta-suave">{ajuda}</span>}
+    </label>
+  );
+}
 
 /** Estimativa de 1 resposta típica de WhatsApp: ~2.000 tokens lidos (prompt + conversa) e ~200 escritos. */
 const porMilRespostas = (id: string) => {
@@ -68,6 +83,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const categorias = await lerComportamento(await db());
+  const ritmo = lerRitmo(ia.ritmo);
   const emUso = new Set(categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id));
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
   const requisitos: [string, boolean, string][] = [
@@ -266,37 +282,79 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       </Painel>
 
       <Painel
-        titulo="Tempo para a IA responder"
-        descricao="Quantos segundos a IA espera depois da última mensagem do contato. Se ele mandar mais mensagens nesse tempo, a IA lê tudo e responde de uma vez (como uma pessoa faria). 0 = responde na hora."
+        titulo="Ritmo das respostas"
+        faixa="roxo"
+        descricao="Como a IA demora e mostra “digitando…” antes de responder. Toda mudança vale a partir da próxima resposta e fica na Auditoria."
       >
         <Formulario
-          key={ia.esperaSegundos}
-          acao={acaoSalvarEspera.bind(null, id)}
-          textoBotao="Salvar tempo"
-          variante="secundario"
-          className="flex flex-wrap items-end gap-3"
+          key={`${ia.ritmoModo}|${ia.esperaSegundos}|${JSON.stringify(ritmo)}`}
+          acao={acaoSalvarRitmo.bind(null, id)}
+          textoBotao="Salvar ritmo"
+          className="space-y-4 [&:has(input[value=padrao]:checked)_.so-realista]:hidden [&:has(input[value=realista]:checked)_.so-padrao]:hidden"
         >
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">Esperar</span>
-            <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
-              <input
-                name="segundos"
-                type="number"
-                min={0}
-                max={300}
-                step={1}
-                inputMode="numeric"
-                defaultValue={ia.esperaSegundos}
-                required
-                className="w-24 bg-transparent px-3 py-2 tabular-nums outline-none"
-              />
-              <span className="pr-3 font-bold text-tinta-suave">segundos</span>
-            </span>
-          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ["padrao", "Tempo padrão", "Vocês escolhem o tempo total. 30% dele em silêncio e 70% mostrando “digitando…”; a mensagem chega no fim."],
+                ["realista", "Realista humanizado", "Demora como uma pessoa: junta mensagens picadas, digita pelo tamanho da resposta, quebra textos longos em várias mensagens e acelera com contato rápido."],
+              ] as const
+            ).map(([v, nome, explica]) => (
+              <label key={v} className="flex cursor-pointer gap-3 rounded-xl border-2 border-linha p-3 has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
+                <input type="radio" name="modo" value={v} defaultChecked={ia.ritmoModo === v} className="mt-1 size-4 shrink-0" />
+                <span>
+                  <span className="block font-bold">{nome}</span>
+                  <span className="block text-sm text-tinta-suave">{explica}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <div className="so-padrao flex flex-wrap items-end gap-3">
+            <NumeroRitmo nome="segundos" rotulo="Tempo total para responder" sufixo="s" valor={ia.esperaSegundos} min={0} max={300} />
+            <p className="max-w-md text-sm text-tinta-suave">
+              Ex.: 10 s = 3 s em silêncio (juntando mensagens picadas) + 7 s digitando. 0 = responde na hora, com 1,5 s de digitando.
+            </p>
+          </div>
+
+          <div className="so-realista space-y-4">
+            <fieldset className="rounded-xl border-2 border-linha p-3">
+              <legend className="px-1 text-sm font-bold">Quando o contato é “rápido”</legend>
+              <p className="mb-2 text-sm text-tinta-suave">Se ele respondeu a última mensagem da IA dentro deste intervalo, a próxima resposta usa o ritmo rápido. Fora dele, o normal. A IA nunca fica mais lenta que o normal.</p>
+              <div className="flex flex-wrap gap-3">
+                <NumeroRitmo nome="janela_de" rotulo="Respondeu entre" sufixo="s" valor={ritmo.janelaRapida.de} min={0} max={3600} />
+                <NumeroRitmo nome="janela_ate" rotulo="e" sufixo="s" valor={ritmo.janelaRapida.ate} min={0} max={3600} />
+              </div>
+            </fieldset>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {(
+                [
+                  ["n", "Ritmo normal", ritmo.normal],
+                  ["r", "Ritmo rápido", ritmo.rapido],
+                ] as const
+              ).map(([p, nome, a]) => (
+                <fieldset key={p} className="rounded-xl border-2 border-linha p-3">
+                  <legend className="px-1 text-sm font-bold">{nome}</legend>
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumeroRitmo nome={`${p}_juntar`} rotulo="Juntar mensagens picadas" ajuda="Espera o contato parar de mandar por este tempo" sufixo="s" valor={a.juntarSeg} min={0} max={120} />
+                    <NumeroRitmo nome={`${p}_silencio`} rotulo="Silêncio antes de digitar" ajuda="Contado da última mensagem do contato" sufixo="s" valor={a.silencioSeg} min={0} max={60} />
+                    <NumeroRitmo nome={`${p}_letras`} rotulo="Velocidade de digitação" ajuda="Letras por segundo (pessoa rápida no celular: 5 a 8)" sufixo="letras/s" valor={a.letrasPorSeg} min={1} max={40} />
+                    <NumeroRitmo nome={`${p}_max`} rotulo="Teto do digitando" ajuda="Por mensagem, para não entediar" sufixo="s" valor={a.maxDigitandoSeg} min={1} max={60} />
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <fieldset className="rounded-xl border-2 border-linha p-3">
+              <legend className="px-1 text-sm font-bold">Respostas em várias mensagens</legend>
+              <p className="mb-2 text-sm text-tinta-suave">
+                A IA quebra respostas longas em mensagens curtas, como no WhatsApp. Se o contato escrever no meio, ela termina o que estava dizendo e depois responde tudo o que chegou, junto.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <NumeroRitmo nome="pausa" rotulo="Pausa entre as mensagens" sufixo="s" valor={ritmo.pausaEntrePartesSeg} min={0} max={30} />
+                <NumeroRitmo nome="partes" rotulo="No máximo" sufixo="mensagens" valor={ritmo.maxPartes} min={1} max={8} />
+              </div>
+            </fieldset>
+          </div>
         </Formulario>
-        <p className="mt-2 text-xs text-tinta-suave">
-          Além disso, o WhatsApp mostra “digitando…” por 1,5 a 5 segundos antes de cada resposta (proteção contra bloqueio).
-        </p>
       </Painel>
 
       <div id="modelo-da-ia" className="scroll-mt-4">

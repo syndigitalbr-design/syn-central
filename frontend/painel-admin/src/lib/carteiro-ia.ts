@@ -1,0 +1,130 @@
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicaIa, clinicaWhatsapp, contatos, conversas, enviosIa, mensagens, respostasIa } from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
+import { anotarEnvioDaIa } from "./envios-ia";
+import type { Evolution } from "./integracoes/evolution";
+
+/**
+ * CARTEIRO DA IA (02/12/2026; desenho em docs/superpowers/specs/2026-12-02-ritmo-ia-design.md).
+ * Manda as partes da fila `envios_ia` na hora certa, com o "digitando" do tamanho de cada uma. Uma
+ * parte por vez em cada conversa; as conversas andam em paralelo, sem uma travar a outra. Antes de
+ * cada parte confere se a IA ainda pode falar ali; se não, cancela o resto daquela resposta.
+ */
+export type DepsCarteiro = { evo: () => Promise<Evolution>; agora: () => Date };
+
+/** Partes "enviando" há muito tempo (o painel caiu no meio): vira erro, para não mandar duas vezes. */
+const FOLGA_TRAVADA_MS = 2 * 60_000;
+
+/** Conversas com parte sendo mandada agora neste processo (a trava de verdade é o status no banco). */
+const emAndamento = new Set<string>();
+
+export async function rodarCarteiro(db: Db, deps: DepsCarteiro, esperar = false): Promise<number> {
+  const agora = deps.agora();
+  await db
+    .update(enviosIa)
+    .set({ status: "erro", motivo: "o painel reiniciou no meio do envio" })
+    .where(and(eq(enviosIa.status, "enviando"), sql`${enviosIa.iniciarEm} + (${enviosIa.digitarMs} * interval '1 millisecond') < ${new Date(agora.getTime() - FOLGA_TRAVADA_MS)}`));
+
+  const vencidas = await db
+    .select()
+    .from(enviosIa)
+    .where(and(eq(enviosIa.status, "pendente"), lte(enviosIa.iniciarEm, agora)))
+    .orderBy(asc(enviosIa.iniciarEm), asc(enviosIa.ordem))
+    .limit(200);
+  const primeiraDe = new Map<string, (typeof vencidas)[number]>();
+  for (const v of vencidas) if (!primeiraDe.has(v.conversaId)) primeiraDe.set(v.conversaId, v);
+
+  const envios: Promise<void>[] = [];
+  for (const [conversaId, parte] of primeiraDe) {
+    if (emAndamento.has(conversaId)) continue;
+    // a anterior desta mesma resposta ainda não saiu? espera (nunca fora de ordem)
+    const [antes] = await db
+      .select({ id: enviosIa.id })
+      .from(enviosIa)
+      .where(and(eq(enviosIa.conversaId, conversaId), inArray(enviosIa.status, ["pendente", "enviando"]), sql`${enviosIa.ordem} < ${parte.ordem}`, parte.mensagemId ? eq(enviosIa.mensagemId, parte.mensagemId) : isNull(enviosIa.mensagemId)))
+      .limit(1);
+    if (antes) continue;
+    const [pega] = await db
+      .update(enviosIa)
+      .set({ status: "enviando", tentativas: sql`${enviosIa.tentativas} + 1` })
+      .where(and(eq(enviosIa.id, parte.id), eq(enviosIa.status, "pendente")))
+      .returning();
+    if (!pega) continue;
+    emAndamento.add(conversaId);
+    envios.push(
+      enviarParte(db, deps, pega)
+        .catch((e) => console.error("[carteiro da IA]", e instanceof Error ? e.message : e))
+        .finally(() => emAndamento.delete(conversaId)),
+    );
+  }
+  if (esperar) await Promise.all(envios);
+  return envios.length;
+}
+
+async function cancelarResto(db: Db, parte: typeof enviosIa.$inferSelect, motivo: string) {
+  await db
+    .update(enviosIa)
+    .set({ status: "cancelada", motivo })
+    .where(and(eq(enviosIa.conversaId, parte.conversaId), eq(enviosIa.status, "pendente")));
+}
+
+async function enviarParte(db: Db, deps: DepsCarteiro, parte: typeof enviosIa.$inferSelect) {
+  const [l] = await db
+    .select({ ia: clinicaIa, w: clinicaWhatsapp, contato: contatos, cv: conversas })
+    .from(conversas)
+    .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, conversas.clinicaId))
+    .innerJoin(clinicaWhatsapp, eq(clinicaWhatsapp.clinicaId, conversas.clinicaId))
+    .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+    .where(eq(conversas.id, parte.conversaId));
+  const agora = deps.agora();
+  const motivo = !l
+    ? "conversa apagada"
+    : l.ia.modoResposta !== "ia"
+      ? "a IA foi desligada"
+      : !l.contato.iaLigada
+        ? "resposta desligada para este contato"
+        : l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora
+          ? "alguém da equipe assumiu a conversa"
+          : !l.w.instancia || l.w.status !== "conectado"
+            ? "o WhatsApp do cliente desconectou"
+            : null;
+  if (motivo || !l) {
+    await db.update(enviosIa).set({ status: "cancelada", motivo }).where(eq(enviosIa.id, parte.id));
+    await cancelarResto(db, parte, motivo ?? "cancelado");
+    return;
+  }
+  try {
+    anotarEnvioDaIa(parte.conversaId, parte.texto); // a cópia que o WhatsApp devolve não é "humano assumiu"
+    const idWhats = await (await deps.evo()).enviarTexto(l.w.instancia!, l.contato.telefone, parte.texto, parte.digitarMs);
+    // se a cópia do webhook chegou antes, só corrige a origem para "ia"
+    const [m] = await db
+      .insert(mensagens)
+      .values({ clinicaId: parte.clinicaId, conversaId: parte.conversaId, direcao: "saida", origem: "ia", texto: parte.texto, whatsappId: idWhats, criadaEm: deps.agora() })
+      .onConflictDoUpdate({ target: mensagens.whatsappId, set: { origem: "ia" } })
+      .returning({ id: mensagens.id });
+    await db.update(enviosIa).set({ status: "enviada", enviadaEm: deps.agora() }).where(eq(enviosIa.id, parte.id));
+    if (parte.mensagemId && m) {
+      await db
+        .update(respostasIa)
+        .set({ respostaMensagemId: m.id })
+        .where(and(eq(respostasIa.mensagemId, parte.mensagemId), isNull(respostasIa.respostaMensagemId)));
+    }
+    avisarTelaMudou();
+  } catch (e) {
+    const erro = (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300);
+    await db.update(enviosIa).set({ status: "erro", motivo: erro }).where(eq(enviosIa.id, parte.id));
+    await cancelarResto(db, parte, "a parte anterior deu erro");
+    throw e;
+  }
+}
+
+/** A conversa ainda tem partes para sair? (enquanto tiver, a IA não começa outra resposta) */
+export async function conversaOcupada(db: Db, conversaId: string) {
+  const [x] = await db
+    .select({ id: enviosIa.id })
+    .from(enviosIa)
+    .where(and(eq(enviosIa.conversaId, conversaId), inArray(enviosIa.status, ["pendente", "enviando"])))
+    .limit(1);
+  return !!x;
+}

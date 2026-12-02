@@ -142,6 +142,12 @@ export const clinicaIa = pgTable("clinica_ia", {
   modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
   /** Quantos segundos a IA espera depois da última mensagem do contato para responder (junta as seguidas). */
   esperaSegundos: integer("espera_segundos").notNull().default(5),
+  /**
+   * Ritmo das respostas (02/12/2026): "padrao" = tempo total `esperaSegundos` (30% silêncio, 70%
+   * digitando); "realista" = humanizado, com os ajustes de `ritmo` (src/lib/ritmo-ia.ts).
+   */
+  ritmoModo: text("ritmo_modo", { enum: ["padrao", "realista"] }).notNull().default("padrao"),
+  ritmo: jsonb("ritmo").notNull().default({}),
   /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
   numerosIa: text("numeros_ia").array().notNull().default([]),
   /**
@@ -315,6 +321,35 @@ export const mensagens = pgTable(
  * O que o atendente de IA do painel fez com cada mensagem recebida (23/11/2026). Uma linha por
  * mensagem: impede responder duas vezes e mostra o motivo quando não respondeu.
  */
+/**
+ * FILA DE ENVIOS DA IA (02/12/2026): cada parte de uma resposta, com a hora de começar a "digitar" e
+ * por quanto tempo. O carteiro (src/lib/carteiro-ia.ts) manda uma por vez em cada conversa.
+ */
+export const enviosIa = pgTable(
+  "envios_ia",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    conversaId: uuid("conversa_id")
+      .notNull()
+      .references(() => conversas.id, { onDelete: "cascade" }),
+    /** A mensagem do contato que esta resposta responde (o registro em respostas_ia). */
+    mensagemId: uuid("mensagem_id"),
+    ordem: integer("ordem").notNull(),
+    texto: text("texto").notNull(),
+    iniciarEm: timestamp("iniciar_em", { withTimezone: true }).notNull(),
+    digitarMs: integer("digitar_ms").notNull(),
+    status: text("status", { enum: ["pendente", "enviando", "enviada", "cancelada", "erro"] }).notNull().default("pendente"),
+    motivo: text("motivo"),
+    enviadaEm: timestamp("enviada_em", { withTimezone: true }),
+    tentativas: integer("tentativas").notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("envios_ia_fila_idx").on(t.status, t.iniciarEm), index("envios_ia_conversa_idx").on(t.conversaId, t.ordem)],
+)
+
 export const respostasIa = pgTable(
   "respostas_ia",
   {

@@ -23,13 +23,13 @@ export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
   const nome = (n: string) => encodeURIComponent(n);
 
-  async function chamar(metodo: string, caminho: string, corpo?: unknown) {
+  async function chamar(metodo: string, caminho: string, corpo?: unknown, timeoutMs?: number) {
     const r = await chamarServico("Evolution", `${base}${caminho}`, {
       metodo,
       cabecalhos: { apikey: cfg.apiKey },
       corpo,
       fetch: cfg.fetch,
-      timeoutMs: cfg.timeoutMs,
+      timeoutMs: timeoutMs ?? cfg.timeoutMs,
     });
     if (r.status === 401 || r.status === 403) {
       throw new Error("A Evolution recusou a chave. Confira EVOLUTION_API_KEY no servidor.");
@@ -187,7 +187,8 @@ export function criarEvolution(cfg: Config) {
      * (regra de segurança contra bloqueio: nunca responder instantâneo). Devolve o id da mensagem.
      */
     async enviarTexto(instancia: string, numero: string, texto: string, atrasoMs = 1500): Promise<string | null> {
-      const { status, dados } = await chamar("POST", `/message/sendText/${nome(instancia)}`, { number: numero, text: texto, delay: atrasoMs });
+      // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
+      const { status, dados } = await chamar("POST", `/message/sendText/${nome(instancia)}`, { number: numero, text: texto, delay: atrasoMs }, atrasoMs + 15_000);
       if (status >= 400) throw new Error(`A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
       const key = dados.key as { id?: unknown } | undefined;
       return typeof key?.id === "string" ? key.id : null;
