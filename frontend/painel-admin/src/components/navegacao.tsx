@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEquipe } from "./equipe-ao-vivo";
-import { Building2, ContactRound, House, LayoutDashboard, ScrollText, Server, Settings } from "lucide-react";
+import { Building2, ContactRound, FileSignature, House, LayoutDashboard, ScrollText, Server, Settings } from "lucide-react";
 
 // cada seção com a sua cor (amarelo / turquesa / roxo claro), para o menu não ficar só roxo
 const itens = [
@@ -13,6 +13,7 @@ const itens = [
   { href: "/dashboard", texto: "Dashboard", Icone: LayoutDashboard, cor: "bg-secundaria" },
   { href: "/operacao", texto: "Operação", Icone: ContactRound, cor: "bg-acao" },
   { href: "/auditoria", texto: "Auditoria", Icone: ScrollText, cor: "bg-[#9d8cf0]" },
+  { href: "/contratos", texto: "Contratos", Icone: FileSignature, cor: "bg-secundaria" },
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 

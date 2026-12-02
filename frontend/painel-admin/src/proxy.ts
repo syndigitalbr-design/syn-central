@@ -79,6 +79,8 @@ export function proxy(req: NextRequest) {
     if (caminho === "/portal" || caminho.startsWith("/portal/")) {
       return NextResponse.redirect(enderecoPublico(req, caminho.slice(7) || "/"));
     }
+    // arquivos do contrato do próprio cliente (03/12/2026): a rota confere a sessão do cliente
+    if (caminho.startsWith("/api/portal/")) return NextResponse.next();
     // as rotas internas do admin (/api) não existem para o cliente
     if (caminho.startsWith("/api/")) return new NextResponse(null, { status: 404 });
     // arquivos da marca (public/marca: logo, fundo do WhatsApp das Conversas) são públicos

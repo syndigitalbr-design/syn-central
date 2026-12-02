@@ -141,3 +141,7 @@ Em produção, toda resposta leva HSTS (2 anos, com subdomínios e preload), `X-
 ## Áreas por pessoa (02/12/2026)
 
 O dono marca, em Configurações → Acessos, quais áreas cada pessoa vê (`admins.areas_bloqueadas`, `src/lib/auth/areas.ts`). O porteiro (`src/proxy.ts`) sempre escreve o endereço da tela no cabeçalho interno `x-syn-caminho` (o que vier de fora é trocado), e `exigirAdmin` (que roda em toda tela e em toda ação) manda para a primeira área liberada quando a área está bloqueada. Configurações e as rotas `/api` não são áreas. O dono nunca é bloqueado.
+
+## Contratos (03/12/2026)
+
+Texto do modelo (copiado para cada contrato), campos da SYN, dados do cliente, texto final e arquivos ficam cifrados com AES-256-GCM (`src/lib/seguranca/cripto.ts`, chave `APP_SECRET_KEY`). Acesso no admin: só o dono e quem ele liberar (`admins.contratos_liberado`); "só leitura" nunca, mesmo liberado; a conferência está em cada tela, ação e rota (`exigirPodeContratos`). No painel do cliente, só os contratos da empresa da sessão e já liberados; arquivos pelas rotas `/api/portal/contrato/...`, que conferem a sessão do cliente. O HTML do contrato é gerado por `contratoEmHtml`, que escapa tudo antes de formatar.

@@ -37,6 +37,8 @@ export const admins = pgTable("admins", {
   areasBloqueadas: text("areas_bloqueadas").array().notNull().default([]),
   /** Aniversário ("DD/MM", sem ano) para o parabéns no Início (02/12/2026). Vazio = não informado. */
   aniversario: text("aniversario").notNull().default(""),
+  /** Pode ver e mexer nos Contratos (03/12/2026). Quem libera é o dono; "só leitura" nunca acessa. */
+  contratosLiberado: boolean("contratos_liberado").notNull().default(false),
   criadoEm: quando("criado_em"),
 });
 
@@ -1024,3 +1026,64 @@ export const avisosGrupo = pgTable(
   },
   (t) => [unique("avisos_grupo_unico").on(t.recursoId, t.chave), index("avisos_grupo_recurso_idx").on(t.recursoId, t.criadoEm)],
 );
+
+// ── Contratos (03/12/2026): tudo o que é texto do contrato e arquivo fica CIFRADO (AES-256-GCM) ──
+
+/** Modelos de contrato (o texto, em Markdown, com campos como [NOME DO PLANO]). */
+export const contratoModelos = pgTable("contrato_modelos", {
+  id: id(),
+  nome: text("nome").notNull(),
+  /** Para qual plano (texto igual a clinicas.plano); vazio = qualquer plano. */
+  plano: text("plano"),
+  conteudoCifrado: text("conteudo_cifrado").notNull(),
+  versao: integer("versao").notNull().default(1),
+  ativo: boolean("ativo").notNull().default(true),
+  criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+  criadoEm: quando("criado_em"),
+  atualizadoEm: quando("atualizado_em"),
+});
+
+export const STATUS_CONTRATO = ["rascunho", "aguardando_cliente", "preenchido", "assinado", "cancelado"] as const;
+
+/** O contrato de um cliente: os campos da SYN, os dados do cliente e o texto final, todos cifrados. */
+export const contratos = pgTable(
+  "contratos",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+    /** Nome do cliente no momento do contrato (fica mesmo se o cliente for apagado). */
+    clienteNome: text("cliente_nome").notNull(),
+    numero: text("numero").notNull().unique(),
+    modeloId: uuid("modelo_id").references(() => contratoModelos.id, { onDelete: "set null" }),
+    status: text("status", { enum: STATUS_CONTRATO }).notNull().default("rascunho"),
+    /** Texto do modelo copiado ao criar (cifrado): mudar o modelo depois não muda este contrato. */
+    modeloCifrado: text("modelo_cifrado").notNull(),
+    camposSynCifrado: text("campos_syn_cifrado").notNull(),
+    camposClienteCifrado: text("campos_cliente_cifrado"),
+    textoFinalCifrado: text("texto_final_cifrado"),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
+    criadoEm: quando("criado_em"),
+    liberadoEm: timestamp("liberado_em", { withTimezone: true }),
+    preenchidoEm: timestamp("preenchido_em", { withTimezone: true }),
+    assinadoEm: timestamp("assinado_em", { withTimezone: true }),
+    canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
+  },
+  (t) => [index("contratos_clinica_idx").on(t.clinicaId)],
+);
+
+/** Arquivos do contrato (anexos da SYN, o PDF assinado do cliente…), cifrados. */
+export const contratoArquivos = pgTable("contrato_arquivos", {
+  id: id(),
+  contratoId: uuid("contrato_id")
+    .notNull()
+    .references(() => contratos.id, { onDelete: "cascade" }),
+  nome: text("nome").notNull(),
+  tipo: text("tipo").notNull(),
+  bytes: integer("bytes").notNull(),
+  /** "anexo" (da SYN) ou "assinado" (o contrato assinado no gov.br). */
+  papel: text("papel", { enum: ["anexo", "assinado"] }).notNull(),
+  /** Quem mandou: "syn" ou "cliente". */
+  enviadoPor: text("enviado_por", { enum: ["syn", "cliente"] }).notNull(),
+  dadosCifrados: text("dados_cifrados").notNull(),
+  criadoEm: quando("criado_em"),
+});

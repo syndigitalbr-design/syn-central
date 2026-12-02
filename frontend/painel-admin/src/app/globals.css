@@ -839,3 +839,18 @@ h3 {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* Texto do contrato (03/12/2026): tela e impressão */
+.texto-contrato { font-family: Georgia, "Times New Roman", serif; line-height: 1.6; font-size: 15px; }
+.texto-contrato h1 { font-size: 1.3rem; font-weight: 800; text-align: center; margin: 0 0 1rem; }
+.texto-contrato h2 { font-size: 1.02rem; font-weight: 800; margin: 1.4rem 0 0.5rem; }
+.texto-contrato p { margin: 0 0 0.7rem; text-align: justify; }
+.texto-contrato hr { margin: 1.2rem 0; border-color: #ccc; }
+.texto-contrato .campo-faltando { background: #ffe58a; color: #5a4300; padding: 0 3px; border-radius: 3px; }
+.pagina-contrato { max-width: 800px; margin: 0 auto; padding: 2rem 1.5rem; background: #fff; color: #1b1b1b; min-height: 100dvh; }
+@media print {
+  .sem-imprimir { display: none !important; }
+  .pagina-contrato { padding: 0; max-width: none; }
+  .texto-contrato { font-size: 11.5pt; }
+}
+

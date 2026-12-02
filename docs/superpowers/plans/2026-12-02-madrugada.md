@@ -1,0 +1,65 @@
+# Madrugada de 02→03/12/2026 — lista completa do Matheus (sem perguntas)
+
+> O Matheus pediu para fazer TUDO sem perguntar (ele está dormindo), publicar no GitHub e mandar no
+> grupo do WhatsApp (o resumo vai sozinho pelo CHANGELOG a cada envio). Dúvidas e decisões que eram
+> dele ficam anotadas em "Para conversar depois" no fim. Ordem: contratos primeiro (pedido dele), depois o resto.
+> Marque [x] ao publicar cada item.
+
+## 1. Contratos (primeiro)
+- [x] Aba "Contratos" no menu do admin + parte de contratos em cada cliente
+- [x] Conteúdo do contrato cifrado no banco (AES-GCM com APP_SECRET_KEY), acesso só para quem o dono liberar (área "contratos" bloqueável) e nunca para "só leitura"
+- [x] Modelo do contrato (texto do Breno em docs/contratos) editável; anexos (PDF/DOCX/qualquer arquivo) cifrados
+- [x] Contrato por cliente: plano, valores, campos; link seguro para o cliente preencher os dados pessoais e enviar
+- [x] Ao enviar: gera o documento final (HTML/PDF para imprimir), avisa no grupo de avisos; cliente assina no gov.br e devolve o PDF assinado (upload)
+- [x] Painel do cliente: aba Contrato (ler o contrato do plano, preencher, enviar, baixar, subir assinado)
+
+## 2. Bugs e dinheiro (gastos sempre registrados)
+- [ ] Livro de gastos da IA (tabela própria, nunca apagada): respostas, follow-up, áudio, simulador, resumo humano; tudo em dólar
+- [ ] Apagar conversa não apaga gastos; "IA neste mês", Números e Conversas leem do livro, ao vivo
+- [ ] Simulador (conversa de teste) fiel ao WhatsApp (mesma montagem, mesmo ritmo/partes) e funcionando; gasto registrado
+- [ ] Áudio: operação completa (base64 do webhook, getBase64 com a mensagem inteira, motivo visível quando falha, botão de teste)
+- [ ] Números: atualizar ao vivo
+- [ ] Painel do cliente: se já tem login, não deixa criar outro
+- [ ] Cor ao vivo: dois mudando ao mesmo tempo sem conflito; cursor leve em qualquer navegador
+
+## 3. Início
+- [ ] Temperatura: localização funcionando (fallback por cidade quando o navegador não deixa)
+- [ ] Cotação do dólar em real
+- [ ] Frases aleatórias de destaque ("e se estiver mais perto do que a gente pensa?"), mais destacadas
+- [ ] Novo layout do resumo ("Tudo rodando…")
+- [ ] Números ao vivo (clientes ativos, pedidos de humano) + leads de hoje e mais informações úteis
+
+## 4. Admin: limpeza e visual
+- [ ] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)
+- [ ] Comportamento da IA: cartões do mesmo tamanho, verde quando certo
+- [ ] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
+- [ ] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
+- [ ] Prospecção: colar lista grande de números → lista clicável (abre WhatsApp) → vira grupo/tabela
+- [ ] Follow-ups: mais detalhado e fácil, com grupos
+- [ ] Agenda: todos os horários (0h–24h)
+- [ ] Reuniões: sem horário específico, histórico de todas, duração e total de horas
+- [ ] Relatórios: mais cores
+- [ ] Metas: muito fácil de criar e passar para os outros, com instruções
+- [ ] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"
+- [ ] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)
+- [ ] Busca inteligente de nichos/subnichos (clientes, painel do cliente, comportamento da IA)
+- [ ] Conversas: menos rolagem para acompanhar
+
+## 5. Painel do cliente (clientes.syngroup.online)
+- [ ] Início acolhedor e vivo; tema escuro mais bonito
+- [ ] Conversas com mais informações; CRM mais vivo
+- [ ] Relatórios com mais dados, menos texto
+- [ ] Minha IA com tamanhos padronizados
+
+## 6. Site (syngroup.online)
+- [ ] Textos "Resposta na hora / em segundos, sem fila" e "Atendimento 24 horas / de dia, de noite e no feriado"; tirar os balões
+- [ ] Animação das conversas no celular só quando aparecer na tela
+- [ ] Como funciona: menos brilho, mais fino
+- [ ] Tirar o "cravar" da rolagem no site todo
+- [ ] Experimente uma conversa: menos brilho e cor
+- [ ] Planos: tirar as barrinhas 1/2/3, cara de plano, destaques maiores
+- [ ] Teste grátis com fundo escuro
+- [ ] Rodapé escuro/azul escuro, ícones de Instagram e WhatsApp como links
+
+## Para conversar depois
+- (preencher durante a noite)

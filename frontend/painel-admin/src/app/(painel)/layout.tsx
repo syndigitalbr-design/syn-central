@@ -14,6 +14,10 @@ import { sairDoPainel } from "../entrar/acoes";
 
 export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   const admin = await exigirAdmin();
+  // Contratos só aparecem para o dono e quem ele liberou (03/12/2026)
+  const { podeContratos } = await import("@/lib/contratos/contratos");
+  const { db: banco } = await import("@/db");
+  const bloqueadas = (await podeContratos(await banco(), admin.id)) ? admin.areasBloqueadas : [...admin.areasBloqueadas, "contratos"];
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
   // selo vermelho no menu: leads atrasados na Operação (etapa 2, 24/11/2026)
   const { resumoCrm } = await import("@/lib/crm");
@@ -69,7 +73,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       >
         {ola}
         <QuemOnline />
-        <Navegacao vertical selos={selos} bloqueadas={admin.areasBloqueadas} />
+        <Navegacao vertical selos={selos} bloqueadas={bloqueadas} />
         {rodape}
       </GavetaCelular>
 
@@ -79,7 +83,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         <aside className="relative hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
           {ola}
           <QuemOnline />
-          <Navegacao vertical selos={selos} bloqueadas={admin.areasBloqueadas} />
+          <Navegacao vertical selos={selos} bloqueadas={bloqueadas} />
           {rodape}
         </aside>
 

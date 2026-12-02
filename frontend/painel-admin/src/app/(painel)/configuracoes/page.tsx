@@ -30,6 +30,7 @@ import {
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { AREAS } from "@/lib/auth/areas";
+import { acaoAcessoContratos } from "../contratos/acoes";
 import { eq } from "drizzle-orm";
 import { admins } from "@/db/schema";
 import { CampoFoto } from "@/components/campo-foto";
@@ -327,6 +328,18 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
                         textoEnviando="…"
                         variante="secundario"
                       />
+                    </div>
+                    {/* contratos (03/12/2026): só o dono libera; quem é só leitura nunca acessa */}
+                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-linha p-2.5">
+                      <span className="font-bold">Contratos: {p.contratosLiberado ? "liberado" : "sem acesso"}</span>
+                      <Formulario
+                        acao={acaoAcessoContratos.bind(null, p.id, !p.contratosLiberado)}
+                        textoBotao={p.contratosLiberado ? "Tirar acesso aos contratos" : "Liberar contratos"}
+                        textoEnviando="…"
+                        variante="secundario"
+                        className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs"
+                      />
+                      {p.papel === "leitura" && <span className="text-xs text-tinta-suave">Só leitura nunca acessa, mesmo liberado.</span>}
                     </div>
                     {/* áreas que a pessoa vê (02/12/2026): desmarcada some do menu e fica bloqueada */}
                     <Formulario

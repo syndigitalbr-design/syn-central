@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 03/12/2026
+
+- **Contratos** — **Nova área "Contratos" no admin e aba "Contrato" em cada cliente e no painel do cliente.** A SYN cria o contrato a partir do modelo (o texto do Breno já está lá), preenche plano, valores e prazos e libera. O cliente lê no painel dele, preenche os dados da empresa e de quem assina e envia. Depois baixa o PDF, assina grátis no gov.br e envia o PDF assinado. O grupo do cliente é avisado em cada passo. Tudo fica cifrado no banco (texto, dados e arquivos), e só o dono e quem ele liberar em Configurações → Acessos veem; quem é só leitura nunca vê. Não deixa liberar faltando dado da SYN. Ver em admin.syngroup.online/contratos
+
 ## 02/12/2026
 
 - **contrato** — **Contrato ajustado para a SYN como MEI**: a SYN aparece como empresário individual (MEI), nome fantasia SYN Group, sede em Porto Feliz/SP, com o titular assinando; foro da Comarca de Porto Feliz/SP; a cláusula 21.2 deixa a SYN passar os contratos para a futura LTDA só com aviso ao cliente, sem nova assinatura; as notas para o advogado lembram que no MEI o patrimônio pessoal do titular responde pelas dívidas. Ver em docs/contratos/

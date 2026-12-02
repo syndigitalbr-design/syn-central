@@ -29,7 +29,7 @@ async function lerAlvo(db: Db, id: string) {
 /** Lista de quem tem acesso (o dono primeiro). */
 export async function listarAcessos(db: Db) {
   const lista = await db
-    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, papel: admins.papel, areasBloqueadas: admins.areasBloqueadas, criadoEm: admins.criadoEm })
+    .select({ id: admins.id, nome: admins.nome, email: admins.email, fotoUrl: admins.fotoUrl, papel: admins.papel, areasBloqueadas: admins.areasBloqueadas, contratosLiberado: admins.contratosLiberado, criadoEm: admins.criadoEm })
     .from(admins)
     .orderBy(asc(admins.nome));
   return lista
