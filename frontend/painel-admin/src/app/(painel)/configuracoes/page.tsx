@@ -77,7 +77,8 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
       </nav>
 
       {aba === "perfil" && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        // perfil é de cada um: nada daqui é espelhado para os outros (03/12/2026)
+        <div data-privado className="grid gap-4 lg:grid-cols-2">
           <Painel titulo="Perfil" descricao="A foto e o nome aparecem no “Olá” do menu." faixa="amarelo">
             <Formulario acao={acaoSalvarPerfil} textoBotao="Salvar perfil">
               <CampoFoto nome={admin.nome} fotoAtual={admin.fotoUrl} />
@@ -92,6 +93,8 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
             descricao="Quando você está no painel, os outros veem a sua seta do mouse e uma borda no item do menu onde você está, nesta cor."
             faixa="roxo"
           >
+            {/* cada um escolhe a sua: o campo não é espelhado para os outros (03/12/2026) */}
+            <div data-privado>
             <Formulario acao={acaoSalvarCor} textoBotao="Salvar cor" variante="secundario" className="flex flex-wrap items-end gap-3">
               <label className="flex items-center gap-3">
                 <input
@@ -104,6 +107,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
                 <span className="text-sm text-tinta-suave">Padrão: azul para o dono, verde para o sócio.</span>
               </label>
             </Formulario>
+            </div>
           </Painel>
           {ehDono(admin.email) ? (
             <Painel titulo="Senha do dono" faixa="verde">

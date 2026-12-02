@@ -80,6 +80,8 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
         </Formulario>
       </Painel>
 
+      {/* um login por cliente (03/12/2026): com login criado, não aparece para criar outro */}
+      {acessos.length === 0 && (
       <Painel titulo="Novo login" descricao={`A pessoa entra com este e-mail e esta senha (mínimo ${SENHA_MINIMA_CLIENTE} caracteres). Mande para ela por um canal seguro.`}>
         <Formulario acao={acaoCriarAcessoCliente.bind(null, id)} textoBotao="Criar acesso" className="grid gap-3 sm:grid-cols-3">
           <Campo rotulo="Nome" name="nome" required maxLength={80} placeholder="ex.: Dra. Ana" />
@@ -87,6 +89,7 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
           <Campo rotulo="Senha" name="senha" type="text" minLength={SENHA_MINIMA_CLIENTE} required autoComplete="off" />
         </Formulario>
       </Painel>
+      )}
     </div>
   );
 }

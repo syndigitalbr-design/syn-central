@@ -14,13 +14,13 @@
 - [x] Painel do cliente: aba Contrato (ler o contrato do plano, preencher, enviar, baixar, subir assinado)
 
 ## 2. Bugs e dinheiro (gastos sempre registrados)
-- [ ] Livro de gastos da IA (tabela própria, nunca apagada): respostas, follow-up, áudio, simulador, resumo humano; tudo em dólar
-- [ ] Apagar conversa não apaga gastos; "IA neste mês", Números e Conversas leem do livro, ao vivo
-- [ ] Simulador (conversa de teste) fiel ao WhatsApp (mesma montagem, mesmo ritmo/partes) e funcionando; gasto registrado
-- [ ] Áudio: operação completa (base64 do webhook, getBase64 com a mensagem inteira, motivo visível quando falha, botão de teste)
-- [ ] Números: atualizar ao vivo
-- [ ] Painel do cliente: se já tem login, não deixa criar outro
-- [ ] Cor ao vivo: dois mudando ao mesmo tempo sem conflito; cursor leve em qualquer navegador
+- [x] Livro de gastos da IA (tabela própria, nunca apagada): respostas, follow-up, áudio, simulador, resumo humano; tudo em dólar
+- [x] Apagar conversa não apaga gastos; "IA neste mês", Números e Conversas leem do livro, ao vivo
+- [x] Simulador (conversa de teste) fiel ao WhatsApp (mesma montagem, mesmo ritmo/partes) e funcionando; gasto registrado
+- [x] Áudio: operação completa (base64 do webhook, getBase64 com a mensagem inteira, motivo visível quando falha, botão de teste)
+- [x] Números: atualizar ao vivo
+- [x] Painel do cliente: se já tem login, não deixa criar outro
+- [x] Cor ao vivo: dois mudando ao mesmo tempo sem conflito; cursor leve em qualquer navegador
 
 ## 3. Início
 - [ ] Temperatura: localização funcionando (fallback por cidade quando o navegador não deixa)

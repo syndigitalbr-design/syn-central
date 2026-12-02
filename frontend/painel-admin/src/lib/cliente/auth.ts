@@ -40,6 +40,9 @@ export async function criarAcessoCliente(db: Db, adminId: string | null, clinica
   if (!nome) throw new Error("Escreva o nome da pessoa.");
   if (!EMAIL.test(email)) throw new Error("E-mail inválido.");
   if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  // um login por cliente (03/12/2026): para trocar a pessoa, troque a senha ou apague o login atual
+  const [jaTem] = await db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.clinicaId, clinicaId)).limit(1);
+  if (jaTem) throw new Error("Este cliente já tem um login. Para trocar a pessoa, apague o login atual ou troque a senha dele.");
   const [ja] = await db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.email, email));
   if (ja) throw new Error("Esse e-mail já tem acesso ao painel do cliente.");
   const [jaAdmin] = await db.select({ id: adminsPainelCliente.id }).from(adminsPainelCliente).where(eq(adminsPainelCliente.login, email));

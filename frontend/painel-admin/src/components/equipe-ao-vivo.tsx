@@ -97,7 +97,8 @@ export function EquipeAoVivo({ children }: { children: ReactNode }) {
     const mandar = (saiu = false) => {
       ultimoEnvio.current = Date.now();
       const corpo = JSON.stringify(saiu ? { rota, saiu: true } : { rota, titulo, ...ultimaPosicao.current });
-      fetch("/api/presenca/cursor", { method: "POST", body: corpo, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+      // keepalive só ao sair da página (03/12/2026): em vários navegadores ele enfileira os envios e a seta travava
+      fetch("/api/presenca/cursor", { method: "POST", body: corpo, headers: { "content-type": "application/json" }, keepalive: saiu }).catch(() => {});
     };
     const agendar = () => {
       const falta = ENVIO_MS - (Date.now() - ultimoEnvio.current);
@@ -294,7 +295,11 @@ function Ponteiros({ outros }: { outros: Posicao[] }) {
         const left = p.area === "conteudo" && caixa ? caixa.left + p.x * caixa.width : p.x;
         const top = p.area === "conteudo" && caixa && el ? caixa.top + p.y - el.scrollTop : p.y;
         return (
-          <div key={p.id} className="absolute transition-[left,top] duration-75 ease-linear" style={{ left, top }}>
+          <div
+            key={p.id}
+            className="absolute top-0 left-0 transition-transform duration-100 ease-linear will-change-transform"
+            style={{ transform: `translate3d(${left}px, ${top}px, 0)` }}
+          >
             <svg width="22" height="22" viewBox="0 0 24 24" className="drop-shadow" style={{ color: p.cor }}>
               <path d="M3 2l7.5 19 2.2-7.8L20.5 11z" fill="currentColor" stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
             </svg>
