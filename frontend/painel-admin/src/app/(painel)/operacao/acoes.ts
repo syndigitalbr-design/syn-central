@@ -313,12 +313,23 @@ export async function acaoSalvarMeta(_: Resultado, form: FormData): Promise<Resu
   const admin = await exigirEscrita();
   const { salvarMeta } = await import("@/lib/crm-metas");
   const pessoa = String(form.get("pessoa") ?? "");
+  const base = { periodo: String(form.get("periodo") ?? ""), tipo: String(form.get("tipo") ?? ""), alvo: Number(form.get("alvo")) };
+  // "cada" (03/12/2026): a mesma meta para cada pessoa da equipe, de uma vez
+  if (pessoa === "cada") {
+    const { admins } = await import("@/db/schema");
+    const banco = await db();
+    const pessoas = await banco.select({ id: admins.id }).from(admins);
+    const r = await tentar(`Meta criada para ${pessoas.length} ${pessoas.length === 1 ? "pessoa" : "pessoas"}.`, async () => {
+      for (const p of pessoas) await salvarMeta(banco, admin.id, { pessoaId: p.id, ...base });
+    });
+    atualizarOperacao();
+    revalidatePath("/inicio");
+    return r;
+  }
   const r = await tentar("Meta salva.", async () =>
     salvarMeta(await db(), admin.id, {
       pessoaId: /^[0-9a-f-]{36}$/i.test(pessoa) ? pessoa : null,
-      periodo: String(form.get("periodo") ?? ""),
-      tipo: String(form.get("tipo") ?? ""),
-      alvo: Number(form.get("alvo")),
+      ...base,
     }),
   );
   atualizarOperacao();

@@ -63,9 +63,85 @@ export default async function Metas() {
       <Cabecalho titulo="Operação" descricao="Metas: quanto a equipe e cada pessoa precisa fazer, e quanto já fez. Conta sozinho pelo que é registrado nos leads." />
       <AbasOperacao atual="/operacao/metas" />
       <div className="space-y-4">
+        {/* criar meta em primeiro lugar, com instruções e metas prontas (03/12/2026) */}
+        <Painel faixa="verde" titulo="Criar uma meta" descricao="Em 3 passos: de quem é, o que contar e quanto. O andamento conta sozinho.">
+          <ol className="mb-4 grid gap-2 text-sm sm:grid-cols-3">
+            <li className="rounded-xl border-2 border-linha p-3">
+              <b>1. De quem</b>
+              <span className="block text-tinta-suave">A equipe toda (soma de todo mundo), uma pessoa, ou &quot;Cada pessoa&quot; para dar a mesma meta a todos de uma vez.</span>
+            </li>
+            <li className="rounded-xl border-2 border-linha p-3">
+              <b>2. O quê e quanto</b>
+              <span className="block text-tinta-suave">Ex.: 30 contatos por dia. Conta o que for registrado nos leads: Registrar contato, mudança de etapa, fechamento.</span>
+            </li>
+            <li className="rounded-xl border-2 border-linha p-3">
+              <b>3. Pronto</b>
+              <span className="block text-tinta-suave">Aparece aqui, no Início e no Hoje de cada um. Fica verde quando bate. Criar de novo a mesma meta só troca o número.</span>
+            </li>
+          </ol>
+          <p className="mb-2 text-sm font-bold">Metas prontas (um clique):</p>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {(
+              [
+                ["cada", "contatos", 30, "dia", "30 contatos por dia (cada pessoa)"],
+                ["", "reunioes", 5, "semana", "5 reuniões por semana (equipe)"],
+                ["", "leads_novos", 50, "semana", "50 leads novos por semana (equipe)"],
+                ["", "fechados", 4, "mes", "4 fechados por mês (equipe)"],
+                ["cada", "whatsapp", 20, "dia", "20 WhatsApps por dia (cada pessoa)"],
+              ] as const
+            ).map(([pessoa, tipo, alvo, periodo, rotulo]) => (
+              <Formulario key={rotulo} acao={acaoSalvarMeta} textoBotao={`+ ${rotulo}`} textoEnviando="…" variante="secundario" className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs">
+                <input type="hidden" name="pessoa" value={pessoa} />
+                <input type="hidden" name="tipo" value={tipo} />
+                <input type="hidden" name="alvo" value={alvo} />
+                <input type="hidden" name="periodo" value={periodo} />
+              </Formulario>
+            ))}
+          </div>
+          <p className="mb-2 text-sm font-bold">Ou monte a sua:</p>
+          <Formulario acao={acaoSalvarMeta} textoBotao="Salvar meta" className="flex flex-wrap items-end gap-3">
+            <label className="text-sm font-bold">
+              De quem
+              <select name="pessoa" defaultValue="" className={`${campo} block`}>
+                <option value="">Equipe toda</option>
+                <option value="cada">Cada pessoa (a mesma para todos)</option>
+                {p.pessoas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold">
+              O quê
+              <select name="tipo" defaultValue="contatos" className={`${campo} block`}>
+                {TIPOS_META.map((t) => (
+                  <option key={t} value={t}>
+                    {NOMES_META[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold">
+              Quanto
+              <input name="alvo" type="number" min={1} max={100000} required defaultValue={10} className={`${campo} block w-28`} />
+            </label>
+            <label className="text-sm font-bold">
+              Período
+              <select name="periodo" defaultValue="dia" className={`${campo} block`}>
+                {PERIODOS_META.map((x) => (
+                  <option key={x} value={x}>
+                    {NOMES_PERIODO_META[x]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Formulario>
+        </Painel>
+
         <Painel faixa="amarelo" titulo="Metas da equipe" descricao="Somando todo mundo.">
           {p.equipe.metas.length === 0 ? (
-            <p className="text-sm text-tinta-suave">Nenhuma meta da equipe ainda. Crie embaixo (ex.: 30 contatos por dia, 5 reuniões por semana).</p>
+            <p className="text-sm text-tinta-suave">Nenhuma meta da equipe ainda. Use uma meta pronta acima, com um clique.</p>
           ) : (
             <ul className="grid gap-x-6 gap-y-3 md:grid-cols-2">
               {p.equipe.metas.map((m) => (
@@ -190,49 +266,6 @@ export default async function Metas() {
           </div>
         </Painel>
 
-        <Painel
-          faixa="verde"
-          titulo="Nova meta"
-          descricao="Escolha de quem é a meta (uma pessoa ou a equipe toda), o que contar, quanto e em que período. O andamento conta sozinho pelo que é registrado nos leads (Registrar contato, etapas e fechamentos). Se já existir uma meta igual (mesma pessoa, período e tipo), o número é trocado."
-        >
-          <Formulario acao={acaoSalvarMeta} textoBotao="Salvar meta" className="flex flex-wrap items-end gap-3">
-            <label className="text-sm font-bold">
-              De quem
-              <select name="pessoa" defaultValue="" className={`${campo} block`}>
-                <option value="">Equipe toda</option>
-                {p.pessoas.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-bold">
-              O quê
-              <select name="tipo" defaultValue="contatos" className={`${campo} block`}>
-                {TIPOS_META.map((t) => (
-                  <option key={t} value={t}>
-                    {NOMES_META[t]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-bold">
-              Quanto
-              <input name="alvo" type="number" min={1} max={100000} required defaultValue={10} className={`${campo} block w-28`} />
-            </label>
-            <label className="text-sm font-bold">
-              Período
-              <select name="periodo" defaultValue="dia" className={`${campo} block`}>
-                {PERIODOS_META.map((x) => (
-                  <option key={x} value={x}>
-                    {NOMES_PERIODO_META[x]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </Formulario>
-        </Painel>
       </div>
     </>
   );
