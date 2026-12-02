@@ -1,4 +1,4 @@
-import { and, count, eq, gte, like } from "drizzle-orm";
+import { and, count, desc, eq, gte, like } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicas, mensagens } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
@@ -72,11 +72,47 @@ export async function transcreverMensagem(db: Db, mensagemId: string, segundos: 
     texto = ouvido ? `${PREFIXO_AUDIO}${ouvido}` : "[áudio sem fala que dê para entender]";
     await deps.contarCusto(Math.round((Math.max(1, segundos) / 60) * USD_POR_MINUTO * 1_000_000));
   } catch (e) {
-    console.error("[áudio]", e instanceof Error ? e.message : e);
-    texto = "[áudio que não deu para ouvir: peça com educação para a pessoa escrever]";
+    const motivo = (e instanceof Error ? e.message : "erro desconhecido").slice(0, 160);
+    console.error("[áudio]", motivo);
+    // o motivo fica na conversa (03/12/2026): vocês veem por que não ouviu; a IA pede para escrever
+    texto = `[áudio que não deu para ouvir (motivo: ${motivo}): peça com educação para a pessoa escrever]`;
   }
   await db.update(mensagens).set({ texto }).where(eq(mensagens.id, mensagemId));
   avisarTelaMudou();
+}
+
+/** Áudio que veio junto com a mensagem (webhook com base64 ligado), se veio. */
+export function base64DaMensagem(m: Record<string, unknown> | undefined): { base64: string; mimetype: string } | null {
+  const b = m?.base64;
+  if (typeof b !== "string" || b.length < 100) return null;
+  const a = m?.audioMessage as { mimetype?: unknown } | undefined;
+  return { base64: b, mimetype: typeof a?.mimetype === "string" ? a.mimetype : "audio/ogg" };
+}
+
+/** Por que o áudio funciona ou não neste cliente (aba IA). */
+export async function diagnosticoAudio(db: Db, clinicaId: string) {
+  const { lerChave } = await import("./integracoes/chaves");
+  const [c] = await db
+    .select({ ligado: clinicaIa.audioLigado, plano: clinicas.plano })
+    .from(clinicaIa)
+    .innerJoin(clinicas, eq(clinicas.id, clinicaIa.clinicaId))
+    .where(eq(clinicaIa.clinicaId, clinicaId));
+  const chave = !!(await lerChave(db, "OPENAI_API_KEY"));
+  const plano = !!LIMITES_AUDIO[nivelDoPlano(c?.plano)];
+  const ultimos = await db
+    .select({ texto: mensagens.texto, em: mensagens.criadaEm })
+    .from(mensagens)
+    .where(and(eq(mensagens.clinicaId, clinicaId), like(mensagens.texto, "%áudio%")))
+    .orderBy(desc(mensagens.criadaEm))
+    .limit(5);
+  return {
+    itens: [
+      ["Ligado neste cliente", !!c?.ligado],
+      ["Plano permite (PRO ou ELITE)", plano],
+      ["Chave da OpenAI em Configurações → APIs", chave],
+    ] as [string, boolean][],
+    ultimos,
+  };
 }
 
 /** Transcrição de verdade, pela OpenAI. */

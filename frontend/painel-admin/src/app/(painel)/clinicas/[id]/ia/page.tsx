@@ -15,7 +15,7 @@ import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerRitmo } from "@/lib/ritmo-ia";
-import { LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
+import { diagnosticoAudio, LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
 import { nivelDoPlano } from "@/lib/cliente/planos";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
@@ -86,6 +86,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const categorias = await lerComportamento(await db());
+  const diag = await diagnosticoAudio(await db(), id);
   const ritmo = lerRitmo(ia.ritmo);
   const emUso = new Set(categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id));
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
@@ -302,6 +303,27 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             />
           )}
         </div>
+        {/* diagnóstico (03/12/2026): o que falta para funcionar e o que aconteceu nos últimos áudios */}
+        <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+          {diag.itens.map(([t, ok]) => (
+            <li key={t} className={`rounded-full border-2 px-3 py-1 font-bold ${ok ? "border-ok bg-ok/15" : "border-falha bg-falha/15"}`}>
+              {ok ? "✓" : "✗"} {t}
+            </li>
+          ))}
+        </ul>
+        {diag.ultimos.length > 0 && (
+          <div className="mt-3 text-sm">
+            <p className="font-bold">Últimos áudios</p>
+            <ul className="mt-1 space-y-1">
+              {diag.ultimos.map((u, i) => (
+                <li key={i} className={`rounded-lg px-2 py-1 ${u.texto.startsWith("🎤") ? "bg-ok/10" : "bg-falha/10"}`}>
+                  <span className="text-xs text-tinta-suave">{u.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · </span>
+                  {u.texto.slice(0, 200)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Painel>
 
       <Painel

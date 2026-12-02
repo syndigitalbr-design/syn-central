@@ -180,10 +180,10 @@ function quando(ts: unknown): Date {
 
 /** Grava uma mensagem do webhook da Evolution. Devolve o que fez (para os testes e o log). */
 /** Quem transcreve o áudio de uma mensagem (trocável nos testes). Padrão: Evolution + OpenAI. */
-export type Ouvir = (p: { db: Db; instancia: string; chave: { id: string; remoteJid?: string; fromMe?: boolean }; mensagemId: string; clinicaId: string; segundos: number }) => Promise<void>;
+export type Ouvir = (p: { db: Db; instancia: string; chave: { id: string; remoteJid?: string; fromMe?: boolean }; mensagem?: Record<string, unknown>; mensagemId: string; clinicaId: string; segundos: number }) => Promise<void>;
 
 const ouvirDeVerdade: Ouvir = async (p) => {
-  const [{ transcreverMensagem, transcreverOpenAi }, { evolution }, { lerChave }, { contarCusto }] = await Promise.all([
+  const [{ transcreverMensagem, transcreverOpenAi, base64DaMensagem }, { evolution }, { lerChave }, { contarCusto }] = await Promise.all([
     import("./audio-ia"),
     import("./integracoes/evolution"),
     import("./integracoes/chaves"),
@@ -191,7 +191,8 @@ const ouvirDeVerdade: Ouvir = async (p) => {
   ]);
   const chave = await lerChave(p.db, "OPENAI_API_KEY");
   await transcreverMensagem(p.db, p.mensagemId, p.segundos, {
-    baixar: async () => (await evolution()).baixarMidia(p.instancia, p.chave),
+    // o áudio que já veio na mensagem (webhook com base64) ou pedido à Evolution
+    baixar: async () => base64DaMensagem(p.mensagem) ?? (await evolution()).baixarMidia(p.instancia, p.chave, p.mensagem),
     transcrever: async (dados, tipo) => {
       if (!chave) throw new Error("falta a chave da OpenAI em Configurações → APIs");
       return transcreverOpenAi(chave, dados, tipo);
@@ -299,7 +300,7 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
     const id = k.id!;
     // nunca derruba a gravação: a transcrição roda por fora
     void Promise.resolve()
-      .then(() => ouvir({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagemId: m.id, clinicaId, segundos: audio?.segundos ?? 0 }))
+      .then(() => ouvir({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagem: d.message, mensagemId: m.id, clinicaId, segundos: audio?.segundos ?? 0 }))
       .catch((e) => console.error("[áudio]", e instanceof Error ? e.message : e));
   }
   try {

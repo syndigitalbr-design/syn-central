@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaIa, clinicas, clinicaWhatsapp, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { decidirAudio, PREFIXO_AUDIO, transcreverMensagem, TRANSCREVENDO, transcreverOpenAi } from "./audio-ia";
+import { base64DaMensagem, decidirAudio, PREFIXO_AUDIO, transcreverMensagem, TRANSCREVENDO, transcreverOpenAi } from "./audio-ia";
 import { receberEvento, type Ouvir } from "./whatsapp-entrada";
 
 let db: Db;
@@ -78,5 +78,15 @@ describe("a IA ouve áudio (02/12/2026)", () => {
     expect(await transcreverOpenAi("sk-x", Buffer.from("abc"), "audio/ogg; codecs=opus", buscar as unknown as typeof fetch)).toBe("olá");
     const ruim = vi.fn(async () => new Response(JSON.stringify({ error: { message: "Invalid key" } }), { status: 401 }));
     await expect(transcreverOpenAi("sk-x", Buffer.from("abc"), "audio/ogg", ruim as unknown as typeof fetch)).rejects.toThrow("OpenAI: Invalid key");
+  });
+
+  it("falhou: o motivo fica na conversa; áudio que já veio na mensagem é usado direto (03/12/2026)", async () => {
+    await ligar();
+    await receberEvento(db, audio(10), undefined, undefined, vi.fn());
+    const [m] = await db.select().from(mensagens);
+    await transcreverMensagem(db, m.id, 10, { baixar: async () => Promise.reject(new Error("falta a chave da OpenAI")), transcrever: async () => "", contarCusto: async () => {} });
+    expect((await db.select().from(mensagens))[0].texto).toContain("motivo: falta a chave da OpenAI");
+    expect(base64DaMensagem({ base64: "A".repeat(200), audioMessage: { mimetype: "audio/ogg" } })).toEqual({ base64: "A".repeat(200), mimetype: "audio/ogg" });
+    expect(base64DaMensagem({ audioMessage: {} })).toBeNull();
   });
 });

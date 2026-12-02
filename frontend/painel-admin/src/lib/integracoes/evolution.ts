@@ -149,10 +149,22 @@ export function criarEvolution(cfg: Config) {
     },
 
     /** Baixa a mídia de uma mensagem (áudio do contato) em base64. */
-    async baixarMidia(instancia: string, chave: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{ base64: string; mimetype: string } | null> {
-      const { status, dados } = await chamar("POST", `/chat/getBase64FromMediaMessage/${nome(instancia)}`, { message: { key: chave }, convertToMp4: false }, 30_000);
-      if (status >= 400 || typeof dados.base64 !== "string") return null;
-      return { base64: dados.base64, mimetype: typeof dados.mimetype === "string" ? dados.mimetype : "audio/ogg" };
+    async baixarMidia(
+      instancia: string,
+      chave: { id: string; remoteJid?: string; fromMe?: boolean },
+      mensagem?: Record<string, unknown>,
+    ): Promise<{ base64: string; mimetype: string } | null> {
+      // 03/12/2026: tenta só com a chave e, se não vier, com a mensagem inteira (versões da Evolution diferem)
+      const tentativas = [{ message: { key: chave }, convertToMp4: false }, ...(mensagem ? [{ message: { key: chave, message: mensagem }, convertToMp4: false }] : [])];
+      let ultimo = "";
+      for (const corpo of tentativas) {
+        const { status, dados } = await chamar("POST", `/chat/getBase64FromMediaMessage/${nome(instancia)}`, corpo, 30_000);
+        if (status < 400 && typeof dados.base64 === "string" && dados.base64) {
+          return { base64: dados.base64, mimetype: typeof dados.mimetype === "string" ? dados.mimetype : "audio/ogg" };
+        }
+        ultimo = `erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}`;
+      }
+      throw new Error(`a Evolution não entregou o áudio (${ultimo})`);
     },
 
     /** Grupos de que este número participa (para ligar um grupo que já existe). */
