@@ -244,7 +244,7 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
   // 3 — clínica ativa com configuração faltando
   for (const c of clinicasAtivas) {
     const falta: [string, string][] = [];
-    if (!c.chatId) falta.push(["Telegram", "telegram"]);
+    // Telegram saiu do painel (03/12/2026, pedido do Matheus)
     if (!c.prompt?.trim()) falta.push(["prompt da IA", "ia"]);
     else if (!c.iaLigada) falta.push(["IA ligada", "ia"]);
     if (falta.length === 0) continue;
@@ -349,7 +349,6 @@ export async function progressoImplantacao(db: Db): Promise<Implantacao[]> {
     status: c.status,
     passos: [
       { nome: "WhatsApp", feito: c.whatsapp === "conectado", href: `/clinicas/${c.id}/whatsapp` },
-      { nome: "Telegram", feito: !!c.chatId, href: `/clinicas/${c.id}/telegram` },
       { nome: "Prompt", feito: !!c.prompt?.trim(), href: `/clinicas/${c.id}/ia` },
       { nome: "IA ligada", feito: !!c.ia, href: `/clinicas/${c.id}/ia` },
     ],

@@ -86,9 +86,9 @@ describe("Precisa de você", () => {
     expect(lista.some((a) => a.id.startsWith("humano-"))).toBe(false);
   });
 
-  it("falta de Telegram e de prompt num cliente ativo vira pendência", async () => {
+  it("falta de prompt num cliente ativo vira pendência (Telegram saiu do painel em 03/12/2026)", async () => {
     const lista = await alertas(db, { agora, acessoProtegido: true });
-    expect(lista.find((a) => a.id === `config-${ativa}`)).toMatchObject({ urgencia: 3, titulo: "Bella: falta Telegram e prompt da IA" });
+    expect(lista.find((a) => a.id === `config-${ativa}`)).toMatchObject({ urgencia: 3, titulo: "Bella: falta prompt da IA" });
   });
 
   it("tudo configurado e conectado = nada a fazer", async () => {
@@ -122,12 +122,11 @@ describe("atividades e implantação", () => {
     expect(lista.some((a) => a.frase.includes("senha"))).toBe(false);
   });
 
-  it("progresso mostra os 4 passos de cada cliente", async () => {
+  it("progresso mostra os 3 passos de cada cliente", async () => {
     await db.update(clinicaTelegram).set({ chatId: "-100123" }).where(eq(clinicaTelegram.clinicaId, implantacao));
     const sorriso = (await progressoImplantacao(db)).find((c) => c.id === implantacao)!;
     expect(sorriso.passos.map((p) => [p.nome, p.feito])).toEqual([
       ["WhatsApp", false],
-      ["Telegram", true],
       ["Prompt", false],
       ["IA ligada", false],
     ]);

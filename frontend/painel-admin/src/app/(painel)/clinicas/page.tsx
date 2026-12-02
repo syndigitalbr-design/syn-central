@@ -159,10 +159,6 @@ export default async function Clinicas({
                         rotulo={`WhatsApp: ${textoWa.toLowerCase()}`}
                       />
                       <Sinal
-                        estado={c.telegram ? "ok" : "apagado"}
-                        rotulo={c.telegram ? "Telegram" : "Sem Telegram"}
-                      />
-                      <Sinal
                         estado={sinalModo[c.modo][0]}
                         rotulo={sinalModo[c.modo][1]}
                       />

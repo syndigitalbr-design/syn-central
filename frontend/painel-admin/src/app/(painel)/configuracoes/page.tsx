@@ -151,7 +151,9 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
 
 async function AbaApis() {
   const banco = await db();
-  const [chaves, verificadas] = await Promise.all([resumoChaves(banco), ultimasVerificacoes(banco)]);
+  const [todas, verificadas] = await Promise.all([resumoChaves(banco), ultimasVerificacoes(banco)]);
+  // Telegram saiu do painel (03/12/2026): a chave some da tela
+  const chaves = todas.filter((c) => c.grupo !== "Telegram");
   const grupos = [...new Set(chaves.map((c) => c.grupo))];
   // chave preenchida que nunca foi conferida (ex.: veio do servidor): confere por trás
   const pendentes = grupos.filter((g) => chaves.some((c) => c.grupo === g && c.origem && !verificadas[c.nome]));

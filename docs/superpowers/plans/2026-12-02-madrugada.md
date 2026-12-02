@@ -30,7 +30,7 @@
 - [x] Números ao vivo (clientes ativos, pedidos de humano) + leads de hoje e mais informações úteis
 
 ## 4. Admin: limpeza e visual
-- [ ] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)
+- [x] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)
 - [ ] Comportamento da IA: cartões do mesmo tamanho, verde quando certo
 - [ ] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
 - [ ] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
@@ -62,4 +62,5 @@
 - [ ] Rodapé escuro/azul escuro, ícones de Instagram e WhatsApp como links
 
 ## Para conversar depois
+- Desligar no n8n os fluxos do Telegram (WF 01 e WF 01b): só dá pelo próprio n8n.
 - (preencher durante a noite)

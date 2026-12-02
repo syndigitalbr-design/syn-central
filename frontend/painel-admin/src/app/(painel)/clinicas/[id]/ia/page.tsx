@@ -466,7 +466,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                 />
               </span>
               <span className="mt-1 block text-xs text-tinta-suave">
-                Só o número. Vazio = sem limite. Ao chegar no limite, o atendimento por IA desliga sozinho e avisa no Telegram.
+                Só o número. Vazio = sem limite. Ao chegar no limite, o atendimento por IA desliga sozinho e aparece no Início.
               </span>
             </label>
           </Formulario>

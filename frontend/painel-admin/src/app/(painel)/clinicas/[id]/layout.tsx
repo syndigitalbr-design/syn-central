@@ -11,7 +11,6 @@ import { nomesDasOpcoes } from "@/lib/opcoes";
 const ABAS: [string, string][] = [
   ["", "Visão geral"],
   ["whatsapp", "WhatsApp"],
-  ["telegram", "Telegram"],
   ["ia", "IA"],
   ["agenda", "Agenda"],
   ["base", "Base de dados"],
@@ -64,7 +63,6 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
         </span>
         <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs lg:ml-auto">
           <Sinal estado={estadoWa} rotulo={`WhatsApp: ${textoWa.toLowerCase()}`} />
-          <Sinal estado={c.telegram.chatId ? "ok" : "apagado"} rotulo={c.telegram.chatId ? "Telegram ligado" : "Sem Telegram"} />
           <Sinal estado={sinalModo[c.ia.modoResposta][0]} rotulo={sinalModo[c.ia.modoResposta][1]} />
         </span>
       </header>
