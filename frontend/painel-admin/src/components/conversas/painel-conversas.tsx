@@ -21,8 +21,11 @@ const ATUALIZA_A_CADA_S = 5;
 const SEM_RESPOSTA_APOS_MS = 2 * 60_000;
 
 const ehGrupo = (t: string) => t.endsWith("@g.us");
+// "…@lid": o WhatsApp escondeu o número e mandou só um código interno (não é telefone)
+const ehLid = (t: string) => t.endsWith("@lid");
+const numeroVisivel = (t: string) => (ehLid(t) ? "Número escondido pelo WhatsApp" : telefone(t));
 const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
-  c.nome ?? (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : telefone(c.telefone));
+  c.nome ?? (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone));
 
 // cores leves (item D): balões claros, sem contorno grosso nem sombra
 const QUEM = {
@@ -209,7 +212,7 @@ export async function PainelConversas({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-extrabold">{nomeDoContato(atual)}</p>
                     <p className="truncate text-xs text-tinta-suave">
-                      {ehGrupo(atual.telefone) ? atual.telefone : telefone(atual.telefone)} · {atual.total}{" "}
+                      {ehGrupo(atual.telefone) ? atual.telefone : numeroVisivel(atual.telefone)} · {atual.total}{" "}
                       {atual.total === 1 ? "mensagem" : "mensagens"}
                     </p>
                   </div>

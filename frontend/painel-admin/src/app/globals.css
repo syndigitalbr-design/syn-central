@@ -828,3 +828,14 @@ h3 {
 }
 .wa-painel .wa-balao[data-lado="ela"]::before { left: -7px; background: var(--wa-ela); clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .wa-painel .wa-balao[data-lado="eu"]::before { right: -7px; background: var(--wa-eu); clip-path: polygon(0 0, 100% 0, 0 100%); }
+
+/* Clicar rápido em botões, abas, caixinhas e itens de arrastar selecionava o texto da tela em azul,
+   como se tudo estivesse marcado ao mesmo tempo (01/12/2026). O texto dos campos continua selecionável. */
+:is(button, summary, label, [role="tab"], [role="button"], .botao, .item-lista, [draggable="true"], [aria-roledescription="draggable"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+:is(label, summary) :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
