@@ -46,10 +46,10 @@
 - [x] Conversas: menos rolagem para acompanhar
 
 ## 5. Painel do cliente (clientes.syngroup.online)
-- [ ] Início acolhedor e vivo; tema escuro mais bonito
+- [x] Início acolhedor e vivo; tema escuro mais bonito
 - [ ] Conversas com mais informações; CRM mais vivo
 - [ ] Relatórios com mais dados, menos texto
-- [ ] Minha IA com tamanhos padronizados
+- [x] Minha IA com tamanhos padronizados
 
 ## 6. Site (syngroup.online)
 - [x] Textos "Resposta na hora / em segundos, sem fila" e "Atendimento 24 horas / de dia, de noite e no feriado"; tirar os balões

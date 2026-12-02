@@ -22,7 +22,7 @@ export default async function MinhaIa() {
     .filter((n) => !ehPrioridade(n))
     .map((n) => ({ ...n, subs: n.subs.filter((s) => s.texto.trim()) }))
     .filter((n) => n.subs.length);
-  const opcao = "flex h-full min-h-[64px] cursor-pointer gap-2.5 rounded-xl border border-linha bg-superficie p-3 transition has-[:checked]:border-ok has-[:checked]:bg-ok/10";
+  const opcao = "flex h-full min-h-[72px] cursor-pointer gap-2.5 rounded-xl border border-linha bg-superficie p-3 transition has-[:checked]:border-ok has-[:checked]:bg-ok/10";
 
   return (
     <div>
@@ -44,7 +44,7 @@ export default async function MinhaIa() {
                   <legend className="px-1 text-sm font-semibold">
                     {n.nome} <span className="text-xs font-normal text-tinta-media">· {uma ? "escolha um" : "pode marcar vários"}</span>
                   </legend>
-                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-1 grid auto-rows-fr gap-2 sm:grid-cols-2">
                     {uma && (
                       <label className={opcao}>
                         <input type="radio" name={`uma:${n.id}`} value="" defaultChecked={!marcados.length} className="mt-0.5 size-4 shrink-0" />
@@ -56,7 +56,7 @@ export default async function MinhaIa() {
                         <input type={uma ? "radio" : "checkbox"} name={uma ? `uma:${n.id}` : "ids"} value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0" />
                         <span className="min-w-0">
                           <span className="block text-sm font-medium">{s.nome}</span>
-                          {s.descricao && <span className="block text-xs text-tinta-media">{s.descricao}</span>}
+                          {s.descricao && <span className="line-clamp-2 block text-xs text-tinta-media" title={s.descricao}>{s.descricao}</span>}
                         </span>
                       </label>
                     ))}

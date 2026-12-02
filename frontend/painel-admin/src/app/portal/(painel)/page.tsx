@@ -3,6 +3,10 @@ import {
   ArrowRight,
   Bot,
   ChartNoAxesColumn,
+  CheckCircle2,
+  Clock3,
+  MessageSquareText,
+  Percent,
 } from "lucide-react";
 import { db } from "@/db";
 import { primeiroNomeCliente } from "@/lib/cliente/auth";
@@ -97,6 +101,8 @@ export default async function InicioCliente({
       casas: retorno.horasEconomizadas % 1 ? 1 : 0,
       sufixo: " h",
       rotulo: "economizadas (estimativa)",
+      Icone: Clock3,
+      cor: "#3b82f6",
       ajuda: `Estimativa: ${MINUTOS_POR_RESPOSTA} min por resposta da IA`,
     },
     {
@@ -104,6 +110,8 @@ export default async function InicioCliente({
       casas: 0,
       sufixo: "",
       rotulo: "resolvidas só pela IA",
+      Icone: CheckCircle2,
+      cor: "#22c55e",
       ajuda: "Conversas sem ninguém da equipe",
     },
     {
@@ -111,6 +119,8 @@ export default async function InicioCliente({
       casas: 0,
       sufixo: "",
       rotulo: "mensagens da IA",
+      Icone: MessageSquareText,
+      cor: "#8b5cf6",
       ajuda: "Que a equipe não precisou escrever",
     },
   ];
@@ -128,6 +138,15 @@ export default async function InicioCliente({
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
       {/* boas-vindas */}
       <section className="syn-surgir relative overflow-hidden rounded-xl border border-linha bg-superficie px-5 py-5 sm:px-7">
+        {/* 03/12/2026: mais vivo: um brilho suave azul e verde atrás das boas-vindas */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-[#3b82f6]/15 blur-3xl"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -right-10 -bottom-28 size-72 rounded-full bg-[#22c55e]/10 blur-3xl"
+        />
         <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
           <Link
             href="/whatsapp"
@@ -199,36 +218,82 @@ export default async function InicioCliente({
           {/* o que a IA fez no mês + respondidas pela IA: quatro números numa faixa só */}
           <section className="cartao px-5 py-4 sm:px-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-titulo text-[15px] font-semibold text-tinta">O que a IA fez em {mes}</h2>
-              <Link href="/relatorios" className="text-[13px] font-medium text-azul hover:underline">
+              <h2 className="font-titulo text-[15px] font-semibold text-tinta">
+                O que a IA fez em {mes}
+              </h2>
+              <Link
+                href="/relatorios"
+                className="text-[13px] font-medium text-azul hover:underline"
+              >
                 Ver o relatório
               </Link>
             </div>
-            <dl className="mt-3 grid grid-cols-2 gap-y-4 lg:grid-cols-4 lg:divide-x lg:divide-linha">
-              {retornoItens.map(({ valor, casas, sufixo, rotulo, ajuda }) => (
-                <div key={rotulo} title={ajuda} className="lg:pl-6 lg:first:pl-0">
-                  <dd className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
-                    <Contador valor={valor} casas={casas} sufixo={sufixo} />
-                  </dd>
-                  <dt className="mt-1.5 text-[13px] text-tinta-media">{rotulo}</dt>
-                </div>
-              ))}
-              <div title="Das mensagens recebidas nos últimos 7 dias" className="lg:pl-6">
-                <dd className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
-                  {n.taxaResposta.valor === null ? "—" : <Contador valor={n.taxaResposta.valor} sufixo="%" />}
-                </dd>
-                <dt className="mt-1.5 text-[13px] text-tinta-media">respondidas pela IA (7 dias)</dt>
+            <div className="mt-3 grid grid-cols-2 gap-y-4 lg:grid-cols-4 lg:divide-x lg:divide-linha">
+              {retornoItens.map(
+                ({ valor, casas, sufixo, rotulo, ajuda, Icone, cor }) => (
+                  <div
+                    key={rotulo}
+                    title={ajuda}
+                    className="flex items-start gap-3 lg:pl-6 lg:first:pl-0"
+                  >
+                    <span
+                      className="grid size-10 shrink-0 place-items-center rounded-xl"
+                      style={{ background: `${cor}22`, color: cor }}
+                      aria-hidden
+                    >
+                      <Icone className="size-5" strokeWidth={2.2} />
+                    </span>
+                    <span>
+                      <p className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
+                        <Contador valor={valor} casas={casas} sufixo={sufixo} />
+                      </p>
+                      <p className="mt-1.5 text-[13px] text-tinta-media">
+                        {rotulo}
+                      </p>
+                    </span>
+                  </div>
+                ),
+              )}
+              <div
+                title="Das mensagens recebidas nos últimos 7 dias"
+                className="flex items-start gap-3 lg:pl-6"
+              >
+                <span
+                  className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f59e0b]/15 text-[#f59e0b]"
+                  aria-hidden
+                >
+                  <Percent className="size-5" strokeWidth={2.2} />
+                </span>
+                <span>
+                  <p className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
+                    {n.taxaResposta.valor === null ? (
+                      "—"
+                    ) : (
+                      <Contador valor={n.taxaResposta.valor} sufixo="%" />
+                    )}
+                  </p>
+                  <p className="mt-1.5 text-[13px] text-tinta-media">
+                    respondidas pela IA (7 dias)
+                  </p>
+                </span>
               </div>
-            </dl>
+            </div>
           </section>
 
           {/* gráfico */}
           <section className="cartao flex flex-col p-5 lg:min-h-[210px] lg:flex-1">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
-                <ChartNoAxesColumn className="size-5 text-azul" strokeWidth={2.4} /> Atendimentos por dia
+                <ChartNoAxesColumn
+                  className="size-5 text-azul"
+                  strokeWidth={2.4}
+                />{" "}
+                Atendimentos por dia
               </h2>
-              <div role="tablist" className="flex rounded-full border border-linha bg-superficie-2 p-0.5 text-xs">
+              <div
+                role="tablist"
+                className="flex rounded-full border border-linha bg-superficie-2 p-0.5 text-xs"
+              >
                 {[7, 30].map((d) => (
                   <Link
                     key={d}
@@ -242,7 +307,13 @@ export default async function InicioCliente({
               </div>
             </div>
             <div className="mx-auto flex w-full max-w-[900px] items-center lg:min-h-0 lg:flex-1 lg:basis-0">
-              <GraficoLinha key={dias} pontos={serie.map((d) => ({ rotulo: rotuloDia(d.dia, dias === 7), valor: d.n }))} />
+              <GraficoLinha
+                key={dias}
+                pontos={serie.map((d) => ({
+                  rotulo: rotuloDia(d.dia, dias === 7),
+                  valor: d.n,
+                }))}
+              />
             </div>
           </section>
         </>
