@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
-import { clinicaIa, contatos, conversas, mensagens, respostasIa } from "@/db/schema";
+import { clinicaIa, contatos, conversas, gastosIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { cortes, resumoGastoIa } from "./gasto-ia";
 
@@ -13,9 +13,9 @@ describe("gasto da IA no mês", () => {
     const [ct] = await db.insert(contatos).values({ clinicaId: id, telefone: "5511999990000" }).returning();
     const [cv] = await db.insert(conversas).values({ clinicaId: id, contatoId: ct.id }).returning();
     const agora = new Date("2026-11-11T15:00:00Z"); // dia 11, 12h em Brasília
+    // desde 03/12/2026 o gasto sai do livro de gastos (gastos_ia), que nunca é apagado
     const resposta = async (quando: Date, micro: number) => {
-      const [m] = await db.insert(mensagens).values({ clinicaId: id, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "oi", criadaEm: quando }).returning();
-      await db.insert(respostasIa).values({ mensagemId: m.id, clinicaId: id, conversaId: cv.id, status: "respondida", custoMicrodolares: micro, tokensEntrada: 2000, tokensSaida: 200, criadoEm: quando });
+      await db.insert(gastosIa).values({ clinicaId: id, conversaId: cv.id, contatoId: ct.id, tipo: "resposta", custoMicrodolares: micro, tokensEntrada: 2000, tokensSaida: 200, criadoEm: quando });
     };
     await resposta(new Date("2026-11-11T13:00:00Z"), 500_000); // hoje
     await resposta(new Date("2026-11-02T13:00:00Z"), 500_000); // este mês

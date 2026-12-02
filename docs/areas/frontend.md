@@ -13,7 +13,22 @@ Criar o site/painel onde as empresas e nós administramos o sistema.
 - Cálculo das métricas (é do /bi)
 - Estrutura do banco (é do /banco)
 
-## Estado atual (18/11/2026)
+## Estado atual (03/12/2026)
+Painel admin, painel do cliente e site **no ar** e atualizados a cada envio ao GitHub. O que mudou
+na madrugada de 02 para 03/12 (detalhes em [CHANGELOG.md](../CHANGELOG.md), dia 03/12/2026):
+- Contratos (aba própria, cifrados, cliente preenche e devolve assinado), livro de gastos da IA
+  (`gastos_ia`, nunca apagado), simulador fiel ao WhatsApp, diagnóstico de áudio, um login por cliente.
+- Telegram saiu do painel. Busca inteligente (nichos, subnichos, clientes).
+- Aparência livre (10 lugares, sinais verde/vermelho, vale nos dois temas, sem "Minhas cores N").
+- Operação: agenda 0h-24h, reuniões com histórico e horas, prospecção colando números, follow-ups com
+  grupos e filtros, metas prontas de um clique, pipeline mais limpo, relatórios coloridos.
+- Dashboard novo (verde = bom, vermelho = ruim). Configurações → Painel do cliente edita o plano de
+  cada cliente com busca. Conversas cabem na tela.
+- Painel do cliente: Início mais vivo, escuro azul-marinho, Minha IA padronizada, conversas com mais
+  informações, CRM colorido, relatórios com mais dados.
+- Site: sem balões, sem "cravar" a rolagem, planos com cara de plano, teste grátis e rodapé escuros.
+
+## Histórico: estado em 18/11/2026
 Painel admin **pronto no código**, ainda não publicado. Pasta `frontend/painel-admin`.
 As 12 tarefas do plano (docs/superpowers/plans/2026-11-17-painel-admin.md) estão feitas,
 com 79 testes passando e o build de produção testado.
