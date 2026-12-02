@@ -46,6 +46,10 @@ import {
 } from "./_partes/comum";
 import { ConversaHero } from "./_partes/conversa-hero";
 import { Demonstracao } from "./_partes/demonstracao";
+import { EmailProtegido } from "./_partes/email-protegido";
+
+/** Embaralha o e-mail no servidor (o navegador desembaralha em EmailProtegido). */
+const embaralharEmail = (email: string) => Buffer.from(email).toString("base64").split("").reverse().join("");
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
 import { TransicaoSecoes } from "./_partes/transicao-secoes";
@@ -678,12 +682,7 @@ export default function SiteSyn() {
               </li>
               {CONTATO.email && (
                 <li>
-                  <a
-                    href={`mailto:${CONTATO.email}`}
-                    className="text-site-texto transition-colors hover:text-site-azul"
-                  >
-                    {CONTATO.email}
-                  </a>
+                  <EmailProtegido codigo={embaralharEmail(CONTATO.email)} className="text-site-texto transition-colors hover:text-site-azul" />
                 </li>
               )}
               <li>
@@ -706,6 +705,9 @@ export default function SiteSyn() {
           <p className="flex gap-5">
             <a href="/privacidade" className="hover:text-site-azul">
               Política de privacidade
+            </a>
+            <a href="/privacidade#cookies" className="hover:text-site-azul">
+              Política de cookies
             </a>
             <a href="/termos" className="hover:text-site-azul">
               Termos de uso

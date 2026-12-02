@@ -65,6 +65,14 @@ export default function Privacidade() {
         enviadas à inteligência artificial (Anthropic) servem só para gerar a resposta do atendimento.
       </p>
 
+      <h2 id="cookies">Cookies</h2>
+      <p>
+        Usamos apenas cookies necessários para o funcionamento: o que mantém você conectado ao painel (admin ou painel do
+        cliente) e o que lembra o tema escolhido. O site de vendas não usa cookies de propaganda nem de rastreamento e não
+        carrega ferramentas de terceiros. Se você bloquear os cookies no navegador, o site continua abrindo, mas não dá para
+        entrar no painel.
+      </p>
+
       <h2>Quanto tempo</h2>
       <p>
         Enquanto a empresa cliente usar o serviço da SYN, ou até alguém pedir para apagar. Ao desconectar uma conta

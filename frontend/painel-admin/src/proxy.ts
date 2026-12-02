@@ -54,7 +54,14 @@ export function proxy(req: NextRequest) {
   const caminho = req.nextUrl.pathname;
   const host = hostDe(req);
 
+  // security.txt e afins: os mesmos arquivos públicos em qualquer endereço (01/12/2026)
+  if (caminho.startsWith("/.well-known/")) return NextResponse.next();
+
   if (ehHostSite(host)) {
+    // um endereço só para o site (01/12/2026): site. e www. vão para syngroup.online (no PC, site.localhost fica)
+    if (/^(www|site)\.syngroup\.online$/.test(host.replace(/:\d+$/, ""))) {
+      return NextResponse.redirect(`https://syngroup.online${caminho}${req.nextUrl.search}`, 301);
+    }
     // endereço com /site na frente: tira o prefixo
     if (caminho === "/site" || caminho.startsWith("/site/")) {
       return NextResponse.redirect(enderecoPublico(req, caminho.slice(5) || "/"));

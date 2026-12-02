@@ -45,9 +45,14 @@ describe("porteiro: admin e painel do cliente em endereços separados", () => {
 });
 
 describe("porteiro: site de vendas (syngroup.online)", () => {
-  it("o endereço principal, o www e o site.localhost abrem o site, sem login", () => {
+  it("o endereço principal e o site.localhost abrem o site, sem login; www. e site. vão para o principal (01/12/2026)", () => {
     expect(destino(proxy(pedido("https://syngroup.online/")))).toMatch(/\/site\/?(\?|$)/);
-    expect(destino(proxy(pedido("https://www.syngroup.online/")))).toMatch(/\/site\/?(\?|$)/);
+    for (const u of ["https://www.syngroup.online/planos?x=1", "https://site.syngroup.online/planos?x=1"]) {
+      const r = proxy(pedido(u));
+      expect(r.status).toBe(301);
+      expect(r.headers.get("location")).toBe("https://syngroup.online/planos?x=1");
+    }
+    expect(proxy(pedido("https://admin.syngroup.online/.well-known/security.txt")).status).toBe(200);
     expect(destino(proxy(pedido("http://site.localhost:3000/")))).toMatch(/\/site\/?(\?|$)/);
     expect(destino(proxy(pedido("https://syngroup.online/robots.txt")))).toContain("/site/robots.txt");
     expect(destino(proxy(pedido("https://syngroup.online/sitemap.xml")))).toContain("/site/sitemap.xml");

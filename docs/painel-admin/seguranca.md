@@ -128,3 +128,12 @@ Nomes de ação usados hoje: `login.senha`, `admin.criar`, `senha.trocar`, `senh
 `whatsapp.desconectar`, `telegram.salvar`, `ia.salvar`, `ia.ligar`, `ia.desligar`, `regras.salvar`,
 `lancamento.criar`, `lancamento.apagar`, `crm.criar`, `crm.atualizar`, `crm.etapa`,
 `crm.virar_clinica`, `api.salvar`, `api.remover`, `aparencia.cores`.
+
+## Cabeçalhos de segurança (01/12/2026)
+
+Em produção, toda resposta leva HSTS (2 anos, com subdomínios e preload), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (sem câmera, microfone, localização e pagamento), COOP e uma CSP (`next.config.ts`). A CSP permite só o próprio endereço, imagens por https (fotos do WhatsApp e do Google) e `'unsafe-inline'` em script e estilo, que o Next precisa nas páginas pré-montadas; trocar por nonce deixaria todas as páginas dinâmicas. `poweredByHeader: false` e sem source maps no navegador.
+
+- **Um endereço por parte:** o site responde só em `syngroup.online`; `www.` e `site.` levam para lá com 301 (`src/proxy.ts`). Admin, cliente e site não abrem as telas uns dos outros (404), e `/api` só existe no admin.
+- **`/.well-known/security.txt`** (RFC 9116) em `public/.well-known`, aberto em qualquer endereço. Renovar o `Expires` antes de 01/12/2027.
+- **Depende da hospedagem:** os cabeçalhos internos `X-Middleware-Rewrite` e `X-Nextjs-*` são do próprio Next e não dá para tirar pelo código sem quebrar o roteamento. Para esconder, crie no Easypanel (Traefik) um middleware de cabeçalhos que os remova da resposta, ou ligue a nuvem laranja da Cloudflare com uma Transform Rule de cabeçalhos de resposta.
+- **Teste:** `curl -I https://syngroup.online`, `curl -I https://clientes.syngroup.online/entrar` e `curl -I https://admin.syngroup.online/entrar`; e securityheaders.com e developer.mozilla.org/observatory.

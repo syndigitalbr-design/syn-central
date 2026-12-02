@@ -1,10 +1,48 @@
 import type { NextConfig } from "next";
 
+/**
+ * SEGURANÇA (01/12/2026, auditoria externa): cabeçalhos em todas as respostas dos três endereços
+ * (site, painel do cliente e admin). O site não carrega nada de fora (fontes, scripts e imagens são
+ * nossos); fotos do WhatsApp e do Google entram por https em img-src. A CSP com 'unsafe-inline' em
+ * script é a que o Next aceita em páginas pré-montadas (o site); trocar por nonce deixaria todas as
+ * páginas dinâmicas e mais lentas. Só em produção: no PC, o recarregar ao vivo usa ws://.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "media-src 'self' blob: https:",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const CABECALHOS = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Content-Security-Policy", value: CSP },
+];
+
 const nextConfig: NextConfig = {
   // Painel interno: tudo é dinâmico e depende do login, então não usamos
   // Cache Components (pensado para páginas públicas com cache).
   // "standalone" gera uma pasta enxuta para rodar no servidor (Docker).
   output: "standalone",
+  // não anuncia "X-Powered-By: Next.js"; mapas do código nunca vão para o navegador
+  poweredByHeader: false,
+  productionBrowserSourceMaps: false,
+  async headers() {
+    return process.env.NODE_ENV === "production" ? [{ source: "/:caminho*", headers: CABECALHOS }] : [];
+  },
   // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)
   devIndicators: false,
   // no PC, o painel do cliente abre em clientes.localhost (o mesmo servidor de teste)
