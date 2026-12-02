@@ -58,7 +58,7 @@ export function periodoCliente(nome: string, hoje: string, de?: string, ate?: st
   return { nome: "30dias", de: somarDias(hoje, -29), ate: hoje, rotulo: "Últimos 30 dias" };
 }
 
-/** Números e mensagens por dia no período (recebidas e respondidas pela IA). */
+/** Números e mensagens por dia no período (recebidas, respondidas pela IA e pela equipe). */
 export async function dashboardCliente(db: Db, clinicaId: string, p: PeriodoCliente) {
   const ini = diaParaData(p.de)!;
   const fimDia = somarDias(p.ate, 1);
@@ -70,16 +70,17 @@ export async function dashboardCliente(db: Db, clinicaId: string, p: PeriodoClie
         dia: sql<string>`to_char(${mensagens.criadaEm} at time zone 'America/Sao_Paulo', 'YYYY-MM-DD')`,
         recebidas: sql<number>`count(*) filter (where ${mensagens.origem} = 'paciente')`.mapWith(Number),
         ia: sql<number>`count(*) filter (where ${mensagens.origem} = 'ia')`.mapWith(Number),
+        equipe: sql<number>`count(*) filter (where ${mensagens.origem} = 'humano')`.mapWith(Number),
       })
       .from(mensagens)
       .where(and(eq(mensagens.clinicaId, clinicaId), gte(mensagens.criadaEm, ini), lt(mensagens.criadaEm, fim)))
       .groupBy(sql`1`),
     db.select({ n: count() }).from(contatos).where(and(eq(contatos.clinicaId, clinicaId), gte(contatos.criadoEm, ini), lt(contatos.criadoEm, fim))),
   ]);
-  const dias: { dia: string; recebidas: number; ia: number }[] = [];
+  const dias: { dia: string; recebidas: number; ia: number; equipe: number }[] = [];
   for (let d = p.de; d < fimDia; d = somarDias(d, 1)) {
     const x = porDia.find((q) => q.dia === d);
-    dias.push({ dia: d, recebidas: x?.recebidas ?? 0, ia: x?.ia ?? 0 });
+    dias.push({ dia: d, recebidas: x?.recebidas ?? 0, ia: x?.ia ?? 0, equipe: x?.equipe ?? 0 });
   }
   return { metricas, dias, contatosNovos: Number(novos?.n ?? 0) };
 }

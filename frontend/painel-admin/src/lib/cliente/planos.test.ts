@@ -19,10 +19,10 @@ describe("painel do cliente: o que cada plano libera", () => {
   });
 
   it("START: só o básico; PRO: + relatório completo; ELITE: tudo", () => {
-    const tabela = (p: string) => ({ rel: temAcesso(p, "relatorioCompleto"), crm: temAcesso(p, "crm"), fu: temAcesso(p, "followup") });
-    expect(tabela("SYN START")).toEqual({ rel: false, crm: false, fu: false });
-    expect(tabela("SYN PRO")).toEqual({ rel: true, crm: false, fu: false });
-    expect(tabela("SYN ELITE")).toEqual({ rel: true, crm: true, fu: true });
+    const tabela = (p: string) => ({ rel: temAcesso(p, "relatorioCompleto"), bi: temAcesso(p, "bi"), crm: temAcesso(p, "crm"), fu: temAcesso(p, "followup") });
+    expect(tabela("SYN START")).toEqual({ rel: false, bi: false, crm: false, fu: false });
+    expect(tabela("SYN PRO")).toEqual({ rel: true, bi: true, crm: false, fu: false });
+    expect(tabela("SYN ELITE")).toEqual({ rel: true, bi: true, crm: true, fu: true });
   });
 
   it("pelo servidor, o recurso bloqueado recusa com o nome do plano certo", () => {

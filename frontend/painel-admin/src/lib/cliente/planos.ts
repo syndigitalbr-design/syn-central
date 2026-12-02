@@ -3,7 +3,8 @@
  *
  * Segue o que o site de vendas promete (src/lib/site/conteudo.ts):
  *  - SYN START  → painel BÁSICO: Início, Conversas, WhatsApp, Configurações e o relatório básico.
- *  - SYN PRO    → painel INTERMEDIÁRIO: + relatório intermediário (comparação, velocidade, horários e planilha).
+ *  - SYN PRO    → painel INTERMEDIÁRIO: + relatório intermediário (comparação, velocidade, horários e planilha)
+ *                  e os Painéis de BI (gráficos de evolução, mapa de horários, quem resolveu).
  *  - SYN ELITE  → painel COMPLETO: + relatório detalhado (resultados, recomendações, mapa), CRM e follow-up.
  *  - SYN PERSONALIZADO → tudo liberado (montado junto com a SYN).
  *
@@ -15,7 +16,7 @@
  */
 
 export type NivelPlano = "start" | "pro" | "elite";
-export type RecursoPainel = "relatorioCompleto" | "relatorioElite" | "crm" | "followup";
+export type RecursoPainel = "relatorioCompleto" | "relatorioElite" | "bi" | "crm" | "followup";
 
 /** As opções que o admin escolhe (o texto é o que aparece no cartão "Plano Atual"). */
 export const PLANOS_PAINEL = ["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"] as const;
@@ -33,6 +34,7 @@ export const NOME_PAINEL: Record<NivelPlano, string> = {
 export const PLANO_MINIMO: Record<RecursoPainel, NivelPlano> = {
   relatorioCompleto: "pro",
   relatorioElite: "elite",
+  bi: "pro",
   crm: "elite",
   followup: "elite",
 };
@@ -66,6 +68,11 @@ export const CONVITE: Record<RecursoPainel, { titulo: string; texto: string; gan
     titulo: "Relatório detalhado com recomendações",
     texto: "Os resultados em dinheiro, quem está esperando resposta agora e o que fazer para vender mais.",
     ganhos: ["Do primeiro contato à venda, em reais", "Recomendações feitas com os seus números", "Mapa completo de dias e horas", "Quem está esperando resposta agora"],
+  },
+  bi: {
+    titulo: "Painéis de inteligência de negócios (BI)",
+    texto: "Gráficos que mostram como o seu atendimento evolui dia a dia, os horários de mais movimento e quanto a IA resolve sozinha.",
+    ganhos: ["Evolução das mensagens dia a dia: IA x sua equipe", "Comparação com o período anterior", "Mapa dos dias e horários de mais movimento", "Quanto a IA resolve sem precisar da equipe"],
   },
   crm: {
     titulo: "CRM: o funil dos seus clientes",

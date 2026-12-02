@@ -858,3 +858,16 @@ h3 {
   .texto-contrato { font-size: 11.5pt; }
 }
 
+
+/* Painéis de BI do painel do cliente (02/12/2026): cores das séries dos gráficos, conferidas no
+   validador de daltonismo para os dois temas (1 azul = recebidas, 2 verde-água = IA, 3 laranja = equipe) */
+[data-estilo="syn"] {
+  --serie-1: #338ced;
+  --serie-2: #00a888;
+  --serie-3: #e76624;
+}
+:root[data-theme="light"] [data-estilo="syn"] {
+  --serie-1: #257de0;
+  --serie-2: #00b894;
+  --serie-3: #f47230;
+}

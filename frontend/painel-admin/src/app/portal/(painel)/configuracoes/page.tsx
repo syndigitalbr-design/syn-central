@@ -73,7 +73,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   const whatsOk = cfg?.whatsapp === "conectado";
   const comFollowup = temAcesso(cfg?.plano, "followup");
   const nivel = nivelDoPlano(cfg?.plano);
-  const recursos: RecursoPainel[] = ["relatorioCompleto", "crm", "followup"];
+  const recursos: RecursoPainel[] = ["relatorioCompleto", "bi", "crm", "followup"];
 
   return (
     <div>

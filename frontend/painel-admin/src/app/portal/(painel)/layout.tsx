@@ -26,7 +26,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   const pulou = (await cookies()).get("syn_pulou_whatsapp")?.value === c.clinicaId;
   if (mostrarBoasVindas(cfg, pulou, c.admin)) redirect("/boas-vindas");
   // o que o plano não libera fica no menu com cadeado (28/11/2026)
-  const bloqueados = temAcesso(cfg?.plano, "crm") ? [] : ["/crm"];
+  const bloqueados = [...(temAcesso(cfg?.plano, "bi") ? [] : ["/bi"]), ...(temAcesso(cfg?.plano, "crm") ? [] : ["/crm"])];
   // rodapé do menu: cartão do plano (o tema fica só em Configurações)
   const plano = <CartaoPlano plano={cfg?.plano} />;
   return (
@@ -35,7 +35,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
       <AtualizarSozinho segundos={30} />
       <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
-        <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
+        <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 overflow-y-auto rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
           <Link href="/" className="px-3">
             <LogoSyn />
           </Link>
