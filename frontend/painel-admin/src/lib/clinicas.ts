@@ -211,7 +211,6 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 /** Busca (nome, responsável, telefones), filtros e ordem da lista de clínicas. */
 export function filtrarClinicas(lista: ClinicaDaLista[], f: FiltroClinicas): ClinicaDaLista[] {
   const termo = semAcento(f.busca?.trim() ?? "");
-  const digitos = termo.replace(/\D/g, "");
   const r = lista.filter((c) => {
     if (termo) {
       // busca inteligente (03/12/2026): nome, responsável, nicho, situação, plano, valor e telefones;
