@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataEspecial, FRASES, fraseDoDia, pascoa } from "./frase-do-dia";
+import { dataEspecial, FRASES, fraseDaVez, fraseDoDia, pascoa } from "./frase-do-dia";
 
 const base = { aniversarios: [], metasHoje: [], fechadosMes: 0, perdidosMes: 0 };
 const as15h = (d: string) => new Date(`${d}T18:00:00Z`); // 15h em Brasília
@@ -18,5 +18,17 @@ describe("frase do dia no Início", () => {
     expect(dataEspecial(new Date("2027-03-26T12:00:00Z"))).toContain("Sexta-feira Santa");
     expect(dataEspecial(new Date("2027-05-27T12:00:00Z"))).toContain("Corpus Christi");
     expect(dataEspecial(new Date("2027-03-10T12:00:00Z"))).toBeNull();
+  });
+
+  it("mais de 1000 frases, nenhuma repetida, e não repete até passar por todas", () => {
+    expect(FRASES.length).toBeGreaterThanOrEqual(1000);
+    const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    expect(new Set(FRASES.map(norm)).size).toBe(FRASES.length);
+    const inicio = Date.UTC(2026, 11, 3);
+    const vistas = new Set<string>();
+    for (let i = 0; i < FRASES.length; i++) vistas.add(fraseDaVez(new Date(inicio + i * 30 * 60_000)));
+    expect(vistas.size).toBe(FRASES.length);
+    // dentro dos mesmos 30 minutos, a frase não muda (a tela atualiza a cada 10 s)
+    expect(fraseDaVez(new Date(inicio + 60_000))).toBe(fraseDaVez(new Date(inicio + 20 * 60_000)));
   });
 });

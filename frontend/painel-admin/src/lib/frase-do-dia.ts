@@ -1,3 +1,5 @@
+import { FRASES_DESTAQUE } from "./frases-destaque";
+
 /**
  * FRASE DO DIA NO INÍCIO (02/12/2026): uma linha só, discreta, embaixo da saudação. Vale a primeira
  * que existir: aniversário de alguém da equipe, feriado ou data especial, quanto falta para a meta
@@ -57,25 +59,30 @@ export function dataEspecial(diaLocal: Date): string | null {
   return moveis[desde] ?? FIXAS[chave] ?? null;
 }
 
-/** Frases de destaque (03/12/2026): aleatórias, curtas, que provocam. Uma diferente a cada vez. */
-export const FRASES = [
-  "E se estiver mais perto do que a gente pensa?",
-  "Quantos clientes falaram com a gente hoje sem a gente perceber?",
-  "O próximo grande cliente pode estar no WhatsApp agora.",
-  "Quem responde primeiro, fecha primeiro.",
-  "Um follow-up a mais pode ser o contrato do mês.",
-  "E se hoje for o dia do sim?",
-  "A IA cuida da fila. Vocês cuidam do crescimento.",
-  "Cada \"vou pensar\" é uma conversa que ainda não terminou.",
-  "O cliente não lembra de quem atendeu rápido. Lembra de quem não atendeu.",
-  "Pequeno hoje, gigante logo ali.",
-  "Qual lead merece uma ligação agora?",
-  "Ninguém fica esperando quando a SYN está ligada.",
-  "O que separa a gente do próximo nível é uma conversa.",
-  "Foco no que move o ponteiro.",
-  "Hoje é um bom dia para alguém dizer \"fechado\".",
-  "Feito é melhor que perfeito. Bora!",
-];
+/** Frases de destaque (mais de 1000, em frases-destaque.ts). */
+export const FRASES = FRASES_DESTAQUE;
+
+/** Ordem embaralhada fixa (mesma semente sempre): ninguém vê a mesma sequência do arquivo. */
+const ORDEM: number[] = (() => {
+  const ordem = FRASES.map((_, i) => i);
+  let semente = 20261203;
+  const aleatorio = () => {
+    semente = (semente * 1103515245 + 12345) % 2147483648;
+    return semente / 2147483648;
+  };
+  for (let i = ordem.length - 1; i > 0; i--) {
+    const j = Math.floor(aleatorio() * (i + 1));
+    [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
+  }
+  return ordem;
+})();
+const TROCA_MS = 30 * 60_000;
+
+/** A frase da vez: troca a cada 30 minutos e só repete depois de passar por todas (3 semanas+). */
+export function fraseDaVez(agora: Date): string {
+  return FRASES[ORDEM[Math.floor(agora.getTime() / TROCA_MS) % ORDEM.length]];
+}
+
 
 
 export type DadosFrase = {
@@ -98,6 +105,6 @@ export function fraseDoDia(d: DadosFrase): string {
   if (quem.length) return `Feliz aniversário, ${quem.join(" e ")}! 🎂`;
   const especial = dataEspecial(local);
   if (especial) return especial;
-  // sem data especial: uma frase aleatória de destaque (meta e conversão ficam na faixa "Hoje")
-  return FRASES[(d.sorteio ?? Math.floor(Math.random() * FRASES.length)) % FRASES.length];
+  // sem data especial: a frase de destaque da vez (troca a cada 30 min, sem repetir)
+  return d.sorteio !== undefined ? FRASES[d.sorteio % FRASES.length] : fraseDaVez(d.agora);
 }

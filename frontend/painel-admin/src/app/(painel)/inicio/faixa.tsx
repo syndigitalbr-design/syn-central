@@ -231,10 +231,13 @@ export function FaixaBoasVindas({
   hora,
   children,
   direita,
+  acima,
 }: {
   hora: number;
   children: ReactNode;
   direita: ReactNode;
+  /** Em cima da temperatura (03/12/2026: o dólar). */
+  acima?: ReactNode;
 }) {
   const [local, setLocal] = useState<Local>(PADRAO);
   const [clima, setClima] = useState<Clima | null>(null);
@@ -316,12 +319,13 @@ export function FaixaBoasVindas({
       >
         <div className="relative grid grid-cols-[auto_1fr] items-center gap-4 sm:flex sm:gap-5">
           {children}
-          <div className="flex flex-col items-end gap-2 justify-self-end sm:order-last">
+          <div className="flex flex-col items-stretch gap-2 justify-self-end sm:order-last">
+            {acima}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setAberto((a) => !a)}
-                className="vidro-escuro flex items-center gap-2 rounded-2xl border-2 px-3 py-1.5 text-left shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm"
+                className="vidro-escuro flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-1.5 text-left shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm"
                 title="Trocar a cidade do clima"
               >
                 <span className="font-titulo text-2xl leading-none font-extrabold tabular-nums">
