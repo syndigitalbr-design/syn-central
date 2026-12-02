@@ -14,8 +14,11 @@ export async function lerCores(db: Db): Promise<CoresPainel | null> {
     const [l] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE));
     const v = l?.valor as Partial<CoresPainel> | undefined;
     if (!v) return null;
-    const cores = { fundo: v.fundo, principal: v.principal, destaque: v.destaque, secundaria: v.secundaria };
-    return Object.values(cores).every((c) => typeof c === "string" && HEX.test(c)) ? (cores as CoresPainel) : null;
+    const base = { fundo: v.fundo, principal: v.principal, destaque: v.destaque, secundaria: v.secundaria };
+    if (!Object.values(base).every((c) => typeof c === "string" && HEX.test(c))) return null;
+    // opcionais (03/12/2026): só entram se forem cores válidas
+    const extras = Object.fromEntries((["texto", "menu", "contorno", "ok", "falha", "atencao"] as const).flatMap((k) => (typeof v[k] === "string" && HEX.test(v[k]!) ? [[k, v[k]]] : [])));
+    return { ...(base as CoresPainel), ...extras };
   } catch {
     return null;
   }
@@ -27,9 +30,9 @@ export async function salvarCores(db: Db, adminId: string | null, cores: CoresPa
     await db.delete(preferencias).where(eq(preferencias.chave, CHAVE));
   } else {
     for (const [nome, valor] of Object.entries(cores)) {
-      if (!HEX.test(valor)) throw new Error(`Cor inválida em "${nome}": use o formato #RRGGBB.`);
+      if (valor !== undefined && !HEX.test(valor)) throw new Error(`Cor inválida em "${nome}": use o formato #RRGGBB.`);
     }
-    const limpas = Object.fromEntries(Object.entries(cores).map(([k, v]) => [k, v.toLowerCase()]));
+    const limpas = Object.fromEntries(Object.entries(cores).flatMap(([k, v]) => (v ? [[k, v.toLowerCase()]] : [])));
     await db
       .insert(preferencias)
       .values({ chave: CHAVE, valor: limpas, atualizadoPor: adminId })
@@ -42,7 +45,7 @@ export async function salvarCores(db: Db, adminId: string | null, cores: CoresPa
 // ── Paletas com nome (26/11/2026): as prontas e as criadas pelos sócios, todas editáveis ──
 export type Paleta = { id: string; nome: string; cores: CoresPainel };
 const CHAVE_PALETAS = "paletas_painel";
-const mesmas = (a: CoresPainel, b: CoresPainel) => (Object.keys(a) as (keyof CoresPainel)[]).every((k) => a[k].toLowerCase() === b[k].toLowerCase());
+const mesmas = (a: CoresPainel, b: CoresPainel) => (["fundo", "principal", "destaque", "secundaria"] as const).every((k) => a[k].toLowerCase() === b[k].toLowerCase());
 
 /** As paletas (enquanto ninguém mexeu, são as prontas). */
 export async function lerPaletas(db: Db): Promise<Paleta[]> {
@@ -50,7 +53,7 @@ export async function lerPaletas(db: Db): Promise<Paleta[]> {
     const [l] = await db.select().from(preferencias).where(eq(preferencias.chave, CHAVE_PALETAS));
     const v = l?.valor;
     if (!Array.isArray(v)) return PALETAS.map((p) => ({ ...p, cores: { ...p.cores } }));
-    return (v as Paleta[]).filter((p) => p && typeof p.id === "string" && typeof p.nome === "string" && p.cores && Object.values(p.cores).every((c) => typeof c === "string" && HEX.test(c)));
+    return (v as Paleta[]).filter((p) => p && typeof p.id === "string" && typeof p.nome === "string" && p.cores && Object.values(p.cores).every((c) => c === undefined || (typeof c === "string" && HEX.test(c))));
   } catch {
     return PALETAS.map((p) => ({ ...p, cores: { ...p.cores } }));
   }
@@ -68,8 +71,8 @@ export async function salvarPaleta(db: Db, adminId: string | null, p: { id?: str
   const nome = p.nome.trim().replace(/\s+/g, " ");
   if (!nome) throw new Error("Dê um nome para a paleta.");
   if (nome.length > 30) throw new Error("O nome da paleta pode ter no máximo 30 letras.");
-  for (const [k, v] of Object.entries(p.cores)) if (!HEX.test(v)) throw new Error(`Cor inválida em "${k}": use o formato #RRGGBB.`);
-  const cores = Object.fromEntries(Object.entries(p.cores).map(([k, v]) => [k, v.toLowerCase()])) as CoresPainel;
+  for (const [k, v] of Object.entries(p.cores)) if (v !== undefined && !HEX.test(v)) throw new Error(`Cor inválida em "${k}": use o formato #RRGGBB.`);
+  const cores = Object.fromEntries(Object.entries(p.cores).flatMap(([k, v]) => (v ? [[k, v.toLowerCase()]] : []))) as CoresPainel;
   const lista = await lerPaletas(db);
   if (lista.some((x) => x.id !== p.id && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error(`Já existe uma paleta chamada "${nome}".`);
   let id = p.id;
@@ -106,7 +109,22 @@ export async function apagarPaleta(db: Db, adminId: string | null, id: string) {
   await registrarAuditoria(db, { adminId, acao: "aparencia.paleta.apagar", alvo: alvo.nome, sucesso: true });
 }
 
-/** Se as cores em uso não estão em nenhuma paleta, guarda-as como "Minhas cores" (para não se perderem). */
+/**
+ * Limpa as "Minhas cores 2, 3, 4…" criadas sozinhas (03/12/2026): apaga só as que repetem
+ * exatamente as cores de outra paleta. As de nome próprio nunca são tocadas.
+ */
+export async function limparPaletasRepetidas(db: Db) {
+  const lista = await lerPaletas(db);
+  const ficam: Paleta[] = [];
+  for (const p of lista) {
+    const auto = /^minhas cores( \d+)?$/i.test(p.nome.trim());
+    if (auto && ficam.some((x) => mesmas(x.cores, p.cores))) continue;
+    ficam.push(p);
+  }
+  if (ficam.length !== lista.length) await gravarPaletas(db, null, ficam);
+}
+
+/** (Antigo, não é mais chamado desde 03/12/2026: criava "Minhas cores N" sem parar.) */
 export async function guardarCoresAtuais(db: Db) {
   const atuais = await lerCores(db);
   if (!atuais) return;

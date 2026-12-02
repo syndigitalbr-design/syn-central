@@ -3,51 +3,65 @@
 import { useState } from "react";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
-import { type CoresPainel, misturar, textoSobre } from "@/lib/cores";
+import { CAMPOS_COR, type CoresPainel, cssDasCores, SINAIS_PADRAO, textoSobre, variaveisDasCores } from "@/lib/cores";
 import { acaoApagarPaleta, acaoPaletasProntas, acaoSalvarCores, acaoSalvarPaleta } from "./acoes";
 
-const CAMPOS: [keyof CoresPainel, string, string][] = [
-  ["fundo", "Fundo", "Atrás de tudo"],
-  ["principal", "Principal", "Menu e cartões"],
-  ["destaque", "Destaque", "Botões e item ativo"],
-  ["secundaria", "Secundária", "Detalhes e “ok”"],
-];
-const CHAVES = CAMPOS.map(([k]) => k);
-const iguais = (a: CoresPainel, b: CoresPainel) => CHAVES.every((k) => a[k].toLowerCase() === b[k].toLowerCase());
+const CHAVES = CAMPOS_COR.map((c) => c.chave);
+const iguais = (a: CoresPainel, b: CoresPainel) => CHAVES.every((k) => (a[k] ?? "").toLowerCase() === (b[k] ?? "").toLowerCase());
+const GRUPOS = ["Base", "Destaques", "Sinais"] as const;
+const AJUDA_GRUPO: Record<(typeof GRUPOS)[number], string> = {
+  Base: "Fundo, cartões, menu, texto e bordas",
+  Destaques: "Botões, item ativo e detalhes",
+  Sinais: "Verde = bom, vermelho = ruim, em qualquer tema",
+};
 
 function CoresEscondidas({ cores }: { cores: CoresPainel }) {
   return (
     <>
       {CHAVES.map((k) => (
-        <input key={k} type="hidden" name={k} value={cores[k]} />
+        <input key={k} type="hidden" name={k} value={cores[k] ?? ""} />
       ))}
     </>
   );
 }
 
+/** Cor automática que o painel usaria se o campo ficasse vazio (para mostrar no seletor). */
+function automatica(c: CoresPainel, k: keyof CoresPainel): string {
+  const v = variaveisDasCores(c);
+  const mapa: Partial<Record<keyof CoresPainel, string>> = { texto: v["--tinta"], menu: v["--lateral"], contorno: v["--contorno"], ...SINAIS_PADRAO };
+  return mapa[k] ?? "#000000";
+}
+
 /**
- * Paletas com nome (26/11/2026): clicar numa paleta carrega as cores; dá para mudar as cores,
- * usar no painel, salvar como nova paleta (com nome), renomear/atualizar a escolhida ou apagá-la.
+ * APARÊNCIA (03/12/2026): escolha livre em 10 lugares (Base, Destaques, Sinais). Os campos opcionais
+ * ficam no "Automático" até você mexer. Enquanto você escolhe, o painel inteiro já mostra as cores
+ * (prévia ao vivo); só vale para todos depois de "Usar estas cores". A paleta vale nos dois temas.
+ * Não cria mais "Minhas cores N" sozinho: salvar paleta é só quando você pedir.
  */
 export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresPainel; personalizado: boolean; paletas: { id: string; nome: string; cores: CoresPainel }[] }) {
   const [cores, setCores] = useState<CoresPainel>(salvas);
   const [escolhida, setEscolhida] = useState<string | null>(() => paletas.find((p) => iguais(p.cores, salvas))?.id ?? null);
   const sel = paletas.find((p) => p.id === escolhida) ?? null;
   const emUso = iguais(cores, salvas);
-  const tinta = textoSobre(cores.principal);
+  const v = variaveisDasCores(cores);
 
   return (
-    <div className="space-y-4">
-      <div>
+    <div className="space-y-5">
+      {/* prévia ao vivo: o painel inteiro muda enquanto você escolhe */}
+      {!emUso && <style>{cssDasCores(cores)}</style>}
+
+      {/* paletas em cartões */}
+      <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-bold">
-            Paletas <span className="font-normal text-tinta-suave">· clique numa para usar, renomear ou apagar (mais abaixo). Para criar uma nova, ajuste as cores e use “Salvar como nova paleta”.</span>
+            Paletas <span className="font-normal text-tinta-suave">· clique para experimentar (o painel muda na hora)</span>
           </p>
-          <Formulario acao={acaoPaletasProntas} textoBotao="+ Adicionar paletas prontas" textoEnviando="…" variante="secundario" className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs" />
+          <Formulario acao={acaoPaletasProntas} textoBotao="+ Paletas prontas (claras e escuras)" textoEnviando="…" variante="secundario" className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs" />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {paletas.map((p) => {
             const ativa = p.id === escolhida;
+            const tinta = p.cores.texto ?? textoSobre(p.cores.principal);
             return (
               <button
                 key={p.id}
@@ -57,76 +71,110 @@ export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresP
                   setEscolhida(p.id);
                 }}
                 aria-pressed={ativa}
-                className={`flex items-center gap-2 rounded-full border-2 px-2 py-1 text-sm font-bold transition-transform hover:-translate-y-0.5 ${
-                  ativa ? "border-contorno bg-superficie-2 shadow-[2px_2px_0_var(--sombra)]" : "border-linha-forte"
-                }`}
+                className={`overflow-hidden rounded-xl border-2 text-left transition-transform hover:-translate-y-0.5 ${ativa ? "border-acao shadow-[3px_3px_0_var(--sombra)]" : "border-linha-forte"}`}
               >
-                <span className="flex -space-x-1" aria-hidden>
-                  {CHAVES.map((k) => (
-                    <span key={k} className="size-4 rounded-full border border-black/40" style={{ background: p.cores[k] }} />
-                  ))}
+                <span className="flex h-14 gap-1.5 p-2" style={{ background: p.cores.fundo }} aria-hidden>
+                  <span className="w-1/4 rounded-md" style={{ background: p.cores.menu ?? p.cores.principal }} />
+                  <span className="flex flex-1 flex-col justify-between rounded-md p-1.5" style={{ background: p.cores.principal }}>
+                    <span className="h-1.5 w-2/3 rounded-full" style={{ background: tinta, opacity: 0.7 }} />
+                    <span className="flex gap-1">
+                      <span className="h-2 w-6 rounded-full" style={{ background: p.cores.destaque }} />
+                      <span className="h-2 w-3 rounded-full" style={{ background: p.cores.secundaria }} />
+                    </span>
+                  </span>
                 </span>
-                {p.nome}
-                {iguais(p.cores, salvas) && <span className="text-xs font-normal text-tinta-suave">(em uso)</span>}
+                <span className="flex items-center justify-between gap-1 bg-superficie px-2 py-1.5 text-xs font-bold">
+                  <span className="truncate">{p.nome}</span>
+                  {iguais(p.cores, salvas) && <span className="shrink-0 rounded-full bg-ok/20 px-1.5 text-[10px] text-ok">em uso</span>}
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* cores livres */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {CAMPOS.map(([k, nome, ajuda]) => (
-          <label key={k} className="block rounded-xl border-2 border-linha p-2">
-            <span className="block text-sm font-bold">{nome}</span>
-            <span className="block text-xs text-tinta-suave">{ajuda}</span>
-            <span className="mt-1.5 flex items-center gap-2">
-              <input
-                type="color"
-                value={cores[k]}
-                onChange={(e) => setCores({ ...cores, [k]: e.target.value })}
-                className="size-9 cursor-pointer rounded-lg border-2 border-contorno bg-transparent"
-                aria-label={`Cor ${nome}`}
-              />
-              <code className="text-xs">{cores[k]}</code>
-            </span>
-          </label>
-        ))}
-      </div>
-
-      {/* prévia */}
-      <div>
-        <p className="mb-2 text-sm font-bold">Prévia</p>
-        <div className="flex gap-3 rounded-2xl border-2 border-black/60 p-3" style={{ background: cores.fundo }}>
-          <div className="flex w-28 shrink-0 flex-col gap-1.5 rounded-xl p-2" style={{ background: cores.principal, color: tinta }}>
-            <span className="rounded-full px-2 py-1 text-xs font-bold" style={{ background: cores.destaque, color: textoSobre(cores.destaque) }}>
-              Clientes
-            </span>
-            <span className="px-2 text-xs opacity-80">Servidor</span>
-            <span className="px-2 text-xs opacity-80">Dashboard</span>
+      {/* cores livres, em grupos */}
+      <section className="grid gap-3 lg:grid-cols-3">
+        {GRUPOS.map((g) => (
+          <div key={g} className="rounded-xl border-2 border-linha p-3">
+            <p className="font-titulo font-extrabold">{g}</p>
+            <p className="mb-2 text-xs text-tinta-suave">{AJUDA_GRUPO[g]}</p>
+            <ul className="space-y-2">
+              {CAMPOS_COR.filter((c) => c.grupo === g).map((c) => {
+                const auto = c.opcional && !cores[c.chave];
+                const valor = cores[c.chave] ?? automatica(cores, c.chave);
+                return (
+                  <li key={c.chave} className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={valor}
+                      onChange={(e) => {
+                        setCores({ ...cores, [c.chave]: e.target.value });
+                        setEscolhida(null);
+                      }}
+                      className={`size-9 shrink-0 cursor-pointer rounded-lg border-2 border-contorno bg-transparent ${auto ? "opacity-60" : ""}`}
+                      aria-label={`Cor: ${c.nome}`}
+                    />
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block text-sm font-bold">{c.nome}</span>
+                      <span className="block truncate text-xs text-tinta-suave">{auto ? c.ajuda : valor}</span>
+                    </span>
+                    {c.opcional && !auto && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = { ...cores };
+                          delete n[c.chave];
+                          setCores(n);
+                        }}
+                        className="shrink-0 rounded-full border border-linha-forte px-2 py-0.5 text-[11px] font-bold hover:bg-superficie-2"
+                      >
+                        Automático
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <div className="min-w-0 flex-1 rounded-xl border-2 border-black/50 p-3" style={{ background: cores.principal, color: tinta }}>
-            <p className="font-titulo font-extrabold">Clínica Sorriso</p>
-            <p className="text-xs" style={{ color: misturar(tinta, cores.principal, 0.35) }}>
-              Odontologia, ativa
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1">
-                <span className="size-2.5 rounded-full" style={{ background: cores.secundaria }} /> WhatsApp conectado
-              </span>
-              <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: cores.destaque, color: textoSobre(cores.destaque) }}>
-                Salvar
-              </span>
-            </div>
+        ))}
+      </section>
+
+      {/* mini prévia (com os sinais) */}
+      <section className="flex flex-wrap gap-3 rounded-2xl border-2 p-3" style={{ background: v["--papel"], borderColor: v["--contorno"] }}>
+        <div className="flex w-28 shrink-0 flex-col gap-1.5 rounded-xl p-2" style={{ background: v["--lateral"], color: textoSobre(v["--lateral"]) }}>
+          <span className="rounded-full px-2 py-1 text-xs font-bold" style={{ background: cores.destaque, color: textoSobre(cores.destaque) }}>
+            Clientes
+          </span>
+          <span className="px-2 text-xs opacity-80">Dashboard</span>
+          <span className="px-2 text-xs opacity-80">Operação</span>
+        </div>
+        <div className="min-w-0 flex-1 rounded-xl border-2 p-3" style={{ background: v["--superficie"], color: v["--tinta"], borderColor: v["--contorno"] }}>
+          <p className="font-titulo font-extrabold">Clínica Sorriso</p>
+          <p className="text-xs" style={{ color: v["--tinta-suave"] }}>
+            Odontologia, ativa
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span style={{ color: v["--ok"] }}>▲ Lucro R$ 1.200</span>
+            <span style={{ color: v["--falha"] }}>▼ 2 atrasados</span>
+            <span style={{ color: v["--atencao"] }}>● Esperando</span>
+            <span className="rounded-full px-2 py-0.5" style={{ background: cores.destaque, color: textoSobre(cores.destaque) }}>
+              Salvar
+            </span>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* usar no painel */}
       <div className="flex flex-wrap items-start gap-3">
         <Formulario acao={acaoSalvarCores} textoBotao={emUso ? "Estas são as cores em uso" : "Usar estas cores no painel"} textoEnviando="Salvando…" className="flex flex-col gap-2">
           <CoresEscondidas cores={cores} />
         </Formulario>
+        {!emUso && (
+          <button type="button" onClick={() => setCores(salvas)} className="rounded-full border-2 border-linha-forte px-4 py-2 text-sm font-bold hover:bg-superficie-2">
+            Desfazer (voltar às cores em uso)
+          </button>
+        )}
         {personalizado && (
           <Formulario acao={acaoSalvarCores} textoBotao="Voltar ao padrão SYN" textoEnviando="…" variante="secundario" className="flex flex-col gap-2">
             <input type="hidden" name="padrao" value="1" />
@@ -138,7 +186,7 @@ export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresP
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-xl border-2 border-dashed border-linha p-3">
           <p className="text-sm font-bold">Salvar como nova paleta</p>
-          <p className="mb-2 text-xs text-tinta-suave">Guarda as cores de cima com o nome que você quiser.</p>
+          <p className="mb-2 text-xs text-tinta-suave">Guarda as cores acima com o nome que você quiser.</p>
           <Formulario acao={acaoSalvarPaleta} textoBotao="Salvar nova paleta" variante="secundario" className="flex flex-wrap items-end gap-2">
             <CoresEscondidas cores={cores} />
             <Campo rotulo="Nome" name="nome" required maxLength={30} placeholder="ex.: Azul da SYN" className="min-w-0 flex-1" />
@@ -147,7 +195,7 @@ export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresP
         {sel && (
           <div key={sel.id} className="rounded-xl border-2 border-dashed border-linha p-3">
             <p className="text-sm font-bold">Paleta escolhida: {sel.nome}</p>
-            <p className="mb-2 text-xs text-tinta-suave">Troque o nome e/ou as cores de cima e salve. Ou apague a paleta (as cores em uso não mudam).</p>
+            <p className="mb-2 text-xs text-tinta-suave">Troque o nome e/ou as cores acima e salve. Ou apague a paleta (as cores em uso não mudam).</p>
             <Formulario acao={acaoSalvarPaleta} textoBotao="Salvar alterações" variante="secundario" className="flex flex-wrap items-end gap-2">
               <CoresEscondidas cores={cores} />
               <input type="hidden" name="id" value={sel.id} />
@@ -167,3 +215,4 @@ export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresP
     </div>
   );
 }
+

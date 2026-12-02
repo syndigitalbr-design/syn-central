@@ -6,8 +6,32 @@ export type CoresPainel = {
   fundo: string; // fundo da página
   principal: string; // menu e cartões
   destaque: string; // botões e itens ativos
-  secundaria: string; // detalhes, "ok", gráficos
+  secundaria: string; // detalhes, gráficos
+  // 03/12/2026: mais lugares para mudar (vazio = automático, calculado das cores acima)
+  texto?: string;
+  menu?: string;
+  contorno?: string;
+  ok?: string;
+  falha?: string;
+  atencao?: string;
 };
+
+export type CampoCor = { chave: keyof CoresPainel; nome: string; ajuda: string; grupo: "Base" | "Destaques" | "Sinais"; opcional?: boolean };
+/** Todos os lugares que dá para mudar na Aparência. */
+export const CAMPOS_COR: CampoCor[] = [
+  { chave: "fundo", nome: "Fundo", ajuda: "Atrás de tudo", grupo: "Base" },
+  { chave: "principal", nome: "Cartões", ajuda: "Caixas e quadros", grupo: "Base" },
+  { chave: "menu", nome: "Menu lateral", ajuda: "Automático: igual aos cartões", grupo: "Base", opcional: true },
+  { chave: "texto", nome: "Texto", ajuda: "Automático: o que mais contrasta", grupo: "Base", opcional: true },
+  { chave: "contorno", nome: "Bordas e sombras", ajuda: "Automático: escurece o fundo", grupo: "Base", opcional: true },
+  { chave: "destaque", nome: "Botões e item ativo", ajuda: "A cor da marca", grupo: "Destaques" },
+  { chave: "secundaria", nome: "Secundária", ajuda: "Detalhes e gráficos", grupo: "Destaques" },
+  { chave: "ok", nome: "Bom (verde)", ajuda: "Lucro, conectado, feito", grupo: "Sinais", opcional: true },
+  { chave: "falha", nome: "Ruim (vermelho)", ajuda: "Prejuízo, erro, atrasado", grupo: "Sinais", opcional: true },
+  { chave: "atencao", nome: "Atenção (amarelo)", ajuda: "Esperando, quase lá", grupo: "Sinais", opcional: true },
+];
+/** Verde para o bom e vermelho para o ruim, em qualquer paleta (03/12/2026). */
+export const SINAIS_PADRAO = { ok: "#22c55e", falha: "#ef4444", atencao: "#f59e0b" } as const;
 
 export const PALETAS: { id: string; nome: string; cores: CoresPainel }[] = [
   { id: "syn", nome: "SYN (padrão)", cores: { fundo: "#111827", principal: "#211d3a", destaque: "#f5c542", secundaria: "#35d6b0" } },
@@ -23,6 +47,11 @@ export const PALETAS: { id: string; nome: string; cores: CoresPainel }[] = [
   { id: "noite-azul", nome: "Noite azul", cores: { fundo: "#0a0f1f", principal: "#16204a", destaque: "#818cf8", secundaria: "#22d3ee" } },
   { id: "limao", nome: "Limão", cores: { fundo: "#11140b", principal: "#262e14", destaque: "#d9f99d", secundaria: "#f472b6" } },
   { id: "areia", nome: "Areia", cores: { fundo: "#14120f", principal: "#2d2822", destaque: "#fcd34d", secundaria: "#60a5fa" } },
+  // 03/12/2026: claras (o painel não fica mais preso no escuro)
+  { id: "claro-syn", nome: "Claro SYN", cores: { fundo: "#eef1f8", principal: "#ffffff", destaque: "#1a5df0", secundaria: "#12a37c", contorno: "#1f2440" } },
+  { id: "branco-limpo", nome: "Branco limpo", cores: { fundo: "#f6f7f9", principal: "#ffffff", destaque: "#111827", secundaria: "#2563eb", contorno: "#d1d5db" } },
+  { id: "creme", nome: "Creme", cores: { fundo: "#f7f1e6", principal: "#fffaf2", destaque: "#c2410c", secundaria: "#0f766e", contorno: "#3b2f20" } },
+  { id: "menta-clara", nome: "Menta clara", cores: { fundo: "#ecf8f3", principal: "#ffffff", destaque: "#0f9d74", secundaria: "#6d4aff", contorno: "#123b2e" } },
 ];
 export const PADRAO = PALETAS[0].cores;
 
@@ -59,10 +88,10 @@ export function misturar(a: string, b: string, t: number) {
 }
 
 /** CSS que troca as variáveis de cor do painel. */
-export function cssDasCores(c: CoresPainel): string {
-  const tinta = textoSobre(c.principal);
+export function variaveisDasCores(c: CoresPainel): Record<string, string> {
+  const tinta = c.texto ?? textoSobre(c.principal);
   const suave = misturar(tinta, c.principal, 0.35);
-  const contorno = misturar(c.fundo, "#000000", 0.6);
+  const contorno = c.contorno ?? misturar(c.fundo, "#000000", 0.6);
   const sup2 = misturar(c.principal, tinta, 0.08);
   const linha = misturar(c.principal, tinta, 0.14);
   const linhaForte = misturar(c.principal, tinta, 0.28);
@@ -79,25 +108,26 @@ export function cssDasCores(c: CoresPainel): string {
     "--acao": c.destaque,
     "--acao-escura": misturar(c.destaque, "#ffffff", 0.15),
     "--acao-texto": textoSobre(c.destaque),
-    "--lateral": c.principal,
+    "--lateral": c.menu ?? c.principal,
     "--secundaria": c.secundaria,
-    "--ok": c.secundaria,
+    "--ok": c.ok ?? SINAIS_PADRAO.ok,
+    "--falha": c.falha ?? SINAIS_PADRAO.falha,
+    "--atencao": c.atencao ?? SINAIS_PADRAO.atencao,
     "--apagado": linhaForte,
     "--serie-1": misturar(c.secundaria, "#000000", 0.2),
     "--grafico-pos": misturar(c.secundaria, "#000000", 0.25),
     "--grafico-barra": misturar(c.destaque, "#000000", 0.2),
   };
-  const corpo = Object.entries(vars)
+  return vars;
+}
+
+/**
+ * CSS que troca as variáveis de cor do painel. 03/12/2026: a paleta escolhida vale nos DOIS temas
+ * (escolha uma paleta clara para um painel claro): antes o tema claro ignorava quase tudo.
+ */
+export function cssDasCores(c: CoresPainel): string {
+  const corpo = Object.entries(variaveisDasCores(c))
     .map(([k, v]) => `${k}:${v}`)
     .join(";");
-  // no tema claro só valem as cores de marca (destaque, secundária e menu)
-  const claro = [
-    `--acao:${c.destaque}`,
-    `--acao-escura:${misturar(c.destaque, "#ffffff", 0.15)}`,
-    `--acao-texto:${textoSobre(c.destaque)}`,
-    `--secundaria:${c.secundaria}`,
-    // menu lateral claro (24/11/2026): um tom bem clarinho da cor principal, com texto escuro
-    `--lateral:${misturar(c.principal, "#ffffff", 0.8)}`,
-  ].join(";");
-  return `:root{${corpo}}:root[data-theme="light"]{${claro}}`;
+  return `:root{${corpo}}:root[data-theme="light"]{${corpo}}`;
 }

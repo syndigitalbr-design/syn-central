@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
-import { apagarPaleta, contraste, cssDasCores, guardarCoresAtuais, lerCores, lerPaletas, PALETAS, salvarCores, salvarPaleta, textoSobre } from "./tema";
+import { apagarPaleta, contraste, cssDasCores, guardarCoresAtuais, lerCores, lerPaletas, limparPaletasRepetidas, PALETAS, salvarCores, salvarPaleta, textoSobre } from "./tema";
 
 describe("cores do painel", () => {
   it("salva, lê e volta ao padrão", async () => {
@@ -69,5 +69,28 @@ describe("paletas com nome (salvar, renomear, editar, apagar)", () => {
     const minhas = (await lerPaletas(db)).filter((p) => p.nome.startsWith("Minhas cores"));
     expect(minhas).toHaveLength(1);
     expect(minhas[0].cores).toEqual(azul);
+  });
+
+  it("limpa só as 'Minhas cores N' repetidas; as de nome próprio ficam", async () => {
+    const db = await criarDbTeste();
+    const oceano = PALETAS.find((p) => p.id === "oceano")!.cores;
+    await salvarPaleta(db, null, { nome: "Minhas cores 2", cores: oceano });
+    await salvarPaleta(db, null, { nome: "Minhas cores 3", cores: { ...oceano, destaque: "#123456" } });
+    await salvarPaleta(db, null, { nome: "Oceano do Breno", cores: oceano });
+    await limparPaletasRepetidas(db);
+    const nomes = (await lerPaletas(db)).map((p) => p.nome);
+    expect(nomes).not.toContain("Minhas cores 2");
+    expect(nomes).toContain("Minhas cores 3");
+    expect(nomes).toContain("Oceano do Breno");
+  });
+
+  it("cores extras (texto, menu, sinais) são salvas e valem nos dois temas", async () => {
+    const db = await criarDbTeste();
+    const c = { ...PALETAS[0].cores, menu: "#101010", ok: "#00ff00", falha: "#ff0000" };
+    await salvarCores(db, null, c);
+    expect(await lerCores(db)).toEqual(c);
+    const css = cssDasCores(c);
+    expect(css).toContain("--lateral:#101010");
+    expect(css.split("--ok:#00ff00").length).toBe(3); // escuro e claro
   });
 });

@@ -38,7 +38,7 @@ import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
 import { AbaPainelCliente, CartaoAdminPainelCliente } from "./painel-cliente";
-import { guardarCoresAtuais, lerCores, lerPaletas, PADRAO } from "@/lib/tema";
+import { lerCores, lerPaletas, limparPaletasRepetidas, PADRAO } from "@/lib/tema";
 import { coresDaEquipe } from "@/lib/cursores";
 import { acaoSalvarCor } from "./acoes";
 import { AbaComportamento } from "./comportamento";
@@ -428,7 +428,7 @@ function SeloVerificacao({ v }: { v?: { ok: boolean | null; detalhe: string; ver
 
 async function AbaAparencia() {
   const banco = await db();
-  await guardarCoresAtuais(banco); // as cores em uso nunca ficam sem paleta
+  await limparPaletasRepetidas(banco); // tira as "Minhas cores N" repetidas (03/12/2026)
   const [cores, paletas] = await Promise.all([lerCores(banco), lerPaletas(banco)]);
   return (
     <div className="space-y-4">

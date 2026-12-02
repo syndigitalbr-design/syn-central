@@ -143,12 +143,7 @@ export async function acaoSalvarCores(_: Resultado, form: FormData): Promise<Res
       admin.id,
       padrao
         ? null
-        : {
-            fundo: String(form.get("fundo") ?? ""),
-            principal: String(form.get("principal") ?? ""),
-            destaque: String(form.get("destaque") ?? ""),
-            secundaria: String(form.get("secundaria") ?? ""),
-          },
+        : coresDoForm(form),
     ),
   );
   revalidatePath("/", "layout");
@@ -262,11 +257,22 @@ export async function acaoDesconectarGoogle(para: "syn" | "pessoa", _: Resultado
 }
 
 function coresDoForm(form: FormData) {
+  // opcionais (03/12/2026): vazio = automático
+  const extra = (k: string) => {
+    const v = String(form.get(k) ?? "").trim();
+    return v ? { [k]: v } : {};
+  };
   return {
     fundo: String(form.get("fundo") ?? ""),
     principal: String(form.get("principal") ?? ""),
     destaque: String(form.get("destaque") ?? ""),
     secundaria: String(form.get("secundaria") ?? ""),
+    ...extra("texto"),
+    ...extra("menu"),
+    ...extra("contorno"),
+    ...extra("ok"),
+    ...extra("falha"),
+    ...extra("atencao"),
   };
 }
 
