@@ -138,15 +138,6 @@ export default async function InicioCliente({
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
       {/* boas-vindas */}
       <section className="syn-surgir relative overflow-hidden rounded-xl border border-linha bg-superficie px-5 py-5 sm:px-7">
-        {/* 03/12/2026: mais vivo: um brilho suave azul e verde atrás das boas-vindas */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-[#3b82f6]/15 blur-3xl"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-10 -bottom-28 size-72 rounded-full bg-[#22c55e]/10 blur-3xl"
-        />
         <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
           <Link
             href="/whatsapp"

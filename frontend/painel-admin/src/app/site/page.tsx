@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import {
+  BadgePercent,
   Check,
   ArrowRight,
   Clock,
@@ -332,12 +333,11 @@ export default function SiteSyn() {
         <section
           id="como-funciona"
           aria-labelledby="titulo-como"
-          className="secao-whats scroll-mt-0 pt-14 pb-20 sm:pt-16 sm:pb-28"
+          className="secao-como scroll-mt-0 pt-14 pb-20 sm:pt-16 sm:pb-28"
         >
           <div className={caixa}>
             <div className="revelar">
               <TituloSecao
-                claro
                 centro
                 id="titulo-como"
                 titulo="Como funciona"
@@ -453,7 +453,7 @@ export default function SiteSyn() {
                 id="titulo-planos"
                 centro
                 titulo="Planos para cada momento do seu negócio"
-                texto="Do pequeno negócio à operação completa. Os valores são passados pelo nosso time, de acordo com o seu negócio. E antes de decidir, você testa grátis."
+                texto="Do pequeno negócio à operação completa, com o preço mais acessível do mercado: atende 24 horas e custa menos que um funcionário. O valor é passado pelo nosso time, sob medida, e antes de decidir você testa grátis."
               />
             </div>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
@@ -747,8 +747,6 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
         destaque ? "plano-destaque z-10 border-2 border-[#f5b301] lg:-my-5 lg:scale-[1.04] lg:py-10" : "border border-site-linha"
       }`}
     >
-      {/* faixa da cor do plano no topo (03/12/2026): cara de plano */}
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2 rounded-t-[inherit] bg-[var(--plano)]" />
       {/* fundo: brilho da cor do plano e a diagonal do N da logo, bem clarinhos */}
       <span aria-hidden className="plano-deco pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
         <svg viewBox="0 0 120 120" className="plano-diagonal absolute -top-10 -right-16 size-40">
@@ -781,8 +779,12 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
 
       {/* sem preço no site (02/12/2026): o valor é passado pelo time */}
       <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
-        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor com o nosso time</p>
-        <p className="mt-0.5 text-[13px] text-site-texto">De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias</p>
+        {/* 03/12/2026: sem mostrar o valor, mas claro que é barato e vale a pena */}
+        <p className="flex items-center gap-1.5 text-[11.5px] font-bold tracking-[0.1em] text-[#1e8e3e] uppercase">
+          <BadgePercent aria-hidden className="size-4" strokeWidth={2.2} /> Melhor preço do mercado
+        </p>
+        <p className="mt-1 font-site-titulo text-[18px] leading-snug font-semibold text-site-marinho">Custa menos que uma recepcionista</p>
+        <p className="mt-0.5 text-[13px] text-site-texto">Valor acessível, sob medida para o seu negócio · {TESTE_GRATIS.dias} dias grátis</p>
       </div>
 
       <div className="relative mt-5 flex-1">

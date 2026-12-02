@@ -142,7 +142,6 @@ export function Rosca({ itens }: { itens: { nome: string; pct: number; cor: stri
                 strokeDasharray={`${tam} ${C - tam}`}
                 strokeDashoffset={-acumulado}
                 transform="rotate(-90 60 60)"
-                style={{ filter: "drop-shadow(0 0 6px rgb(37 99 235 / 0.55))" }}
               />
             );
             acumulado += tam;

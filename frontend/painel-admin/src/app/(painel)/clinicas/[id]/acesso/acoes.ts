@@ -33,6 +33,7 @@ export async function acaoRemoverAcessoCliente(clinicaId: string, usuarioId: str
   const admin = await exigirEscrita();
   const r = await tentar("Acesso removido.", async () => removerAcessoCliente(await db(), admin.id, clinicaId, usuarioId));
   revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
   return r;
 }
 

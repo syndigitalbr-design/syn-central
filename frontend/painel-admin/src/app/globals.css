@@ -514,7 +514,7 @@ h3 {
   --verde-suave: #86efac;
   --roxo-suave: #c4b5fd;
   --laranja-suave: #fdba74;
-  --vermelho-suave: #f87171;
+  --vermelho-suave: #f19a9a;
   --trilho: #243150;
   --font-titulo: var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -550,7 +550,7 @@ h3 {
   --verde-suave: #15803d;
   --roxo-suave: #6d28d9;
   --laranja-suave: #c2410c;
-  --vermelho-suave: #dc2626;
+  --vermelho-suave: #b4474a; /* 03/12/2026: menos berrante */
   --trilho: #cbd5e1;
   --apagado: #cbd5e1;
   color-scheme: light;
@@ -748,7 +748,7 @@ h3 {
   --verde-suave: #256547;
   --roxo-suave: #4c5570;
   --laranja-suave: #86581a;
-  --vermelho-suave: #a3352f;
+  --vermelho-suave: #b4474a;
   --trilho: #dfe3ea;
   background: var(--papel);
 }

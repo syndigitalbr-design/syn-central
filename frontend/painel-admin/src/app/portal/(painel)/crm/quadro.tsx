@@ -8,7 +8,7 @@ import { FotoContato } from "../ui";
 const CORES_ETAPA = ["#3b82f6", "#8b5cf6", "#06b6d4", "#f59e0b", "#ec4899", "#14b8a6"];
 function corEtapa(etapa: string, nome: string, i: number) {
   const t = `${etapa} ${nome}`.toLowerCase();
-  if (/perdid/.test(t)) return "#ef4444";
+  if (/perdid/.test(t)) return "#e8898b"; // vermelho suave (03/12/2026: o forte cansava a leitura)
   if (/cliente|vendid|fechad|ganh/.test(t)) return "#22c55e";
   return CORES_ETAPA[i % CORES_ETAPA.length];
 }
@@ -78,7 +78,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
               <h2 className="flex items-baseline gap-2 text-[13.5px] font-semibold text-tinta">
                 <span className="size-2.5 shrink-0 self-center rounded-full bg-[var(--cor-etapa)]" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{col.nome}</span>
-                <span className="rounded-full bg-[var(--cor-etapa)]/15 px-2 font-semibold text-[var(--cor-etapa)] tabular-nums">{col.cartoes.length}</span>
+                <span className="rounded-full bg-[var(--cor-etapa)]/15 px-2 font-semibold text-tinta tabular-nums">{col.cartoes.length}</span>
               </h2>
               <p className="mt-0.5 text-[12px] text-tinta-suave tabular-nums">{col.valor ?? "Sem valor informado"}</p>
             </header>
@@ -114,7 +114,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
                     )}
                     {(x.proximo || x.parado) && (
                       <span className="mt-2 flex flex-wrap justify-between gap-x-2 text-[11.5px]">
-                        {x.proximo && <span className={x.atrasado ? "font-semibold text-vermelho-suave" : "text-tinta-media"}>{x.proximo}</span>}
+                        {x.proximo && <span className={x.atrasado ? "rounded bg-[#e8898b]/15 px-1.5 font-semibold text-tinta" : "text-tinta-media"}>{x.atrasado ? "⏰ " : ""}{x.proximo}</span>}
                         {x.parado && <span className="text-laranja-suave">{x.parado}</span>}
                       </span>
                     )}

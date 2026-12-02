@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BellRing, CalendarCheck2, Cpu, EllipsisVertical, MessageCircle, Zap } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BellRing, CalendarCheck2, Check, Cpu, MessageCircle, Zap } from "lucide-react";
 
 export type Passo = { titulo: string; texto: string; cena: ReactNode; destaques?: string[] };
 
@@ -16,8 +16,6 @@ export type Passo = { titulo: string; texto: string; cena: ReactNode; destaques?
  */
 /** Um ícone por passo (no lugar da foto do contato; o número fica só na linha). */
 const ICONES = [MessageCircle, Cpu, Zap, CalendarCheck2, BellRing];
-/** Uma cor por passo (destaca cada um). */
-const CORES = ["#3b82f6", "#8b5cf6", "#06b6d4", "#22c55e", "#f59e0b"];
 
 export function PassoAPasso({ passos }: { passos: Passo[] }) {
   const lista = useRef<HTMLOListElement>(null);
@@ -55,58 +53,41 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
     };
   }, []);
 
+  // 03/12/2026: visual leve (pedido do Matheus: "pesado, roxo parece IA"): fundo claro, cartões
+  // brancos com borda fina, uma cor só (o azul da marca), sem brilho. O celular de exemplo continua.
   return (
-    <ol ref={lista} className="relative mt-10 space-y-7 sm:space-y-9">
-      {/* o trilho (cinza) e o quanto já foi percorrido (verde do WhatsApp) */}
-      <span aria-hidden className="absolute top-6 bottom-6 left-[22px] w-1 rounded-full bg-[#222d34]" />
-      <span aria-hidden className="absolute top-6 bottom-6 left-[22px] w-1 overflow-hidden rounded-full">
+    <ol ref={lista} className="relative mt-10 space-y-6 sm:space-y-8">
+      {/* o trilho (cinza claro) e o quanto já foi percorrido (azul) */}
+      <span aria-hidden className="absolute top-6 bottom-6 left-[19px] w-0.5 rounded-full bg-[#e3e8f0]" />
+      <span aria-hidden className="absolute top-6 bottom-6 left-[19px] w-0.5 overflow-hidden rounded-full">
         <span ref={trilho} className="passo-trilho block h-full w-full rounded-full" style={{ transform: "scaleY(0)" }} />
       </span>
-      {passos.map((p, i) => (
-        <li
-          key={p.titulo}
-          data-ativo={i < ativos ? "" : undefined}
-          style={{ "--cor-passo": CORES[i % CORES.length] } as CSSProperties}
-          className="passo revelar relative pl-[60px] sm:pl-[76px]"
-        >
-          <span className="passo-bolinha absolute top-3 left-0 grid size-12 place-items-center rounded-full border-2 font-site-titulo text-[18px] font-semibold">
-            {i + 1}
-          </span>
-          {/* uma "janela" de conversa do WhatsApp por passo */}
-          <div className="passo-cartao overflow-hidden rounded-[22px]">
-            <div className="flex items-center gap-3 bg-[#202c33] px-4 py-3 sm:px-5">
-              {(() => {
-                const Icone = ICONES[i % ICONES.length];
-                return (
-                  <span className="passo-avatar grid size-11 shrink-0 place-items-center rounded-full text-white">
-                    <Icone className="size-5" strokeWidth={2.2} />
-                  </span>
-                );
-              })()}
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[17px] font-semibold text-[#e9edef] sm:text-[19px]">{p.titulo}</h3>
-                <p className="text-[12.5px] text-[#8696a0]">
-                  Passo {i + 1} de {passos.length} · <span className="text-[#00a884]">online</span>
-                </p>
-              </div>
-              <EllipsisVertical aria-hidden className="size-5 shrink-0 text-[#aebac1]" />
-            </div>
-            <div className="passo-corpo grid items-center gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-10 lg:p-8">
-              {/* a explicação num cartão como o "dados do contato" do WhatsApp */}
-              <div className="rounded-2xl bg-[#111b21]/92 p-5 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.9)] backdrop-blur-sm">
-                <p className="text-[16px] leading-relaxed text-[#d1d7db]">{p.texto}</p>
+      {passos.map((p, i) => {
+        const Icone = ICONES[i % ICONES.length];
+        return (
+          <li key={p.titulo} data-ativo={i < ativos ? "" : undefined} className="passo revelar relative pl-[56px] sm:pl-[72px]">
+            <span className="passo-bolinha absolute top-6 left-0 grid size-10 place-items-center rounded-full border font-site-titulo text-[16px] font-semibold">
+              {i + 1}
+            </span>
+            <div className="passo-cartao grid items-center gap-6 rounded-[20px] p-5 sm:p-7 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:p-8">
+              <div>
+                <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold tracking-[0.1em] text-site-azul uppercase">
+                  <Icone aria-hidden className="size-4" strokeWidth={2.2} /> Passo {i + 1}
+                </span>
+                <h3 className="mt-2 text-[21px] leading-snug font-semibold text-site-marinho sm:text-[24px]">{p.titulo}</h3>
+                <p className="mt-3 text-[16px] leading-relaxed text-site-texto">{p.texto}</p>
                 {p.destaques && (
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {p.destaques.map((d) => (
-                      <li key={d} className="rounded-full border border-[#00a884]/35 bg-[#00a884]/12 px-3 py-1.5 text-[13px] font-medium text-[#7ae3c8]">
-                        ✓ {d}
+                      <li key={d} className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5fb] px-3 py-1.5 text-[13px] font-medium text-site-marinho">
+                        <Check aria-hidden className="size-3.5 text-[#1fa855]" strokeWidth={3} /> {d}
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
               {/* o exemplo numa "tela" de celular, com o WhatsApp de verdade */}
-              <div className="w-full rounded-[22px] bg-[#0b0d0e] p-[3px] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.95)]">
+              <div className="w-full rounded-[22px] bg-[#0b0d0e] p-[3px] shadow-[0_24px_48px_-32px_rgb(11_20_26/0.55)]">
                 <div className="overflow-hidden rounded-[19px] bg-[#0b141a]">
                   <div aria-hidden className="flex items-center gap-2.5 bg-[#202c33] px-3 py-2">
                     <span className="grid size-8 place-items-center rounded-full bg-[#00a884] text-[12px] font-bold text-white">SE</span>
@@ -114,15 +95,15 @@ export function PassoAPasso({ passos }: { passos: Passo[] }) {
                       <span className="block truncate text-[13.5px] font-medium text-[#e9edef]">Sua empresa</span>
                       <span className="block text-[11px] text-[#8696a0]">online</span>
                     </span>
-                    <span className="rounded-full bg-[#ffd279]/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#ffd279] uppercase">Exemplo</span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#e9edef] uppercase">Exemplo</span>
                   </div>
                   <div className="wa-fundo px-4 py-4 sm:px-5">{p.cena}</div>
                 </div>
               </div>
             </div>
-          </div>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ol>
   );
 }

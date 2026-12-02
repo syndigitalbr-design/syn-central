@@ -2,15 +2,16 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { mostrarBoasVindas } from "@/lib/cliente/recursos";
-import { ArrowLeftRight, ArrowRight, Crown, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ShieldCheck } from "lucide-react";
 import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { estiloCliente } from "@/lib/estilo";
-import { NOME_PAINEL, nivelDoPlano, temAcesso } from "@/lib/cliente/planos";
+import { temAcesso } from "@/lib/cliente/planos";
 import { ItensMenu, MenuCelular } from "./menu";
 import { LogoSyn } from "./ui";
+import { CartaoPlano } from "./cartao-plano";
 
 /**
  * Moldura do painel do cliente: menu lateral com o logo, os itens (Início, Conversas, CRM,
@@ -27,19 +28,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // o que o plano não libera fica no menu com cadeado (28/11/2026)
   const bloqueados = temAcesso(cfg?.plano, "crm") ? [] : ["/crm"];
   // rodapé do menu: cartão do plano (o tema fica só em Configurações)
-  const plano = (
-    <div className="rounded-2xl border border-linha bg-superficie-2 p-4">
-      <p className="text-xs text-tinta-suave">Plano Atual</p>
-      <p className="mt-1 flex items-center justify-between gap-2 text-[15px] font-semibold text-tinta">
-        {cfg?.plano?.trim() || "Não definido"}
-        <Crown aria-hidden className="size-4 text-[#a9701f]" />
-      </p>
-      {cfg?.plano?.trim() && <p className="mt-0.5 text-[11.5px] text-tinta-suave">{NOME_PAINEL[nivelDoPlano(cfg.plano)]}</p>}
-      <Link href="/configuracoes?aba=plano" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-linha-forte px-3 py-1.5 text-xs text-tinta-media transition hover:border-azul hover:text-azul">
-        Ver detalhes <ArrowRight className="size-3.5" />
-      </Link>
-    </div>
-  );
+  const plano = <CartaoPlano plano={cfg?.plano} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}

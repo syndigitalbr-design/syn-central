@@ -10,12 +10,12 @@ import {
 import { SENHA_MINIMA_ADMIN_PAINEL } from "@/lib/cliente/admin-painel";
 import { suporteSyn } from "@/lib/cliente/recursos";
 import { dataHora, telefone } from "@/lib/formato";
-import { asc } from "drizzle-orm";
+import { asc, isNull } from "drizzle-orm";
 import { clinicas } from "@/db/schema";
 import { BuscaInteligente } from "@/components/busca-inteligente";
 import { NOME_PAINEL, nivelDoPlano, PLANOS_PAINEL } from "@/lib/cliente/planos";
 import { nomeStatus } from "@/lib/rotulos";
-import { acaoPlanoDoCliente } from "../clinicas/[id]/acesso/acoes";
+import { acaoPlanoDoCliente, acaoRemoverAcessoCliente } from "../clinicas/[id]/acesso/acoes";
 import {
   acaoCriarAdminPainel,
   acaoLoginAdminPainel,
@@ -45,6 +45,8 @@ export async function AbaPainelCliente() {
         mensalidade: clinicas.mensalidadeCentavos,
       })
       .from(clinicas)
+      // 03/12/2026: os da lixeira (excluídos) não aparecem
+      .where(isNull(clinicas.excluidaEm))
       .orderBy(asc(clinicas.nome)),
   ]);
   const comLogin = new Set(logins.map((l) => l.clinicaId));
@@ -178,6 +180,15 @@ export async function AbaPainelCliente() {
                   >
                     Gerenciar
                   </Link>
+                  {/* 03/12/2026: remover o login direto daqui */}
+                  <Formulario
+                    acao={acaoRemoverAcessoCliente.bind(null, l.clinicaId, l.id)}
+                    textoBotao="Remover login"
+                    textoEnviando="Removendo…"
+                    variante="discreto"
+                    className="[&_button]:px-3 [&_button]:py-1.5 [&_button]:text-sm"
+                    confirmar={`Remover o login de ${l.nome} (${l.email})? A pessoa não consegue mais entrar no painel do cliente.`}
+                  />
                 </li>
               ))}
             </ul>

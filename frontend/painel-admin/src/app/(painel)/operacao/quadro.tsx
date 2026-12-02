@@ -357,14 +357,14 @@ function Cartao({
             )}
             {c.proximoContato ? (
               <span
-                className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/25 text-falha" : "bg-acao/25"}`}
+                className={`rounded-full px-1.5 font-bold ${atrasado ? "bg-falha/15 text-tinta" : "bg-acao/25"}`}
               >
-                {atrasado ? "Atrasado: " : ""}
+                {atrasado ? "⏰ Atrasado: " : ""}
                 {c.proximoContato.split("-").reverse().slice(0, 2).join("/")}
               </span>
             ) : (
               atrasado && (
-                <span className="rounded-full bg-falha/25 px-1.5 font-bold text-falha">
+                <span className="rounded-full bg-falha/15 px-1.5 font-bold text-tinta">
                   Sem contato
                 </span>
               )
