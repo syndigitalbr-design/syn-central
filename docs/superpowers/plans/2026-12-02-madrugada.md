@@ -41,7 +41,7 @@
 - [x] Relatórios: mais cores
 - [x] Metas: muito fácil de criar e passar para os outros, com instruções
 - [x] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"
-- [ ] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)
+- [x] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)
 - [x] Busca inteligente de nichos/subnichos (clientes, painel do cliente, comportamento da IA)
 - [ ] Conversas: menos rolagem para acompanhar
 
