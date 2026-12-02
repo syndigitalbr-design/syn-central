@@ -6,6 +6,7 @@
 
 ## 03/12/2026
 
+- **IA** — **Na conversa de teste da IA, a tela não sobe mais sozinha, e as mensagens ficam nos lados certos.** Agora só a caixa da conversa rola. A sua mensagem (o contato de teste) fica na direita, em verde, e a IA fica na esquerda, como no WhatsApp. Ver em admin.syngroup.online/clinicas (abrir o cliente → IA)
 - **Início** — **O Início ganhou mais de 600 frases novas, curtas e fortes, no estilo "Disciplina é lembrar do que você quer" (que também entrou).** Elas aparecem em metade das vezes. Na outra metade, se revezam as de prospecção e as de filósofos. São quase 1.800 frases ao todo, nenhuma repetida, então é difícil ver a mesma frase de novo. Ver em admin.syngroup.online/inicio
 - **Início** — **O dólar do Início agora mostra 2 casas depois da vírgula (ex.: R$ 5,59) e acompanha o mercado de verdade.** A cotação vem do Yahoo Finance, o mesmo valor que aparece numa pesquisa, e se atualiza a cada 5 segundos. A fonte antiga (AwesomeAPI), que às vezes atrasava, ficou de reserva. Ver em admin.syngroup.online/inicio
 - **Início** — **O Início agora mostra uma frase só, ao lado da barrinha, misturando as de prospecção com as de filósofos e gênios (com o autor).** A frase muda toda vez que você aperta F5 ou sai e volta para o Início. Enquanto a página fica aberta, ela não muda sozinha. Ver em admin.syngroup.online/inicio

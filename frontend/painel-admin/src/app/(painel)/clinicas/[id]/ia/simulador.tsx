@@ -94,10 +94,12 @@ export function Simulador({
     return () => clearTimeout(t);
   }, [texto, doServidor, autosalvar, somenteLeitura, editei]);
 
-  // rola o chat para o fim quando chega fala nova
+  // rola SÓ a caixa da conversa até o fim quando chega fala nova (03/12/2026: antes usava
+  // scrollIntoView, que mexia na página inteira e fazia a tela "subir sozinha")
   const quantas = conversa.falas.length;
   useEffect(() => {
-    fim.current?.scrollIntoView({ block: "end" });
+    const caixa = fim.current;
+    if (caixa) caixa.scrollTo({ top: caixa.scrollHeight, behavior: "smooth" });
   }, [quantas, conversa.pensando, conversa.situacao]);
 
   // publicado vazio também vale (24/11/2026): a IA responde "crua", sem instruções do cliente
@@ -314,7 +316,8 @@ export function Simulador({
           </div>
         </div>
         <div
-          className="flex min-h-80 flex-1 flex-col gap-2 overflow-y-auto rounded-xl border-2 border-contorno bg-superficie-2/40 p-3 lg:max-h-[30rem]"
+          ref={fim}
+          className="flex min-h-80 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border-2 border-contorno bg-superficie-2/40 p-3 max-lg:max-h-[65vh] lg:max-h-[30rem]"
           aria-live="polite"
         >
           {conversa.falas.length === 0 && !conversa.pensando && (
@@ -328,15 +331,15 @@ export function Simulador({
           {conversa.falas.map((f, i) => (
             <div
               key={i}
-              className={`flex ${f.de === "cliente" ? "justify-start" : "justify-end"}`}
+              className={`flex ${f.de === "cliente" ? "justify-end" : "justify-start"}`}
             >
               <div
                 className={`max-w-[85%] rounded-2xl border px-3 py-1.5 text-[15px] ${
                   f.erro
                     ? "border-falha bg-falha/10"
                     : f.de === "cliente"
-                      ? "border-linha bg-superficie"
-                      : "border-linha bg-acao/15"
+                      ? "rounded-tr-sm border-ok/30 bg-ok/15"
+                      : "rounded-tl-sm border-linha bg-superficie"
                 }`}
               >
                 <p className="text-xs font-extrabold">
@@ -356,7 +359,7 @@ export function Simulador({
             </div>
           ))}
           {conversa.situacao === "digitando" ? (
-            <div className="flex justify-end">
+            <div className="flex justify-start">
               <span
                 className="inline-flex items-center gap-1 rounded-2xl border border-linha bg-acao/15 px-3 py-2"
                 aria-label="IA digitando"
@@ -367,17 +370,16 @@ export function Simulador({
               </span>
             </div>
           ) : conversa.situacao === "esperando" ? (
-            <p className="text-right text-sm text-tinta-suave">
+            <p className="text-left text-sm text-tinta-suave">
               Esperando o contato terminar de escrever… (igual ao WhatsApp)
             </p>
           ) : (
             conversa.pensando && (
-              <p className="text-right text-sm text-tinta-suave">
+              <p className="text-left text-sm text-tinta-suave">
                 IA pensando… (pergunta de {conversa.pensando})
               </p>
             )
           )}
-          <div ref={fim} />
         </div>
         <form
           className="flex gap-2"
