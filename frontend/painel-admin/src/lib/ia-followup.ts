@@ -119,7 +119,7 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, "(aviso interno do sistema, não é do contato: escreva agora a mensagem de follow-up)"));
     const { texto } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
-    await contarCusto(db, l.c.id, micro);
+    await contarCusto(db, l.c.id, micro, { tipo: "followup", modelo: l.ia.modelo, entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0, conversaId, contatoId: l.contato.id });
     if (r.stop_reason === "refusal" || !texto || texto.includes(SEM)) {
       await fechar({ status: "pulado", motivo: texto.includes(SEM) ? "a conversa já tinha terminado" : "a IA não escreveu nada", custoMicrodolares: micro });
       return "pulado";

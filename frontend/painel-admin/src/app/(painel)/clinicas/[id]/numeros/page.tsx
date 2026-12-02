@@ -5,7 +5,7 @@ import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { reais } from "@/lib/formato";
-import { brl, cortes, resumoGastoIa } from "@/lib/gasto-ia";
+import { cortes, resumoGastoIa, usd } from "@/lib/gasto-ia";
 import { metricasClinica } from "@/lib/metricas";
 
 const PERIODOS = [
@@ -54,7 +54,7 @@ export default async function AbaNumeros({ params, searchParams }: PageProps<"/c
 
   const dinheiro: { rotulo: string; valor: string; cor: string; nota?: string; tom?: string }[] = [
     { rotulo: "Mensalidade", valor: reais(c.mensalidadeCentavos), cor: "border-t-secundaria" },
-    { rotulo: "IA no mês", valor: brl(gasto.mesMicro, gasto.cotacao), cor: "border-t-acao", nota: "pela cotação de Configurações" },
+    { rotulo: "IA no mês", valor: usd(gasto.mesMicro), cor: "border-t-acao", nota: "em dólar · fica mesmo se apagar conversas" },
     {
       rotulo: "Sobra no mês",
       valor: reais(sobra),
@@ -62,12 +62,12 @@ export default async function AbaNumeros({ params, searchParams }: PageProps<"/c
       nota: sobra >= 0 ? "lucro" : "prejuízo",
       tom: sobra >= 0 ? "text-ok" : "text-falha",
     },
-    { rotulo: "IA prevista no mês", valor: brl(gasto.previsaoMicro, gasto.cotacao), cor: "border-t-[#9d8cf0]", nota: "no ritmo atual" },
+    { rotulo: "IA prevista no mês", valor: usd(gasto.previsaoMicro), cor: "border-t-[#9d8cf0]", nota: "no ritmo atual" },
   ];
 
   return (
     <div className="space-y-3">
-      <AtualizarSozinho segundos={15} />
+      <AtualizarSozinho segundos={10} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {dinheiro.map((d) => (
           <div key={d.rotulo} className={`cartao border-t-[6px] p-3 ${d.cor}`}>

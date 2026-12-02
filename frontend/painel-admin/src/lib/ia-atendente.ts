@@ -12,7 +12,7 @@ import {
   mensagens,
   preferencias,
   respostasIa,
-  type Horarios, eventos, enviosIa } from "@/db/schema";
+  type Horarios, eventos, enviosIa, gastosIa, TIPOS_GASTO_IA } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
 import { extrairSinais } from "./sinais-ia";
@@ -104,7 +104,30 @@ async function cotacao(db: Db): Promise<number> {
  * Soma o custo de uma chamada da IA no gasto do cliente: exato em milionésimos de dólar no mês e,
  * no financeiro (custos_ia), em reais sem perder centavos. Usado pelo atendente e pelo follow-up.
  */
-export async function contarCusto(db: Db, clinicaId: string, micro: number) {
+export type DetalheGasto = {
+  tipo: (typeof TIPOS_GASTO_IA)[number];
+  modelo?: string | null;
+  entrada?: number;
+  saida?: number;
+  conversaId?: string | null;
+  contatoId?: string | null;
+};
+
+export async function contarCusto(db: Db, clinicaId: string, micro: number, detalhe: DetalheGasto = { tipo: "outro" }) {
+  // LIVRO DE GASTOS (03/12/2026): toda chamada paga fica registrada para sempre, mesmo se a conversa for apagada
+  if (micro > 0 || (detalhe.entrada ?? 0) > 0) {
+    await db.insert(gastosIa).values({
+      clinicaId,
+      conversaId: detalhe.conversaId ?? null,
+      contatoId: detalhe.contatoId ?? null,
+      tipo: detalhe.tipo,
+      modelo: detalhe.modelo ?? null,
+      tokensEntrada: detalhe.entrada ?? 0,
+      tokensSaida: detalhe.saida ?? 0,
+      custoMicrodolares: Math.max(0, micro),
+    });
+    avisarTelaMudou();
+  }
   if (micro <= 0) return;
   const [ia] = await db
     .select({ gasto: clinicaIa.gastoMesMicrodolares, pendente: clinicaIa.custoPendenteMicroreais })
@@ -343,7 +366,7 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
-    await contarCusto(db, l.c.id, micro);
+    await contarCusto(db, l.c.id, micro, { tipo: "resposta", modelo: r.model, entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0, conversaId: ultima.conversaId, contatoId: l.contato.id });
 
     await marcar("respondida", {
       resposta: texto,

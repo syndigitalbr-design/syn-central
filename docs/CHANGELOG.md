@@ -6,6 +6,8 @@
 
 ## 03/12/2026
 
+- **IA** — **Os gastos da IA agora ficam registrados para sempre e não somem quando vocês apagam uma conversa.** Toda chamada paga (resposta, follow-up, áudio, resumo e também a conversa de teste) entra num livro de gastos próprio, de onde saem "Gasto da IA no mês", Números, Conversas e Resultados, ao vivo e em dólar. Os gastos que ainda existiam foram copiados para o livro. Ver em admin.syngroup.online/clinicas → cliente → IA
+- **IA** — **A conversa de teste voltou a funcionar e ficou fiel ao WhatsApp.** O pedido ia com uma opção que o Claude Haiku não aceita (trocar de modelo quando um filtro recusa); agora ela só vai para os modelos que aceitam, e isso vale também para o WhatsApp. No modo realista, o teste mostra a resposta quebrada em várias mensagens, como o contato vê. O gasto do teste entra no gasto do cliente. Ver em admin.syngroup.online/clinicas → cliente → IA
 - **Contratos** — **Nova área "Contratos" no admin e aba "Contrato" em cada cliente e no painel do cliente.** A SYN cria o contrato a partir do modelo (o texto do Breno já está lá), preenche plano, valores e prazos e libera. O cliente lê no painel dele, preenche os dados da empresa e de quem assina e envia. Depois baixa o PDF, assina grátis no gov.br e envia o PDF assinado. O grupo do cliente é avisado em cada passo. Tudo fica cifrado no banco (texto, dados e arquivos), e só o dono e quem ele liberar em Configurações → Acessos veem; quem é só leitura nunca vê. Não deixa liberar faltando dado da SYN. Ver em admin.syngroup.online/contratos
 
 ## 02/12/2026

@@ -1,4 +1,4 @@
-import { brl, tokens, usd, type ResumoGastoIa } from "@/lib/gasto-ia";
+import { tokens, usd, type ResumoGastoIa } from "@/lib/gasto-ia";
 
 /** Quadro do gasto da IA (aba IA do cliente e Início). Atualiza sozinho a cada resposta da IA. */
 export function QuadroGastoIa({ g, compacto = false }: { g: ResumoGastoIa; compacto?: boolean }) {
@@ -22,7 +22,7 @@ export function QuadroGastoIa({ g, compacto = false }: { g: ResumoGastoIa; compa
       <p className="font-titulo text-3xl font-extrabold">
         {usd(g.mesMicro)}{" "}
         <span className="text-base font-normal text-tinta-suave">
-          ≈ {brl(g.mesMicro, g.cotacao)} · {g.limiteCentavos ? `limite ${usd(g.limiteCentavos * 10_000)}` : "sem limite"}
+          {g.limiteCentavos ? `limite ${usd(g.limiteCentavos * 10_000)}` : "sem limite"}
         </span>
       </p>
       {g.limiteCentavos > 0 && (

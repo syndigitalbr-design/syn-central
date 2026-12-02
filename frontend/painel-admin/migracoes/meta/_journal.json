@@ -309,6 +309,13 @@
       "when": 1796197800070,
       "tag": "0043_contratos",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796198851180,
+      "tag": "0044_livro_de_gastos",
+      "breakpoints": true
     }
   ]
 }

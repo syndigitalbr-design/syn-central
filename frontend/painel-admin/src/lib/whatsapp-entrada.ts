@@ -196,7 +196,7 @@ const ouvirDeVerdade: Ouvir = async (p) => {
       if (!chave) throw new Error("falta a chave da OpenAI em Configurações → APIs");
       return transcreverOpenAi(chave, dados, tipo);
     },
-    contarCusto: (micro) => contarCusto(p.db, p.clinicaId, micro),
+    contarCusto: (micro) => contarCusto(p.db, p.clinicaId, micro, { tipo: "audio", modelo: "gpt-4o-transcribe" }),
   });
 };
 

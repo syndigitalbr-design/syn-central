@@ -453,7 +453,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
 
       <Painel
         titulo="Gasto da IA no mês"
-        descricao="Ao vivo: soma cada resposta que a IA mandou no WhatsApp deste cliente (valor exato da Anthropic, em dólar; em reais pela cotação de Configurações). A conversa de teste não entra."
+        descricao="Ao vivo, em dólar (o que a Anthropic e a OpenAI cobram): respostas, follow-ups, áudios, resumos e a conversa de teste. Fica registrado para sempre: apagar conversas não diminui o gasto."
       >
         <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId: id })} />
       </Painel>

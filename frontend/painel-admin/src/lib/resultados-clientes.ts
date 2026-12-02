@@ -1,6 +1,6 @@
 import { and, count, countDistinct, eq, gte, inArray, isNull, lt, sum } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicas, conversas, eventos, followupsIa, mensagens, respostasIa } from "@/db/schema";
+import { clinicas, conversas, eventos, followupsIa, gastosIa, mensagens } from "@/db/schema";
 import { MINUTOS_POR_RESPOSTA } from "./cliente/recursos";
 
 /**
@@ -51,10 +51,10 @@ export async function resultadosDosClientes(db: Db, de: Date, ate: Date): Promis
       .where(and(eq(followupsIa.status, "enviado"), gte(followupsIa.criadoEm, de), lt(followupsIa.criadoEm, ate)))
       .groupBy(followupsIa.clinicaId),
     db
-      .select({ c: respostasIa.clinicaId, n: sum(respostasIa.custoMicrodolares) })
-      .from(respostasIa)
-      .where(and(gte(respostasIa.criadoEm, de), lt(respostasIa.criadoEm, ate)))
-      .groupBy(respostasIa.clinicaId),
+      .select({ c: gastosIa.clinicaId, n: sum(gastosIa.custoMicrodolares) })
+      .from(gastosIa)
+      .where(and(gte(gastosIa.criadoEm, de), lt(gastosIa.criadoEm, ate)))
+      .groupBy(gastosIa.clinicaId),
   ]);
   const mapa = (l: { c: string | null; n: unknown }[]) => new Map(l.map((x) => [x.c, Number(x.n ?? 0)]));
   const [mRec, mIa, mCont, mSem, mFu, mCusto] = [rec, ia, cont, semHumano, fu, custo].map(mapa);

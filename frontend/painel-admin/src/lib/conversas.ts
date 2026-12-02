@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { clinicaIa, contatos, conversas, gastosIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 
 /**
@@ -161,12 +161,12 @@ export function recursosComConversas(db: Db) {
 export async function gastoIaConversas(db: Db, clinicaId: string, contatoId?: string) {
   const [r] = await db
     .select({
-      tokens: sql<number>`coalesce(sum(${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}), 0)::bigint`,
-      micro: sql<number>`coalesce(sum(${respostasIa.custoMicrodolares}), 0)::bigint`,
-      respostas: sql<number>`count(*) filter (where ${respostasIa.status} = 'respondida')::int`,
+      tokens: sql<number>`coalesce(sum(${gastosIa.tokensEntrada} + ${gastosIa.tokensSaida}), 0)::bigint`,
+      micro: sql<number>`coalesce(sum(${gastosIa.custoMicrodolares}), 0)::bigint`,
+      respostas: sql<number>`count(*) filter (where ${gastosIa.tipo} = 'resposta')::int`,
     })
-    .from(respostasIa)
-    .innerJoin(conversas, eq(conversas.id, respostasIa.conversaId))
-    .where(and(eq(respostasIa.clinicaId, clinicaId), contatoId ? eq(conversas.contatoId, contatoId) : undefined));
+    // livro de gastos (03/12/2026): continua contando mesmo depois de apagar a conversa
+    .from(gastosIa)
+    .where(and(eq(gastosIa.clinicaId, clinicaId), contatoId ? eq(gastosIa.contatoId, contatoId) : undefined));
   return { tokens: Number(r?.tokens ?? 0), micro: Number(r?.micro ?? 0), respostas: Number(r?.respostas ?? 0) };
 }

@@ -27,7 +27,7 @@ export type PedidoSimulacao = {
   mensagem: string;
 };
 export type RespostaSimulacao =
-  | { ok: true; resposta: string; modelo: string; custoUsd: number | null; tokensEntrada: number; tokensSaida: number }
+  | { ok: true; resposta: string; partes?: string[]; modelo: string; custoUsd: number | null; tokensEntrada: number; tokensSaida: number }
   | { ok: false; erro: string };
 
 /** O mínimo do cliente da Anthropic que o simulador usa (nos testes, uma versão de mentira). */
@@ -57,6 +57,9 @@ function montarSystem(sistema: string | string[]) {
   };
 }
 
+/** Modelos que aceitam a troca automática de modelo quando um filtro recusa (documentação da Anthropic). */
+export const aceitaFallback = (modelo: string) => /^claude-(opus-5-5|sonnet-5-5|opus-5|fable-5)/.test(modelo);
+
 export function montarPedidoIa(modelo: string, sistema: string | string[], historico: FalaSimulada[], mensagem: string) {
   const falas = [...historico.slice(-HISTORICO_MAX), { de: "cliente" as const, texto: mensagem, em: "" }]
     .map((f) => ({ role: f.de === "cliente" ? ("user" as const) : ("assistant" as const), content: f.texto.trim().slice(0, 4000) }))
@@ -77,9 +80,9 @@ export function montarPedidoIa(modelo: string, sistema: string | string[], histo
     messages,
     // conversa de atendimento: esforço baixo já responde bem e sai mais barato e rápido
     output_config: { effort: "low" as const },
-    // se a IA recusar por um filtro de segurança, a Anthropic tenta outro modelo sozinha
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default" as const,
+    // se a IA recusar por um filtro de segurança, a Anthropic tenta outro modelo sozinha. SÓ nos
+    // modelos que aceitam (03/12/2026): o Haiku 5.5 não tem essa troca e o pedido com ela falhava
+    ...(aceitaFallback(modelo) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
   };
 }
 
@@ -91,7 +94,7 @@ export async function simular(
   criar: (apiKey: string) => ClienteIa = criarClienteIa,
 ): Promise<RespostaSimulacao> {
   if (!p.mensagem.trim()) return { ok: false, erro: "Escreva uma mensagem." };
-  const [ia] = await db.select({ modelo: clinicaIa.modelo }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  const [ia] = await db.select({ modelo: clinicaIa.modelo, ritmoModo: clinicaIa.ritmoModo, ritmo: clinicaIa.ritmo }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   if (!ia) return { ok: false, erro: "Cliente não encontrado." };
   if (!modeloDaTabela(ia.modelo)) return { ok: false, erro: "Escolha o modelo da IA (abaixo, em “Modo IA: modelo e limite”) e salve." };
   const chave = await lerChave(db, "ANTHROPIC_API_KEY");
@@ -99,18 +102,36 @@ export async function simular(
 
   try {
     const { montarSistema } = await import("./ia-contexto");
-    const sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
+    // FIEL AO WHATSAPP (03/12/2026): a mesma montagem, inclusive a instrução de quebrar em partes no modo realista
+    const realista = ia.ritmoModo === "realista";
+    let sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
+    const { BLOCO_PARTES, dividirResposta, lerRitmo } = await import("./ritmo-ia");
+    if (realista) {
+      const { ROTULO_AGORA } = await import("./agenda-ia");
+      const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
+      const i = blocos.findIndex((b) => b.startsWith(ROTULO_AGORA));
+      blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
+      sistema = blocos;
+    }
     const r = await criar(chave).beta.messages.create(montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem));
+    // o gasto do teste também é gasto de verdade: vai para o livro (03/12/2026)
+    const { contarCusto } = await import("./ia-atendente");
+    const usoE = r.usage.input_tokens ?? 0;
+    const usoS = r.usage.output_tokens ?? 0;
+    await contarCusto(db, clinicaId, Math.round((custoUsd(ia.modelo, usoE, usoS) ?? 0) * 1_000_000), { tipo: "simulador", modelo: r.model, entrada: usoE, saida: usoS });
     if (r.stop_reason === "refusal") {
       return { ok: false, erro: "A IA se recusou a responder essa mensagem (filtro de segurança da Anthropic). Reformule o teste ou o prompt." };
     }
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
-    const resposta = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")).texto;
+    const bruto = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""), true).texto;
+    const partes = realista ? dividirResposta(bruto, lerRitmo(ia.ritmo).maxPartes) : [bruto.replace(/\[\[SYN:PARTE\]\]/g, "").replace(/\n{3,}/g, "\n\n").trim()];
+    const resposta = partes.join("\n\n");
     const entrada = r.usage.input_tokens ?? 0;
     const saida = r.usage.output_tokens ?? 0;
     return {
       ok: true,
       resposta: resposta || "(a IA não escreveu nada)",
+      partes: partes.filter(Boolean),
       modelo: r.model,
       custoUsd: custoUsd(ia.modelo, entrada, saida),
       tokensEntrada: entrada,

@@ -1,6 +1,6 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, preferencias, respostasIa } from "@/db/schema";
+import { clinicaIa, gastosIa, preferencias } from "@/db/schema";
 
 /**
  * Gasto da IA no mês (24/11/2026), contado resposta por resposta (tabela respostas_ia, valores
@@ -42,17 +42,18 @@ export function cortes(agora: Date) {
 export async function resumoGastoIa(db: Db, opcoes: { clinicaId?: string; agora?: Date } = {}): Promise<ResumoGastoIa> {
   const agora = opcoes.agora ?? new Date();
   const { mes, hoje, diasNoMes, diaDoMes } = cortes(agora);
-  const doCliente = opcoes.clinicaId ? eq(respostasIa.clinicaId, opcoes.clinicaId) : undefined;
+  // 03/12/2026: do livro de gastos (nunca apagado), com respostas, follow-ups, áudio, simulador e resumos
+  const doCliente = opcoes.clinicaId ? eq(gastosIa.clinicaId, opcoes.clinicaId) : undefined;
   const soma = async (desde: Date) => {
     const [r] = await db
       .select({
-        micro: sql<number>`coalesce(sum(${respostasIa.custoMicrodolares}), 0)::bigint`,
-        n: sql<number>`count(*) filter (where ${respostasIa.status} = 'respondida')::int`,
-        entrada: sql<number>`coalesce(sum(${respostasIa.tokensEntrada}), 0)::bigint`,
-        saida: sql<number>`coalesce(sum(${respostasIa.tokensSaida}), 0)::bigint`,
+        micro: sql<number>`coalesce(sum(${gastosIa.custoMicrodolares}), 0)::bigint`,
+        n: sql<number>`count(*) filter (where ${gastosIa.tipo} = 'resposta')::int`,
+        entrada: sql<number>`coalesce(sum(${gastosIa.tokensEntrada}), 0)::bigint`,
+        saida: sql<number>`coalesce(sum(${gastosIa.tokensSaida}), 0)::bigint`,
       })
-      .from(respostasIa)
-      .where(and(gte(respostasIa.criadoEm, desde), doCliente));
+      .from(gastosIa)
+      .where(and(gte(gastosIa.criadoEm, desde), doCliente));
     return { micro: Number(r.micro), n: Number(r.n), entrada: Number(r.entrada), saida: Number(r.saida) };
   };
   const [m, h] = await Promise.all([soma(mes), soma(hoje)]);

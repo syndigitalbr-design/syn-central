@@ -1087,3 +1087,27 @@ export const contratoArquivos = pgTable("contrato_arquivos", {
   dadosCifrados: text("dados_cifrados").notNull(),
   criadoEm: quando("criado_em"),
 });
+
+/**
+ * LIVRO DE GASTOS DA IA (03/12/2026): cada chamada paga à IA (resposta, follow-up, áudio, simulador,
+ * resumo) vira uma linha que NUNCA é apagada, nem quando a conversa é apagada. Todas as telas de
+ * gasto leem daqui. Valores em milionésimos de dólar (o que a Anthropic/OpenAI cobram).
+ */
+export const TIPOS_GASTO_IA = ["resposta", "followup", "audio", "simulador", "resumo", "outro"] as const;
+export const gastosIa = pgTable(
+  "gastos_ia",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+    /** Só referência (sem ligação): a conversa pode ser apagada e o gasto fica. */
+    conversaId: uuid("conversa_id"),
+    contatoId: uuid("contato_id"),
+    tipo: text("tipo", { enum: TIPOS_GASTO_IA }).notNull(),
+    modelo: text("modelo"),
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSaida: integer("tokens_saida").notNull().default(0),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("gastos_ia_clinica_idx").on(t.clinicaId, t.criadoEm), index("gastos_ia_contato_idx").on(t.contatoId)],
+);

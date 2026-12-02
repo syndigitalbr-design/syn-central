@@ -87,12 +87,14 @@ export async function acaoSimular(id: string, pedido: { mensagem: string; prompt
   c.marcarPensando(id, quem);
   avisarTelaMudou();
   const r = await simular(await db(), id, { ...pedido, historico });
+  // modo realista: cada parte num balão, como o contato vê no WhatsApp
+  if (r.ok && (r.partes?.length ?? 0) > 1) for (const parte of r.partes!.slice(0, -1)) c.adicionarFala(id, { de: "ia", texto: parte, em: new Date().toISOString() });
   c.adicionarFala(
     id,
     r.ok
       ? {
           de: "ia",
-          texto: r.resposta,
+          texto: (r.partes?.length ?? 0) > 1 ? r.partes!.at(-1)! : r.resposta,
           em: new Date().toISOString(),
           aviso: [r.custoUsd !== null ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}` : "", `${r.tokensEntrada + r.tokensSaida} tokens`, pedido.versaoPrompt === "publicado" ? "prompt publicado" : "prompt escrito"]
               .filter(Boolean)
