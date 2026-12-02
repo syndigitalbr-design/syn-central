@@ -31,7 +31,7 @@
 
 ## 4. Admin: limpeza e visual
 - [x] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)
-- [ ] Comportamento da IA: cartões do mesmo tamanho, verde quando certo
+- [x] Comportamento da IA: cartões do mesmo tamanho, verde quando certo
 - [ ] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
 - [ ] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
 - [ ] Prospecção: colar lista grande de números → lista clicável (abre WhatsApp) → vira grupo/tabela
@@ -42,7 +42,7 @@
 - [ ] Metas: muito fácil de criar e passar para os outros, com instruções
 - [ ] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"
 - [ ] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)
-- [ ] Busca inteligente de nichos/subnichos (clientes, painel do cliente, comportamento da IA)
+- [x] Busca inteligente de nichos/subnichos (clientes, painel do cliente, comportamento da IA)
 - [ ] Conversas: menos rolagem para acompanhar
 
 ## 5. Painel do cliente (clientes.syngroup.online)

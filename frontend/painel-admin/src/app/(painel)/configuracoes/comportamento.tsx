@@ -1,3 +1,4 @@
+import { BuscaInteligente } from "@/components/busca-inteligente";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
@@ -7,7 +8,9 @@ import { acaoAdicionarCategoria, acaoMoverCategoria, acaoRemoverCategoria, acaoS
 /** Como o item está valendo, em uma palavra. */
 function Situacao({ c }: { c: Categoria }) {
   const texto = !c.texto.trim() ? "sem prompt" : c.ativo ? "padrão" : "só quem escolher";
-  return <span className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs font-bold text-tinta-suave">{texto}</span>;
+  // verde = configurado (03/12/2026), vermelho = falta o prompt
+  const cor = !c.texto.trim() ? "bg-falha/20 text-falha" : c.ativo ? "bg-ok text-[#0b2a20]" : "bg-ok/20 text-ok";
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${cor}`}>{texto}</span>;
 }
 
 /** Subir, descer e remover. */
@@ -77,7 +80,7 @@ function CartaoNicho({ n, primeiro, ultimo }: { n: Nicho; primeiro: boolean; ult
       <summary className="cursor-pointer text-sm font-bold">Ver os subnichos ({n.subs.length})</summary>
       <ul className="mt-3 space-y-2">
         {n.subs.map((s, i) => (
-          <li key={s.id}>
+          <li key={s.id} data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`}>
             <details className={`rounded-xl border-2 p-3 ${s.texto.trim() ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
               <summary className="cursor-pointer">
                 <span className="inline-flex flex-wrap items-center gap-2 font-bold">
@@ -133,9 +136,12 @@ export async function AbaComportamento() {
           <Escolha />
         </Formulario>
       </Painel>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <BuscaInteligente placeholder="Buscar nicho, subnicho, descrição ou texto do prompt…" />
+      <div className="grid items-stretch gap-4 xl:grid-cols-2 [&>div>section]:h-full">
         {nichos.map((n, i) => (
-          <CartaoNicho key={n.id} n={n} primeiro={i === 0} ultimo={i === nichos.length - 1} />
+          <div key={n.id} data-busca-grupo={n.nome}>
+            <CartaoNicho n={n} primeiro={i === 0} ultimo={i === nichos.length - 1} />
+          </div>
         ))}
       </div>
     </div>

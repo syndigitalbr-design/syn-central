@@ -5,6 +5,7 @@ import { clinicaIa } from "@/db/schema";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
 import { CabecalhoTela } from "../ui";
+import { BuscaInteligente } from "@/components/busca-inteligente";
 import { acaoMinhaIa } from "./acoes";
 
 /**
@@ -21,7 +22,7 @@ export default async function MinhaIa() {
     .filter((n) => !ehPrioridade(n))
     .map((n) => ({ ...n, subs: n.subs.filter((s) => s.texto.trim()) }))
     .filter((n) => n.subs.length);
-  const opcao = "flex cursor-pointer gap-2.5 rounded-xl border border-linha bg-superficie p-3 transition has-[:checked]:border-azul has-[:checked]:bg-azul/10";
+  const opcao = "flex h-full min-h-[64px] cursor-pointer gap-2.5 rounded-xl border border-linha bg-superficie p-3 transition has-[:checked]:border-ok has-[:checked]:bg-ok/10";
 
   return (
     <div>
@@ -33,12 +34,13 @@ export default async function MinhaIa() {
           <p className="text-sm text-tinta-media">
             Em cada assunto, marque o que combina com a sua empresa. Onde diz <b>escolha um</b>, as opções são opostas. Assunto sem nada marcado fica de fora. Vale a partir da próxima resposta.
           </p>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <BuscaInteligente placeholder="Buscar (ex.: emoji, tom, alegre, preço)…" />
+          <div className="grid items-stretch gap-4 lg:grid-cols-2">
             {nichos.map((n) => {
               const uma = n.escolha === "uma";
               const marcados = n.subs.filter((s) => emUso.has(s.id));
               return (
-                <fieldset key={n.id} className={`rounded-2xl border p-4 ${marcados.length ? "border-ok bg-ok/5" : "border-linha bg-superficie"}`}>
+                <fieldset key={n.id} data-busca-grupo={n.nome} className={`h-full rounded-2xl border p-4 ${marcados.length ? "border-ok bg-ok/5" : "border-linha bg-superficie"}`}>
                   <legend className="px-1 text-sm font-semibold">
                     {n.nome} <span className="text-xs font-normal text-tinta-media">· {uma ? "escolha um" : "pode marcar vários"}</span>
                   </legend>
@@ -50,7 +52,7 @@ export default async function MinhaIa() {
                       </label>
                     )}
                     {n.subs.map((s) => (
-                      <label key={s.id} className={opcao}>
+                      <label key={s.id} data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""}`} className={opcao}>
                         <input type={uma ? "radio" : "checkbox"} name={uma ? `uma:${n.id}` : "ids"} value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0" />
                         <span className="min-w-0">
                           <span className="block text-sm font-medium">{s.nome}</span>

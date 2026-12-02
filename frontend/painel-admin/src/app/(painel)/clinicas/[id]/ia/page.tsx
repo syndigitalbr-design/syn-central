@@ -15,6 +15,7 @@ import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerRitmo } from "@/lib/ritmo-ia";
+import { BuscaInteligente } from "@/components/busca-inteligente";
 import { diagnosticoAudio, LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
 import { nivelDoPlano } from "@/lib/cliente/planos";
 import { lerChave } from "@/lib/integracoes/chaves";
@@ -184,7 +185,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
               Escolher para este cliente
             </label>
           </div>
-          <ul className="grid items-start gap-3 lg:grid-cols-2">
+          <BuscaInteligente placeholder="Buscar nicho ou subnicho (ex.: emoji, alegre, preço)…" />
+          <ul className="grid items-stretch gap-3 lg:grid-cols-2">
             {arvoreComportamento(categorias).map((n) => {
               const marcados = n.subs.filter((s) => emUso.has(s.id));
               const uma = n.escolha === "uma";
@@ -198,9 +200,9 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                   </li>
                 );
               }
-              const opcao = "flex cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-contorno has-[:checked]:bg-acao/10";
+              const opcao = "flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-ok has-[:checked]:bg-ok/15";
               return (
-                <li key={n.id} className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
+                <li key={n.id} data-busca-grupo={n.nome} className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
                   <details>
                     <summary className="cursor-pointer">
                       <span className="font-bold">{n.nome}</span>{" "}
@@ -215,7 +217,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                         </label>
                       )}
                       {n.subs.map((s) => (
-                        <label key={s.id} className={opcao}>
+                        <label key={s.id} data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`} className={opcao}>
                           <input type={uma ? "radio" : "checkbox"} name={uma ? `uma:${n.id}` : "ids"} value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
                           <span className="min-w-0">
                             <span className="block text-sm font-bold">

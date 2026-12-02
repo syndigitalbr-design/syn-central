@@ -116,6 +116,7 @@ export async function listarClinicas(db: Db) {
       nome: clinicas.nome,
       nicho: clinicas.nicho,
       status: clinicas.status,
+      plano: clinicas.plano,
       whatsapp: clinicaWhatsapp.status,
       chatId: clinicaTelegram.chatId,
       ia: clinicaIa.ligada,
@@ -213,9 +214,13 @@ export function filtrarClinicas(lista: ClinicaDaLista[], f: FiltroClinicas): Cli
   const digitos = termo.replace(/\D/g, "");
   const r = lista.filter((c) => {
     if (termo) {
-      const texto = semAcento([c.nome, c.responsavel ?? ""].join(" "));
+      // busca inteligente (03/12/2026): nome, responsável, nicho, situação, plano, valor e telefones;
+      // várias palavras em qualquer ordem ("estetica 299", "pro sorocaba")
+      const valor = c.mensalidade ? `${(c.mensalidade / 100).toFixed(2)} ${(c.mensalidade / 100).toFixed(2).replace(".", ",")} ${Math.round(c.mensalidade / 100)}` : "";
+      const texto = semAcento([c.nome, c.responsavel ?? "", c.nicho ?? "", c.status, c.plano ?? "", valor].join(" "));
       const fones = `${c.telefone ?? ""} ${c.numeroWhatsapp ?? ""}`.replace(/\D/g, "");
-      if (!texto.includes(termo) && !(digitos.length >= 3 && fones.includes(digitos))) return false;
+      const bate = termo.split(/\s+/).every((p) => texto.includes(p) || (p.replace(/\D/g, "").length >= 3 && fones.includes(p.replace(/\D/g, ""))));
+      if (!bate) return false;
     }
     if (f.status && c.status !== f.status) return false;
     if (f.nicho && c.nicho !== f.nicho) return false;
