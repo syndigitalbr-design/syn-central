@@ -12,13 +12,16 @@ import { AbasOperacao } from "../abas";
 import { acaoAdiar, acaoApagarLeads, acaoCadastroRapido, acaoColocarNaCadencia, acaoImportarLeads, acaoResponsavel } from "../acoes";
 import { ListaEmLote } from "../lote";
 import { CadastroRapido, OndeProcurar } from "./minerar";
+import { ColarNumeros } from "./colar-numeros";
 import { listarCadencias } from "@/lib/crm-cadencias";
 
 /** Operação → Prospecção (etapa 4): importar leads de planilha e trabalhar a lista fria em lote. */
-export default async function Prospeccao() {
+export default async function Prospeccao({ searchParams }: PageProps<"/operacao/prospeccao">) {
   await exigirAdmin();
+  const sp = await searchParams;
+  const grupo = typeof sp.grupo === "string" ? sp.grupo : "";
   const banco = await db();
-  const [leads, equipe, cadencias, areas, usados] = await Promise.all([
+  const [todos, equipe, cadencias, areas, usados] = await Promise.all([
     leadsDaProspeccao(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
     listarCadencias(banco).then((cs) => cs.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome }))),
@@ -34,12 +37,19 @@ export default async function Prospeccao() {
     return tipo === "instagram" ? `https://instagram.com/${t.replace(/^@/, "").replace(/^(www\.)?instagram\.com\//i, "")}` : `https://${t}`;
   };
   const nome = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
+  // grupos (03/12/2026): a "origem" de cada lead vira um grupo que dá para filtrar
+  const grupos = new Map<string, number>();
+  for (const l of todos) if (l.origem?.trim()) grupos.set(l.origem.trim(), (grupos.get(l.origem.trim()) ?? 0) + 1);
+  const leads = grupo ? todos.filter((l) => l.origem?.trim() === grupo) : todos;
 
   return (
     <>
       <Cabecalho titulo="Operação" descricao="Prospecção: a lista de leads frios. Importe de uma planilha e trabalhe vários de uma vez." />
       <AbasOperacao atual="/operacao/prospeccao" />
       <div className="space-y-4">
+        <Painel faixa="verde" titulo="Colar números" descricao="Cole uma lista grande de números do jeito que estiver. Cada um vira um botão que abre o WhatsApp. Dê um nome de grupo para salvar todos como leads.">
+          <ColarNumeros cadastrar={acaoCadastroRapido} />
+        </Painel>
         <Painel faixa="amarelo" titulo="Minerar leads" descricao="Ache leads pelo nicho e pela cidade, cadastre vários de uma vez e trabalhe um por vez na sessão de prospecção.">
           <OndeProcurar />
         </Painel>
@@ -86,6 +96,24 @@ export default async function Prospeccao() {
         </Painel>
 
         <Painel faixa="roxo" titulo={`Lista de prospecção (${leads.length})`} descricao="Todos os leads que ainda não responderam (frios e em primeiro contato), dos mais antigos para os mais novos. Marque vários para, de uma vez: dividir entre a equipe, adiar o contato, colocar numa cadência de mensagens ou apagar. Clique no nome para abrir a ficha.">
+          {grupos.size > 0 && (
+            <div className="mb-3 flex flex-wrap gap-2 text-sm">
+              <Link href="/operacao/prospeccao" className={`rounded-full border-2 px-3 py-1 font-bold ${!grupo ? "border-contorno bg-acao text-acao-texto" : "border-linha-forte"}`}>
+                Todos ({todos.length})
+              </Link>
+              {[...grupos.entries()]
+                .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+                .map(([g, n]) => (
+                  <Link
+                    key={g}
+                    href={`/operacao/prospeccao?grupo=${encodeURIComponent(g)}`}
+                    className={`rounded-full border-2 px-3 py-1 font-bold ${grupo === g ? "border-contorno bg-acao text-acao-texto" : "border-linha-forte"}`}
+                  >
+                    {g} ({n})
+                  </Link>
+                ))}
+            </div>
+          )}
           {leads.length === 0 ? (
             <p className="text-tinta-suave">Nenhum lead frio ainda. Importe uma planilha acima ou crie no Pipeline.</p>
           ) : (
@@ -106,7 +134,12 @@ export default async function Prospeccao() {
                     <span className="text-xs text-tinta-suave">
                       {NOMES_ETAPA[l.etapa]}
                       {l.canalOrigem ? ` · ${NOMES_CANAL[l.canalOrigem]}` : ""}
-                      {l.whatsapp || l.telefone ? ` · ${l.whatsapp || l.telefone}` : ""}
+                      {l.origem ? ` · ${l.origem}` : ""}
+                      {(l.whatsapp || l.telefone) && (
+                        <a href={`https://wa.me/${(l.whatsapp || l.telefone)!.replace(/\D/g, "").replace(/^(?!55)(\d{10,11})$/, "55$1")}`} target="_blank" rel="noopener noreferrer" className="ml-1.5 font-bold text-tinta underline">
+                          {l.whatsapp || l.telefone}
+                        </a>
+                      )}
                       {l.responsavelId ? ` · ${nome.get(l.responsavelId) ?? "—"}` : ""}
                       {linkDe(l.instagram, "instagram") && (
                         <a href={linkDe(l.instagram, "instagram")!} target="_blank" rel="noopener noreferrer" className="ml-1.5 font-bold text-tinta underline">
