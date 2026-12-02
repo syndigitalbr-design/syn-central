@@ -438,8 +438,6 @@ export default function SiteSyn() {
         >
           <div className={`${caixa} revelar w-full`}>
             <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-8">
-              <span aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-96 rounded-full bg-site-azul/15 blur-3xl" />
-              <span aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-[#00a884]/10 blur-3xl" />
               <div className="relative">
                 <Demonstracao />
               </div>
@@ -465,8 +463,8 @@ export default function SiteSyn() {
                   <Gift className="size-6" strokeWidth={1.9} aria-hidden />
                 </span>
                 <div className="flex-1">
-                  <p className="font-semibold text-site-marinho">{TESTE_GRATIS.titulo}</p>
-                  <p className="mt-0.5 text-[14.5px] text-site-texto">{TESTE_GRATIS.texto}</p>
+                  <p className="font-semibold text-white">{TESTE_GRATIS.titulo}</p>
+                  <p className="mt-0.5 text-[14.5px] text-[#c7d2fe]">{TESTE_GRATIS.texto}</p>
                 </div>
                 <Botao href="#contato" contato="teste" variante="whats" className="w-full shrink-0 sm:w-auto">
                   {TESTE_GRATIS.botao}
@@ -490,8 +488,8 @@ export default function SiteSyn() {
               ))}
             {/* Teste grátis em 3 passos (02/12/2026): no lugar do antigo "Como funciona o valor" (preço só com o time) */}
             <div className="quadro-valor revelar flex flex-col justify-center rounded-[24px] p-6 sm:p-8 lg:col-span-2">
-              <h3 className="text-center text-[20px] font-semibold text-site-marinho">Como funciona o teste grátis</h3>
-              <p className="mx-auto mt-2 max-w-lg text-center text-[15px] leading-relaxed text-site-texto">
+              <h3 className="text-center text-[22px] font-semibold text-white">Como funciona o teste grátis</h3>
+              <p className="mx-auto mt-2 max-w-lg text-center text-[15px] leading-relaxed text-[#c7d2fe]">
                 A melhor forma de conhecer a SYN é ver a IA atendendo os clientes da sua empresa.
               </p>
               <ol className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -601,18 +599,27 @@ export default function SiteSyn() {
       </main>
 
       {/* ───────── RODAPÉ ───────── */}
-      <footer className="border-t border-site-linha bg-white pt-16 pb-28 sm:pb-12">
+      <footer className="rodape-escuro pt-16 pb-28 sm:pb-12">
         <div
           className={`${caixa} grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-[1.4fr_1fr_1fr]`}
         >
           <div className="col-span-2 md:col-span-1">
-            <Logo className="h-6 w-auto" />
+            <Logo className="h-6 w-auto" corSY="#ffffff" />
             <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-site-texto">
               {EMPRESA.descricaoCurta}
             </p>
             <p className="mt-3 text-[15px] font-medium text-site-marinho">
               {EMPRESA.slogan}
             </p>
+            {/* ícones das redes (03/12/2026) */}
+            <div className="mt-5 flex gap-3">
+              <a href={CONTATO.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram da SYN" className="rodape-icone grid size-11 place-items-center rounded-full">
+                <IconeInstagram className="size-5" />
+              </a>
+              <a href={whatsGeral} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da SYN" className="rodape-icone grid size-11 place-items-center rounded-full">
+                <IconeWhats className="size-5" />
+              </a>
+            </div>
           </div>
           <nav aria-label="Seções do site (rodapé)">
             <h2 className="text-[13px] font-semibold text-site-marinho">
@@ -737,9 +744,11 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
       className={`plano-card revelar relative flex shrink-0 snap-center flex-col rounded-[24px] bg-white p-5 sm:p-8 lg:p-6 2xl:p-7 ${
         como === "div" ? "w-full" : "w-[88%] max-w-[24rem] sm:w-[58%] sm:max-w-[26rem] lg:w-auto lg:max-w-none"
       } ${
-        destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
+        destaque ? "plano-destaque z-10 border-2 border-[#f5b301] lg:-my-5 lg:scale-[1.04] lg:py-10" : "border border-site-linha"
       }`}
     >
+      {/* faixa da cor do plano no topo (03/12/2026): cara de plano */}
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2 rounded-t-[inherit] bg-[var(--plano)]" />
       {/* fundo: brilho da cor do plano e a diagonal do N da logo, bem clarinhos */}
       <span aria-hidden className="plano-deco pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
         <svg viewBox="0 0 120 120" className="plano-diagonal absolute -top-10 -right-16 size-40">
@@ -757,14 +766,16 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           <Icone className="size-6" strokeWidth={1.9} />
         </span>
         {destaque ? (
-          <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">Recomendado</span>
+          <span className="rounded-full bg-gradient-to-r from-[#ffd34d] to-[#f5b301] px-4 py-1.5 text-[13.5px] font-bold text-[#5c3d00] shadow-[0_8px_18px_-10px_rgb(224_161_0/0.9)]">★ Mais escolhido</span>
+        ) : v.nivel === null ? (
+          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">Do seu jeito</span>
         ) : (
-          <Nivel nivel={v.nivel} />
+          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">{TESTE_GRATIS.dias} dias grátis</span>
         )}
       </div>
 
       <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">{plano.selo}</p>
-      <h3 className={`relative mt-1 text-[21px] font-semibold lg:text-[17.5px] xl:text-[19px] ${destaque ? "texto-ouro font-bold" : "text-site-marinho"}`}>{plano.nome}</h3>
+      <h3 className={`relative mt-1 text-[26px] font-bold lg:text-[22px] xl:text-[25px] ${destaque ? "texto-ouro" : "text-site-marinho"}`}>{plano.nome}</h3>
       {destaque && <ConfeteElite />}
       <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
 
@@ -827,28 +838,5 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
         </a>
       )}
     </Raiz>
-  );
-}
-
-/** Barrinhas de "estrutura" (1 a 3). Sem nível (plano sob medida): um selo "do seu jeito". */
-function Nivel({ nivel }: { nivel: number | null }) {
-  if (nivel === null) {
-    return (
-      <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">Do seu jeito</span>
-    );
-  }
-  return (
-    <span className="mt-1.5 flex flex-col items-end gap-1" title={`Estrutura: ${nivel} de 3`}>
-      <span className="flex items-end gap-1" aria-hidden>
-        {[1, 2, 3].map((n) => (
-          <span
-            key={n}
-            className={`w-1.5 rounded-full ${n <= nivel ? "bg-[var(--plano)]" : "bg-site-linha"}`}
-            style={{ height: `${6 + n * 5}px` }}
-          />
-        ))}
-      </span>
-      <span className="text-[10.5px] font-semibold tracking-wide text-site-texto/80 uppercase">Estrutura</span>
-    </span>
   );
 }

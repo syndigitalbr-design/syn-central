@@ -1092,18 +1092,70 @@ html:has(.site-syn) body {
   border: 1px solid rgb(11 122 67 / 0.2);
 }
 
-/* Encaixe entre seções (01/12/2026, só computador): o navegador para suave no começo de "Como
-   funciona", "Sobre nós", na simulação e nos planos quando a rolagem termina perto deles. Nativo:
-   nunca briga com a rolagem rápida (a transição antiga por JS dava trancos). */
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  html:has(.site-syn) {
-    scroll-snap-type: y proximity;
-  }
-  .site-syn :is(#como-funciona, #sobre, #demonstracao) {
-    scroll-snap-align: start;
-  }
-  .site-syn #secao-planos {
-    scroll-snap-align: start;
-    scroll-margin-top: -80px;
-  }
+/* 03/12/2026: sem "encaixe" (scroll-snap) na rolagem: a página rola livre, sem cravar em seção nenhuma. */
+
+/* ═════════ 03/12/2026: mais calmo e mais fino ═════════ */
+/* Como funciona: menos brilho, bordas finas */
+.passo-trilho {
+  box-shadow: none;
+}
+.passo[data-ativo] .passo-cartao,
+.secao-escura .passo[data-ativo] .passo-cartao {
+  border-color: color-mix(in srgb, var(--cor-passo, #3b82f6) 40%, transparent);
+  box-shadow: 0 18px 40px -32px rgb(0 0 0 / 0.6);
+}
+.passo[data-ativo] .passo-bolinha,
+.secao-escura .passo[data-ativo] .passo-bolinha {
+  transform: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor-passo, #3b82f6) 18%, transparent);
+}
+.passo-cartao,
+.secao-escura .passo-cartao {
+  background: linear-gradient(150deg, #131a38, #0c1129);
+}
+.secao-escura {
+  background: linear-gradient(180deg, #070b1c, #0a1030);
+}
+/* Experimente uma conversa: sem brilho, só uma borda leve */
+.area-simulacao {
+  background: #f8faff;
+  border: 1px solid rgb(15 23 42 / 0.08);
+  box-shadow: 0 30px 60px -50px rgb(15 23 42 / 0.35);
+}
+.enviar-pisca {
+  animation: none;
+}
+/* Teste grátis: fundo escuro */
+.quadro-valor,
+.teste-gratis-faixa {
+  background: linear-gradient(150deg, #0f1733, #0a1030);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 30px 60px -40px rgb(10 16 48 / 0.7);
+}
+/* Rodapé escuro (azul-marinho) */
+.rodape-escuro {
+  background: #0a1030;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+.rodape-escuro :is(.text-site-texto, p, a) {
+  color: #aab4d4;
+}
+.rodape-escuro :is(.text-site-marinho, h2) {
+  color: #ffffff;
+}
+.rodape-escuro a:hover {
+  color: #ffffff;
+}
+.rodape-escuro .border-site-linha {
+  border-color: rgb(255 255 255 / 0.1);
+}
+.rodape-escuro .rodape-icone {
+  color: #ffffff;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.rodape-escuro .rodape-icone:hover {
+  background: #1a5df0;
+  transform: translateY(-2px);
 }

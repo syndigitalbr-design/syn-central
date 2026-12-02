@@ -52,14 +52,14 @@
 - [ ] Minha IA com tamanhos padronizados
 
 ## 6. Site (syngroup.online)
-- [ ] Textos "Resposta na hora / em segundos, sem fila" e "Atendimento 24 horas / de dia, de noite e no feriado"; tirar os balões
-- [ ] Animação das conversas no celular só quando aparecer na tela
-- [ ] Como funciona: menos brilho, mais fino
-- [ ] Tirar o "cravar" da rolagem no site todo
-- [ ] Experimente uma conversa: menos brilho e cor
-- [ ] Planos: tirar as barrinhas 1/2/3, cara de plano, destaques maiores
-- [ ] Teste grátis com fundo escuro
-- [ ] Rodapé escuro/azul escuro, ícones de Instagram e WhatsApp como links
+- [x] Textos "Resposta na hora / em segundos, sem fila" e "Atendimento 24 horas / de dia, de noite e no feriado"; tirar os balões
+- [x] Animação das conversas no celular só quando aparecer na tela
+- [x] Como funciona: menos brilho, mais fino
+- [x] Tirar o "cravar" da rolagem no site todo
+- [x] Experimente uma conversa: menos brilho e cor
+- [x] Planos: tirar as barrinhas 1/2/3, cara de plano, destaques maiores
+- [x] Teste grátis com fundo escuro
+- [x] Rodapé escuro/azul escuro, ícones de Instagram e WhatsApp como links
 
 ## Para conversar depois
 - Desligar no n8n os fluxos do Telegram (WF 01 e WF 01b): só dá pelo próprio n8n.

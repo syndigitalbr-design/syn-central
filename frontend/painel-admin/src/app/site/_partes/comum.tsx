@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { DesenhoLogoSyn, MARINHO_SYN } from "@/components/logo-syn";
 
 /** Logo oficial, com o "SY" no azul-marinho exato da marca. */
-export function Logo({ className = "h-6 w-auto" }: { className?: string }) {
-  return <DesenhoLogoSyn className={className} corSY={MARINHO_SYN} />;
+export function Logo({ className = "h-6 w-auto", corSY = MARINHO_SYN }: { className?: string; corSY?: string }) {
+  return <DesenhoLogoSyn className={className} corSY={corSY} />;
 }
 
 export function IconeWhats({ className = "size-5" }: { className?: string }) {

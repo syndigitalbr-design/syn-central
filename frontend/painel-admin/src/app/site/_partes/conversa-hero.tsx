@@ -40,26 +40,31 @@ const DIGITANDO = [null, 1100, null, 4900];
 export function ConversaHero() {
   const [visiveis, setVisiveis] = useState(0);
   const [digitando, setDigitando] = useState<number | null>(null);
-  // a conversa toca de novo toda vez que o topo volta para a tela
+  // 03/12/2026: só começa quando o celular aparece na tela (no celular ele fica mais abaixo);
+  // e toca de novo toda vez que volta para a tela. rodada 0 = ainda não apareceu.
   const [rodada, setRodada] = useState(0);
   const figura = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = figura.current;
     if (!el) return;
-    let fora = false;
-    const obs = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) fora = true;
-      else if (fora) {
-        fora = false;
-        setRodada((r) => r + 1);
-      }
-    });
+    let fora = true;
+    const obs = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) fora = true;
+        else if (fora) {
+          fora = false;
+          setRodada((r) => r + 1);
+        }
+      },
+      { threshold: 0.35 },
+    );
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
 
   useEffect(() => {
+    if (rodada === 0) return;
     const relogios: ReturnType<typeof setTimeout>[] = [];
     relogios.push(
       setTimeout(() => {
@@ -193,36 +198,26 @@ export function ConversaHero() {
           </div>
         </div>
 
-        {/* selos ao redor: o que a cena mostra */}
-        <div className="selo-hero selo-verde absolute top-24 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:-left-10 lg:flex xl:-left-24 2xl:-left-28">
-          <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#2bd36c] to-[#1fa855] text-white shadow-[0_6px_14px_-6px_rgb(31_168_85/0.9)]">
-            <Check className="size-4" strokeWidth={2.8} />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[13.5px] font-bold text-site-marinho">Resposta na hora</span>
-            <span className="block text-[11.5px] text-site-texto">em segundos, sem fila</span>
-          </span>
-        </div>
-        <div className="selo-hero selo-azul absolute bottom-32 z-10 hidden items-center gap-2.5 rounded-xl bg-white px-3 py-2 lg:right-6 lg:flex xl:-right-8 2xl:-right-12">
-          <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#1a5df0] text-white shadow-[0_6px_14px_-6px_rgb(26_93_240/0.9)]">
-            <Clock3 className="size-4" strokeWidth={2.4} />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[13.5px] font-bold text-site-marinho">Atendimento 24 horas</span>
-            <span className="block text-[11.5px] text-site-texto">de dia, de noite e no feriado</span>
-          </span>
-        </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap justify-center gap-2 lg:hidden">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1fa855]/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-site-marinho shadow-[0_8px_18px_-12px_rgb(31_168_85/0.7)]">
-          <Check className="size-3.5 text-[#1fa855]" strokeWidth={3} /> Resposta na hora
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-site-azul/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-site-marinho shadow-[0_8px_18px_-12px_rgb(26_93_240/0.7)]">
-          <Clock3 className="size-3.5 text-site-azul" strokeWidth={2.6} /> Atendimento 24 horas
-        </span>
-      </div>
-      <figcaption className="mt-3 text-center lg:absolute lg:inset-x-0 lg:-bottom-12 lg:mt-0 text-[12.5px] text-site-texto">
+      {/* 03/12/2026: sem balões flutuando; os dois pontos viram texto simples embaixo do celular */}
+      <ul className="mt-6 grid grid-cols-2 gap-4 text-left">
+        <li className="flex items-start gap-2.5">
+          <Check className="mt-0.5 size-4.5 shrink-0 text-[#1fa855]" strokeWidth={2.8} aria-hidden />
+          <span className="leading-tight">
+            <span className="block text-[14px] font-semibold text-site-marinho">Resposta na hora</span>
+            <span className="block text-[12.5px] text-site-texto">em segundos, sem fila</span>
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <Clock3 className="mt-0.5 size-4.5 shrink-0 text-site-azul" strokeWidth={2.4} aria-hidden />
+          <span className="leading-tight">
+            <span className="block text-[14px] font-semibold text-site-marinho">Atendimento 24 horas</span>
+            <span className="block text-[12.5px] text-site-texto">de dia, de noite e no feriado</span>
+          </span>
+        </li>
+      </ul>
+      <figcaption className="mt-3 text-center text-[12.5px] text-site-texto">
         Exemplo ilustrativo de conversa.
       </figcaption>
     </figure>
