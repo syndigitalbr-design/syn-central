@@ -137,4 +137,76 @@ describe("teste da IA com o ritmo do WhatsApp", () => {
     // 8 s juntando (ritmo normal) antes de pensar
     expect(r.esperas[0]).toBe(8000);
   });
+
+  it("mensagem mandada enquanto a IA digita também é respondida (depois, junto)", async () => {
+    const db = await criarDbTeste();
+    const id = await criarClinica(db, null, { nome: "Pet", nicho: "outro" });
+    await db
+      .update(clinicaIa)
+      .set({ esperaSegundos: 4 })
+      .where(eq(clinicaIa.clinicaId, id));
+    const r = relogio();
+    const pedidos: PedidoSimulacao[] = [];
+    let rodada2 = 0;
+    const deps = {
+      ...r,
+      avisar: () => {},
+      simular: async (_db: unknown, _id: string, p: PedidoSimulacao) => {
+        pedidos.push(p);
+        // enquanto a IA prepara a 1ª resposta, o contato manda mais uma
+        if (pedidos.length === 1) {
+          conversa.adicionarFala(id, {
+            de: "cliente",
+            texto: "e quanto custa?",
+            em: r.agora().toISOString(),
+          });
+          rodada2 = conversa.novaRodada(id);
+        }
+        return {
+          ok: true as const,
+          resposta: `resposta ${pedidos.length}`,
+          partes: [`resposta ${pedidos.length}`],
+          modelo: "x",
+          custoUsd: null,
+          tokensEntrada: 1,
+          tokensSaida: 1,
+        };
+      },
+    };
+    conversa.adicionarFala(id, {
+      de: "cliente",
+      texto: "tem banho hoje?",
+      em: r.agora().toISOString(),
+    });
+    const rodada1 = conversa.novaRodada(id);
+    await responderTeste(
+      db,
+      id,
+      rodada1,
+      { prompt: "p", versaoPrompt: "rascunho", quem: "Teste" },
+      deps,
+    );
+    await responderTeste(
+      db,
+      id,
+      rodada2,
+      { prompt: "p", versaoPrompt: "rascunho", quem: "Teste" },
+      deps,
+    );
+    expect(pedidos.map((p) => p.mensagem)).toEqual([
+      "tem banho hoje?",
+      "e quanto custa?",
+    ]);
+    // a 2ª resposta vê a 1ª pergunta e a 1ª resposta no histórico
+    expect(pedidos[1].historico.map((f) => f.texto)).toEqual([
+      "tem banho hoje?",
+      "resposta 1",
+    ]);
+    expect(
+      conversa
+        .lerConversaTeste(id)
+        .falas.filter((f) => f.de === "ia")
+        .map((f) => f.texto),
+    ).toEqual(["resposta 1", "resposta 2"]);
+  });
 });

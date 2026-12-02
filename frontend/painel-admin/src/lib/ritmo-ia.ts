@@ -100,24 +100,22 @@ export const MARCA_PARTE = "[[SYN:PARTE]]";
 /** Instrução para a IA (só no modo realista): onde quebrar a resposta em mensagens. */
 export const BLOCO_PARTES = [
   "Mensagens em partes (registro interno; a pessoa nunca vê a marca):",
-  `Escreva como no WhatsApp. Se a resposta tiver mais de uma ideia ou ficar longa, quebre em mensagens curtas e naturais escrevendo a marca ${MARCA_PARTE} sozinha numa linha entre uma mensagem e outra.`,
-  "Respostas curtas vão numa mensagem só, sem marca. Nunca quebre no meio de uma frase, de uma lista ou de um valor. No máximo 4 mensagens.",
+  `Escreva como uma pessoa no WhatsApp: em mensagens curtas, uma ideia por mensagem. Sempre que a resposta tiver mais de uma frase ou mais de uma ideia, quebre em 2 ou mais mensagens, escrevendo a marca ${MARCA_PARTE} sozinha numa linha entre uma mensagem e outra (ou deixando uma linha em branco entre elas).`,
+  "Exemplo: “Oi, Maria! Tudo bem? 😊” [[SYN:PARTE]] “Temos sim, amanhã às 9h ou às 10h30.” [[SYN:PARTE]] “Qual fica melhor para você?”",
+  "Só uma frase curta vai numa mensagem só. Nunca quebre no meio de uma frase, de uma lista ou de um valor. No máximo 4 mensagens.",
   "Se a pessoa mandou várias mensagens seguidas sobre o mesmo assunto, responda tudo junto, sem repetir cada pergunta.",
 ].join("\n");
 
-/** Quebra a resposta: pela marca da IA; sem marca e longa, pelos parágrafos. Junta o que passar do máximo. */
-export function dividirResposta(
-  texto: string,
-  maxPartes: number,
-  limiteSemMarca = 320,
-): string[] {
+/**
+ * Quebra a resposta: pela marca da IA e por cada parágrafo (linha em branco), sempre (03/12/2026, pedido
+ * do Matheus: "parágrafo quebrado vira 2 mensagens, parece mais humano"). Junta o que passar do máximo.
+ */
+export function dividirResposta(texto: string, maxPartes: number): string[] {
   const limpo = texto.trim();
   if (!limpo) return [];
-  let partes = limpo.includes("[[SYN:PARTE")
-    ? limpo.split(/\[\[\s*SYN:PARTE\s*\]\]?/i)
-    : limpo.length > limiteSemMarca
-      ? limpo.split(/\n\s*\n/)
-      : [limpo];
+  let partes = limpo
+    .split(/\[\[\s*SYN:PARTE\s*\]\]?/i)
+    .flatMap((p) => p.split(/\n\s*\n/));
   partes = partes.map((p) => p.trim()).filter(Boolean);
   if (partes.length > maxPartes)
     partes = [

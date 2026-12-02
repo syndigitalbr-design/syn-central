@@ -12,6 +12,10 @@ export type FalaTeste = FalaSimulada & {
   quem?: string;
   aviso?: string;
   erro?: boolean;
+  /** Identificador da fala (03/12/2026): marca quais mensagens do contato a IA já respondeu. */
+  id?: string;
+  /** Mensagem do contato que a IA já respondeu (as que chegam enquanto ela digita ficam sem marca). */
+  respondida?: boolean;
 };
 export type SituacaoTeste = "esperando" | "pensando" | "digitando" | null;
 export type ConversaTeste = {
@@ -26,7 +30,8 @@ const MAX_FALAS = 60;
 const global_ = globalThis as unknown as {
   __synConversaTeste?: Map<string, Interna>;
 };
-const conversas = (global_.__synConversaTeste ??= new Map());
+const conversas: Map<string, Interna> = (global_.__synConversaTeste ??=
+  new Map());
 
 function pegar(clinicaId: string): Interna {
   let c = conversas.get(clinicaId);
@@ -54,10 +59,46 @@ export function lerConversaTeste(clinicaId: string): ConversaTeste {
     : { falas: [], pensando: null, situacao: null };
 }
 
+let proximoId = 0;
 export function adicionarFala(clinicaId: string, fala: FalaTeste) {
   const c = pegar(clinicaId);
-  c.falas = [...c.falas, fala].slice(-MAX_FALAS);
+  c.falas = [
+    ...c.falas,
+    { id: `f${Date.now()}-${proximoId++}`, ...fala },
+  ].slice(-MAX_FALAS);
 }
+
+/**
+ * As mensagens do contato que a IA ainda NÃO respondeu (03/12/2026, pedido do Matheus: "se eu mandar
+ * mais coisa enquanto ela digita, ela não responde"). Antes valia "o que veio depois da última fala da
+ * IA", e a mensagem mandada no meio da resposta ficava para trás. Agora cada uma tem a sua marca.
+ * O histórico é todo o resto, na ordem; as pendentes vão juntas como a mensagem nova.
+ */
+export function pendentesDoTeste(clinicaId: string) {
+  const falas = lerConversaTeste(clinicaId).falas.filter((f) => !f.erro);
+  const pendentes = falas
+    .filter((f) => f.de === "cliente" && !f.respondida)
+    .map(({ id, de, texto, em }) => ({ id: id ?? "", de, texto, em }));
+  const ids = new Set(pendentes.map((p) => p.id));
+  const historico = falas
+    .filter((f) => !ids.has(f.id ?? ""))
+    .map(({ de, texto, em }) => ({ de, texto, em }));
+  return { historico, pendentes };
+}
+
+/** Marca as mensagens que a IA respondeu (não entram de novo na próxima resposta). */
+export function marcarRespondidas(clinicaId: string, ids: string[]) {
+  const c = conversas.get(clinicaId);
+  if (!c) return;
+  const marcar = new Set(ids);
+  c.falas = c.falas.map((f) =>
+    f.id && marcar.has(f.id) ? { ...f, respondida: true } : f,
+  );
+}
+
+/** A fala ainda está na conversa? (se recomeçaram a conversa, não está mais) */
+export const falaExiste = (clinicaId: string, id: string) =>
+  !!conversas.get(clinicaId)?.falas.some((f) => f.id === id);
 
 export function marcarPensando(clinicaId: string, quem: string | null) {
   const c = pegar(clinicaId);
