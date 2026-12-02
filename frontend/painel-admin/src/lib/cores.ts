@@ -16,6 +16,13 @@ export const PALETAS: { id: string; nome: string; cores: CoresPainel }[] = [
   { id: "por-do-sol", nome: "Pôr do sol", cores: { fundo: "#1a1214", principal: "#3a1f2b", destaque: "#fb923c", secundaria: "#f472b6" } },
   { id: "grafite", nome: "Grafite", cores: { fundo: "#121212", principal: "#262626", destaque: "#e5e7eb", secundaria: "#60a5fa" } },
   { id: "uva", nome: "Uva", cores: { fundo: "#160f24", principal: "#2e1a4f", destaque: "#c084fc", secundaria: "#facc15" } },
+  // 02/12/2026: mais opções prontas
+  { id: "rubi", nome: "Rubi", cores: { fundo: "#170c10", principal: "#36141f", destaque: "#f43f5e", secundaria: "#fbbf24" } },
+  { id: "menta", nome: "Menta", cores: { fundo: "#0c1716", principal: "#163532", destaque: "#5eead4", secundaria: "#a78bfa" } },
+  { id: "cafe", nome: "Café", cores: { fundo: "#16110d", principal: "#33261c", destaque: "#d6a15c", secundaria: "#86efac" } },
+  { id: "noite-azul", nome: "Noite azul", cores: { fundo: "#0a0f1f", principal: "#16204a", destaque: "#818cf8", secundaria: "#22d3ee" } },
+  { id: "limao", nome: "Limão", cores: { fundo: "#11140b", principal: "#262e14", destaque: "#d9f99d", secundaria: "#f472b6" } },
+  { id: "areia", nome: "Areia", cores: { fundo: "#14120f", principal: "#2d2822", destaque: "#fcd34d", secundaria: "#60a5fa" } },
 ];
 export const PADRAO = PALETAS[0].cores;
 

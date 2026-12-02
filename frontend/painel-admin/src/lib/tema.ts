@@ -86,6 +86,18 @@ export async function salvarPaleta(db: Db, adminId: string | null, p: { id?: str
   return id;
 }
 
+/** Põe de volta as paletas prontas que não estão na lista (as de vocês continuam). Devolve quantas entraram. */
+export async function adicionarPaletasProntas(db: Db, adminId: string | null): Promise<number> {
+  const lista = await lerPaletas(db);
+  const nomes = new Set(lista.map((p) => p.nome.toLowerCase()));
+  const novas = PALETAS.filter((p) => !lista.some((x) => x.id === p.id) && !nomes.has(p.nome.toLowerCase())).map((p) => ({ ...p, cores: { ...p.cores } }));
+  if (novas.length) {
+    await gravarPaletas(db, adminId, [...lista, ...novas]);
+    await registrarAuditoria(db, { adminId, acao: "aparencia.paleta", alvo: `${novas.length} paletas prontas`, sucesso: true });
+  }
+  return novas.length;
+}
+
 export async function apagarPaleta(db: Db, adminId: string | null, id: string) {
   const lista = await lerPaletas(db);
   const alvo = lista.find((x) => x.id === id);

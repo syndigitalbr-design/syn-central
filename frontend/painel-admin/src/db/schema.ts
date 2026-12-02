@@ -35,6 +35,8 @@ export const admins = pgTable("admins", {
   papel: text("papel", { enum: ["total", "leitura"] }).notNull().default("total"),
   /** Áreas que esta pessoa NÃO vê (02/12/2026; ver src/lib/auth/areas.ts). Vazio = vê tudo. */
   areasBloqueadas: text("areas_bloqueadas").array().notNull().default([]),
+  /** Aniversário ("DD/MM", sem ano) para o parabéns no Início (02/12/2026). Vazio = não informado. */
+  aniversario: text("aniversario").notNull().default(""),
   criadoEm: quando("criado_em"),
 });
 

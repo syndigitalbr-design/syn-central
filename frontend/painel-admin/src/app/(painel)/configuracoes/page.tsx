@@ -30,6 +30,8 @@ import {
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { AREAS } from "@/lib/auth/areas";
+import { eq } from "drizzle-orm";
+import { admins } from "@/db/schema";
 import { CampoFoto } from "@/components/campo-foto";
 import { CartaoGoogle } from "./google";
 import { NOMES_LISTA, PROTEGIDAS, listarOpcoes, usoDaOpcao, type Lista } from "@/lib/opcoes";
@@ -53,6 +55,7 @@ type Aba = (typeof ABAS)[number][0];
 
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
   const admin = await exigirAdmin();
+  const [{ aniversario }] = await (await db()).select({ aniversario: admins.aniversario }).from(admins).where(eq(admins.id, admin.id));
   const sp = await searchParams;
   const abaUrl = sp.aba;
   const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
@@ -78,6 +81,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
             <Formulario acao={acaoSalvarPerfil} textoBotao="Salvar perfil">
               <CampoFoto nome={admin.nome} fotoAtual={admin.fotoUrl} />
               <Campo rotulo="Nome" name="nome" defaultValue={admin.nome} required />
+              <Campo rotulo="Aniversário (DD/MM)" name="aniversario" defaultValue={aniversario} placeholder="ex.: 05/03" maxLength={5} ajuda="Opcional. No dia, o Início dá os parabéns para a equipe." />
               <p className="text-sm text-tinta-suave">E-mail de acesso: {admin.email}</p>
             </Formulario>
           </Painel>

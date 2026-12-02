@@ -76,6 +76,7 @@ export async function acaoSalvarPerfil(_: Resultado, form: FormData): Promise<Re
       nome: String(form.get("nome") ?? ""),
       // "manter" = não mexeu na foto; "" = tirou a foto
       fotoUrl: foto === "manter" ? admin.fotoUrl : foto || null,
+      aniversario: String(form.get("aniversario") ?? ""),
     }),
   );
   revalidatePath("/", "layout");
@@ -287,4 +288,15 @@ export async function acaoApagarPaleta(id: string, _: Resultado, _f: FormData): 
   const r = await tentar("Paleta apagada.", async () => apagarPaleta(await db(), admin.id, id));
   revalidatePath("/configuracoes");
   return r;
+}
+
+export async function acaoPaletasProntas(_: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { adicionarPaletasProntas } = await import("@/lib/tema");
+  let n = 0;
+  const r = await tentar("", async () => {
+    n = await adicionarPaletasProntas(await db(), admin.id);
+  });
+  revalidatePath("/configuracoes");
+  return r?.erro ? r : { ok: n ? `${n} ${n === 1 ? "paleta pronta entrou" : "paletas prontas entraram"} na lista.` : "Todas as paletas prontas já estão na lista." };
 }

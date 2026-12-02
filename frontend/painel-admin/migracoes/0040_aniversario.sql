@@ -1,0 +1,1 @@
+ALTER TABLE "admins" ADD COLUMN "aniversario" text DEFAULT '' NOT NULL;

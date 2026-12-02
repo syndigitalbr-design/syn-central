@@ -281,6 +281,13 @@
       "when": 1796181913847,
       "tag": "0039_areas_por_pessoa",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796182233417,
+      "tag": "0040_aniversario",
+      "breakpoints": true
     }
   ]
 }

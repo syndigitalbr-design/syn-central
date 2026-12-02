@@ -15,6 +15,9 @@ import { Relogio, Saudacao } from "./saudacao";
 import { horaBrasilia } from "@/lib/hora";
 import { FaixaBoasVindas } from "./faixa";
 import { NOMES_META, NOMES_PERIODO_META, resumoMetas } from "@/lib/crm-metas";
+import { fraseDoDia } from "@/lib/frase-do-dia";
+import { and, count, gte, inArray } from "drizzle-orm";
+import { admins as tabelaAdmins, crmContatos } from "@/db/schema";
 
 
 
@@ -50,6 +53,23 @@ export default async function Inicio() {
   ]);
 
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
+  // frase do dia (02/12/2026): aniversário, feriado, meta de hoje, conversão do mês ou motivação
+  const inicioMes = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1) + 3 * 3600_000);
+  const [aniversarios, decididos] = await Promise.all([
+    banco.select({ nome: tabelaAdmins.nome, diaMes: tabelaAdmins.aniversario }).from(tabelaAdmins),
+    banco
+      .select({ etapa: crmContatos.etapa, n: count() })
+      .from(crmContatos)
+      .where(and(inArray(crmContatos.etapa, ["fechado", "perdido"]), gte(crmContatos.atualizadoEm, inicioMes)))
+      .groupBy(crmContatos.etapa),
+  ]);
+  const frase = fraseDoDia({
+    agora,
+    aniversarios,
+    metasHoje: metas.filter((m) => m.periodo === "dia").map((m) => ({ nome: NOMES_META[m.tipo], falta: m.alvo - m.feito })),
+    fechadosMes: Number(decididos.find((x) => x.etapa === "fechado")?.n ?? 0),
+    perdidosMes: Number(decididos.find((x) => x.etapa === "perdido")?.n ?? 0),
+  });
   const esperando = numeros.humanosEsperando > 0;
   // o pedido de humano mais urgente (se houver) é para onde o cartão leva
   const primeiroPedido = pendencias.find((p) => p.id.startsWith("humano-"));
@@ -91,6 +111,7 @@ export default async function Inicio() {
           <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-16 sm:size-24 text-3xl sm:text-4xl" />
           <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto sm:flex-1">
             <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
+            <p className="mt-1 text-sm font-bold text-tinta-suave">{frase}</p>
             <p className="mt-2 text-base text-tinta-suave sm:text-lg">
               {esperando
                 ? `${numeros.humanosEsperando === 1 ? "Tem 1 pessoa esperando" : `Tem ${numeros.humanosEsperando} pessoas esperando`} um humano. Bora lá?`

@@ -148,7 +148,7 @@ export async function trocarSenha(
 export async function atualizarPerfil(
   db: Db,
   adminId: string,
-  dados: { nome: string; fotoUrl: string | null },
+  dados: { nome: string; fotoUrl: string | null; aniversario?: string },
 ): Promise<void> {
   const nome = dados.nome.trim();
   if (nome.length < 2 || nome.length > 60) throw new Error("O nome precisa ter entre 2 e 60 letras.");
@@ -156,7 +156,9 @@ export async function atualizarPerfil(
   if (foto !== null && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto) || foto.length > 200_000)) {
     throw new Error("Foto inválida ou grande demais.");
   }
-  await db.update(admins).set({ nome, fotoUrl: foto }).where(eq(admins.id, adminId));
+  const aniversario = (dados.aniversario ?? "").trim();
+  if (aniversario && !/^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])$/.test(aniversario)) throw new Error("Aniversário no formato DD/MM (ex.: 05/03).");
+  await db.update(admins).set({ nome, fotoUrl: foto, ...(dados.aniversario !== undefined ? { aniversario } : {}) }).where(eq(admins.id, adminId));
   await registrarAuditoria(db, { adminId, acao: "perfil.atualizar", depois: { nome, foto: !!foto }, sucesso: true });
 }
 

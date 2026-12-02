@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
 import { type CoresPainel, misturar, textoSobre } from "@/lib/cores";
-import { acaoApagarPaleta, acaoSalvarCores, acaoSalvarPaleta } from "./acoes";
+import { acaoApagarPaleta, acaoPaletasProntas, acaoSalvarCores, acaoSalvarPaleta } from "./acoes";
 
 const CAMPOS: [keyof CoresPainel, string, string][] = [
   ["fundo", "Fundo", "Atrás de tudo"],
@@ -39,7 +39,12 @@ export function EditorCores({ salvas, personalizado, paletas }: { salvas: CoresP
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-sm font-bold">Paletas</p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-bold">
+            Paletas <span className="font-normal text-tinta-suave">· clique numa para usar, renomear ou apagar (mais abaixo). Para criar uma nova, ajuste as cores e use “Salvar como nova paleta”.</span>
+          </p>
+          <Formulario acao={acaoPaletasProntas} textoBotao="+ Adicionar paletas prontas" textoEnviando="…" variante="secundario" className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs" />
+        </div>
         <div className="flex flex-wrap gap-2">
           {paletas.map((p) => {
             const ativa = p.id === escolhida;
