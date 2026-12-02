@@ -35,7 +35,7 @@
 - [ ] Dashboard: reforma visual total, mantendo tudo; verde = bom, vermelho = ruim em qualquer tema
 - [ ] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
 - [x] Prospecção: colar lista grande de números → lista clicável (abre WhatsApp) → vira grupo/tabela
-- [ ] Follow-ups: mais detalhado e fácil, com grupos
+- [x] Follow-ups: mais detalhado e fácil, com grupos
 - [x] Agenda: todos os horários (0h–24h)
 - [x] Reuniões: sem horário específico, histórico de todas, duração e total de horas
 - [ ] Relatórios: mais cores
