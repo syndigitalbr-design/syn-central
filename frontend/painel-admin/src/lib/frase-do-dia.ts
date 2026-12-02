@@ -1,4 +1,5 @@
 import { FRASES_DESTAQUE } from "./frases-destaque";
+import { FRASES_FANTASTICAS } from "./frases-fantasticas";
 import { FRASES_SABIAS, type FraseSabia } from "./frases-sabias";
 
 /**
@@ -78,6 +79,7 @@ function embaralhar(total: number, semente: number): number[] {
 }
 const ORDEM = embaralhar(FRASES.length, 20261203);
 const ORDEM_SABIAS = embaralhar(FRASES_SABIAS.length, 19720615);
+const ORDEM_FANTASTICAS = embaralhar(FRASES_FANTASTICAS.length, 20261204);
 const TROCA_MS = 30 * 60_000;
 
 /** A frase da vez: troca a cada 30 minutos e só repete depois de passar por todas (3 semanas+). */
@@ -114,8 +116,17 @@ export function fraseMisturadaPorVez(vez: number): {
   texto: string;
   autor?: string;
 } {
-  const n = Math.floor(vez / 2);
-  if (vez % 2 === 1) {
+  // 03/12/2026: metade das vezes uma "fantástica"; a outra metade alterna prospecção e filósofo
+  // (fantástica, prospecção, fantástica, filósofo, …)
+  if (vez % 2 === 0)
+    return {
+      texto:
+        FRASES_FANTASTICAS[
+          ORDEM_FANTASTICAS[Math.floor(vez / 2) % ORDEM_FANTASTICAS.length]
+        ],
+    };
+  const n = Math.floor(vez / 4);
+  if (vez % 4 === 3) {
     const s = FRASES_SABIAS[ORDEM_SABIAS[n % ORDEM_SABIAS.length]];
     return { texto: s.texto, autor: s.autor };
   }

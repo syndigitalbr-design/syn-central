@@ -5,11 +5,13 @@ import {
   fraseDaVez,
   fraseDoDia,
   fraseMisturadaDaVez,
+  fraseMisturadaPorVez,
   fraseSabiaDaVez,
   pascoa,
   proximaFraseDoInicio,
 } from "./frase-do-dia";
 import { FRASES_SABIAS } from "./frases-sabias";
+import { FRASES_FANTASTICAS } from "./frases-fantasticas";
 
 const base = {
   aniversarios: [],
@@ -80,30 +82,61 @@ describe("frase do dia no Início", () => {
     expect(vistas.size).toBe(100);
   });
 
-  it("o Início alterna: uma de prospecção, depois uma de filósofo (com autor), a cada 30 minutos", () => {
-    const meia = 30 * 60_000;
-    const base = Math.ceil(Date.UTC(2026, 11, 3) / (2 * meia)) * 2 * meia; // começa numa vez par
-    const vezes = Array.from({ length: 6 }, (_, i) =>
-      fraseMisturadaDaVez(new Date(base + i * meia)),
-    );
-    expect(vezes.map((v) => !!v.autor)).toEqual([
-      false,
-      true,
-      false,
-      true,
-      false,
-      true,
+  it("o Início mistura: metade fantásticas, a outra metade alternando prospecção e filósofo", () => {
+    const tipo = (v: { texto: string; autor?: string }) =>
+      v.autor
+        ? "filosofo"
+        : FRASES_FANTASTICAS.includes(v.texto)
+          ? "fantastica"
+          : FRASES.includes(v.texto)
+            ? "prospeccao"
+            : "?";
+    const vezes = Array.from({ length: 8 }, (_, i) => fraseMisturadaPorVez(i));
+    expect(vezes.map(tipo)).toEqual([
+      "fantastica",
+      "prospeccao",
+      "fantastica",
+      "filosofo",
+      "fantastica",
+      "prospeccao",
+      "fantastica",
+      "filosofo",
     ]);
-    expect(FRASES).toContain(vezes[0].texto);
-    expect(FRASES_SABIAS.map((f) => f.texto)).toContain(vezes[1].texto);
-    expect(new Set(vezes.map((v) => v.texto)).size).toBe(6);
+    expect(new Set(vezes.map((v) => v.texto)).size).toBe(8);
+    // a cada 30 minutos (relógio) também mistura
+    expect(fraseMisturadaDaVez(new Date(0)).texto).toBe(vezes[0].texto);
   });
 
-  it("cada vez que o Início abre vem uma frase nova, alternando prospecção e filósofo", () => {
-    const vezes = Array.from({ length: 10 }, () => proximaFraseDoInicio());
-    expect(new Set(vezes.map((v) => v.texto)).size).toBe(10);
-    const autores = vezes.map((v) => !!v.autor);
-    for (let i = 1; i < autores.length; i++)
-      expect(autores[i]).not.toBe(autores[i - 1]);
+  it("frases fantásticas: muitas (600+), nenhuma repetida, sem repetir as outras listas, e com a do Matheus", () => {
+    const norm = (t: string) =>
+      t
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, "")
+        .trim();
+    expect(FRASES_FANTASTICAS.length).toBeGreaterThanOrEqual(600);
+    const todas = [
+      ...FRASES_FANTASTICAS,
+      ...FRASES,
+      ...FRASES_SABIAS.map((f) => f.texto),
+    ].map(norm);
+    expect(new Set(todas).size).toBe(todas.length);
+    expect(FRASES_FANTASTICAS).toContain(
+      "Disciplina é lembrar do que você quer.",
+    );
+    // passa por todas as fantásticas antes de repetir
+    const vistas = new Set(
+      Array.from(
+        { length: FRASES_FANTASTICAS.length },
+        (_, i) => fraseMisturadaPorVez(i * 2).texto,
+      ),
+    );
+    expect(vistas.size).toBe(FRASES_FANTASTICAS.length);
+  });
+
+  it("cada vez que o Início abre vem uma frase nova", () => {
+    const vezes = Array.from({ length: 12 }, () => proximaFraseDoInicio());
+    expect(new Set(vezes.map((v) => v.texto)).size).toBe(12);
   });
 });
