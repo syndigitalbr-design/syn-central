@@ -27,6 +27,7 @@
 | Operação: "se der erro", backup e restauração | [painel-admin/operacao.md](painel-admin/operacao.md) |
 | **Lista de feedback A–L do painel** (o que falta, na ordem combinada) | [areas/melhorias.md → Lista de feedback A–L](areas/melhorias.md#lista-de-feedback-al-do-painel-matheus-19112026) |
 | **Plano: Operação → central de prospecção e follow-up** (em andamento) | [specs/2026-11-23-prospeccao.md](specs/2026-11-23-prospeccao.md) |
+| **Contrato com os clientes** (fidelidade de 3 meses, multas, API Oficial, bloqueio do WhatsApp; **rascunho para o advogado revisar**) | [contratos/contrato-prestacao-servicos-v1.md](contratos/contrato-prestacao-servicos-v1.md) · Word: [contratos/contrato-prestacao-servicos-v1.docx](contratos/contrato-prestacao-servicos-v1.docx) |
 | Decisões que valem para todas as áreas | [decisoes.md](decisoes.md) |
 | Planejamento do produto | [planejamento.md](planejamento.md) |
 
