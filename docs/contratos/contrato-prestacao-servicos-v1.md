@@ -4,7 +4,7 @@ Contrato nº [NÚMERO DO CONTRATO]
 
 Pelo presente instrumento particular, as partes abaixo qualificadas:
 
-**CONTRATADA:** [RAZÃO SOCIAL DA SYN], nome fantasia SYN Group, doravante denominada **"SYN"**, pessoa jurídica de direito privado inscrita no CNPJ sob o nº [CNPJ DA SYN], com sede em [ENDEREÇO COMPLETO DA SYN], neste ato representada por [NOME DO REPRESENTANTE DA SYN], inscrito(a) no CPF sob o nº [CPF DO REPRESENTANTE DA SYN], na forma de seus atos constitutivos;
+**CONTRATADA:** [NOME EMPRESARIAL DO MEI], empresário individual enquadrado como Microempreendedor Individual (MEI), nome fantasia SYN Group, doravante denominada **"SYN"**, inscrito no CNPJ sob o nº [CNPJ DO MEI], com sede em [ENDEREÇO COMPLETO DA SEDE], Porto Feliz/SP, neste ato representado por seu titular, [NOME COMPLETO DO TITULAR], inscrito no CPF sob o nº [CPF DO TITULAR];
 
 **CONTRATANTE:** [RAZÃO SOCIAL OU NOME DO CLIENTE], nome fantasia [NOME FANTASIA], inscrita no CNPJ/CPF sob o nº [CNPJ OU CPF DO CLIENTE], com sede em [ENDEREÇO COMPLETO DO CLIENTE], e-mail [E-MAIL DO CLIENTE], WhatsApp [WHATSAPP DO CLIENTE], neste ato representada por [NOME DO REPRESENTANTE DO CLIENTE], inscrito(a) no CPF sob o nº [CPF DO REPRESENTANTE DO CLIENTE];
 
@@ -322,7 +322,7 @@ i) uso da Integração Provisória, ressalvado o item 12.3.
 
 21.1. A tolerância de uma Parte quanto ao descumprimento de qualquer cláusula não constitui novação nem renúncia ao direito de exigi-la.
 
-21.2. Nenhuma das Partes pode ceder este contrato sem autorização escrita da outra, exceto a SYN, em caso de reorganização societária, mediante aviso à CONTRATANTE.
+21.2. Nenhuma das Partes pode ceder este contrato sem autorização escrita da outra, exceto a SYN, que pode transferi-lo, mediante aviso à CONTRATANTE, para outra empresa constituída pelo seu titular ou pelos seus sócios, inclusive em caso de transformação do MEI em sociedade limitada ou de outra reorganização societária, mantidas todas as condições deste contrato.
 
 21.3. A nulidade de qualquer cláusula não afeta as demais.
 
@@ -334,14 +334,14 @@ i) uso da Integração Provisória, ressalvado o item 12.3.
 
 ## CLÁUSULA 22 – FORO
 
-22.1. Fica eleito o foro da Comarca de [CIDADE DO FORO]/[UF DO FORO] para resolver qualquer questão decorrente deste contrato, com renúncia a qualquer outro, por mais privilegiado que seja.
+22.1. Fica eleito o foro da Comarca de Porto Feliz/SP para resolver qualquer questão decorrente deste contrato, com renúncia a qualquer outro, por mais privilegiado que seja.
 
 E, por estarem de acordo, as Partes assinam este contrato eletronicamente.
 
 [CIDADE], [DATA].
 
-**CONTRATADA:** [RAZÃO SOCIAL DA SYN]
-Representante: [NOME DO REPRESENTANTE DA SYN] – CPF [CPF DO REPRESENTANTE DA SYN]
+**CONTRATADA:** [NOME EMPRESARIAL DO MEI] (SYN Group)
+Titular: [NOME COMPLETO DO TITULAR] – CPF [CPF DO TITULAR]
 Assinatura eletrônica gov.br
 
 **CONTRATANTE:** [RAZÃO SOCIAL OU NOME DO CLIENTE]
@@ -386,4 +386,6 @@ f) **Limite de responsabilidade (Cláusula 15):** limitado às mensalidades dos 
 
 g) **Título executivo (item 21.6):** conferir se a assinatura gov.br dispensa testemunhas no caso concreto.
 
-h) **Campos em branco a preencher pela SYN:** dados da SYN, prazo de implantação (5.3), horas de indisponibilidade e dias para corrigir (14.5), prazo de comunicação de incidentes (16.4) e cidade do foro (22.1).
+h) **A SYN é um MEI:** não há separação entre o patrimônio da empresa e o do titular, então multas e indenizações contra a SYN podem atingir os bens pessoais do titular. Conferir com atenção os limites de responsabilidade (Cláusulas 12 e 15), a transferência dos contratos para a futura LTDA (item 21.2) e se a atividade (CNAE) do MEI cobre este serviço.
+
+i) **Campos em branco a preencher pela SYN:** dados do MEI, prazo de implantação (5.3), horas de indisponibilidade e dias para corrigir (14.5) e prazo de comunicação de incidentes (16.4).
