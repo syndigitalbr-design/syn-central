@@ -1,0 +1,1 @@
+ALTER TABLE "crm_tarefas" ADD COLUMN "sem_horario" boolean DEFAULT false NOT NULL;

@@ -12,12 +12,17 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { listarReunioes } from "@/lib/crm-google";
 import { contaGoogle } from "@/lib/integracoes/google";
 import { AbasOperacao } from "../abas";
-import { acaoCancelarReuniao, acaoChamarParaReuniao, acaoCriarReuniao } from "../acoes";
+import { acaoCancelarReuniao, acaoChamarParaReuniao, acaoCriarReuniao, acaoDuracaoReuniao, acaoRegistrarReuniao } from "../acoes";
+import { duracaoMin, historicoReunioes, horasEmTexto, totaisDeHoras } from "@/lib/reunioes";
 import { MensagemPronta } from "../mensagens";
 
 const campo = "w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
-const quando = (d: Date) =>
-  d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const quando = (d: Date, semHorario = false) =>
+  semHorario
+    ? `${d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" })} · sem horário`
+    : d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const mesAno = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+const DURACOES = [15, 30, 45, 60, 90, 120, 180, 240];
 
 /**
  * Operação → Reuniões (etapa 10): cria reunião no Google Meet, na hora ou agendada. A sala sai no
@@ -27,13 +32,21 @@ export default async function Reunioes() {
   const admin = await exigirAdmin();
   const banco = await db();
   const agora = new Date();
-  const [meuGoogle, googleSyn, leads, lista, pessoas] = await Promise.all([
+  const [meuGoogle, googleSyn, leads, lista, pessoas, historico] = await Promise.all([
     contaGoogle(banco, admin.id),
     contaGoogle(banco, "syn"),
     banco.select({ id: crmContatos.id, empresa: crmContatos.empresa }).from(crmContatos).where(notInArray(crmContatos.etapa, ["perdido"])).orderBy(asc(crmContatos.empresa)),
     listarReunioes(banco, agora),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
+    historicoReunioes(banco, agora),
   ]);
+  const tot = totaisDeHoras(historico.map((h) => h.t), agora);
+  // histórico agrupado por mês
+  const porMes = new Map<string, typeof historico>();
+  for (const h of historico) {
+    const k = mesAno(h.t.inicio);
+    porMes.set(k, [...(porMes.get(k) ?? []), h]);
+  }
   // para o "Chamar sócio": a equipe menos eu, com quem está com o painel aberto agora
   const equipe = pessoas.filter((p) => p.id !== admin.id).map((p) => ({ id: p.id, nome: p.nome.trim().split(/\s+/)[0], online: adminOnline(p.id) }));
 
@@ -52,6 +65,23 @@ export default async function Reunioes() {
             Agenda da SYN: {googleSyn ? googleSyn.email : <Link href="/configuracoes?aba=apis" className="underline">conectar (Configurações → APIs)</Link>}
           </span>
         </div>
+
+        {/* horas em reunião (03/12/2026) */}
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              ["Reuniões no mês", String(tot.nMes)],
+              ["Horas no mês", horasEmTexto(tot.mes)],
+              ["Horas no mês passado", horasEmTexto(tot.mesPassado)],
+              ["Horas desde sempre", `${horasEmTexto(tot.total)} · ${tot.n} ${tot.n === 1 ? "reunião" : "reuniões"}`],
+            ] as const
+          ).map(([nome, valor]) => (
+            <li key={nome} className="cartao p-3">
+              <span className="block text-xs font-bold text-tinta-suave">{nome}</span>
+              <span className="block font-titulo text-2xl font-extrabold tabular-nums">{valor}</span>
+            </li>
+          ))}
+        </ul>
 
         <Painel faixa="verde" titulo="Nova reunião">
           <Formulario
@@ -129,7 +159,8 @@ export default async function Reunioes() {
                         {acontecendo && <span className="ml-2 rounded-full bg-falha px-2 text-xs text-white">agora</span>}
                       </p>
                       <p className="text-xs text-tinta-suave">
-                        {quando(t.inicio)}
+                        {quando(t.inicio, t.semHorario)}
+                        {` · ${horasEmTexto(duracaoMin(t))}`}
                         {empresa ? ` · ${empresa}` : ""}
                         {t.googleEventoId ? " · no Google Agenda" : ""}
                       </p>
@@ -167,18 +198,104 @@ export default async function Reunioes() {
           </a>
         </div>
 
-        {lista.passadas.length > 0 && (
-          <details className="cartao p-4">
-            <summary className="cursor-pointer font-bold">Últimas 2 semanas ({lista.passadas.length})</summary>
-            <ul className="mt-2 divide-y-2 divide-dashed divide-linha text-sm">
-              {lista.passadas.map(({ t, empresa }) => (
-                <li key={t.id} className="py-1.5">
-                  {quando(t.inicio)} · <b>{t.titulo}</b>
-                  {empresa ? ` · ${empresa}` : ""}
-                </li>
+        {/* registrar reunião sem Meet: já aconteceu, ou sem horário específico (03/12/2026) */}
+        <Painel titulo="Registrar uma reunião (sem criar sala no Meet)">
+          <p className="mb-3 text-sm text-tinta-suave">
+            Para anotar uma reunião que já aconteceu (presencial, por ligação, em outro app) ou marcar uma sem horário certo. Deixe a hora em branco para valer só o dia.
+          </p>
+          <Formulario acao={acaoRegistrarReuniao} textoBotao="Registrar reunião" textoEnviando="Registrando…" className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-bold">
+                Nome da reunião
+                <input name="titulo" required maxLength={200} className={campo} placeholder="Ex.: Café com a Clínica Beta" />
+              </label>
+              <label className="block text-sm font-bold">
+                Lead (opcional)
+                <select name="lead" defaultValue="" className={campo}>
+                  <option value="">Nenhum</option>
+                  {leads.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.empresa}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <label className="block text-sm font-bold">
+                Dia
+                <input type="date" name="dia" required className={campo} />
+              </label>
+              <label className="block text-sm font-bold">
+                Hora (opcional)
+                <input type="time" name="hora" className={campo} />
+              </label>
+              <label className="block text-sm font-bold">
+                Durou / vai durar
+                <select name="duracao" defaultValue="60" className={campo}>
+                  {DURACOES.map((m) => (
+                    <option key={m} value={m}>
+                      {horasEmTexto(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm font-bold">
+                Onde (opcional)
+                <input name="local" maxLength={300} className={campo} placeholder="Ex.: na clínica" />
+              </label>
+            </div>
+          </Formulario>
+        </Painel>
+
+        {/* histórico de todas, por mês, com a duração de cada uma */}
+        {historico.length > 0 && (
+          <Painel titulo={`Histórico de reuniões (${historico.length})`}>
+            <div className="space-y-3">
+              {[...porMes.entries()].map(([mes, itens], i) => (
+                <details key={mes} open={i === 0} className="rounded-xl border-2 border-linha p-3">
+                  <summary className="cursor-pointer font-bold">
+                    {mes}{" "}
+                    <span className="font-normal normal-case text-tinta-suave">
+                      · {itens.length} {itens.length === 1 ? "reunião" : "reuniões"} · {horasEmTexto(itens.reduce((a, h) => a + duracaoMin(h.t), 0))}
+                    </span>
+                  </summary>
+                  <ul className="mt-2 divide-y-2 divide-dashed divide-linha text-sm">
+                    {itens.map(({ t, empresa }) => (
+                      <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                        <span className="min-w-0 flex-1 basis-56">
+                          <b>{t.titulo}</b>
+                          <span className="block text-xs text-tinta-suave">
+                            {quando(t.inicio, t.semHorario)}
+                            {empresa ? ` · ${empresa}` : ""}
+                            {t.localOuLink && !/^https?:/.test(t.localOuLink) ? ` · ${t.localOuLink}` : ""}
+                          </span>
+                        </span>
+                        <Formulario
+                          acao={acaoDuracaoReuniao.bind(null, t.id)}
+                          textoBotao="Salvar"
+                          textoEnviando="…"
+                          variante="discreto"
+                          className="flex items-center gap-1 [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-xs"
+                        >
+                          <select name="minutos" defaultValue={String(duracaoMin(t))} aria-label="Duração" className="rounded-lg border-2 border-linha bg-superficie px-1.5 py-0.5 text-xs font-bold">
+                            {[...new Set([...DURACOES, duracaoMin(t)])]
+                              .filter((m) => m > 0)
+                              .sort((a, b) => a - b)
+                              .map((m) => (
+                                <option key={m} value={m}>
+                                  {horasEmTexto(m)}
+                                </option>
+                              ))}
+                          </select>
+                        </Formulario>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ))}
-            </ul>
-          </details>
+            </div>
+          </Painel>
         )}
       </div>
     </>

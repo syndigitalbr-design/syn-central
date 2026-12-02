@@ -33,8 +33,8 @@ type Acoes = {
   concluir: (id: string) => Promise<Resultado>;
 };
 
-const HORA_INI = 6;
-const HORA_FIM = 23;
+const HORA_INI = 0; // 03/12/2026: o dia inteiro, 0h–24h (abre rolado nas 8h)
+const HORA_FIM = 24;
 const PX_HORA = 48;
 const SLOT_MIN = 30;
 const MIN = 60_000;

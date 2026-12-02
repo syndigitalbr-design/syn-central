@@ -36,8 +36,8 @@
 - [ ] Operação → Pipeline: mais fácil de bater o olho; selo de valor/mês sem aumentar a borda
 - [ ] Prospecção: colar lista grande de números → lista clicável (abre WhatsApp) → vira grupo/tabela
 - [ ] Follow-ups: mais detalhado e fácil, com grupos
-- [ ] Agenda: todos os horários (0h–24h)
-- [ ] Reuniões: sem horário específico, histórico de todas, duração e total de horas
+- [x] Agenda: todos os horários (0h–24h)
+- [x] Reuniões: sem horário específico, histórico de todas, duração e total de horas
 - [ ] Relatórios: mais cores
 - [ ] Metas: muito fácil de criar e passar para os outros, com instruções
 - [x] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"

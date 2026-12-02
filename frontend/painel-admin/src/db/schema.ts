@@ -677,6 +677,8 @@ export const crmTarefas = pgTable(
     localOuLink: text("local_ou_link"),
     concluida: boolean("concluida").notNull().default(false),
     concluidaEm: timestamp("concluida_em", { withTimezone: true }),
+    /** Reunião sem hora marcada (03/12/2026): vale o dia; o horário guardado é só meio-dia. */
+    semHorario: boolean("sem_horario").notNull().default(false),
     usuarioId: uuid("usuario_id").references(() => admins.id, { onDelete: "set null" }),
     /** Marca de origem para não duplicar (ex.: "cadencia:<lead_cadencia>:<passo>"). */
     chave: text("chave").unique(),

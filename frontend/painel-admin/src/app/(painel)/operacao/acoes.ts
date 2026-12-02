@@ -374,6 +374,33 @@ export async function acaoCriarReuniao(_: Resultado, form: FormData): Promise<Re
   }
 }
 
+/** Registrar reunião sem sala do Meet (já aconteceu, ou sem horário específico). 03/12/2026 */
+export async function acaoRegistrarReuniao(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { registrarReuniao } = await import("@/lib/reunioes");
+  const lead = String(form.get("lead") ?? "");
+  const r = await tentar("Reunião registrada.", async () => {
+    await registrarReuniao(await db(), admin.id, {
+      titulo: String(form.get("titulo") ?? ""),
+      contatoId: /^[0-9a-f-]{36}$/i.test(lead) ? lead : null,
+      dia: String(form.get("dia") ?? ""),
+      hora: String(form.get("hora") ?? ""),
+      duracaoMin: Number(form.get("duracao") ?? 0),
+      local: String(form.get("local") ?? ""),
+    });
+  });
+  atualizarOperacao();
+  return r;
+}
+
+export async function acaoDuracaoReuniao(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { mudarDuracaoReuniao } = await import("@/lib/reunioes");
+  const r = await tentar("Duração salva.", async () => mudarDuracaoReuniao(await db(), admin.id, id, Number(form.get("minutos") ?? 0)));
+  atualizarOperacao();
+  return r;
+}
+
 // ── Apagar lead e cancelar reunião ──
 export async function acaoApagarLeads(ids: string[]): Promise<Resultado> {
   const admin = await exigirEscrita();

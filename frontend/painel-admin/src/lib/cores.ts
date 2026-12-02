@@ -109,6 +109,11 @@ export function variaveisDasCores(c: CoresPainel): Record<string, string> {
     "--acao-escura": misturar(c.destaque, "#ffffff", 0.15),
     "--acao-texto": textoSobre(c.destaque),
     "--lateral": c.menu ?? c.principal,
+    // texto do menu sempre legível sobre a cor do menu (03/12/2026: paletas claras)
+    "--lateral-tinta": textoSobre(c.menu ?? c.principal),
+    "--lateral-suave": misturar(textoSobre(c.menu ?? c.principal), c.menu ?? c.principal, 0.2),
+    "--lateral-realce": textoSobre(c.menu ?? c.principal) === "#ffffff" ? "rgb(255 255 255 / 0.1)" : "rgb(0 0 0 / 0.06)",
+    "--lateral-ativo": textoSobre(c.menu ?? c.principal) === "#ffffff" ? "rgb(255 255 255 / 0.15)" : "rgb(255 255 255 / 0.9)",
     "--secundaria": c.secundaria,
     "--ok": c.ok ?? SINAIS_PADRAO.ok,
     "--falha": c.falha ?? SINAIS_PADRAO.falha,
