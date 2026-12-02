@@ -52,8 +52,53 @@ import {
 } from "./acoes";
 import { Simulador } from "./simulador";
 import { BateriaIa } from "./bateria";
+import { ExemploRitmo } from "./exemplo-ritmo";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
+/** Um número do ritmo dentro de uma frase ("Esperar [10] segundos depois…"), para ficar claro o que ele faz. */
+function FraseRitmo({
+  n,
+  antes,
+  nome,
+  valor,
+  min,
+  max,
+  depois,
+}: {
+  n?: number;
+  antes: string;
+  nome: string;
+  valor: number;
+  min: number;
+  max: number;
+  depois: string;
+}) {
+  return (
+    <li className="flex gap-2 text-sm leading-relaxed">
+      {n && (
+        <span className="mt-1.5 grid size-5 shrink-0 place-items-center rounded-full bg-superficie-2 text-[11px] font-bold">
+          {n}
+        </span>
+      )}
+      <label className="min-w-0">
+        {antes}{" "}
+        <input
+          name={nome}
+          type="number"
+          min={min}
+          max={max}
+          step="any"
+          inputMode="decimal"
+          defaultValue={valor}
+          required
+          className="mx-0.5 inline-block w-16 rounded-lg border-2 border-contorno bg-superficie px-2 py-0.5 text-center font-bold tabular-nums"
+        />{" "}
+        {depois}
+      </label>
+    </li>
+  );
+}
+
 function NumeroRitmo({
   nome,
   rotulo,
@@ -628,123 +673,126 @@ export default async function AbaIa({
               ))}
             </div>
 
+            {/* 03/12/2026 (pedido do Matheus: "números soltos, não entendi"): cada número numa frase, com exemplo ao vivo */}
             <div className="so-personalizado hidden space-y-4">
-              <p className="rounded-xl bg-superficie-2 p-3 text-sm">
-                <b>Como funciona:</b> o contato manda mensagem → a IA{" "}
-                <b>espera ele terminar de escrever</b> → faz uma <b>pausa</b> →
-                mostra <b>“digitando…”</b> pelo tamanho da resposta (com um
-                limite) → manda. Se a resposta for longa, ela vira várias
-                mensagens, com uma pausa entre elas.
-              </p>
               <div className="grid gap-3 lg:grid-cols-2">
                 {(
                   [
-                    ["n", "Normalmente", "O jeito de sempre.", ritmo.normal],
+                    [
+                      "n",
+                      "🙂 Ritmo normal",
+                      "Vale na maioria das conversas.",
+                      ritmo.normal,
+                    ],
                     [
                       "r",
-                      "Quando o contato responde rápido",
-                      "Fica mais ágil para acompanhar quem está conversando na hora.",
+                      "⚡ Ritmo de conversa animada",
+                      "Vale quando o contato está respondendo na hora (o que é “na hora” fica logo abaixo). Costuma ser mais rápido que o normal.",
                       ritmo.rapido,
                     ],
                   ] as const
                 ).map(([p, nome, explica, a]) => (
                   <fieldset
                     key={p}
-                    className="rounded-xl border-2 border-linha p-3"
+                    className="space-y-2 rounded-xl border-2 border-linha p-3"
                   >
                     <legend className="px-1 text-sm font-bold">{nome}</legend>
-                    <p className="mb-2 text-xs text-tinta-suave">{explica}</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <NumeroRitmo
+                    <p className="text-xs text-tinta-suave">{explica}</p>
+                    <ol className="space-y-2.5">
+                      <FraseRitmo
+                        n={1}
+                        antes="Esperar"
                         nome={`${p}_juntar`}
-                        rotulo="Esperar o contato terminar"
-                        ajuda="Se ele mandar várias mensagens seguidas, responde tudo junto"
-                        sufixo="s"
                         valor={a.juntarSeg}
                         min={0}
                         max={120}
+                        depois="segundos depois da última mensagem do contato, para ver se ele ainda vai mandar mais coisa. Se mandar, a IA responde tudo junto."
                       />
-                      <NumeroRitmo
+                      <FraseRitmo
+                        n={2}
+                        antes="Só começar a digitar pelo menos"
                         nome={`${p}_silencio`}
-                        rotulo="Pausa antes de digitar"
-                        ajuda="Como quem lê antes de responder"
-                        sufixo="s"
                         valor={a.silencioSeg}
                         min={0}
                         max={60}
+                        depois="segundos depois da última mensagem do contato (como quem está lendo). Se a espera acima já for maior, este número não muda nada."
                       />
-                      <NumeroRitmo
+                      <FraseRitmo
+                        n={3}
+                        antes="Mostrar “digitando…” na velocidade de"
                         nome={`${p}_letras`}
-                        rotulo="Velocidade de digitação"
-                        ajuda="Letras por segundo: 5 = normal no celular, 10 = bem rápido"
-                        sufixo="letras/s"
                         valor={a.letrasPorSeg}
                         min={1}
                         max={40}
+                        depois="letras por segundo. 5 = uma pessoa normal no celular; 10 = alguém bem rápido."
                       />
-                      <NumeroRitmo
+                      <FraseRitmo
+                        n={4}
+                        antes="Mas nunca ficar mais de"
                         nome={`${p}_max`}
-                        rotulo="Máximo de “digitando…”"
-                        ajuda="Nem a mensagem maior passa disso"
-                        sufixo="s"
                         valor={a.maxDigitandoSeg}
                         min={1}
                         max={60}
+                        depois="segundos em “digitando…” numa mesma mensagem, mesmo que ela seja grande."
                       />
-                    </div>
+                    </ol>
+                    <ExemploRitmo prefixo={p} />
                   </fieldset>
                 ))}
               </div>
               <div className="grid gap-3 lg:grid-cols-2">
-                <fieldset className="rounded-xl border-2 border-linha p-3">
+                <fieldset className="space-y-2 rounded-xl border-2 border-linha p-3">
                   <legend className="px-1 text-sm font-bold">
-                    O que é “responder rápido”
+                    ⚡ Quando a conversa conta como “animada”
                   </legend>
-                  <p className="mb-2 text-xs text-tinta-suave">
-                    Se o contato responder a IA em até este tempo, a próxima
-                    resposta usa o jeito ágil acima.
-                  </p>
                   <input
                     type="hidden"
                     name="janela_de"
                     value={ritmo.janelaRapida.de}
                   />
-                  <NumeroRitmo
-                    nome="janela_ate"
-                    rotulo="Respondeu em até"
-                    sufixo="s"
-                    valor={ritmo.janelaRapida.ate}
-                    min={0}
-                    max={3600}
-                  />
-                </fieldset>
-                <fieldset className="rounded-xl border-2 border-linha p-3">
-                  <legend className="px-1 text-sm font-bold">
-                    Respostas longas
-                  </legend>
-                  <p className="mb-2 text-xs text-tinta-suave">
-                    A IA quebra em mensagens curtas, como no WhatsApp. Se o
-                    contato escrever no meio, ela termina e depois responde
-                    tudo.
+                  <ol>
+                    <FraseRitmo
+                      antes="Quando o contato responde a IA em até"
+                      nome="janela_ate"
+                      valor={ritmo.janelaRapida.ate}
+                      min={0}
+                      max={3600}
+                      depois="segundos depois que ela mandou a mensagem."
+                    />
+                  </ol>
+                  <p className="text-xs text-tinta-suave">
+                    Exemplo: com 40, se a IA pergunta “Qual horário prefere?” e
+                    a pessoa responde 20 segundos depois, a próxima resposta usa
+                    o ritmo animado. Se ela responder só 5 minutos depois, usa o
+                    normal.
                   </p>
-                  <div className="flex flex-wrap gap-3">
-                    <NumeroRitmo
+                </fieldset>
+                <fieldset className="space-y-2 rounded-xl border-2 border-linha p-3">
+                  <legend className="px-1 text-sm font-bold">
+                    ✂️ Respostas em várias mensagens
+                  </legend>
+                  <ol className="space-y-2.5">
+                    <FraseRitmo
+                      antes="Quebrar a resposta em no máximo"
                       nome="partes"
-                      rotulo="Quebrar em no máximo"
-                      sufixo="mensagens"
                       valor={ritmo.maxPartes}
                       min={1}
                       max={8}
+                      depois="mensagens separadas (cada parágrafo vira uma mensagem),"
                     />
-                    <NumeroRitmo
+                    <FraseRitmo
+                      antes="com"
                       nome="pausa"
-                      rotulo="Pausa entre elas"
-                      sufixo="s"
                       valor={ritmo.pausaEntrePartesSeg}
                       min={0}
                       max={30}
+                      depois="segundos de pausa entre uma mensagem e a próxima."
                     />
-                  </div>
+                  </ol>
+                  <p className="text-xs text-tinta-suave">
+                    Se o contato escrever no meio, a IA termina o que estava
+                    dizendo e depois responde o que chegou.
+                  </p>
                 </fieldset>
               </div>
             </div>
