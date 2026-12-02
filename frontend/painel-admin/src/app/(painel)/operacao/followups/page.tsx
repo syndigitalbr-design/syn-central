@@ -13,6 +13,15 @@ import { listarCadencias } from "@/lib/crm-cadencias";
 
 const ORDEM: GrupoFollowup[] = ["atrasados", "hoje", "amanha", "semana", "depois", "sem_proximo"];
 const FAIXA: Partial<Record<GrupoFollowup, "amarelo" | "roxo" | "verde">> = { atrasados: "roxo", hoje: "amarelo", amanha: "verde" };
+/** O que fazer em cada grupo (02/12/2026: a tela estava confusa). */
+const EXPLICA: Record<GrupoFollowup, string> = {
+  atrasados: "Era para ter falado com eles e ainda não falou. Comece por aqui.",
+  hoje: "Combinado para hoje. Fale com eles e anote em Registrar contato (na ficha).",
+  amanha: "Para amanhã. Dá para adiantar se sobrar tempo.",
+  semana: "Ainda nesta semana.",
+  depois: "Mais para frente: não precisa fazer nada agora.",
+  sem_proximo: "Leads ativos sem data para o próximo contato. Abra a ficha e marque quando falar de novo, para ninguém ser esquecido.",
+};
 const quando = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Operação → Follow-ups (etapa 4): leads ativos agrupados pela data do próximo contato, com ações em lote. */
@@ -31,10 +40,18 @@ export default async function Followups() {
     <>
       <Cabecalho titulo="Operação" descricao="Follow-ups: quem precisa de retorno e quando. Marque vários para adiar ou trocar o responsável de uma vez." />
       <AbasOperacao atual="/operacao/followups" />
+      <div className="mb-4 rounded-painel border-2 border-linha bg-superficie-2 p-4 text-sm">
+        <p className="font-bold">Como usar</p>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+          <li>Aqui estão os leads que precisam de um retorno, separados por quando: atrasados, hoje, amanhã…</li>
+          <li>Clique no nome para abrir a ficha, fale com a pessoa e use <b>Registrar contato</b>: ele marca quando falar de novo e o lead muda de grupo sozinho.</li>
+          <li>Para cuidar de vários de uma vez, marque as caixinhas: dá para adiar, passar para outra pessoa, colocar numa cadência ou apagar.</li>
+        </ol>
+      </div>
       {vazios && <p className="text-tinta-suave">Nenhum lead ativo no momento.</p>}
       <div className="space-y-4">
         {ORDEM.filter((g) => grupos[g].length).map((g) => (
-          <Painel key={g} faixa={FAIXA[g]} titulo={`${NOMES_GRUPO[g]} (${grupos[g].length})`}>
+          <Painel key={g} faixa={FAIXA[g]} titulo={`${NOMES_GRUPO[g]} (${grupos[g].length})`} descricao={EXPLICA[g]}>
             <ListaEmLote
               equipe={equipe}
               adiar={acaoAdiar}

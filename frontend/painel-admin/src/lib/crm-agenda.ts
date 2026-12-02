@@ -40,6 +40,8 @@ export type DadosTarefa = {
   fim: Date | null;
   contatoId?: string | null;
   localOuLink?: string | null;
+  /** De quem é (padrão: quem criou). */
+  usuarioId?: string | null;
 };
 
 function validar(d: DadosTarefa) {
@@ -57,7 +59,7 @@ export async function criarTarefa(db: Db, adminId: string | null, dados: DadosTa
   const d = validar(dados);
   const [t] = await db
     .insert(crmTarefas)
-    .values({ tipo: d.tipo, titulo: d.titulo, inicio: d.inicio, fim: d.fim, contatoId: d.contatoId, localOuLink: d.localOuLink, usuarioId: adminId })
+    .values({ tipo: d.tipo, titulo: d.titulo, inicio: d.inicio, fim: d.fim, contatoId: d.contatoId, localOuLink: d.localOuLink, usuarioId: dados.usuarioId ?? adminId })
     .returning({ id: crmTarefas.id });
   await registrarAuditoria(db, { adminId, acao: "crm.tarefa.criar", alvo: d.titulo, depois: { inicio: d.inicio }, sucesso: true });
   return t.id;
@@ -120,4 +122,24 @@ export async function salvarModoAgenda(db: Db, adminId: string | null, modo: str
     .values({ chave: CHAVE_MODO, valor: modo, atualizadoPor: adminId })
     .onConflictDoUpdate({ target: preferencias.chave, set: { valor: modo, atualizadoEm: new Date(), atualizadoPor: adminId } });
   await registrarAuditoria(db, { adminId, acao: "crm.agenda.modo", alvo: modo === "google" ? "Integrada ao Google Agenda" : "Só do painel", sucesso: true });
+}
+
+/**
+ * ATIVIDADES (02/12/2026, aba Metas): tarefas sem lead, de uma pessoa da equipe, para a equipe se
+ * organizar. As abertas e as feitas nos últimos 7 dias, por pessoa.
+ */
+export async function atividadesDaEquipe(db: Db, agora = new Date()) {
+  const { isNull, or, gte: maiorIgual, eq: igual, and: e, asc: crescente } = await import("drizzle-orm");
+  return db
+    .select({ id: crmTarefas.id, titulo: crmTarefas.titulo, inicio: crmTarefas.inicio, concluida: crmTarefas.concluida, usuarioId: crmTarefas.usuarioId })
+    .from(crmTarefas)
+    .where(
+      e(
+        isNull(crmTarefas.contatoId),
+        igual(crmTarefas.tipo, "tarefa"),
+        or(igual(crmTarefas.concluida, false), maiorIgual(crmTarefas.concluidaEm, new Date(agora.getTime() - 7 * 86_400_000))),
+      ),
+    )
+    .orderBy(crmTarefas.concluida, crescente(crmTarefas.inicio))
+    .limit(500);
 }

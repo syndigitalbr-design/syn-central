@@ -7,7 +7,8 @@ import { PERIODOS_META, TIPOS_META } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_META, NOMES_PERIODO_META, painelMetas, type LinhaMeta } from "@/lib/crm-metas";
 import { AbasOperacao } from "../abas";
-import { acaoExcluirMeta, acaoSalvarMeta } from "../acoes";
+import { acaoConcluirTarefa, acaoExcluirMeta, acaoNovaAtividade, acaoSalvarMeta } from "../acoes";
+import { atividadesDaEquipe } from "@/lib/crm-agenda";
 
 const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
 
@@ -43,7 +44,9 @@ function BarraMeta({ m, apagar }: { m: LinhaMeta; apagar?: boolean }) {
  */
 export default async function Metas() {
   await exigirAdmin();
-  const p = await painelMetas(await db());
+  const banco = await db();
+  const agora = new Date();
+  const [p, atividades] = await Promise.all([painelMetas(banco), atividadesDaEquipe(banco, agora)]);
   const resumo: [string, (x: (typeof p.pessoas)[number]["hoje"]) => number][] = [
     ["Contatos", (x) => x.contatos],
     ["Ligações", (x) => x.ligacoes],
@@ -135,7 +138,63 @@ export default async function Metas() {
             ))}
         </div>
 
-        <Painel faixa="verde" titulo="Nova meta" descricao="Se já existir uma meta igual (mesma pessoa, período e tipo), o número é trocado.">
+        <Painel faixa="roxo" titulo="Atividades de cada pessoa" descricao="O que cada um precisa fazer, para a equipe se organizar (fora dos leads). Aparece também no Hoje e na Agenda de quem recebeu. As feitas ficam aqui por 7 dias.">
+          <Formulario acao={acaoNovaAtividade} textoBotao="Criar atividade" className="mb-4 flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1 basis-64 text-sm font-bold">
+              O que fazer
+              <input name="titulo" required maxLength={200} placeholder="Ex.: Gravar vídeo de apresentação da SYN" className={`${campo} block w-full`} />
+            </label>
+            <label className="text-sm font-bold">
+              Quem
+              <select name="pessoa" defaultValue="" className={`${campo} block`}>
+                <option value="">Eu</option>
+                {p.pessoas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold">
+              Até quando
+              <input name="ate" type="date" className={`${campo} block`} />
+            </label>
+          </Formulario>
+          <div className="grid gap-3 md:grid-cols-2">
+            {p.pessoas.map((a) => {
+              const minhas = atividades.filter((t) => t.usuarioId === a.id);
+              return (
+                <div key={a.id} className="rounded-xl border-2 border-linha p-3">
+                  <p className="font-bold">
+                    {a.nome.trim().split(/\s+/)[0]} <span className="text-xs font-normal text-tinta-suave">({minhas.filter((t) => !t.concluida).length} abertas)</span>
+                  </p>
+                  {minhas.length === 0 && <p className="text-sm text-tinta-suave">Nada por enquanto.</p>}
+                  <ul className="mt-1 space-y-1">
+                    {minhas.map((t) => (
+                      <li key={t.id} className="flex items-center gap-2 text-sm">
+                        {t.concluida ? (
+                          <span className="text-ok" aria-label="Feita">✓</span>
+                        ) : (
+                          <Formulario acao={acaoConcluirTarefa.bind(null, t.id)} textoBotao="Feito" textoEnviando="…" variante="discreto" />
+                        )}
+                        <span className={`min-w-0 flex-1 ${t.concluida ? "text-tinta-suave line-through" : ""}`}>{t.titulo}</span>
+                        <span className={`shrink-0 text-xs ${!t.concluida && t.inicio < agora ? "font-bold text-falha" : "text-tinta-suave"}`}>
+                          {t.inicio.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </Painel>
+
+        <Painel
+          faixa="verde"
+          titulo="Nova meta"
+          descricao="Escolha de quem é a meta (uma pessoa ou a equipe toda), o que contar, quanto e em que período. O andamento conta sozinho pelo que é registrado nos leads (Registrar contato, etapas e fechamentos). Se já existir uma meta igual (mesma pessoa, período e tipo), o número é trocado."
+        >
           <Formulario acao={acaoSalvarMeta} textoBotao="Salvar meta" className="flex flex-wrap items-end gap-3">
             <label className="text-sm font-bold">
               De quem

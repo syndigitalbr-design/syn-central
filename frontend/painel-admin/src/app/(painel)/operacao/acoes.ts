@@ -434,3 +434,20 @@ export async function acaoChamarParaReuniao(tarefaId: string, ids: string[]): Pr
   return { ok: para.length === 1 ? "Chamado enviado." : `Chamado enviado para ${para.length} pessoas.` };
 }
 
+/** Nova atividade de uma pessoa (aba Metas). */
+export async function acaoNovaAtividade(_: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { criarTarefa } = await import("@/lib/crm-agenda");
+  const data = String(f.get("ate") ?? "");
+  const r = await tentar("Atividade criada. Ela aparece no Hoje e na Agenda da pessoa.", async () =>
+    criarTarefa(await db(), admin.id, {
+      tipo: "tarefa",
+      titulo: String(f.get("titulo") ?? ""),
+      inicio: new Date(`${data || new Date().toISOString().slice(0, 10)}T09:00:00-03:00`),
+      fim: null,
+      usuarioId: String(f.get("pessoa") ?? "") || admin.id,
+    }),
+  );
+  atualizarOperacao();
+  return r;
+}

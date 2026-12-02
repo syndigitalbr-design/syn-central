@@ -51,6 +51,20 @@ export default async function Cadencias() {
     <>
       <Cabecalho titulo="Operação" descricao="Cadências: sequências prontas de contato. Cada passo vira tarefa na Agenda; se o lead responder, a cadência pausa sozinha." />
       <AbasOperacao atual="/operacao/cadencias" />
+      {/* como funciona, em 4 passos (02/12/2026: pedido para explicar e deixar mais visual) */}
+      <ol className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["1. Monte a sequência", "Ex.: Dia 0 WhatsApp de apresentação, Dia 2 ligação, Dia 5 WhatsApp com um caso, Dia 9 última mensagem."],
+          ["2. Coloque os leads", "Na Prospecção ou nos Follow-ups, marque os leads e escolha a cadência. Ou pela ficha do lead."],
+          ["3. Faça o passo do dia", "Cada passo vira uma tarefa no Hoje e na Agenda, já com a mensagem pronta para abrir no WhatsApp ou copiar."],
+          ["4. Ela para sozinha", "Se o lead responder, a cadência pausa e ele vai para Respondeu. Nada é enviado sem vocês."],
+        ].map(([t, d]) => (
+          <li key={t} className="rounded-painel border-2 border-contorno bg-superficie p-3 shadow-[3px_3px_0_var(--sombra)]">
+            <p className="font-extrabold">{t}</p>
+            <p className="mt-1 text-sm text-tinta-suave">{d}</p>
+          </li>
+        ))}
+      </ol>
       <div className="space-y-4">
         <Painel faixa="roxo" titulo="Cadências" descricao="Para colocar leads numa cadência: Prospecção ou Follow-ups (marque e escolha), ou a ficha do lead.">
           <ul className="space-y-3">

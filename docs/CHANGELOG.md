@@ -6,6 +6,8 @@
 
 ## 02/12/2026
 
+- **Operação** — **Em Metas, novas "Atividades de cada pessoa"**: escrevam o que cada um precisa fazer e até quando, e marquem "Feito" quando terminar. A atividade aparece também no Hoje e na Agenda da pessoa. A "Nova meta" explica o que é contado. Ver em admin.syngroup.online/operacao/metas
+- **Operação** — **Follow-ups e Cadências explicados**: Follow-ups ganhou o "Como usar" e uma frase em cada grupo dizendo o que fazer; Cadências ganhou os 4 passos de como funciona, do montar a sequência até ela parar sozinha quando o lead responde. Ver em admin.syngroup.online/operacao/cadencias
 - **Operação** — **No pipeline, cada cartão tem o fundo da cor da bolinha da sua etapa**, e quando um sócio move um lead, o outro vê na hora (antes, quem já tinha movido algo continuava vendo a versão antiga). Clicar em qualquer parte do cartão, ou da linha na Tabela, abre a ficha. Ver em admin.syngroup.online/operacao
 - **Operação** — **Na ficha completa do lead, as 9 etapas viraram um botão só ("Etapa: …")** que abre a lista para mover. "Registrar contato" ficou em 4 passos explicados: como falou, o que aconteceu, um resumo e quando falar de novo. Ver em admin.syngroup.online/operacao
 - **Operação** — **Prospecção mais fácil:** o nicho mostra a lista do que já temos ao clicar, o cadastro rápido ganhou a coluna Site, "Cidade de todos" e "Nicho de todos" preenchem as linhas ao apertar Enter, Instagram e Site viram links clicáveis na lista, o botão de escolher arquivo parece botão, a importação de planilha virou 3 passos com um modelo para baixar e a lista de prospecção explica para que serve. Ver em admin.syngroup.online/operacao/prospeccao
