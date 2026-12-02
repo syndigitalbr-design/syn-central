@@ -6,6 +6,7 @@
 
 ## 02/12/2026
 
+- **painel do cliente** — **Nova tela "Minha IA": o próprio cliente escolhe como a IA dele conversa**, pelos nichos e subnichos que a SYN montou (tom de voz, personalidade, emojis…). Ele vê o nome e a explicação de cada opção, nunca o prompt, e só aparecem as opções que já têm prompt. A proteção contra golpes vale sempre e não aparece para ele. Ver em clientes.syngroup.online/minha-ia
 - **Início** — **Embaixo do "Bom dia", uma frase do dia, discreta**: parabéns no aniversário de alguém da equipe (cada um põe o seu em Configurações → Perfil), feriados e datas especiais (Natal, Ano Novo, Carnaval, Páscoa…), quanto falta para a meta de hoje, a conversão do mês ou uma frase de motivação que muda todo dia. O clima e a temperatura da cidade continuam no canto. Ver em admin.syngroup.online/inicio
 - **Aparência** — **6 paletas prontas novas** (Rubi, Menta, Café, Noite azul, Limão, Areia) e o botão "+ Adicionar paletas prontas", que põe na lista as que faltarem sem mexer nas de vocês. A tela explica como criar, renomear e apagar paletas. Ver em admin.syngroup.online/configuracoes?aba=aparencia
 - **acessos** — **O dono agora escolhe quais áreas cada pessoa vê** (Início, Clientes, Servidor, Dashboard, Operação, Auditoria, Controle). A área desmarcada some do menu dessa pessoa e, se ela tentar abrir pelo endereço, volta para uma área liberada. Configurações sempre fica, e o dono nunca é bloqueado. Ver em admin.syngroup.online/configuracoes?aba=acessos

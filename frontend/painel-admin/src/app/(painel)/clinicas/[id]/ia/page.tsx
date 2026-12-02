@@ -191,7 +191,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                       {uma && n.subs.length > 0 && (
                         <label className={opcao}>
                           <input type="radio" name={`uma:${n.id}`} value="" defaultChecked={!marcados.length} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
-                          <span className="text-sm font-bold">Não usar este nicho</span>
+                          <span className="text-sm font-bold">Deixar de fora</span>
                         </label>
                       )}
                       {n.subs.map((s) => (
