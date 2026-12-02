@@ -13,13 +13,28 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
-import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
-import { lerRitmo } from "@/lib/ritmo-ia";
+import {
+  custoUsd,
+  dolaresParaCampo,
+  modeloDaTabela,
+  MODELOS_IA,
+} from "@/lib/ia-modelos";
+import {
+  jeitoDoRitmo,
+  JEITOS_RITMO,
+  lerRitmo,
+  resumoDoRitmo,
+} from "@/lib/ritmo-ia";
 import { BuscaInteligente } from "@/components/busca-inteligente";
 import { diagnosticoAudio, LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
 import { nivelDoPlano } from "@/lib/cliente/planos";
 import { lerChave } from "@/lib/integracoes/chaves";
-import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
+import {
+  arvoreComportamento,
+  categoriasDoCliente,
+  ehPrioridade,
+  lerComportamento,
+} from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import {
   acaoAutosalvarRascunho,
@@ -37,15 +52,43 @@ import {
 import { Simulador } from "./simulador";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
-function NumeroRitmo({ nome, rotulo, sufixo, valor, min, max, ajuda }: { nome: string; rotulo: string; sufixo: string; valor: number; min: number; max: number; ajuda?: string }) {
+function NumeroRitmo({
+  nome,
+  rotulo,
+  sufixo,
+  valor,
+  min,
+  max,
+  ajuda,
+}: {
+  nome: string;
+  rotulo: string;
+  sufixo: string;
+  valor: number;
+  min: number;
+  max: number;
+  ajuda?: string;
+}) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-bold">{rotulo}</span>
       <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:border-tinta/40 focus-within:ring-[3px] focus-within:ring-tinta/10">
-        <input name={nome} type="number" min={min} max={max} step="any" inputMode="decimal" defaultValue={valor} required className="w-20 bg-transparent px-3 py-2 tabular-nums outline-none" />
+        <input
+          name={nome}
+          type="number"
+          min={min}
+          max={max}
+          step="any"
+          inputMode="decimal"
+          defaultValue={valor}
+          required
+          className="w-20 bg-transparent px-3 py-2 tabular-nums outline-none"
+        />
         <span className="pr-3 font-bold text-tinta-suave">{sufixo}</span>
       </span>
-      {ajuda && <span className="mt-1 block text-xs text-tinta-suave">{ajuda}</span>}
+      {ajuda && (
+        <span className="mt-1 block text-xs text-tinta-suave">{ajuda}</span>
+      )}
     </label>
   );
 }
@@ -53,13 +96,19 @@ function NumeroRitmo({ nome, rotulo, sufixo, valor, min, max, ajuda }: { nome: s
 /** Estimativa de 1 resposta típica de WhatsApp: ~2.000 tokens lidos (prompt + conversa) e ~200 escritos. */
 const porMilRespostas = (id: string) => {
   const c = custoUsd(id, 2_000, 200);
-  return c === null ? "" : `≈ US$ ${(c * 1000).toFixed(2).replace(".", ",")} a cada 1.000 respostas`;
+  return c === null
+    ? ""
+    : `≈ US$ ${(c * 1000).toFixed(2).replace(".", ",")} a cada 1.000 respostas`;
 };
 
-const MODO: Record<(typeof MODOS_DO_PAINEL)[number], { nome: string; explica: string; cor: string }> = {
+const MODO: Record<
+  (typeof MODOS_DO_PAINEL)[number],
+  { nome: string; explica: string; cor: string }
+> = {
   desligado: {
     nome: "Desligado",
-    explica: "Ninguém responde. As mensagens são gravadas e aparecem em Conversas.",
+    explica:
+      "Ninguém responde. As mensagens são gravadas e aparecem em Conversas.",
     cor: "bg-apagado",
   },
   ia: {
@@ -72,28 +121,49 @@ const MODO: Record<(typeof MODOS_DO_PAINEL)[number], { nome: string; explica: st
 
 /** "Breno" quando outra pessoa mexeu no rascunho nos últimos 2 minutos. */
 async function quemEditaAgora(por: string | null, em: Date | null, eu: string) {
-  if (!por || por === eu || !em || Date.now() - em.getTime() > 120_000) return null;
-  const [a] = await (await db()).select({ nome: admins.nome }).from(admins).where(eq(admins.id, por));
+  if (!por || por === eu || !em || Date.now() - em.getTime() > 120_000)
+    return null;
+  const [a] = await (
+    await db()
+  )
+    .select({ nome: admins.nome })
+    .from(admins)
+    .where(eq(admins.id, por));
   return a?.nome.trim().split(/\s+/)[0] ?? null;
 }
 
-export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) {
+export default async function AbaIa({
+  params,
+}: PageProps<"/clinicas/[id]/ia">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const { ia } = c;
   const eu = await exigirAdmin();
   const modo = ia.modoResposta;
-  const rascunhoDeOutro = ia.promptRascunho !== null ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id) : null;
+  const rascunhoDeOutro =
+    ia.promptRascunho !== null
+      ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id)
+      : null;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const categorias = await lerComportamento(await db());
   const diag = await diagnosticoAudio(await db(), id);
   const ritmo = lerRitmo(ia.ritmo);
-  const emUso = new Set(categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id));
-  const versoes = (await listarVersoes(await db(), id)).map((v) => ({ ...v, publicadoEm: v.publicadoEm.toISOString() }));
+  const jeito = jeitoDoRitmo(ritmo);
+  const emUso = new Set(
+    categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id),
+  );
+  const versoes = (await listarVersoes(await db(), id)).map((v) => ({
+    ...v,
+    publicadoEm: v.publicadoEm.toISOString(),
+  }));
   const requisitos: [string, boolean, string][] = [
     ["Modelo escolhido", !!modeloDaTabela(ia.modelo), "#modelo-da-ia"],
-    [chave === "OPENAI_API_KEY" ? "Chave da OpenAI" : "Chave da Anthropic", temChave, "/configuracoes?aba=apis"],
+    [
+      chave === "OPENAI_API_KEY" ? "Chave da OpenAI" : "Chave da Anthropic",
+      temChave,
+      "/configuracoes?aba=apis",
+    ],
   ];
 
   return (
@@ -105,7 +175,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       >
         {modo === "teste" && (
           <p className="mb-3 rounded-xl border-2 border-atencao bg-atencao/15 p-2 text-sm font-semibold">
-            Este cliente ainda está no antigo modo Teste (saiu do painel). Escolha Desligado ou IA.
+            Este cliente ainda está no antigo modo Teste (saiu do painel).
+            Escolha Desligado ou IA.
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -118,24 +189,44 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                 className={`flex flex-col gap-2 rounded-2xl border-2 p-3 ${atual ? "border-contorno bg-superficie-2 shadow-[3px_3px_0_var(--sombra)]" : "border-dashed border-linha-forte"}`}
               >
                 <p className="flex items-center gap-2 font-extrabold">
-                  <span aria-hidden className={`size-3 rounded-full border-2 border-contorno ${info.cor}`} />
+                  <span
+                    aria-hidden
+                    className={`size-3 rounded-full border-2 border-contorno ${info.cor}`}
+                  />
                   {info.nome}
-                  {atual && <span className="rounded-full bg-acao px-2 text-xs text-acao-texto">em uso</span>}
+                  {atual && (
+                    <span className="rounded-full bg-acao px-2 text-xs text-acao-texto">
+                      em uso
+                    </span>
+                  )}
                 </p>
-                <p className="flex-1 text-sm text-tinta-suave">{info.explica}</p>
+                <p className="flex-1 text-sm text-tinta-suave">
+                  {info.explica}
+                </p>
                 {m === "ia" && (
                   <ul className="space-y-0.5 text-sm">
                     {requisitos.map(([nome, ok, href]) => (
                       <li key={nome} className="flex items-center gap-1.5">
                         {ok ? (
-                          <Check aria-hidden className="size-4 text-ok" strokeWidth={3} />
+                          <Check
+                            aria-hidden
+                            className="size-4 text-ok"
+                            strokeWidth={3}
+                          />
                         ) : (
-                          <X aria-hidden className="size-4 text-falha" strokeWidth={3} />
+                          <X
+                            aria-hidden
+                            className="size-4 text-falha"
+                            strokeWidth={3}
+                          />
                         )}
                         {ok ? (
                           nome
                         ) : (
-                          <Link href={href} className="font-semibold underline-offset-2 hover:underline">
+                          <Link
+                            href={href}
+                            className="font-semibold underline-offset-2 hover:underline"
+                          >
                             {nome}: falta
                           </Link>
                         )}
@@ -177,11 +268,23 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         >
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
             <label className="flex items-center gap-2">
-              <input type="radio" name="modo" value="padrao" defaultChecked={ia.comportamentoIds === null} className="size-4 accent-[var(--acao)]" />
+              <input
+                type="radio"
+                name="modo"
+                value="padrao"
+                defaultChecked={ia.comportamentoIds === null}
+                className="size-4 accent-[var(--acao)]"
+              />
               Padrão da SYN (o que está marcado como padrão em Configurações)
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" name="modo" value="escolher" defaultChecked={ia.comportamentoIds !== null} className="size-4 accent-[var(--acao)]" />
+              <input
+                type="radio"
+                name="modo"
+                value="escolher"
+                defaultChecked={ia.comportamentoIds !== null}
+                className="size-4 accent-[var(--acao)]"
+              />
               Escolher para este cliente
             </label>
           </div>
@@ -192,40 +295,84 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
               const uma = n.escolha === "uma";
               if (ehPrioridade(n)) {
                 return (
-                  <li key={n.id} className={`rounded-xl border-2 p-3 ${n.subs.some((s) => s.texto.trim()) ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
+                  <li
+                    key={n.id}
+                    className={`rounded-xl border-2 p-3 ${n.subs.some((s) => s.texto.trim()) ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
+                  >
                     <span className="block font-bold">{n.nome}</span>
                     <span className="block text-xs text-tinta-suave">
-                      {n.subs.some((s) => s.texto.trim()) ? "Prioridade máxima: sempre ligado, para todos os clientes." : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
+                      {n.subs.some((s) => s.texto.trim())
+                        ? "Prioridade máxima: sempre ligado, para todos os clientes."
+                        : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
                     </span>
                   </li>
                 );
               }
-              const opcao = "flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-ok has-[:checked]:bg-ok/15";
+              const opcao =
+                "flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-ok has-[:checked]:bg-ok/15";
               return (
-                <li key={n.id} data-busca-grupo={n.nome} className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}>
+                <li
+                  key={n.id}
+                  data-busca-grupo={n.nome}
+                  className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
+                >
                   <details>
                     <summary className="cursor-pointer">
                       <span className="font-bold">{n.nome}</span>{" "}
-                      <span className="text-xs text-tinta-suave">{uma ? "escolha um" : "pode combinar"}</span>
-                      <span className="block text-xs text-tinta-suave">{marcados.length ? marcados.map((s) => s.nome).join(", ") : "Nenhum marcado"}</span>
+                      <span className="text-xs text-tinta-suave">
+                        {uma ? "escolha um" : "pode combinar"}
+                      </span>
+                      <span className="block text-xs text-tinta-suave">
+                        {marcados.length
+                          ? marcados.map((s) => s.nome).join(", ")
+                          : "Nenhum marcado"}
+                      </span>
                     </summary>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       {uma && n.subs.length > 0 && (
                         <label className={opcao}>
-                          <input type="radio" name={`uma:${n.id}`} value="" defaultChecked={!marcados.length} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
-                          <span className="text-sm font-bold">Deixar de fora</span>
+                          <input
+                            type="radio"
+                            name={`uma:${n.id}`}
+                            value=""
+                            defaultChecked={!marcados.length}
+                            className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
+                          />
+                          <span className="text-sm font-bold">
+                            Deixar de fora
+                          </span>
                         </label>
                       )}
                       {n.subs.map((s) => (
-                        <label key={s.id} data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`} className={opcao}>
-                          <input type={uma ? "radio" : "checkbox"} name={uma ? `uma:${n.id}` : "ids"} value={s.id} defaultChecked={emUso.has(s.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]" />
+                        <label
+                          key={s.id}
+                          data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`}
+                          className={opcao}
+                        >
+                          <input
+                            type={uma ? "radio" : "checkbox"}
+                            name={uma ? `uma:${n.id}` : "ids"}
+                            value={s.id}
+                            defaultChecked={emUso.has(s.id)}
+                            className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
+                          />
                           <span className="min-w-0">
                             <span className="block text-sm font-bold">
                               {s.nome}
-                              {s.ativo && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">padrão</span>}
-                              {!s.texto.trim() && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">sem prompt</span>}
+                              {s.ativo && (
+                                <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
+                                  padrão
+                                </span>
+                              )}
+                              {!s.texto.trim() && (
+                                <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
+                                  sem prompt
+                                </span>
+                              )}
                             </span>
-                            <span className="line-clamp-2 text-xs text-tinta-suave">{s.descricao || s.texto.trim()}</span>
+                            <span className="line-clamp-2 text-xs text-tinta-suave">
+                              {s.descricao || s.texto.trim()}
+                            </span>
                           </span>
                         </label>
                       ))}
@@ -236,8 +383,12 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             })}
           </ul>
           <p className="text-xs text-tinta-suave">
-            Marcar as caixas só vale com “Escolher para este cliente”. No padrão, valem as marcadas como <b>padrão</b>.{" "}
-            <Link href="/configuracoes?aba=comportamento" className="font-bold underline">
+            Marcar as caixas só vale com “Escolher para este cliente”. No
+            padrão, valem as marcadas como <b>padrão</b>.{" "}
+            <Link
+              href="/configuracoes?aba=comportamento"
+              className="font-bold underline"
+            >
               Editar os prompts em Configurações
             </Link>
           </p>
@@ -277,7 +428,11 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           className="space-y-3"
         >
           <AreaTexto
-            rotulo={ia.numerosIa.length ? `Responde só ${ia.numerosIa.length === 1 ? "este número" : `estes ${ia.numerosIa.length} números`}` : "Responde todo mundo (lista vazia)"}
+            rotulo={
+              ia.numerosIa.length
+                ? `Responde só ${ia.numerosIa.length === 1 ? "este número" : `estes ${ia.numerosIa.length} números`}`
+                : "Responde todo mundo (lista vazia)"
+            }
             name="numeros"
             rows={3}
             defaultValue={ia.numerosIa.map((n) => telefone(n)).join("\n")}
@@ -294,7 +449,9 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
       >
         <div className="flex flex-wrap items-center gap-4">
           <p className="font-bold">
-            {ia.audioLigado ? "Ligado" : "Desligado"} · plano {c.plano || "sem plano (tudo liberado)"}: {textoLimites(nivelDoPlano(c.plano))}
+            {ia.audioLigado ? "Ligado" : "Desligado"} · plano{" "}
+            {c.plano || "sem plano (tudo liberado)"}:{" "}
+            {textoLimites(nivelDoPlano(c.plano))}
           </p>
           {LIMITES_AUDIO[nivelDoPlano(c.plano)] && (
             <Formulario
@@ -308,7 +465,10 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
         {/* diagnóstico (03/12/2026): o que falta para funcionar e o que aconteceu nos últimos áudios */}
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {diag.itens.map(([t, ok]) => (
-            <li key={t} className={`rounded-full border-2 px-3 py-1 font-bold ${ok ? "border-ok bg-ok/15" : "border-falha bg-falha/15"}`}>
+            <li
+              key={t}
+              className={`rounded-full border-2 px-3 py-1 font-bold ${ok ? "border-ok bg-ok/15" : "border-falha bg-falha/15"}`}
+            >
               {ok ? "✓" : "✗"} {t}
             </li>
           ))}
@@ -318,8 +478,20 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             <p className="font-bold">Últimos áudios</p>
             <ul className="mt-1 space-y-1">
               {diag.ultimos.map((u, i) => (
-                <li key={i} className={`rounded-lg px-2 py-1 ${u.texto.startsWith("🎤") ? "bg-ok/10" : "bg-falha/10"}`}>
-                  <span className="text-xs text-tinta-suave">{u.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · </span>
+                <li
+                  key={i}
+                  className={`rounded-lg px-2 py-1 ${u.texto.startsWith("🎤") ? "bg-ok/10" : "bg-falha/10"}`}
+                >
+                  <span className="text-xs text-tinta-suave">
+                    {u.em.toLocaleString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}{" "}
+                    ·{" "}
+                  </span>
                   {u.texto.slice(0, 200)}
                 </li>
               ))}
@@ -337,75 +509,244 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
           key={`${ia.ritmoModo}|${ia.esperaSegundos}|${JSON.stringify(ritmo)}`}
           acao={acaoSalvarRitmo.bind(null, id)}
           textoBotao="Salvar ritmo"
-          className="space-y-4 [&:has(input[value=padrao]:checked)_.so-realista]:hidden [&:has(input[value=realista]:checked)_.so-padrao]:hidden"
+          className="space-y-4 [&:has(input[value=padrao]:checked)_.so-realista]:hidden [&:has(input[value=realista]:checked)_.so-padrao]:hidden [&:has(input[value=personalizado]:checked)_.so-personalizado]:block"
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {(
               [
-                ["padrao", "Tempo padrão", "Vocês escolhem o tempo total. 30% dele em silêncio e 70% mostrando “digitando…”; a mensagem chega no fim."],
-                ["realista", "Realista humanizado", "Demora como uma pessoa: junta mensagens picadas, digita pelo tamanho da resposta, quebra textos longos em várias mensagens e acelera com contato rápido."],
+                [
+                  "padrao",
+                  "Tempo padrão",
+                  "Vocês escolhem o tempo total. 30% dele em silêncio e 70% mostrando “digitando…”; a mensagem chega no fim.",
+                ],
+                [
+                  "realista",
+                  "Humanizado",
+                  "Responde como uma pessoa: espera o contato terminar, digita no tempo certo e divide respostas longas em várias mensagens. Escolha o jeito abaixo.",
+                ],
               ] as const
             ).map(([v, nome, explica]) => (
-              <label key={v} className="flex cursor-pointer gap-3 rounded-xl border-2 border-linha p-3 has-[:checked]:border-contorno has-[:checked]:bg-acao/10">
-                <input type="radio" name="modo" value={v} defaultChecked={ia.ritmoModo === v} className="mt-1 size-4 shrink-0" />
+              <label
+                key={v}
+                className="flex cursor-pointer gap-3 rounded-xl border-2 border-linha p-3 has-[:checked]:border-contorno has-[:checked]:bg-acao/10"
+              >
+                <input
+                  type="radio"
+                  name="modo"
+                  value={v}
+                  defaultChecked={ia.ritmoModo === v}
+                  className="mt-1 size-4 shrink-0"
+                />
                 <span>
                   <span className="block font-bold">{nome}</span>
-                  <span className="block text-sm text-tinta-suave">{explica}</span>
+                  <span className="block text-sm text-tinta-suave">
+                    {explica}
+                  </span>
                 </span>
               </label>
             ))}
           </div>
 
           <div className="so-padrao flex flex-wrap items-end gap-3">
-            <NumeroRitmo nome="segundos" rotulo="Tempo total para responder" sufixo="s" valor={ia.esperaSegundos} min={0} max={300} />
+            <NumeroRitmo
+              nome="segundos"
+              rotulo="Tempo total para responder"
+              sufixo="s"
+              valor={ia.esperaSegundos}
+              min={0}
+              max={300}
+            />
             <p className="max-w-md text-sm text-tinta-suave">
-              Ex.: 10 s = 3 s em silêncio (juntando mensagens picadas) + 7 s digitando. 0 = responde na hora, com 1,5 s de digitando.
+              Ex.: 10 s = 3 s em silêncio (juntando mensagens picadas) + 7 s
+              digitando. 0 = responde na hora, com 1,5 s de digitando.
             </p>
           </div>
 
+          {/* humanizado (03/12/2026, "muito confuso"): 3 jeitos prontos com um clique; os números só aparecem em "Do meu jeito" */}
           <div className="so-realista space-y-4">
-            <fieldset className="rounded-xl border-2 border-linha p-3">
-              <legend className="px-1 text-sm font-bold">Quando o contato é “rápido”</legend>
-              <p className="mb-2 text-sm text-tinta-suave">Se ele respondeu a última mensagem da IA dentro deste intervalo, a próxima resposta usa o ritmo rápido. Fora dele, o normal. A IA nunca fica mais lenta que o normal.</p>
-              <div className="flex flex-wrap gap-3">
-                <NumeroRitmo nome="janela_de" rotulo="Respondeu entre" sufixo="s" valor={ritmo.janelaRapida.de} min={0} max={3600} />
-                <NumeroRitmo nome="janela_ate" rotulo="e" sufixo="s" valor={ritmo.janelaRapida.ate} min={0} max={3600} />
-              </div>
-            </fieldset>
-            <div className="grid gap-3 lg:grid-cols-2">
+            <p className="text-sm text-tinta-suave">
+              Escolha um jeito pronto. Em todos, a IA espera o contato terminar
+              de escrever, mostra “digitando…” pelo tamanho da resposta e, se o
+              contato responde rápido, ela também fica mais ágil.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {(
                 [
-                  ["n", "Ritmo normal", ritmo.normal],
-                  ["r", "Ritmo rápido", ritmo.rapido],
+                  ...Object.entries(JEITOS_RITMO).map(
+                    ([v, j]) =>
+                      [
+                        v,
+                        j.nome,
+                        j.frase,
+                        resumoDoRitmo(lerRitmo(j.config)),
+                      ] as const,
+                  ),
+                  [
+                    "personalizado",
+                    "Do meu jeito",
+                    "Ajuste cada tempo como quiser. Os campos aparecem logo abaixo.",
+                    resumoDoRitmo(ritmo),
+                  ] as const,
                 ] as const
-              ).map(([p, nome, a]) => (
-                <fieldset key={p} className="rounded-xl border-2 border-linha p-3">
-                  <legend className="px-1 text-sm font-bold">{nome}</legend>
-                  <div className="grid grid-cols-2 gap-3">
-                    <NumeroRitmo nome={`${p}_juntar`} rotulo="Juntar mensagens picadas" ajuda="Espera o contato parar de mandar por este tempo" sufixo="s" valor={a.juntarSeg} min={0} max={120} />
-                    <NumeroRitmo nome={`${p}_silencio`} rotulo="Silêncio antes de digitar" ajuda="Contado da última mensagem do contato" sufixo="s" valor={a.silencioSeg} min={0} max={60} />
-                    <NumeroRitmo nome={`${p}_letras`} rotulo="Velocidade de digitação" ajuda="Letras por segundo (pessoa rápida no celular: 5 a 8)" sufixo="letras/s" valor={a.letrasPorSeg} min={1} max={40} />
-                    <NumeroRitmo nome={`${p}_max`} rotulo="Teto do digitando" ajuda="Por mensagem, para não entediar" sufixo="s" valor={a.maxDigitandoSeg} min={1} max={60} />
-                  </div>
-                </fieldset>
+              ).map(([v, nome, frase, resumo]) => (
+                <label
+                  key={v}
+                  className="flex cursor-pointer flex-col gap-2 rounded-xl border-2 border-linha p-3 has-[:checked]:border-contorno has-[:checked]:bg-acao/10"
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="jeito"
+                      value={v}
+                      defaultChecked={jeito === v}
+                      className="size-4 shrink-0"
+                    />
+                    <span className="font-bold">{nome}</span>
+                    {v === "natural" && (
+                      <span className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-bold text-ok">
+                        recomendado
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-sm text-tinta-suave">{frase}</span>
+                  <ul className="mt-auto space-y-0.5 border-t border-dashed border-linha pt-2 text-xs text-tinta-suave">
+                    {resumo.map((r) => (
+                      <li key={r}>• {r}</li>
+                    ))}
+                  </ul>
+                </label>
               ))}
             </div>
-            <fieldset className="rounded-xl border-2 border-linha p-3">
-              <legend className="px-1 text-sm font-bold">Respostas em várias mensagens</legend>
-              <p className="mb-2 text-sm text-tinta-suave">
-                A IA quebra respostas longas em mensagens curtas, como no WhatsApp. Se o contato escrever no meio, ela termina o que estava dizendo e depois responde tudo o que chegou, junto.
+
+            <div className="so-personalizado hidden space-y-4">
+              <p className="rounded-xl bg-superficie-2 p-3 text-sm">
+                <b>Como funciona:</b> o contato manda mensagem → a IA{" "}
+                <b>espera ele terminar de escrever</b> → faz uma <b>pausa</b> →
+                mostra <b>“digitando…”</b> pelo tamanho da resposta (com um
+                limite) → manda. Se a resposta for longa, ela vira várias
+                mensagens, com uma pausa entre elas.
               </p>
-              <div className="flex flex-wrap gap-3">
-                <NumeroRitmo nome="pausa" rotulo="Pausa entre as mensagens" sufixo="s" valor={ritmo.pausaEntrePartesSeg} min={0} max={30} />
-                <NumeroRitmo nome="partes" rotulo="No máximo" sufixo="mensagens" valor={ritmo.maxPartes} min={1} max={8} />
+              <div className="grid gap-3 lg:grid-cols-2">
+                {(
+                  [
+                    ["n", "Normalmente", "O jeito de sempre.", ritmo.normal],
+                    [
+                      "r",
+                      "Quando o contato responde rápido",
+                      "Fica mais ágil para acompanhar quem está conversando na hora.",
+                      ritmo.rapido,
+                    ],
+                  ] as const
+                ).map(([p, nome, explica, a]) => (
+                  <fieldset
+                    key={p}
+                    className="rounded-xl border-2 border-linha p-3"
+                  >
+                    <legend className="px-1 text-sm font-bold">{nome}</legend>
+                    <p className="mb-2 text-xs text-tinta-suave">{explica}</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <NumeroRitmo
+                        nome={`${p}_juntar`}
+                        rotulo="Esperar o contato terminar"
+                        ajuda="Se ele mandar várias mensagens seguidas, responde tudo junto"
+                        sufixo="s"
+                        valor={a.juntarSeg}
+                        min={0}
+                        max={120}
+                      />
+                      <NumeroRitmo
+                        nome={`${p}_silencio`}
+                        rotulo="Pausa antes de digitar"
+                        ajuda="Como quem lê antes de responder"
+                        sufixo="s"
+                        valor={a.silencioSeg}
+                        min={0}
+                        max={60}
+                      />
+                      <NumeroRitmo
+                        nome={`${p}_letras`}
+                        rotulo="Velocidade de digitação"
+                        ajuda="Letras por segundo: 5 = normal no celular, 10 = bem rápido"
+                        sufixo="letras/s"
+                        valor={a.letrasPorSeg}
+                        min={1}
+                        max={40}
+                      />
+                      <NumeroRitmo
+                        nome={`${p}_max`}
+                        rotulo="Máximo de “digitando…”"
+                        ajuda="Nem a mensagem maior passa disso"
+                        sufixo="s"
+                        valor={a.maxDigitandoSeg}
+                        min={1}
+                        max={60}
+                      />
+                    </div>
+                  </fieldset>
+                ))}
               </div>
-            </fieldset>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <fieldset className="rounded-xl border-2 border-linha p-3">
+                  <legend className="px-1 text-sm font-bold">
+                    O que é “responder rápido”
+                  </legend>
+                  <p className="mb-2 text-xs text-tinta-suave">
+                    Se o contato responder a IA em até este tempo, a próxima
+                    resposta usa o jeito ágil acima.
+                  </p>
+                  <input
+                    type="hidden"
+                    name="janela_de"
+                    value={ritmo.janelaRapida.de}
+                  />
+                  <NumeroRitmo
+                    nome="janela_ate"
+                    rotulo="Respondeu em até"
+                    sufixo="s"
+                    valor={ritmo.janelaRapida.ate}
+                    min={0}
+                    max={3600}
+                  />
+                </fieldset>
+                <fieldset className="rounded-xl border-2 border-linha p-3">
+                  <legend className="px-1 text-sm font-bold">
+                    Respostas longas
+                  </legend>
+                  <p className="mb-2 text-xs text-tinta-suave">
+                    A IA quebra em mensagens curtas, como no WhatsApp. Se o
+                    contato escrever no meio, ela termina e depois responde
+                    tudo.
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <NumeroRitmo
+                      nome="partes"
+                      rotulo="Quebrar em no máximo"
+                      sufixo="mensagens"
+                      valor={ritmo.maxPartes}
+                      min={1}
+                      max={8}
+                    />
+                    <NumeroRitmo
+                      nome="pausa"
+                      rotulo="Pausa entre elas"
+                      sufixo="s"
+                      valor={ritmo.pausaEntrePartesSeg}
+                      min={0}
+                      max={30}
+                    />
+                  </div>
+                </fieldset>
+              </div>
+            </div>
           </div>
         </Formulario>
       </Painel>
 
       <div id="modelo-da-ia" className="scroll-mt-4">
-        <Painel titulo="Modo IA: modelo e limite" descricao="Qual Claude responde (pela API da Anthropic) e quanto pode gastar por mês, em dólar.">
+        <Painel
+          titulo="Modo IA: modelo e limite"
+          descricao="Qual Claude responde (pela API da Anthropic) e quanto pode gastar por mês, em dólar."
+        >
           <Formulario
             key={`${ia.modelo}|${ia.limiteMensalCentavos}`}
             acao={acaoSalvarIa.bind(null, id)}
@@ -422,7 +763,9 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                       <th className="w-10 px-3 py-2" />
                       <th className="px-3 py-2 font-bold">Modelo</th>
                       <th className="px-3 py-2 font-bold">Para quê</th>
-                      <th className="px-3 py-2 font-bold">Preço (US$ por 1 milhão de tokens)</th>
+                      <th className="px-3 py-2 font-bold">
+                        Preço (US$ por 1 milhão de tokens)
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-linha">
@@ -440,14 +783,28 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                           />
                         </td>
                         <td className="px-3 py-2.5 align-top">
-                          <label htmlFor={`modelo-${m.id}`} className="cursor-pointer font-extrabold">
+                          <label
+                            htmlFor={`modelo-${m.id}`}
+                            className="cursor-pointer font-extrabold"
+                          >
                             {m.nome}
                           </label>
                         </td>
-                        <td className="px-3 py-2.5 align-top text-tinta-suave">{m.resumo}</td>
+                        <td className="px-3 py-2.5 align-top text-tinta-suave">
+                          {m.resumo}
+                        </td>
                         <td className="px-3 py-2.5 align-top tabular-nums">
-                          lê {m.entradaUsd.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} · escreve {m.saidaUsd.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                          <span className="block text-xs text-tinta-suave">{porMilRespostas(m.id)}</span>
+                          lê{" "}
+                          {m.entradaUsd.toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                          })}{" "}
+                          · escreve{" "}
+                          {m.saidaUsd.toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                          })}
+                          <span className="block text-xs text-tinta-suave">
+                            {porMilRespostas(m.id)}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -456,7 +813,9 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
               </div>
             </fieldset>
             <label className="block max-w-xs">
-              <span className="mb-1 block text-sm font-bold">Limite de gasto por mês</span>
+              <span className="mb-1 block text-sm font-bold">
+                Limite de gasto por mês
+              </span>
               <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:border-tinta/40 focus-within:ring-[3px] focus-within:ring-tinta/10">
                 <span className="pl-3 font-bold text-tinta-suave">US$</span>
                 <input
@@ -468,7 +827,8 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
                 />
               </span>
               <span className="mt-1 block text-xs text-tinta-suave">
-                Só o número. Vazio = sem limite. Ao chegar no limite, o atendimento por IA desliga sozinho e aparece no Início.
+                Só o número. Vazio = sem limite. Ao chegar no limite, o
+                atendimento por IA desliga sozinho e aparece no Início.
               </span>
             </label>
           </Formulario>

@@ -51,7 +51,7 @@ em `frontend/painel-admin/src/lib`.
   Configurações → APIs.
 - **Follow-up com IA** (`ia-followup.ts`): quando o contato para de responder, a IA retoma a conversa
   depois de X horas, no máximo N vezes.
-- **Ritmo realista** (`ritmo-ia.ts`): a IA espera e aparece como "digitando" igual uma pessoa.
+- **Ritmo humanizado** (`ritmo-ia.ts`): a IA espera e aparece como "digitando" igual uma pessoa. Tem 3 jeitos prontos (Ágil, Natural, Calmo, em `JEITOS_RITMO`) ou "Do meu jeito".
 - **Pedido de humano**: a IA para naquela conversa e avisa o grupo de avisos do cliente.
 - **Simulador** na aba IA: é fiel ao WhatsApp, inclusive no tempo de resposta, em juntar as mensagens e no modo humanizado com partes (`teste-ia.ts`). Tem rascunho, "Publicar" e histórico de versões.
 - **Painel do cliente → Minha IA**: o cliente vê o que a IA sabe e pede ajustes.

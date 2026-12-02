@@ -273,13 +273,20 @@ export async function acaoSalvarRitmo(
     letrasPorSeg: n(`${p}_letras`),
     maxDigitandoSeg: n(`${p}_max`),
   });
+  // jeito pronto (Ágil, Natural, Calmo): os números vêm dele; "personalizado" usa os campos
+  const { JEITOS_RITMO } = await import("@/lib/ritmo-ia");
+  const jeito = String(f.get("jeito") ?? "");
+  const pronto =
+    jeito in JEITOS_RITMO
+      ? JEITOS_RITMO[jeito as keyof typeof JEITOS_RITMO].config
+      : null;
   const r = await tentar(
     "Ritmo salvo. Vale a partir da próxima resposta.",
     async () =>
       salvarRitmo(await db(), admin.id, id, {
         modo: String(f.get("modo") ?? ""),
         segundos: String(f.get("segundos") ?? ""),
-        ritmo: {
+        ritmo: pronto ?? {
           janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
           normal: andamento("n"),
           rapido: andamento("r"),
