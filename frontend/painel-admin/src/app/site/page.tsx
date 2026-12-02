@@ -52,7 +52,6 @@ import { EmailProtegido } from "./_partes/email-protegido";
 const embaralharEmail = (email: string) => Buffer.from(email).toString("base64").split("").reverse().join("");
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
-import { TransicaoSecoes } from "./_partes/transicao-secoes";
 import { ConfeteElite } from "./_partes/confete";
 import { TrilhoPlanos } from "./_partes/trilho-planos";
 import { CenaAgenda, CenaFollowup, CenaIa, CenaMensagem, CenaResposta } from "./_partes/cenas";
@@ -181,7 +180,7 @@ export default function SiteSyn() {
       <Cabecalho />
       <AtivarRevelar />
       {/* planos: para um pouco abaixo do começo da seção, sem o vão branco em cima do título */}
-      <TransicaoSecoes paradas={["como-funciona", "sobre", "demonstracao", { id: "secao-planos", ajuste: 80 }]} />
+      {/* 01/12/2026: as paradas entre seções viraram encaixe nativo do navegador (site.css, "Encaixe entre seções"); a transição por JS dava trancos na rolagem rápida */}
       {/* véu que deixa o site levemente borrado quando o mouse está num problema (só computador) */}
       <div aria-hidden className="veu-foco" />
 
