@@ -238,24 +238,18 @@ function Coluna({
         isOver ? "border-acao bg-acao/10" : "border-contorno"
       }`}
     >
-      <header className="flex items-center justify-between gap-2 border-b-2 border-contorno px-3 py-2">
-        <span className="flex min-w-0 items-center gap-2 font-titulo leading-tight font-extrabold">
-          <span
-            className={`size-3 shrink-0 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`}
-            aria-hidden
-          />
-          {nome}
-        </span>
-        <span className="text-right leading-tight">
-          <span className="rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">
-            {cartoes.length}
+      {/* 03/12/2026: cabeçalho de altura fixa; o total por mês fica numa linha própria e sempre
+          ocupa o mesmo espaço (não aumenta a borda quando aparece) */}
+      <header className="border-b-2 border-contorno px-3 py-2">
+        <span className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2 font-titulo leading-tight font-extrabold">
+            <span className={`size-3 shrink-0 rounded-full border-2 border-contorno ${COR_ETAPA[etapa]}`} aria-hidden />
+            <span className="truncate">{nome}</span>
           </span>
-          {cartoes.some((c) => c.valorMensalCentavos > 0) && (
-            <span className="block text-[11px] font-bold text-tinta-suave tabular-nums">
-              {reais(cartoes.reduce((t, c) => t + c.valorMensalCentavos, 0))}
-              /mês
-            </span>
-          )}
+          <span className="shrink-0 rounded-full bg-superficie-2 px-2 text-sm font-bold tabular-nums">{cartoes.length}</span>
+        </span>
+        <span className="mt-0.5 block h-4 truncate text-[11px] leading-4 font-bold text-tinta-suave tabular-nums">
+          {cartoes.some((c) => c.valorMensalCentavos > 0) ? `${reais(cartoes.reduce((t, c) => t + c.valorMensalCentavos, 0))}/mês` : ""}
         </span>
       </header>
       <ul className="max-h-[60dvh] min-h-24 flex-1 space-y-2 overflow-y-auto p-2">
@@ -325,10 +319,10 @@ function Cartao({
         router.push(hrefLead(base, c.id), { scroll: false });
       }}
       style={fundoDaEtapa(c.etapa)}
-      className={`cursor-pointer rounded-xl border-2 border-contorno transition-transform ${
+      className={`cursor-pointer rounded-xl border border-contorno/70 transition-transform ${
         levantado
           ? "shadow-[6px_6px_0_var(--sombra)]"
-          : "shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"
+          : "hover:-translate-y-0.5 hover:shadow-[2px_2px_0_var(--sombra)]"
       }`}
     >
       <div className="flex items-start gap-1 px-2 pt-2 pb-2">
@@ -351,14 +345,14 @@ function Cartao({
             )}
             <span className="min-w-0 break-words">{c.empresa}</span>
           </Link>
-          <p className="line-clamp-2 text-xs break-words text-tinta-suave">
+          <p className="truncate text-xs text-tinta-suave">
             {[c.responsavel, c.cidade].filter(Boolean).join(", ") ||
               "Sem responsável"}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             {c.valorMensalCentavos > 0 && (
-              <span className="rounded-full bg-secundaria/25 px-1.5 font-bold">
-                {reais(c.valorMensalCentavos)}
+              <span className="rounded-full bg-ok/15 px-1.5 leading-5 font-bold text-ok">
+                {reais(c.valorMensalCentavos)}/mês
               </span>
             )}
             {c.proximoContato ? (
