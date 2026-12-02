@@ -51,7 +51,7 @@ export function CenaMensagem() {
     <Moldura>
       <Aviso>HOJE</Aviso>
       <Eu texto="Oi, boa noite! 😊" h="21:47" />
-      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
+      <Eu texto="Vocês abrem amanhã no período da manhã? Queria marcar um horário" h="21:48" />
       <p className="mx-auto mt-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11px] text-[#8696a0]">Mensagem recebida às 21:48, fora do horário</p>
     </Moldura>
   );
@@ -60,7 +60,7 @@ export function CenaMensagem() {
 export function CenaIa() {
   return (
     <Moldura>
-      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
+      <Eu texto="Vocês abrem amanhã no período da manhã? Queria marcar um horário" h="21:48" />
       <div className="mt-3 rounded-xl border border-[#2a3942] bg-[#111b21]/95 p-3.5">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-[#e9edef]">
           <span className="grid size-6 place-items-center rounded-md bg-site-azul text-white">
@@ -91,7 +91,7 @@ export function CenaIa() {
 export function CenaResposta() {
   return (
     <Moldura>
-      <Eu texto="Vocês abrem amanhã de manhã? Queria marcar um horário" h="21:48" />
+      <Eu texto="Vocês abrem amanhã no período da manhã? Queria marcar um horário" h="21:48" />
       <Ela texto="Boa noite! Abrimos amanhã às 8h ☀️ Tenho horário às 8h30, 9h e 10h. Qual fica melhor para você?" h="21:48" />
       <Eu texto="Às 9h, por favor!" h="21:49" />
     </Moldura>
