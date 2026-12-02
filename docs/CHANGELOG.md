@@ -6,6 +6,8 @@
 
 ## 02/12/2026
 
+- **Dashboard** — **Nova aba "Resultados dos clientes"**: mês a mês, quantas mensagens cada cliente recebeu, quantas a IA respondeu, contatos atendidos, quantos foram resolvidos sem ninguém da equipe, pedidos de pessoa, horários combinados, follow-ups, horas economizadas (3 min por resposta) e o custo da IA. Ver em admin.syngroup.online/dashboard/resultados
+- **Dashboard** — **"Por cliente" agora divide os custos fixos do mês entre os clientes que pagam** (servidor, Claude Pro e tudo que estiver em Lançamentos com "repete todo mês") e mostra o "Lucro real no mês" de cada um. Em Lançamentos, o botão "O que é isto?" explica o que são lançamentos, automáticos e "todo mês". Ver em admin.syngroup.online/dashboard/clinicas
 - **Operação** — **Em Metas, novas "Atividades de cada pessoa"**: escrevam o que cada um precisa fazer e até quando, e marquem "Feito" quando terminar. A atividade aparece também no Hoje e na Agenda da pessoa. A "Nova meta" explica o que é contado. Ver em admin.syngroup.online/operacao/metas
 - **Operação** — **Follow-ups e Cadências explicados**: Follow-ups ganhou o "Como usar" e uma frase em cada grupo dizendo o que fazer; Cadências ganhou os 4 passos de como funciona, do montar a sequência até ela parar sozinha quando o lead responde. Ver em admin.syngroup.online/operacao/cadencias
 - **Operação** — **No pipeline, cada cartão tem o fundo da cor da bolinha da sua etapa**, e quando um sócio move um lead, o outro vê na hora (antes, quem já tinha movido algo continuava vendo a versão antiga). Clicar em qualquer parte do cartão, ou da linha na Tabela, abre a ficha. Ver em admin.syngroup.online/operacao

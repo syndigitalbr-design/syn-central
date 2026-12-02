@@ -85,6 +85,20 @@ export default async function Lancamentos({ searchParams }: PageProps<"/dashboar
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-150px)] lg:min-h-[520px]">
       <div className="flex flex-wrap items-center gap-3">
         <SeletorMes mes={mes} caminho="/dashboard/lancamentos" />
+        <details className="text-sm">
+          <summary className="cursor-pointer font-bold underline">O que é isto?</summary>
+          <div className="mt-1 max-w-3xl space-y-1 rounded-xl border-2 border-linha bg-superficie-2 p-3">
+            <p>
+              <b>Lançamento</b> é cada dinheiro que entra (receita) ou sai (despesa) da SYN. É daqui que saem os números da Visão geral.
+            </p>
+            <p>
+              <b>Automáticos</b> são os que o painel lança sozinho, sem ninguém digitar: a mensalidade de cada cliente todo mês (como “a receber”, até marcar como paga em Por cliente) e o custo da IA de cada dia. Não precisa lançar de novo.
+            </p>
+            <p>
+              <b>Todo mês</b> são os que vocês lançaram com “repete todo mês” (servidor, Claude Pro, ferramentas…). Eles entram na previsão e são divididos entre os clientes em Por cliente.
+            </p>
+          </div>
+        </details>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
