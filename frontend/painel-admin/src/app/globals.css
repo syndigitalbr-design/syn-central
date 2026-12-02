@@ -158,6 +158,22 @@ h3 {
   outline-offset: 2px;
 }
 
+/* campos de digitar (03/12/2026, pedido do Matheus: "borda amarela feia, quadrada, muito forte"):
+   sem o contorno amarelo; a própria borda do campo escurece e ganha um halo bem leve, que segue os
+   cantos arredondados */
+:where(input, textarea, select):focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--tinta) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tinta) 10%, transparent);
+}
+/* campo sem borda dentro de uma "pílula" (busca): quem ganha o halo é a pílula */
+:where(input, textarea):where(.bg-transparent):focus-visible {
+  box-shadow: none;
+}
+:where(div, label, form):has(> :where(input, textarea).bg-transparent:focus-visible) {
+  border-color: color-mix(in srgb, var(--tinta) 45%, transparent);
+}
+
 /* itens de grade não alargam a página (tabelas e gráficos encolhem e rolam por dentro) */
 :where(.grid) > * {
   min-width: 0;

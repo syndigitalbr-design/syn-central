@@ -27,6 +27,11 @@ na madrugada de 02 para 03/12 (detalhes em [CHANGELOG.md](../CHANGELOG.md), dia 
 - Painel do cliente: Início mais vivo, escuro azul-marinho, Minha IA padronizada, conversas com mais
   informações, CRM colorido, relatórios com mais dados.
 - Site: sem balões, sem "cravar" a rolagem, planos com cara de plano, teste grátis e rodapé escuros.
+- Tarde de 03/12: aba Agenda com base completa (`clinica_agenda`, `src/lib/agenda-config.ts`, ficha
+  para o cliente), dólar ao vivo (`/api/dolar`, 10 s) e 100 frases de filósofos no Início
+  (`src/lib/frases-sabias.ts`), campos sem borda amarela, "Por cliente" em cartões, Cadências fora
+  do menu, site com 5 conversas no topo, "Como funciona" com celular fixo, contato novo.
+- Áudio da IA continua com a OpenAI (Whisper): a API do Claude não recebe áudio (só texto, imagem e PDF).
 
 ## Histórico: estado em 18/11/2026
 Painel admin **pronto no código**, ainda não publicado. Pasta `frontend/painel-admin`.

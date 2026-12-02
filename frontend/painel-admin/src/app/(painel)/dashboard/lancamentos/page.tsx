@@ -13,7 +13,7 @@ import { mesDaUrl, SeletorMes } from "../mes";
 import { acaoApagarLancamento, acaoEditarLancamento, acaoNovoLancamento } from "./acoes";
 
 const estiloSelect =
-  "w-full cursor-pointer rounded-campo border-2 border-contorno bg-superficie px-3 py-2 text-[15px] hover:bg-superficie-2 focus:shadow-[3px_3px_0_var(--acao)] focus:outline-none";
+  "w-full cursor-pointer rounded-campo border-2 border-contorno bg-superficie px-3 py-2 text-[15px] hover:bg-superficie-2 focus:border-tinta/40 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--tinta)_10%,transparent)] focus:outline-none";
 
 const FILTROS = [
   ["todos", "Todos"],

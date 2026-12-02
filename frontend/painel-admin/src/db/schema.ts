@@ -230,6 +230,47 @@ export const clinicaRegras = pgTable("clinica_regras", {
   responderForaHorario: boolean("responder_fora_horario").notNull().default(false),
 });
 
+/** Um serviço que se agenda (03/12/2026): nome, quanto tempo ocupa na agenda, preço e observação. */
+export type ServicoAgenda = { nome: string; duracaoMin: number; preco: string; observacao: string };
+/** Quem atende (03/12/2026): nome, o que faz, em que dias/horários e observação. */
+export type ProfissionalAgenda = { nome: string; funcao: string; quando: string; observacao: string };
+/** Dias sem atendimento (feriado, férias, reforma…): de/até em "AAAA-MM-DD". */
+export type BloqueioAgenda = { de: string; ate: string; motivo: string };
+/** Os combinados da agenda que a IA explica (texto livre de cada um; vazio = a IA não fala disso). */
+export type CombinadosAgenda = {
+  cancelamento?: string;
+  atraso?: string;
+  preparo?: string;
+  pagamento?: string;
+  chegada?: string;
+  confirmacao?: string;
+  outros?: string;
+};
+
+/**
+ * BASE DA AGENDA DE CADA CLIENTE (03/12/2026, pedido do Matheus: "facilite a agenda em TUDO").
+ * Tudo o que a IA precisa para agendar certo, num lugar só (aba Agenda do cliente): serviços com
+ * duração, quem atende, regras de horário (antecedência, quantos dias à frente, folga entre
+ * atendimentos), dias fechados, o que pedir à pessoa e os combinados (cancelamento, atraso…).
+ * O horário de atendimento continua em clinica_regras.horarios (aba Regras).
+ */
+export const clinicaAgenda = pgTable("clinica_agenda", {
+  clinicaId: refClinica(),
+  servicos: jsonb("servicos").$type<ServicoAgenda[]>().notNull().default([]),
+  profissionais: jsonb("profissionais").$type<ProfissionalAgenda[]>().notNull().default([]),
+  /** Só oferece horários a partir de agora + isto (minutos). */
+  antecedenciaMin: integer("antecedencia_min").notNull().default(60),
+  /** Quantos dias para a frente a IA oferece horários. */
+  diasAFrente: integer("dias_a_frente").notNull().default(7),
+  /** Folga entre um atendimento e outro (minutos): limpeza da sala, atraso… */
+  intervaloMin: integer("intervalo_min").notNull().default(0),
+  bloqueios: jsonb("bloqueios").$type<BloqueioAgenda[]>().notNull().default([]),
+  /** O que a IA pede à pessoa antes de confirmar (ids de PEDIR_AO_AGENDAR em src/lib/agenda-config.ts). */
+  pedir: text("pedir").array().notNull().default(["nome"]),
+  combinados: jsonb("combinados").$type<CombinadosAgenda>().notNull().default({}),
+  atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ── Atendimento (o n8n grava aqui) ─────────────────────────────────────
 const fkClinica = () =>
   uuid("clinica_id")

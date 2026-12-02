@@ -17,7 +17,7 @@ export function PainelFollowup({
   resumo: { enviados: number; responderam: number };
 }) {
   const caixa = "w-24 bg-transparent px-3 py-2 tabular-nums outline-none";
-  const moldura = "flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao";
+  const moldura = "flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:border-tinta/40 focus-within:ring-[3px] focus-within:ring-tinta/10";
   return (
     <Painel
       titulo="Follow-up com IA"

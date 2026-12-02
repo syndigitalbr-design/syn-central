@@ -1,3 +1,4 @@
+import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
@@ -406,7 +407,8 @@ async function registrarSinais(
           dados.googleEvento = await criarEvento(db, p.agenda.calendario.trim(), {
             titulo: `${p.agendamento.servico || "Atendimento"} — ${p.agenda.contato}`,
             inicio,
-            fim: new Date(inicio.getTime() + p.agenda.duracaoMin * 60_000),
+            // a duração do serviço combinado, se estiver na base da agenda (03/12/2026)
+            fim: new Date(inicio.getTime() + duracaoDoServico(p.agendamento.servico, (await lerConfigAgenda(db, p.clinicaId)).servicos, p.agenda.duracaoMin) * 60_000),
             descricao: `Marcado pela IA da SYN pelo WhatsApp.\nContato: ${p.agenda.contato}\nTelefone: ${p.agenda.telefone}`,
           });
           esquecerAgenda(p.clinicaId);

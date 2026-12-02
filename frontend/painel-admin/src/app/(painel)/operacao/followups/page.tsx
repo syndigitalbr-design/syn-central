@@ -14,11 +14,9 @@ import { AbasOperacao } from "../abas";
 import {
   acaoAdiar,
   acaoApagarLeads,
-  acaoColocarNaCadencia,
   acaoResponsavel,
 } from "../acoes";
 import { ListaEmLote } from "../lote";
-import { listarCadencias } from "@/lib/crm-cadencias";
 
 const ORDEM: GrupoFollowup[] = [
   "atrasados",
@@ -84,15 +82,12 @@ export default async function Followups({
   const grupoLead = typeof sp.grupo === "string" ? sp.grupo : "";
   const agora = new Date();
   const banco = await db();
-  const [todosGrupos, equipe, cadencias] = await Promise.all([
+  const [todosGrupos, equipe] = await Promise.all([
     followupsAgrupados(banco),
     banco
       .select({ id: admins.id, nome: admins.nome })
       .from(admins)
       .orderBy(asc(admins.nome)),
-    listarCadencias(banco).then((cs) =>
-      cs.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome })),
-    ),
   ]);
   const nome = new Map(
     equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]),
@@ -146,7 +141,7 @@ export default async function Followups({
           </li>
           <li>
             Para cuidar de vários de uma vez, marque as caixinhas: dá para
-            adiar, passar para outra pessoa, colocar numa cadência ou apagar.
+            adiar, passar para outra pessoa ou apagar.
           </li>
         </ol>
       </div>
@@ -227,8 +222,6 @@ export default async function Followups({
                 equipe={equipe}
                 adiar={acaoAdiar}
                 responsavel={acaoResponsavel}
-                cadencias={cadencias}
-                colocar={acaoColocarNaCadencia}
                 apagar={acaoApagarLeads}
                 itens={grupos[g].map((l) => ({
                   id: l.id,

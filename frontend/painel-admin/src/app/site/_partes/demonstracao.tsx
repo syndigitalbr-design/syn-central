@@ -73,7 +73,8 @@ export function Demonstracao() {
   useArrastarComMouse(fileira);
   const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // rola só a conversa (nunca a página) até a última mensagem
+  // rola só a conversa (nunca a página) até a última mensagem. No celular (03/12/2026) a conversa não
+  // rola com o dedo: o dedo sempre desce a página, sem "prender" dentro da simulação.
   useEffect(() => {
     const el = lista.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
@@ -222,7 +223,7 @@ export function Demonstracao() {
           </div>
 
           {/* conversa */}
-          <div ref={lista} aria-live="polite" className="wa-fundo wa-sem-barra flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-3.5 py-3">
+          <div ref={lista} aria-live="polite" className="wa-fundo wa-sem-barra flex-1 space-y-1.5 overflow-y-hidden px-3.5 py-3 lg:overflow-y-auto lg:overscroll-contain">
             <p className="mx-auto mb-2 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">HOJE</p>
             <p className="mx-auto mb-3 flex max-w-[92%] items-start gap-1.5 rounded-lg bg-[#182229] px-3 py-1.5 text-center text-[11.5px] leading-snug text-[#ffd279]">
               <Lock className="mt-0.5 size-3 shrink-0" /> Simulação: as respostas são de exemplo e nada é enviado para nenhum lugar.

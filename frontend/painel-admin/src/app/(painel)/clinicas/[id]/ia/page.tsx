@@ -41,7 +41,7 @@ function NumeroRitmo({ nome, rotulo, sufixo, valor, min, max, ajuda }: { nome: s
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-bold">{rotulo}</span>
-      <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
+      <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:border-tinta/40 focus-within:ring-[3px] focus-within:ring-tinta/10">
         <input name={nome} type="number" min={min} max={max} step="any" inputMode="decimal" defaultValue={valor} required className="w-20 bg-transparent px-3 py-2 tabular-nums outline-none" />
         <span className="pr-3 font-bold text-tinta-suave">{sufixo}</span>
       </span>
@@ -457,7 +457,7 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             </fieldset>
             <label className="block max-w-xs">
               <span className="mb-1 block text-sm font-bold">Limite de gasto por mês</span>
-              <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:ring-2 focus-within:ring-acao">
+              <span className="flex items-center rounded-xl border-2 border-contorno bg-superficie focus-within:border-tinta/40 focus-within:ring-[3px] focus-within:ring-tinta/10">
                 <span className="pl-3 font-bold text-tinta-suave">US$</span>
                 <input
                   name="limiteDolares"

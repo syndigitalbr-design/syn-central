@@ -10,7 +10,8 @@ import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
 import { PROMPTS_V2 } from "./comportamento-prompts-v2";
 import { slug } from "./comportamento-catalogo";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
-import { blocoAgendaLivre, blocoAgora } from "./agenda-ia";
+import { blocoAgendaLivre, blocoAgora, FUSO_MS } from "./agenda-ia";
+import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -345,7 +346,7 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
     .where(eq(clinicaIa.clinicaId, clinicaId));
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - FUSO_MS).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;

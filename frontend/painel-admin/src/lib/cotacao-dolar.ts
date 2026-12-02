@@ -4,11 +4,12 @@ import { preferencias } from "@/db/schema";
 
 /**
  * Cotação do dólar em real (03/12/2026, Início). Busca no servidor (AwesomeAPI, grátis, sem chave) e
- * guarda 30 minutos na memória. Se o serviço cair, usa a cotação de Configurações.
+ * guarda 10 segundos na memória (a tela pergunta de 10 em 10 s: tempo real). Se o serviço cair, usa a
+ * última cotação boa ou a de Configurações.
  */
 type Cotacao = { valor: number; variacao: number | null; em: Date; aoVivo: boolean };
 const g = globalThis as unknown as { __synDolar?: { em: number; c: Cotacao } };
-const CACHE_MS = 30 * 60_000;
+const CACHE_MS = 10_000;
 
 export async function cotacaoDolar(db: Db, buscar: typeof fetch = fetch): Promise<Cotacao> {
   if (g.__synDolar && Date.now() - g.__synDolar.em < CACHE_MS) return g.__synDolar.c;
@@ -21,6 +22,8 @@ export async function cotacaoDolar(db: Db, buscar: typeof fetch = fetch): Promis
     g.__synDolar = { em: Date.now(), c };
     return c;
   } catch {
+    // o serviço piscou: a última cotação boa (de até 1 hora) vale mais que a fixa de Configurações
+    if (g.__synDolar && Date.now() - g.__synDolar.em < 60 * 60_000) return g.__synDolar.c;
     const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, "ia.cotacao_dolar"));
     return { valor: Number(p?.valor) > 0 ? Number(p?.valor) : 5.5, variacao: null, em: new Date(), aoVivo: false };
   }

@@ -181,7 +181,7 @@ export function Simulador({
           className={`h-[30rem] max-h-[70vh] min-h-48 w-full resize-y overflow-y-auto overscroll-contain rounded-xl border-2 bg-superficie p-3 font-mono text-sm transition-[box-shadow,border-color] duration-300 ${
             publicadoNoAr
               ? "border-ok shadow-[0_0_0_1px_var(--ok),0_0_14px_2px_color-mix(in_srgb,var(--ok)_45%,transparent)] focus:shadow-[0_0_0_3px_var(--ok),0_0_34px_10px_color-mix(in_srgb,var(--ok)_70%,transparent)]"
-              : "border-contorno focus:border-acao focus:shadow-[0_0_0_2px_var(--acao)]"
+              : "border-contorno focus:border-tinta/40 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--tinta)_10%,transparent)]"
           }`}
           placeholder="Quem a IA é, o que a empresa oferece, preços, horários, tom de voz, o que NÃO fazer e quando chamar um humano."
         />

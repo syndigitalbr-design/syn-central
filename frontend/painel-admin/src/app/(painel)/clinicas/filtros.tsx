@@ -7,7 +7,7 @@ import { Search, X } from "lucide-react";
 type Opcao = [string, string];
 
 const estilo =
-  "cursor-pointer rounded-full border-2 border-contorno bg-superficie px-3 py-1.5 text-sm font-bold hover:bg-superficie-2 focus:shadow-[2px_2px_0_var(--acao)] focus:outline-none";
+  "cursor-pointer rounded-full border-2 border-contorno bg-superficie px-3 py-1.5 text-sm font-bold hover:bg-superficie-2 focus:border-tinta/40 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--tinta)_10%,transparent)] focus:outline-none";
 
 /** Busca e filtros da lista de clínicas: aplicam sozinhos (a busca espera você parar de digitar). */
 export function FiltrosClinicas({ nichos, status }: { nichos: Opcao[]; status: Opcao[] }) {

@@ -1207,3 +1207,62 @@ html:has(.site-syn) body {
   border: 1px solid rgb(255 255 255 / 0.08) !important;
   box-shadow: none !important;
 }
+
+/* ═════════ 03/12/2026 (4): contato final novo; simulação ocupa a tela toda ═════════ */
+.contato-final {
+  background:
+    radial-gradient(60% 80% at 100% 0%, rgb(26 93 240 / 0.07), transparent 70%),
+    radial-gradient(50% 70% at 0% 100%, rgb(37 211 102 / 0.07), transparent 70%),
+    #f6f8fc;
+}
+.contato-canais {
+  background: #eaf0fb;
+  border: 1px solid #dfe6f3;
+}
+.contato-canal {
+  border: 1px solid #e3e8f0;
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.contato-canal:hover {
+  border-color: rgb(26 93 240 / 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 36px -26px rgb(15 23 42 / 0.35);
+}
+/* a simulação: o fundo escuro pega a tela inteira, sem faixa branca em cima ou embaixo */
+.secao-simulacao {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* Como funciona novo (03/12/2026): passos à esquerda, celular grande parado à direita */
+.secao-como .como-numero {
+  color: #7aa2ff;
+  border: 1px solid rgb(122 162 255 / 0.35);
+  background: rgb(26 93 240 / 0.08);
+  transition:
+    background 0.4s ease,
+    color 0.4s ease,
+    border-color 0.4s ease;
+}
+.secao-como .como-aceso .como-numero {
+  background: #1a5df0;
+  border-color: #1a5df0;
+  color: #ffffff;
+}
+@media (min-width: 1024px) {
+  .secao-como .como-passo {
+    opacity: 0.35;
+    transition: opacity 0.45s ease;
+  }
+  .secao-como .como-passo.como-aceso {
+    opacity: 1;
+  }
+}
+.secao-como .como-celular {
+  background: #05070a;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 50px 90px -50px rgb(0 0 0 / 0.9);
+}

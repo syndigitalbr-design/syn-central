@@ -27,8 +27,9 @@ import { Relogio, Saudacao } from "./saudacao";
 import { horaBrasilia } from "@/lib/hora";
 import { FaixaBoasVindas } from "./faixa";
 import { NOMES_META, NOMES_PERIODO_META, resumoMetas } from "@/lib/crm-metas";
-import { fraseDoDia } from "@/lib/frase-do-dia";
+import { fraseDoDia, fraseSabiaDaVez } from "@/lib/frase-do-dia";
 import { cotacaoDolar } from "@/lib/cotacao-dolar";
+import { DolarAoVivo } from "./dolar";
 import { lt } from "drizzle-orm";
 import { crmTarefas } from "@/db/schema";
 import { and, count, gte, inArray } from "drizzle-orm";
@@ -134,6 +135,7 @@ export default async function Inicio() {
       ? Math.round((fechados / (fechados + perdidos)) * 100)
       : null;
   const metaHoje = metas.find((m) => m.periodo === "dia" && m.feito < m.alvo);
+  const sabia = fraseSabiaDaVez(agora);
   const frase = fraseDoDia({
     agora,
     aniversarios,
@@ -186,32 +188,8 @@ export default async function Inicio() {
         hora={horaBrasilia(agora)}
         direita={<Relogio inicio={agora.toISOString()} />}
         acima={
-          // dólar (03/12/2026): em cima da temperatura, no mesmo vidro
-          <Link
-            href="/dashboard"
-            title="Cotação do dólar agora"
-            className="vidro-escuro flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-1.5 shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm"
-          >
-            <span aria-hidden className="text-xl leading-none">
-              💵
-            </span>
-            <span className="leading-tight">
-              <span className="block text-[11px] font-bold opacity-80">
-                Dólar agora
-              </span>
-              <span className="font-titulo text-lg leading-none font-extrabold tabular-nums">
-                R$ {dolar.valor.toFixed(2).replace(".", ",")}
-              </span>
-            </span>
-            {dolar.variacao !== null && (
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold ${dolar.variacao <= 0 ? "bg-ok/25 text-ok" : "bg-falha/25 text-falha"}`}
-              >
-                {dolar.variacao > 0 ? "▲" : "▼"}{" "}
-                {Math.abs(dolar.variacao).toFixed(2).replace(".", ",")}%
-              </span>
-            )}
-          </Link>
+          // dólar (03/12/2026): em cima da temperatura, no mesmo vidro, em tempo real
+          <DolarAoVivo inicial={{ valor: dolar.valor, variacao: dolar.variacao, aoVivo: dolar.aoVivo }} />
         }
       >
         <Avatar
@@ -225,6 +203,11 @@ export default async function Inicio() {
           <p className="mt-2 max-w-xl border-l-4 border-acao pl-3 font-titulo text-lg leading-snug font-extrabold italic sm:text-xl">
             “{frase}”
           </p>
+          {/* filósofos e gênios (03/12/2026): 100 frases profundas, com o autor, trocam a cada 30 min */}
+          <figure className="mt-3 max-w-xl pl-4">
+            <blockquote className="text-[15px] leading-snug font-semibold opacity-90">“{sabia.texto}”</blockquote>
+            <figcaption className="mt-0.5 text-xs font-bold opacity-70">— {sabia.autor}</figcaption>
+          </figure>
         </div>
       </FaixaBoasVindas>
 

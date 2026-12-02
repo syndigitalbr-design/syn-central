@@ -1,4 +1,5 @@
 import { FRASES_DESTAQUE } from "./frases-destaque";
+import { FRASES_SABIAS, type FraseSabia } from "./frases-sabias";
 
 /**
  * FRASE DO DIA NO INÍCIO (02/12/2026): uma linha só, discreta, embaixo da saudação. Vale a primeira
@@ -63,9 +64,8 @@ export function dataEspecial(diaLocal: Date): string | null {
 export const FRASES = FRASES_DESTAQUE;
 
 /** Ordem embaralhada fixa (mesma semente sempre): ninguém vê a mesma sequência do arquivo. */
-const ORDEM: number[] = (() => {
-  const ordem = FRASES.map((_, i) => i);
-  let semente = 20261203;
+function embaralhar(total: number, semente: number): number[] {
+  const ordem = Array.from({ length: total }, (_, i) => i);
   const aleatorio = () => {
     semente = (semente * 1103515245 + 12345) % 2147483648;
     return semente / 2147483648;
@@ -75,12 +75,19 @@ const ORDEM: number[] = (() => {
     [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
   }
   return ordem;
-})();
+}
+const ORDEM = embaralhar(FRASES.length, 20261203);
+const ORDEM_SABIAS = embaralhar(FRASES_SABIAS.length, 19720615);
 const TROCA_MS = 30 * 60_000;
 
 /** A frase da vez: troca a cada 30 minutos e só repete depois de passar por todas (3 semanas+). */
 export function fraseDaVez(agora: Date): string {
   return FRASES[ORDEM[Math.floor(agora.getTime() / TROCA_MS) % ORDEM.length]];
+}
+
+/** A frase de filósofo/gênio da vez (100, embaixo da frase de destaque): troca a cada 30 minutos. */
+export function fraseSabiaDaVez(agora: Date): FraseSabia {
+  return FRASES_SABIAS[ORDEM_SABIAS[Math.floor(agora.getTime() / TROCA_MS) % ORDEM_SABIAS.length]];
 }
 
 

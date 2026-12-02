@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras, type Horarios } from "@/db/schema";
+import { clinicaIa, clinicaRegras, type BloqueioAgenda, type Horarios } from "@/db/schema";
+import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 
@@ -33,20 +34,35 @@ export function blocoAgora(agora: Date) {
 }
 
 /** Horários livres (início de cada atendimento) nos próximos dias, dentro do horário de atendimento. */
-export function horariosLivres(p: { ocupados: Intervalo[]; horarios: Partial<Horarios>; agora: Date; duracaoMin: number; dias?: number; antecedenciaMin?: number }): Date[] {
+export function horariosLivres(p: {
+  ocupados: Intervalo[];
+  horarios: Partial<Horarios>;
+  agora: Date;
+  duracaoMin: number;
+  dias?: number;
+  antecedenciaMin?: number;
+  /** Folga entre um atendimento e outro (03/12/2026). */
+  intervaloMin?: number;
+  /** Dias fechados (feriado, férias…). */
+  bloqueios?: BloqueioAgenda[];
+}): Date[] {
   const temHorario = Object.values(p.horarios).some((f) => (f ?? []).length > 0);
   const horarios = temHorario ? p.horarios : HORARIO_PADRAO;
-  const dur = Math.max(10, p.duracaoMin) * 60_000;
+  const dur = Math.max(5, p.duracaoMin) * 60_000;
+  const folga = Math.max(0, p.intervaloMin ?? 0) * 60_000;
   const minimo = p.agora.getTime() + (p.antecedenciaMin ?? 60) * 60_000;
   const hoje = local(p.agora);
   const livres: Date[] = [];
   for (let d = 0; d < (p.dias ?? 7); d++) {
     const meiaNoite = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + d) + FUSO_MS;
-    const dia = DIAS[new Date(meiaNoite - FUSO_MS).getUTCDay()];
+    const dataDia = new Date(meiaNoite - FUSO_MS);
+    const dia = DIAS[dataDia.getUTCDay()];
+    if (p.bloqueios?.length && diaFechado(`${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`, p.bloqueios)) continue;
     for (const [abre, fecha] of horarios[dia] ?? []) {
-      for (let t = meiaNoite + minutos(abre) * 60_000; t + dur <= meiaNoite + minutos(fecha) * 60_000; t += dur) {
+      for (let t = meiaNoite + minutos(abre) * 60_000; t + dur <= meiaNoite + minutos(fecha) * 60_000; t += dur + folga) {
         if (t < minimo) continue;
-        if (p.ocupados.some((o) => t < o.fim.getTime() && t + dur > o.inicio.getTime())) continue;
+        // a folga vale dos dois lados: não encosta num compromisso que já existe
+        if (p.ocupados.some((o) => t < o.fim.getTime() + folga && t + dur + folga > o.inicio.getTime())) continue;
         livres.push(new Date(t));
       }
     }
@@ -55,7 +71,7 @@ export function horariosLivres(p: { ocupados: Intervalo[]; horarios: Partial<Hor
 }
 
 /** Texto para a IA: os horários livres por dia (no máximo 8 por dia). */
-export function textoLivres(livres: Date[], duracaoMin: number) {
+export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes: string; duracaoMin: number; livres: Date[] }[] = []) {
   const porDia = new Map<string, string[]>();
   for (const h of livres) {
     const l = local(h);
@@ -65,9 +81,22 @@ export function textoLivres(livres: Date[], duracaoMin: number) {
     porDia.set(dia, lista);
   }
   const linhas = [...porDia].map(([dia, hs]) => `- ${dia}: ${hs.join(", ")}`);
+  // serviços com outra duração (03/12/2026): a lista própria deles, mais curta
+  const extras = outras.flatMap((o) => {
+    const dias = new Map<string, string[]>();
+    for (const h of o.livres) {
+      const l = local(h);
+      const dia = `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
+      const lista = dias.get(dia) ?? [];
+      if (lista.length < 6) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
+      dias.set(dia, lista);
+    }
+    return [`Para ${o.nomes} (${o.duracaoMin} minutos), use estes horários LIVRES:`, ...(dias.size ? [...dias].map(([d, hs]) => `- ${d}: ${hs.join(", ")}`) : ["- nenhum horário livre nos próximos dias"])];
+  });
   return [
     `Agenda consultada agora no sistema. Horários LIVRES para um atendimento de ${duracaoMin} minutos:`,
     ...(linhas.length ? linhas : ["- nenhum horário livre nos próximos dias"]),
+    ...extras,
     "Ofereça e confirme SOMENTE horários desta lista. Nunca invente nem aceite outro horário: se nenhum servir, anote a preferência da pessoa e diga que a equipe vai verificar.",
   ].join("\n");
 }
@@ -96,18 +125,31 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
     .where(eq(clinicaIa.clinicaId, clinicaId));
   if (!ia?.ligada || !ia.calendario.trim()) return "";
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  const cfg = await lerConfigAgenda(db, clinicaId);
   try {
     const guardado = cache.get(clinicaId);
     let ocupados = guardado && agora.getTime() - guardado.em < CACHE_MS ? guardado.ocupados : null;
     if (!ocupados) {
-      ocupados = await ler(db, ia.calendario.trim(), agora, new Date(agora.getTime() + 8 * 86_400_000));
+      ocupados = await ler(db, ia.calendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
       cache.set(clinicaId, { em: agora.getTime(), ocupados });
     }
-    return textoLivres(horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora, duracaoMin: ia.duracao }), ia.duracao);
+    return livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.duracao, cfg);
   } catch (e) {
     console.error("[agenda da IA]", e instanceof Error ? e.message : e);
     return AGENDA_FORA;
   }
+}
+
+/**
+ * Horários livres com a base da agenda (03/12/2026): antecedência, dias à frente, folga, dias
+ * fechados e, para serviços com outra duração (até 3 durações diferentes), uma lista própria.
+ */
+export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horarios>, agora: Date, duracaoMin: number, cfg: ConfigAgenda) {
+  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios };
+  const porDuracao = new Map<number, string[]>();
+  for (const s of cfg.servicos) if (s.duracaoMin !== duracaoMin) porDuracao.set(s.duracaoMin, [...(porDuracao.get(s.duracaoMin) ?? []), s.nome]);
+  const outras = [...porDuracao].slice(0, 3).map(([d, nomes]) => ({ nomes: nomes.join(", "), duracaoMin: d, livres: horariosLivres({ ...base, duracaoMin: d }) }));
+  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras);
 }
 
 /** "2026-12-03 09:00" (horário de Brasília) → Date. null se não for uma data válida. */
@@ -141,8 +183,9 @@ export async function previaAgenda(db: Db, clinicaId: string, agora = new Date()
   if (!ia?.agendaCalendario.trim()) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   try {
-    const ocupados = await lerAgendaGoogle(db, ia.agendaCalendario.trim(), agora, new Date(agora.getTime() + 8 * 86_400_000));
-    return { ok: true, texto: textoLivres(horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora, duracaoMin: ia.agendaDuracaoMin }), ia.agendaDuracaoMin).split("\n").slice(1, -1).join("\n") };
+    const cfg = await lerConfigAgenda(db, clinicaId);
+    const ocupados = await lerAgendaGoogle(db, ia.agendaCalendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+    return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.agendaDuracaoMin, cfg).split("\n").slice(1, -1).join("\n") };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Não consegui ler a agenda." };
   }

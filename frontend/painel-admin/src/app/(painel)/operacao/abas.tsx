@@ -8,7 +8,7 @@ const ABAS: [string, string | null][] = [
   ["Follow-ups", "/operacao/followups"],
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", "/operacao/reunioes"],
-  ["Cadências", "/operacao/cadencias"],
+  // Cadências saiu do menu em 03/12/2026 (pedido do Matheus); a página e os dados continuam guardados
   ["Relatórios", "/operacao/relatorios"],
   ["Metas", "/operacao/metas"],
 ];

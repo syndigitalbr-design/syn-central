@@ -3,6 +3,7 @@ import {
   BadgePercent,
   Check,
   ArrowRight,
+  Phone,
   Clock,
   Crown,
   Gem,
@@ -48,12 +49,19 @@ import { EmailProtegido } from "./_partes/email-protegido";
 import { FormularioContato } from "./_partes/formulario-contato";
 
 /** Embaralha o e-mail no servidor (o navegador desembaralha em EmailProtegido). */
-const embaralharEmail = (email: string) => Buffer.from(email).toString("base64").split("").reverse().join("");
+const embaralharEmail = (email: string) =>
+  Buffer.from(email).toString("base64").split("").reverse().join("");
 import { Perguntas } from "./_partes/perguntas";
 import { AtivarRevelar } from "./_partes/revelar";
 import { ConfeteElite } from "./_partes/confete";
 import { TrilhoPlanos } from "./_partes/trilho-planos";
-import { CenaAgenda, CenaFollowup, CenaIa, CenaMensagem, CenaResposta } from "./_partes/cenas";
+import {
+  CenaAgenda,
+  CenaFollowup,
+  CenaIa,
+  CenaMensagem,
+  CenaResposta,
+} from "./_partes/cenas";
 import { PassoAPasso } from "./_partes/passo-a-passo";
 import { RespostasComCursor } from "./_partes/respostas-cursor";
 
@@ -160,7 +168,8 @@ const VALORES = [
   {
     icone: TrendingUp,
     nome: "Evolução constante",
-    texto: "A SYN não para de evoluir: ganha melhorias o tempo todo, com base no que os nossos clientes precisam.",
+    texto:
+      "A SYN não para de evoluir: ganha melhorias o tempo todo, com base no que os nossos clientes precisam.",
   },
 ];
 
@@ -222,7 +231,11 @@ export default function SiteSyn() {
                 <Botao href="#solucoes" className="botao-neon">
                   Conheça nossas soluções
                 </Botao>
-                <Botao href="#planos" variante="secundario" className="botao-neon-sec">
+                <Botao
+                  href="#planos"
+                  variante="secundario"
+                  className="botao-neon-sec"
+                >
                   Conheça nossos planos
                 </Botao>
               </div>
@@ -232,9 +245,17 @@ export default function SiteSyn() {
                   data-contato="teste"
                   className="teste-gratis-link group mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[14.5px] font-semibold text-[#0b7a43]"
                 >
-                  <Gift className="size-4.5 shrink-0" strokeWidth={2} aria-hidden />
-                  {TESTE_GRATIS.titulo}: veja a IA atendendo seus clientes sem pagar nada
-                  <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  <Gift
+                    className="size-4.5 shrink-0"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  {TESTE_GRATIS.titulo}: veja a IA atendendo seus clientes sem
+                  pagar nada
+                  <ArrowRight
+                    className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
                 </a>
               )}
             </div>
@@ -286,7 +307,9 @@ export default function SiteSyn() {
                     o que o cliente escreveu, responde com as informações do seu
                     negócio e mantém a conversa andando, de dia, de noite e no
                     fim de semana.{" "}
-                    <span className="frase-viva">Quando o assunto pede uma pessoa, a sua equipe assume.</span>
+                    <span className="frase-viva">
+                      Quando o assunto pede uma pessoa, a sua equipe assume.
+                    </span>
                   </p>
                 </div>
                 <RespostasComCursor itens={RESPOSTAS} />
@@ -349,32 +372,53 @@ export default function SiteSyn() {
               passos={[
                 {
                   titulo: "O cliente chama no WhatsApp",
-                  destaques: ["Mesmo número da sua empresa", "Nada novo para o cliente instalar"],
-                  texto: "Ele manda mensagem para o número da sua empresa, como sempre fez. Para ele, nada muda.",
+                  destaques: [
+                    "Mesmo número da sua empresa",
+                    "Nada novo para o cliente instalar",
+                  ],
+                  texto:
+                    "Ele manda mensagem para o número da sua empresa, como sempre fez. Para ele, nada muda.",
                   cena: <CenaMensagem />,
                 },
                 {
                   titulo: "A IA entende o pedido",
-                  destaques: ["Entende o jeito de cada um escrever", "Usa as informações do seu negócio"],
-                  texto: "A inteligência artificial lê a mensagem, entende o que o cliente quer e busca as informações do seu negócio.",
+                  destaques: [
+                    "Entende o jeito de cada um escrever",
+                    "Usa as informações do seu negócio",
+                  ],
+                  texto:
+                    "A inteligência artificial lê a mensagem, entende o que o cliente quer e busca as informações do seu negócio.",
                   cena: <CenaIa />,
                 },
                 {
                   titulo: "A resposta chega na hora",
-                  destaques: ["Em segundos, 24 horas", "Sua equipe vê tudo no painel"],
-                  texto: "O cliente é atendido em segundos, a qualquer hora. A sua equipe acompanha tudo e entra na conversa quando quiser.",
+                  destaques: [
+                    "Em segundos, 24 horas",
+                    "Sua equipe vê tudo no painel",
+                  ],
+                  texto:
+                    "O cliente é atendido em segundos, a qualquer hora. A sua equipe acompanha tudo e entra na conversa quando quiser.",
                   cena: <CenaResposta />,
                 },
                 {
                   titulo: "A IA marca na sua agenda",
-                  destaques: ["Google Agenda", "Agenda do painel SYN", "Lembrete antes do horário"],
-                  texto: "Quando o cliente quer um horário, a IA confere o que está livre e já marca: no Google Agenda da sua empresa ou na agenda do painel da SYN.",
+                  destaques: [
+                    "Google Agenda",
+                    "Agenda do painel SYN",
+                    "Lembrete antes do horário",
+                  ],
+                  texto:
+                    "Quando o cliente quer um horário, a IA confere o que está livre e já marca: no Google Agenda da sua empresa ou na agenda do painel da SYN.",
                   cena: <CenaAgenda />,
                 },
                 {
                   titulo: "A IA retoma a conversa na hora certa",
-                  destaques: ["No dia e na hora certos", "Para quando o cliente responde"],
-                  texto: "Se o cliente some, a IA volta a falar com ele no dia e no horário certos, com uma mensagem gentil, para a venda não esfriar.",
+                  destaques: [
+                    "No dia e na hora certos",
+                    "Para quando o cliente responde",
+                  ],
+                  texto:
+                    "Se o cliente some, a IA volta a falar com ele no dia e no horário certos, com uma mensagem gentil, para a venda não esfriar.",
                   cena: <CenaFollowup />,
                 },
               ]}
@@ -435,7 +479,7 @@ export default function SiteSyn() {
         <section
           id="demonstracao"
           aria-labelledby="titulo-demonstracao"
-          className="secao-simulacao scroll-mt-0 py-16 sm:py-24 lg:flex lg:min-h-[100svh] lg:items-center lg:py-6"
+          className="secao-simulacao scroll-mt-0 flex min-h-[100svh] items-center py-16 sm:py-20 lg:py-6"
         >
           <div className={`${caixa} revelar w-full`}>
             <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-8">
@@ -447,7 +491,11 @@ export default function SiteSyn() {
         </section>
 
         {/* ───────── PLANOS ───────── */}
-        <section id="secao-planos" aria-labelledby="titulo-planos" className={`${secao} scroll-mt-0`}>
+        <section
+          id="secao-planos"
+          aria-labelledby="titulo-planos"
+          className={`${secao} scroll-mt-0`}
+        >
           <div className={caixaLarga}>
             <div className="revelar">
               <TituloSecao
@@ -459,9 +507,17 @@ export default function SiteSyn() {
             </div>
             {/* 03/12/2026: o preço acessível dito de outro jeito, fora dos cartões */}
             <ul className="revelar mx-auto mt-5 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-2 text-[14.5px] font-medium text-site-marinho">
-              {["Melhor custo-benefício do mercado", "Atende 24 horas por menos que um funcionário"].map((t) => (
+              {[
+                "Melhor custo-benefício do mercado",
+                "Atende 24 horas por menos que um funcionário",
+              ].map((t) => (
                 <li key={t} className="flex items-center gap-2">
-                  <BadgePercent aria-hidden className="size-4.5 text-[#1e8e3e]" strokeWidth={2.2} /> {t}
+                  <BadgePercent
+                    aria-hidden
+                    className="size-4.5 text-[#1e8e3e]"
+                    strokeWidth={2.2}
+                  />{" "}
+                  {t}
                 </li>
               ))}
             </ul>
@@ -472,18 +528,33 @@ export default function SiteSyn() {
                   <Gift className="size-6" strokeWidth={1.9} aria-hidden />
                 </span>
                 <div className="flex-1">
-                  <p className="font-semibold text-white">{TESTE_GRATIS.titulo}</p>
-                  <p className="mt-0.5 text-[14.5px] text-[#c7d2fe]">{TESTE_GRATIS.texto}</p>
+                  <p className="font-semibold text-white">
+                    {TESTE_GRATIS.titulo}
+                  </p>
+                  <p className="mt-0.5 text-[14.5px] text-[#c7d2fe]">
+                    {TESTE_GRATIS.texto}
+                  </p>
                 </div>
-                <Botao href="#contato" contato="teste" variante="whats" className="w-full shrink-0 sm:w-auto">
+                <Botao
+                  href="#contato"
+                  contato="teste"
+                  variante="whats"
+                  className="w-full shrink-0 sm:w-auto"
+                >
                   {TESTE_GRATIS.botao}
                 </Botao>
               </div>
             )}
             <div id="planos" className="mt-10 scroll-mt-10 lg:mt-12">
               <TrilhoPlanos
-                rotulos={PLANOS.filter((p) => p.id !== "personalizado").map((p) => ({ nome: p.nome.replace("SYN ", ""), cor: VISUAL_PLANO[p.id]?.cor ?? "#1a5df0" }))}
-                className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 2xl:gap-6 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0">
+                rotulos={PLANOS.filter((p) => p.id !== "personalizado").map(
+                  (p) => ({
+                    nome: p.nome.replace("SYN ", ""),
+                    cor: VISUAL_PLANO[p.id]?.cor ?? "#1a5df0",
+                  }),
+                )}
+                className="planos-trilho wa-sem-barra -mx-5 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-5 pt-6 pb-8 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 2xl:gap-6 lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-0"
+              >
                 {PLANOS.filter((p) => p.id !== "personalizado").map((p) => (
                   <CartaoPlano key={p.id} plano={p} />
                 ))}
@@ -495,34 +566,67 @@ export default function SiteSyn() {
               {PLANOS.filter((p) => p.id === "personalizado").map((p) => (
                 <CartaoPlano key={p.id} plano={p} como="div" />
               ))}
-            {/* Teste grátis em 3 passos (02/12/2026): no lugar do antigo "Como funciona o valor" (preço só com o time) */}
-            <div className="quadro-valor revelar flex flex-col justify-center rounded-[24px] p-6 sm:p-8 lg:col-span-2">
-              <h3 className="text-center text-[22px] font-semibold text-white">Como funciona o teste grátis</h3>
-              <p className="mx-auto mt-2 max-w-lg text-center text-[15px] leading-relaxed text-[#c7d2fe]">
-                A melhor forma de conhecer a SYN é ver a IA atendendo os clientes da sua empresa.
-              </p>
-              <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-                {[
-                  { icone: Handshake, titulo: "Você deixa seus dados", texto: "Nome, negócio e WhatsApp. Leva menos de 1 minuto." },
-                  { icone: SlidersHorizontal, titulo: "A gente prepara a sua IA", texto: "O nosso time te chama, entende o seu negócio e configura tudo." },
-                  { icone: Gift, titulo: `${TESTE_GRATIS.dias} dias atendendo`, texto: "A IA atende os seus clientes de verdade. Sem pagar nada e sem compromisso." },
-                ].map(({ icone: I, titulo, texto }, n) => (
-                  <li key={titulo} className="valor-item flex flex-col gap-3 rounded-2xl bg-white p-5">
-                    <span className="flex items-center gap-3">
-                      <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
-                        <I className="size-6" strokeWidth={1.9} />
+              {/* Teste grátis em 3 passos (02/12/2026): no lugar do antigo "Como funciona o valor" (preço só com o time) */}
+              <div className="quadro-valor revelar flex flex-col justify-center rounded-[24px] p-6 sm:p-8 lg:col-span-2">
+                <h3 className="text-center text-[22px] font-semibold text-white">
+                  Como funciona o teste grátis
+                </h3>
+                <p className="mx-auto mt-2 max-w-lg text-center text-[15px] leading-relaxed text-[#c7d2fe]">
+                  A melhor forma de conhecer a SYN é ver a IA atendendo os
+                  clientes da sua empresa.
+                </p>
+                <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      icone: Handshake,
+                      titulo: "Você deixa seus dados",
+                      texto:
+                        "Nome, negócio e WhatsApp. Leva menos de 1 minuto.",
+                    },
+                    {
+                      icone: SlidersHorizontal,
+                      titulo: "A gente prepara a sua IA",
+                      texto:
+                        "O nosso time te chama, entende o seu negócio e configura tudo.",
+                    },
+                    {
+                      icone: Gift,
+                      titulo: `${TESTE_GRATIS.dias} dias atendendo`,
+                      texto:
+                        "A IA atende os seus clientes de verdade. Sem pagar nada e sem compromisso.",
+                    },
+                  ].map(({ icone: I, titulo, texto }, n) => (
+                    <li
+                      key={titulo}
+                      className="valor-item flex flex-col gap-3 rounded-2xl bg-white p-5"
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
+                          <I className="size-6" strokeWidth={1.9} />
+                        </span>
+                        <span className="text-[13px] font-bold tracking-[0.12em] text-site-azul">
+                          PASSO {n + 1}
+                        </span>
                       </span>
-                      <span className="text-[13px] font-bold tracking-[0.12em] text-site-azul">PASSO {n + 1}</span>
-                    </span>
-                    <p className="font-semibold text-site-marinho">{titulo}</p>
-                    <p className="text-[14.5px] leading-relaxed text-site-texto">{texto}</p>
-                  </li>
-                ))}
-              </ol>
-              <Botao href="#contato" contato="teste" variante="whats" className="mx-auto mt-6 w-full sm:w-auto">
-                <Gift className="size-5" strokeWidth={2} aria-hidden /> {TESTE_GRATIS.botao}
-              </Botao>
-            </div>
+                      <p className="font-semibold text-site-marinho">
+                        {titulo}
+                      </p>
+                      <p className="text-[14.5px] leading-relaxed text-site-texto">
+                        {texto}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+                <Botao
+                  href="#contato"
+                  contato="teste"
+                  variante="whats"
+                  className="mx-auto mt-6 w-full sm:w-auto"
+                >
+                  <Gift className="size-5" strokeWidth={2} aria-hidden />{" "}
+                  {TESTE_GRATIS.botao}
+                </Botao>
+              </div>
             </div>
           </div>
         </section>
@@ -557,50 +661,159 @@ export default function SiteSyn() {
           </div>
         </section>
 
-        {/* ───────── CTA FINAL ───────── */}
+        {/* ───────── CTA FINAL (03/12/2026: visual novo, claro e em duas colunas) ───────── */}
         <section
           id="contato"
           aria-labelledby="titulo-cta"
-          className="scroll-mt-16 py-16 sm:py-24"
+          className="contato-final scroll-mt-16 py-16 sm:py-24"
         >
           <div className={caixa}>
-            <div className="revelar corte relative overflow-hidden rounded-[30px] bg-site-azul px-7 py-14 text-white [--corte:48px] sm:px-14 sm:py-20">
-              <svg
-                aria-hidden
-                viewBox="0 0 600 400"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-y-0 right-0 h-full w-[70%] opacity-[0.14]"
-              >
-                <path d="M180 0H330L600 300V400H500L180 0Z" fill="#fff" />
-              </svg>
-              <div className="relative max-w-2xl">
+            <div className="revelar grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16">
+              <div>
+                <p className="inline-flex items-center gap-2 rounded-full bg-[#e9f9ef] px-3.5 py-1.5 text-[13px] font-semibold text-[#128a43]">
+                  <span aria-hidden className="relative flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#25d366] opacity-60" />
+                    <span className="relative inline-flex size-2 rounded-full bg-[#25d366]" />
+                  </span>
+                  Time online para te atender
+                </p>
                 <h2
                   id="titulo-cta"
-                  className="text-[30px] font-semibold sm:text-[42px]"
+                  className="mt-5 text-[32px] leading-[1.1] font-semibold text-site-marinho sm:text-[46px]"
                 >
-                  Sua empresa está pronta para evoluir o atendimento?
+                  Sua empresa está pronta para{" "}
+                  <span className="text-site-azul">evoluir o atendimento?</span>
                 </h2>
-                <p className="mt-5 text-[17.5px] leading-relaxed text-white/85">
+                <p className="mt-5 max-w-xl text-[17.5px] leading-relaxed text-site-texto">
                   Teste a SYN grátis por {TESTE_GRATIS.dias} dias e veja a IA
                   atendendo os clientes da sua empresa. Deixe seus dados e o
                   nosso time te chama no WhatsApp.
                 </p>
-                <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                   <a
                     href="#contato"
                     data-contato="teste"
-                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-white px-7 text-[16px] font-semibold text-site-azul shadow-[0_14px_30px_-14px_rgb(0_0_0/0.45)] hover:bg-[#f3f6ff] sm:w-auto"
+                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-site-azul px-7 text-[16px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(26_93_240/0.6)] hover:bg-[#164fd0] sm:w-auto"
                   >
-                    <Gift className="size-5 text-site-whats" strokeWidth={2} aria-hidden /> {TESTE_GRATIS.botao}
+                    <Gift className="size-5" strokeWidth={2} aria-hidden />{" "}
+                    {TESTE_GRATIS.botao}
                   </a>
                   <a
                     href="#contato"
                     data-contato="conversar"
-                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl border border-white/50 px-7 text-[16px] font-semibold text-white hover:bg-white/10 sm:w-auto"
+                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl border border-site-linha bg-white px-7 text-[16px] font-semibold text-site-marinho hover:border-site-azul hover:text-site-azul sm:w-auto"
                   >
                     Falar com o time
                   </a>
                 </div>
+                {/* como começa, em 3 passos curtos */}
+                <ol className="mt-10 grid gap-4 sm:grid-cols-3">
+                  {[
+                    ["Você chama a gente", "pelo botão ou no WhatsApp"],
+                    [
+                      "Montamos a IA com você",
+                      "com as informações do seu negócio",
+                    ],
+                    [
+                      `${TESTE_GRATIS.dias} dias grátis`,
+                      "a IA atendendo de verdade",
+                    ],
+                  ].map(([titulo, texto], n) => (
+                    <li key={titulo} className="flex items-start gap-3">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-site-marinho font-site-titulo text-[14px] font-semibold text-white">
+                        {n + 1}
+                      </span>
+                      <span className="leading-tight">
+                        <span className="block text-[15px] font-semibold text-site-marinho">
+                          {titulo}
+                        </span>
+                        <span className="mt-0.5 block text-[13.5px] text-site-texto">
+                          {texto}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {/* os canais, um cartão para cada */}
+              <div className="contato-canais relative rounded-[28px] p-3 sm:p-4">
+                <ul className="space-y-3">
+                  <li>
+                    <a
+                      href={whatsGeral}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="contato-canal group flex items-center gap-4 rounded-2xl bg-white p-4 sm:p-5"
+                    >
+                      <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-[#25d366] text-white">
+                        <IconeWhats className="size-7" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[17px] font-semibold text-site-marinho">
+                          WhatsApp
+                        </span>
+                        <span className="block text-[14px] text-site-texto">
+                          Resposta rápida com o nosso time
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden
+                        className="size-5 shrink-0 text-site-texto transition group-hover:translate-x-1 group-hover:text-site-azul"
+                      />
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={CONTATO.instagram}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="contato-canal group flex items-center gap-4 rounded-2xl bg-white p-4 sm:p-5"
+                    >
+                      <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#feda75,#fa7e1e_30%,#d62976_60%,#962fbf_85%,#4f5bd5)] text-white">
+                        <IconeInstagram className="size-7" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[17px] font-semibold text-site-marinho">
+                          Instagram
+                        </span>
+                        <span className="block truncate text-[14px] text-site-texto">
+                          {CONTATO.instagramUsuario}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden
+                        className="size-5 shrink-0 text-site-texto transition group-hover:translate-x-1 group-hover:text-site-azul"
+                      />
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={`tel:+${CONTATO.telefoneDigitos}`}
+                      className="contato-canal group flex items-center gap-4 rounded-2xl bg-white p-4 sm:p-5"
+                    >
+                      <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-site-azul text-white">
+                        <Phone className="size-6" strokeWidth={2} aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[17px] font-semibold text-site-marinho">
+                          Telefone
+                        </span>
+                        <span className="block text-[14px] text-site-texto">
+                          {CONTATO.telefone}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden
+                        className="size-5 shrink-0 text-site-texto transition group-hover:translate-x-1 group-hover:text-site-azul"
+                      />
+                    </a>
+                  </li>
+                </ul>
+                <p className="mt-4 px-2 pb-1 text-center text-[13px] text-site-texto">
+                  Sem compromisso · sem cartão de crédito · cancela quando
+                  quiser
+                </p>
               </div>
             </div>
           </div>
@@ -622,10 +835,22 @@ export default function SiteSyn() {
             </p>
             {/* ícones das redes (03/12/2026) */}
             <div className="mt-5 flex gap-3">
-              <a href={CONTATO.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram da SYN" className="rodape-icone grid size-11 place-items-center rounded-full">
+              <a
+                href={CONTATO.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram da SYN"
+                className="rodape-icone grid size-11 place-items-center rounded-full"
+              >
                 <IconeInstagram className="size-5" />
               </a>
-              <a href={whatsGeral} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da SYN" className="rodape-icone grid size-11 place-items-center rounded-full">
+              <a
+                href={whatsGeral}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp da SYN"
+                className="rodape-icone grid size-11 place-items-center rounded-full"
+              >
                 <IconeWhats className="size-5" />
               </a>
             </div>
@@ -683,7 +908,10 @@ export default function SiteSyn() {
               </li>
               {CONTATO.email && (
                 <li>
-                  <EmailProtegido codigo={embaralharEmail(CONTATO.email)} className="text-site-texto transition-colors hover:text-site-azul" />
+                  <EmailProtegido
+                    codigo={embaralharEmail(CONTATO.email)}
+                    className="text-site-texto transition-colors hover:text-site-azul"
+                  />
                 </li>
               )}
               <li>
@@ -735,36 +963,98 @@ export default function SiteSyn() {
 }
 
 /** Identidade visual de cada plano: ícone, cor e o "nível" (barrinhas). Só aparência. */
-const VISUAL_PLANO: Record<string, { icone: typeof Check; cor: string; claro: string; sombra: string; nivel: number | null }> = {
-  start: { icone: Rocket, cor: "#0f9f9a", claro: "#e3f6f5", sombra: "rgb(15 159 154 / 0.35)", nivel: 1 },
-  pro: { icone: TrendingUp, cor: "#1a5df0", claro: "#edf2fe", sombra: "rgb(26 93 240 / 0.35)", nivel: 2 },
-  elite: { icone: Gem, cor: "#d99a00", claro: "#fff4cc", sombra: "rgb(224 161 0 / 0.4)", nivel: 3 },
-  personalizado: { icone: SlidersHorizontal, cor: "#6d4aff", claro: "#f1edff", sombra: "rgb(109 74 255 / 0.35)", nivel: null },
+const VISUAL_PLANO: Record<
+  string,
+  {
+    icone: typeof Check;
+    cor: string;
+    claro: string;
+    sombra: string;
+    nivel: number | null;
+  }
+> = {
+  start: {
+    icone: Rocket,
+    cor: "#0f9f9a",
+    claro: "#e3f6f5",
+    sombra: "rgb(15 159 154 / 0.35)",
+    nivel: 1,
+  },
+  pro: {
+    icone: TrendingUp,
+    cor: "#1a5df0",
+    claro: "#edf2fe",
+    sombra: "rgb(26 93 240 / 0.35)",
+    nivel: 2,
+  },
+  elite: {
+    icone: Gem,
+    cor: "#d99a00",
+    claro: "#fff4cc",
+    sombra: "rgb(224 161 0 / 0.4)",
+    nivel: 3,
+  },
+  personalizado: {
+    icone: SlidersHorizontal,
+    cor: "#6d4aff",
+    claro: "#f1edff",
+    sombra: "rgb(109 74 255 / 0.35)",
+    nivel: null,
+  },
 };
 
-function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div" }) {
+function CartaoPlano({
+  plano,
+  como = "li",
+}: {
+  plano: Plano;
+  como?: "li" | "div";
+}) {
   const Raiz = como;
   const destaque = !!plano.recomendado;
   const v = VISUAL_PLANO[plano.id] ?? VISUAL_PLANO.pro;
   const Icone = v.icone;
   return (
     <Raiz
-      style={{ "--plano": v.cor, "--plano-claro": v.claro, "--plano-sombra": v.sombra } as CSSProperties}
+      style={
+        {
+          "--plano": v.cor,
+          "--plano-claro": v.claro,
+          "--plano-sombra": v.sombra,
+        } as CSSProperties
+      }
       className={`plano-card revelar relative flex shrink-0 snap-center flex-col rounded-[24px] bg-white p-5 sm:p-8 lg:p-6 2xl:p-7 ${
-        como === "div" ? "w-full" : "w-[88%] max-w-[24rem] sm:w-[58%] sm:max-w-[26rem] lg:w-auto lg:max-w-none"
+        como === "div"
+          ? "w-full"
+          : "w-[88%] max-w-[24rem] sm:w-[58%] sm:max-w-[26rem] lg:w-auto lg:max-w-none"
       } ${
-        destaque ? "plano-destaque border-2 border-[#f5b301] lg:-my-3 lg:py-9" : "border border-site-linha"
+        destaque
+          ? "plano-destaque border-2 border-[#f5b301]"
+          : "border border-site-linha"
       }`}
     >
       {/* fundo: brilho da cor do plano e a diagonal do N da logo, bem clarinhos */}
-      <span aria-hidden className="plano-deco pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-        <svg viewBox="0 0 120 120" className="plano-diagonal absolute -top-10 -right-16 size-40">
+      <span
+        aria-hidden
+        className="plano-deco pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+      >
+        <svg
+          viewBox="0 0 120 120"
+          className="plano-diagonal absolute -top-10 -right-16 size-40"
+        >
           <path d="M28 0H62L120 92V120H96Z" fill="var(--plano)" />
         </svg>
       </span>
       {destaque && (
-        <span aria-hidden className="coroa absolute -top-6 left-1/2 z-10 grid size-12 -translate-x-1/2 place-items-center rounded-full bg-white">
-          <Crown className="size-7 text-[#e0a100]" fill="#ffd34d" strokeWidth={1.8} />
+        <span
+          aria-hidden
+          className="coroa absolute -top-6 left-1/2 z-10 grid size-12 -translate-x-1/2 place-items-center rounded-full bg-white"
+        >
+          <Crown
+            className="size-7 text-[#e0a100]"
+            fill="#ffd34d"
+            strokeWidth={1.8}
+          />
         </span>
       )}
 
@@ -773,23 +1063,47 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           <Icone className="size-6" strokeWidth={1.9} />
         </span>
         {destaque ? (
-          <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">Recomendado</span>
+          <span className="rounded-full bg-[#fff4cc] px-3 py-1 text-[12.5px] font-semibold text-[#8a5a00]">
+            Recomendado
+          </span>
         ) : v.nivel === null ? (
-          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">Do seu jeito</span>
+          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">
+            Do seu jeito
+          </span>
         ) : (
-          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">{TESTE_GRATIS.dias} dias grátis</span>
+          <span className="mt-1 rounded-full bg-[var(--plano-claro)] px-3 py-1 text-[12px] font-semibold text-[var(--plano)]">
+            {TESTE_GRATIS.dias} dias grátis
+          </span>
         )}
       </div>
 
-      <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">{plano.selo}</p>
-      <h3 className={`relative mt-1 text-[21px] font-semibold lg:text-[17.5px] xl:text-[19px] ${destaque ? "texto-ouro font-bold" : "text-site-marinho"}`}>{plano.nome}</h3>
+      <p className="relative mt-5 text-[12px] font-bold tracking-[0.12em] text-[var(--plano)] uppercase">
+        {plano.selo}
+      </p>
+      {/* 03/12/2026: o nome do plano grande (START, PRO, ELITE), com "SYN" pequeno em cima */}
+      <h3 className="relative mt-1 leading-none">
+        <span className="block text-[13px] font-semibold tracking-[0.2em] text-site-texto">
+          SYN
+        </span>
+        <span
+          className={`mt-0.5 block font-site-titulo font-bold tracking-tight break-words ${plano.nome.length > 12 ? "text-[30px] lg:text-[21px] xl:text-[24px]" : "text-[40px] lg:text-[34px] xl:text-[40px]"} ${destaque ? "texto-ouro" : "text-site-marinho"}`}
+        >
+          {plano.nome.replace(/^SYN\s+/i, "")}
+        </span>
+      </h3>
       {destaque && <ConfeteElite />}
-      <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
+      <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">
+        {plano.descricao}
+      </p>
 
       {/* sem preço no site (02/12/2026): o valor é passado pelo time */}
       <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
-        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor com o nosso time</p>
-        <p className="mt-0.5 text-[13px] text-site-texto">De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias</p>
+        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">
+          Valor com o nosso time
+        </p>
+        <p className="mt-0.5 text-[13px] text-site-texto">
+          De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias
+        </p>
       </div>
 
       <div className="relative mt-5 flex-1">
@@ -797,23 +1111,46 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           <ul className="space-y-2.5 lg:space-y-2">
             {plano.recursos.map((r) =>
               typeof r === "string" ? (
-                <li key={r} className="flex gap-2.5 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]">
-                  <Check className="mt-px size-5 shrink-0 text-[var(--plano)]" strokeWidth={2.2} /> {r}
+                <li
+                  key={r}
+                  className="flex gap-2.5 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]"
+                >
+                  <Check
+                    className="mt-px size-5 shrink-0 text-[var(--plano)]"
+                    strokeWidth={2.2}
+                  />{" "}
+                  {r}
                 </li>
               ) : "emBreve" in r ? (
-                <li key={r.emBreve} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]">
-                  <Hourglass className="size-5 shrink-0 text-[var(--plano)]" strokeWidth={2} aria-hidden />
+                <li
+                  key={r.emBreve}
+                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] leading-snug text-site-marinho 2xl:text-[15.5px]"
+                >
+                  <Hourglass
+                    className="size-5 shrink-0 text-[var(--plano)]"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
                   <span>
                     <span className="sr-only">Em breve: </span>
                     {r.emBreve}
                   </span>
-                  <span aria-hidden className="selo-em-breve rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase">
+                  <span
+                    aria-hidden
+                    className="selo-em-breve rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase"
+                  >
                     Em breve
                   </span>
                 </li>
               ) : (
-                <li key={r.nao} className="flex gap-2.5 text-[15px] leading-snug text-site-texto/60 2xl:text-[15.5px]">
-                  <X className="mt-px size-5 shrink-0 text-[#e5484d]/70" strokeWidth={2.2} />
+                <li
+                  key={r.nao}
+                  className="flex gap-2.5 text-[15px] leading-snug text-site-texto/60 2xl:text-[15.5px]"
+                >
+                  <X
+                    className="mt-px size-5 shrink-0 text-[#e5484d]/70"
+                    strokeWidth={2.2}
+                  />
                   <span>
                     <span className="sr-only">Não inclui: </span>
                     {r.nao}
@@ -824,14 +1161,21 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           </ul>
         ) : (
           <p className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--plano)]/30 px-4 py-3 text-[14px] text-site-texto">
-            <MessageCircleMore className="size-5 shrink-0 text-[var(--plano)]" strokeWidth={1.8} />
+            <MessageCircleMore
+              className="size-5 shrink-0 text-[var(--plano)]"
+              strokeWidth={1.8}
+            />
             Lista de recursos em definição
           </p>
         )}
       </div>
 
       {destaque ? (
-        <Botao href="#contato" contato={`plano:${plano.nome}`} className="relative mt-7 w-full">
+        <Botao
+          href="#contato"
+          contato={`plano:${plano.nome}`}
+          className="relative mt-7 w-full"
+        >
           {plano.textoBotao ?? `Quero o ${plano.nome}`}
         </Botao>
       ) : (
@@ -841,7 +1185,10 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
           className="plano-botao botao-site relative mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-semibold whitespace-nowrap lg:text-[14.5px]"
         >
           {plano.textoBotao ?? `Quero o ${plano.nome}`}
-          <ArrowRight className="plano-seta size-4.5 shrink-0 lg:max-xl:hidden" strokeWidth={2.2} />
+          <ArrowRight
+            className="plano-seta size-4.5 shrink-0 lg:max-xl:hidden"
+            strokeWidth={2.2}
+          />
         </a>
       )}
     </Raiz>
