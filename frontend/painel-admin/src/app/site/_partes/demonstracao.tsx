@@ -14,13 +14,15 @@ import {
   Phone,
   Pizza,
   RotateCcw,
+  Shuffle,
   SendHorizontal,
   ShoppingBag,
   Smile,
   Stethoscope,
+  UtensilsCrossed,
   Video,
 } from "lucide-react";
-import { DEMONSTRACAO, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
+import { DEMONSTRACAO, type CategoriaDemo, type CenarioDemo, type EfeitoDemo } from "@/lib/site/conteudo";
 import { useArrastarComMouse } from "./arrastar";
 import { FotoPerfil } from "./foto-perfil";
 
@@ -38,7 +40,14 @@ type Item =
   | { tipo: "agenda"; efeito: Extract<EfeitoDemo, { tipo: "agenda" }> }
   | { tipo: "pulo"; texto: string };
 
-const ICONES: Record<string, typeof Pizza> = { pizzaria: Pizza, odonto: Stethoscope, comercio: ShoppingBag };
+const ICONES: Record<string, typeof Pizza> = { restaurantes: UtensilsCrossed, clinicas: Stethoscope, lojas: ShoppingBag };
+
+/** Sorteia um exemplo da categoria, diferente do atual quando dá (02/12/2026). */
+function sortear(cat: CategoriaDemo, atual?: string): CenarioDemo {
+  const opcoes = cat.exemplos.filter((e) => e.id !== atual);
+  const lista = opcoes.length ? opcoes : cat.exemplos;
+  return lista[Math.floor(Math.random() * lista.length)];
+}
 /** Quanto tempo a IA fica "digitando" antes de cada resposta (ms). */
 const DIGITANDO_MS = 2000;
 
@@ -47,8 +56,11 @@ function horaAgora() {
 }
 
 export function Demonstracao() {
-  const [cenarioId, setCenarioId] = useState(DEMONSTRACAO[0].id);
-  const cenario: CenarioDemo = DEMONSTRACAO.find((c) => c.id === cenarioId) ?? DEMONSTRACAO[0];
+  // começa no 1º exemplo (igual no servidor e no navegador); cada clique numa categoria sorteia outro
+  const [categoriaId, setCategoriaId] = useState(DEMONSTRACAO[0].id);
+  const [cenarioId, setCenarioId] = useState(DEMONSTRACAO[0].exemplos[0].id);
+  const categoria = DEMONSTRACAO.find((c) => c.id === categoriaId) ?? DEMONSTRACAO[0];
+  const cenario: CenarioDemo = categoria.exemplos.find((c) => c.id === cenarioId) ?? categoria.exemplos[0];
   const [itens, setItens] = useState<Item[]>(() => [{ tipo: "ela", texto: cenario.saudacao, hora: "" }]);
   const [feitas, setFeitas] = useState<string[]>([]);
   const [digitando, setDigitando] = useState(false);
@@ -75,11 +87,12 @@ export function Demonstracao() {
     relogios.current.push(setTimeout(f, ms));
   };
 
-  function trocar(id: string) {
+  /** Recomeça a conversa com `novo` (outro exemplo ou o mesmo). */
+  function trocar(novo: CenarioDemo, catId = categoriaId) {
     relogios.current.forEach(clearTimeout);
     relogios.current = [];
-    const novo = DEMONSTRACAO.find((c) => c.id === id) ?? DEMONSTRACAO[0];
-    setCenarioId(id);
+    setCategoriaId(catId);
+    setCenarioId(novo.id);
     setItens([{ tipo: "ela", texto: novo.saudacao, hora: horaAgora() }]);
     setFeitas([]);
     setDigitando(false);
@@ -156,7 +169,7 @@ export function Demonstracao() {
         <div role="tablist" aria-label="Tipo de negócio" className="mt-8 grid grid-cols-3 gap-2.5 sm:max-w-md">
           {DEMONSTRACAO.map((c) => {
             const Icone = ICONES[c.id] ?? ShoppingBag;
-            const sel = c.id === cenarioId;
+            const sel = c.id === categoriaId;
             return (
               <button
                 key={c.id}
@@ -164,7 +177,7 @@ export function Demonstracao() {
                 role="tab"
                 aria-selected={sel}
                 aria-controls="conversa-demo"
-                onClick={() => trocar(c.id)}
+                onClick={() => trocar(sortear(c, cenario.id), c.id)}
                 className={`botao-site flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-2 text-[14.5px] font-semibold ${
                   sel
                     ? "border-site-azul bg-site-azul text-white shadow-[0_0_0_4px_rgb(26_93_240/0.15),0_14px_28px_-14px_rgb(26_93_240/0.9)]"
@@ -177,6 +190,16 @@ export function Demonstracao() {
             );
           })}
         </div>
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-[#8b95ab]">
+          <span>
+            Exemplo: <b className="font-semibold text-white">{cenario.tipo}</b>
+          </span>
+          {categoria.exemplos.length > 1 && (
+            <button type="button" onClick={() => trocar(sortear(categoria, cenario.id))} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-[#7aa2ff] hover:text-white">
+              <Shuffle className="size-4" aria-hidden /> Ver outro exemplo
+            </button>
+          )}
+        </p>
       </div>
 
       {/* o celular: WhatsApp escuro */}
@@ -185,14 +208,14 @@ export function Demonstracao() {
           {/* topo */}
           <div className="flex items-center gap-2 bg-[#202c33] px-2.5 py-2 text-[#e9edef]">
             <ArrowLeft className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
-            <FotoPerfil id={cenario.id} />
+            <FotoPerfil id={cenario.id} foto={cenario.foto} />
             <div className="min-w-0 flex-1 pl-1">
               <p className="truncate text-[15.5px] leading-tight font-medium">{cenario.contato}</p>
               <p className={`text-[12px] leading-tight transition-colors ${digitando ? "text-[#00a884]" : "text-[#8696a0]"}`}>{digitando ? "digitando…" : "online"}</p>
             </div>
             <Video className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
             <Phone className="ml-2 size-[18px] shrink-0 text-[#aebac1]" aria-hidden />
-            <button type="button" onClick={() => trocar(cenario.id)} aria-label="Recomeçar a conversa" className="grid size-9 shrink-0 place-items-center rounded-full text-[#aebac1] hover:bg-white/10">
+            <button type="button" onClick={() => trocar(cenario)} aria-label="Recomeçar a conversa" className="grid size-9 shrink-0 place-items-center rounded-full text-[#aebac1] hover:bg-white/10">
               <RotateCcw className="size-[18px]" />
             </button>
             <EllipsisVertical className="size-5 shrink-0 text-[#aebac1]" aria-hidden />
@@ -288,7 +311,7 @@ export function Demonstracao() {
                 </div>
               </>
             ) : (
-              <button type="button" onClick={() => trocar(cenario.id)} disabled={ocupado} className="flex min-h-10 items-center gap-2 text-[13px] font-semibold text-[#00a884] disabled:opacity-40">
+              <button type="button" onClick={() => trocar(cenario)} disabled={ocupado} className="flex min-h-10 items-center gap-2 text-[13px] font-semibold text-[#00a884] disabled:opacity-40">
                 <RotateCcw className="size-4" /> Recomeçar a conversa
               </button>
             )}

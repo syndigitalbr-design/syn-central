@@ -149,12 +149,13 @@ export function Cabecalho() {
           >
             Ver planos
           </a>
+          {/* 02/12/2026: abre o formulário do teste grátis (o WhatsApp direto fica no botão flutuante e no menu do celular) */}
           <Botao
-            href={whats}
-            externo
+            href="#contato"
+            contato="teste"
             className="min-h-10! rounded-lg! px-3.5! text-[14px] sm:px-4!"
           >
-            Fale com a SYN
+            Testar grátis
           </Botao>
           <button
             type="button"

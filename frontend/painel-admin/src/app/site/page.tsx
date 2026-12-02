@@ -30,10 +30,7 @@ import {
   MENSAGENS,
   NAVEGACAO,
   PLANOS,
-  PROMOCAO,
   TESTE_GRATIS,
-  descontoPercentual,
-  reais,
   type Plano,
 } from "@/lib/site/conteudo";
 import { Cabecalho } from "./_partes/cabecalho";
@@ -47,6 +44,7 @@ import {
 import { ConversaHero } from "./_partes/conversa-hero";
 import { Demonstracao } from "./_partes/demonstracao";
 import { EmailProtegido } from "./_partes/email-protegido";
+import { FormularioContato } from "./_partes/formulario-contato";
 
 /** Embaralha o e-mail no servidor (o navegador desembaralha em EmailProtegido). */
 const embaralharEmail = (email: string) => Buffer.from(email).toString("base64").split("").reverse().join("");
@@ -161,7 +159,7 @@ const VALORES = [
   {
     icone: TrendingUp,
     nome: "Evolução constante",
-    texto: "A solução melhora continuamente, junto com os nossos clientes.",
+    texto: "A SYN não para de evoluir: ganha melhorias o tempo todo, com base no que os nossos clientes precisam.",
   },
 ];
 
@@ -229,23 +227,15 @@ export default function SiteSyn() {
               </div>
               {TESTE_GRATIS.ativo && (
                 <a
-                  href={linkWhatsapp(MENSAGENS.testeGratis)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="#contato"
+                  data-contato="teste"
                   className="teste-gratis-link group mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[14.5px] font-semibold text-[#0b7a43]"
                 >
                   <Gift className="size-4.5 shrink-0" strokeWidth={2} aria-hidden />
-                  {TESTE_GRATIS.titulo}: fale com a gente e teste a SYN sem pagar nada
+                  {TESTE_GRATIS.titulo}: veja a IA atendendo seus clientes sem pagar nada
                   <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </a>
               )}
-              <p className="mt-8 flex items-center gap-2.5 text-[14.5px] text-site-texto">
-                <span className="grid size-7 place-items-center rounded-full bg-[#e8f8ee] text-site-whats">
-                  <IconeWhats className="size-4" />
-                </span>
-                No WhatsApp que os seus clientes já usam, no número da sua
-                empresa.
-              </p>
             </div>
             <ConversaHero />
           </div>
@@ -465,17 +455,10 @@ export default function SiteSyn() {
                 id="titulo-planos"
                 centro
                 titulo="Planos para cada momento do seu negócio"
-                texto="Mensalidade do plano + implantação paga uma única vez. Fale com a gente e saiba qual combina com a sua empresa."
+                texto="Do pequeno negócio à operação completa. Os valores são passados pelo nosso time, de acordo com o seu negócio. E antes de decidir, você testa grátis."
               />
             </div>
             {/* "Ver planos" e todo link #planos param aqui: só os cartões na tela, sem o título */}
-            {PROMOCAO.ativa && (
-              <p className="faixa-promo revelar mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-center text-[14px] font-semibold text-[#b42330]">
-                <span className="ponto size-2 rounded-full bg-[#e5484d]" aria-hidden />
-                🎉 {PROMOCAO.nome}
-                <span className="font-medium text-site-texto">· {PROMOCAO.validade}</span>
-              </p>
-            )}
             {TESTE_GRATIS.ativo && (
               <div className="teste-gratis-faixa revelar mx-auto mt-5 flex max-w-3xl flex-col items-center gap-4 rounded-2xl px-5 py-4 text-center sm:flex-row sm:text-left">
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#0b7a43]">
@@ -485,7 +468,7 @@ export default function SiteSyn() {
                   <p className="font-semibold text-site-marinho">{TESTE_GRATIS.titulo}</p>
                   <p className="mt-0.5 text-[14.5px] text-site-texto">{TESTE_GRATIS.texto}</p>
                 </div>
-                <Botao href={linkWhatsapp(MENSAGENS.testeGratis)} externo variante="whats" className="w-full shrink-0 sm:w-auto">
+                <Botao href="#contato" contato="teste" variante="whats" className="w-full shrink-0 sm:w-auto">
                   {TESTE_GRATIS.botao}
                 </Botao>
               </div>
@@ -505,38 +488,33 @@ export default function SiteSyn() {
               {PLANOS.filter((p) => p.id === "personalizado").map((p) => (
                 <CartaoPlano key={p.id} plano={p} como="div" />
               ))}
-            {/* Como o valor é cobrado: mensalidade + implantação única (não mensal) */}
-            <div className="quadro-valor revelar flex flex-col rounded-[24px] p-6 sm:p-8 lg:col-span-2">
-              <h3 className="text-center text-[20px] font-semibold text-site-marinho">Como funciona o valor</h3>
-              <div className="mt-6 grid flex-1 items-stretch gap-4 sm:grid-cols-[1fr_auto_1fr] lg:grid-cols-1 lg:grid-rows-[1fr_auto_1fr] lg:gap-3">
-                <div className="valor-item flex items-center gap-4 rounded-2xl bg-white p-5 lg:p-7">
-                  <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
-                    <Repeat2 className="size-6" strokeWidth={1.9} />
-                  </span>
-                  <div>
-                    <p className="font-semibold text-site-marinho">Mensalidade do plano</p>
-                    <p className="mt-1 text-[15px] leading-relaxed text-site-texto">
-                      Cobrada <strong className="text-site-marinho">todo mês</strong>, enquanto o plano estiver ativo.
-                    </p>
-                  </div>
-                </div>
-                <span aria-hidden className="self-center text-center text-[28px] font-semibold text-site-azul">+</span>
-                <div className="valor-item flex items-center gap-4 rounded-2xl bg-white p-5 lg:p-7">
-                  <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
-                    <Rocket className="size-6" strokeWidth={1.9} />
-                  </span>
-                  <div>
-                    <p className="font-semibold text-site-marinho">Implantação</p>
-                    <p className="mt-1 text-[15px] leading-relaxed text-site-texto">
-                      Paga <strong className="text-site-marinho">uma única vez</strong>, no começo. Montamos a IA com
-                      as informações da sua empresa e conectamos ao seu WhatsApp.
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <p className="mt-5 text-center text-[14.5px] font-medium text-site-marinho">
-                A implantação não é mensal: depois dela, você paga só a mensalidade do plano.
+            {/* Teste grátis em 3 passos (02/12/2026): no lugar do antigo "Como funciona o valor" (preço só com o time) */}
+            <div className="quadro-valor revelar flex flex-col justify-center rounded-[24px] p-6 sm:p-8 lg:col-span-2">
+              <h3 className="text-center text-[20px] font-semibold text-site-marinho">Como funciona o teste grátis</h3>
+              <p className="mx-auto mt-2 max-w-lg text-center text-[15px] leading-relaxed text-site-texto">
+                A melhor forma de conhecer a SYN é ver a IA atendendo os clientes da sua empresa.
               </p>
+              <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+                {[
+                  { icone: Handshake, titulo: "Você deixa seus dados", texto: "Nome, negócio e WhatsApp. Leva menos de 1 minuto." },
+                  { icone: SlidersHorizontal, titulo: "A gente prepara a sua IA", texto: "O nosso time te chama, entende o seu negócio e configura tudo." },
+                  { icone: Gift, titulo: `${TESTE_GRATIS.dias} dias atendendo`, texto: "A IA atende os seus clientes de verdade. Sem pagar nada e sem compromisso." },
+                ].map(({ icone: I, titulo, texto }, n) => (
+                  <li key={titulo} className="valor-item flex flex-col gap-3 rounded-2xl bg-white p-5">
+                    <span className="flex items-center gap-3">
+                      <span className="valor-icone grid size-11 shrink-0 place-items-center rounded-xl text-site-azul">
+                        <I className="size-6" strokeWidth={1.9} />
+                      </span>
+                      <span className="text-[13px] font-bold tracking-[0.12em] text-site-azul">PASSO {n + 1}</span>
+                    </span>
+                    <p className="font-semibold text-site-marinho">{titulo}</p>
+                    <p className="text-[14.5px] leading-relaxed text-site-texto">{texto}</p>
+                  </li>
+                ))}
+              </ol>
+              <Botao href="#contato" contato="teste" variante="whats" className="mx-auto mt-6 w-full sm:w-auto">
+                <Gift className="size-5" strokeWidth={2} aria-hidden /> {TESTE_GRATIS.botao}
+              </Botao>
             </div>
             </div>
           </div>
@@ -596,18 +574,26 @@ export default function SiteSyn() {
                   Sua empresa está pronta para evoluir o atendimento?
                 </h2>
                 <p className="mt-5 text-[17.5px] leading-relaxed text-white/85">
-                  Descubra como a inteligência artificial pode transformar a
-                  maneira como você atende seus clientes.
+                  Teste a SYN grátis por {TESTE_GRATIS.dias} dias e veja a IA
+                  atendendo os clientes da sua empresa. Deixe seus dados e o
+                  nosso time te chama no WhatsApp.
                 </p>
-                <a
-                  href={whatsGeral}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="botao-site mt-9 inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-white px-7 text-[16px] font-semibold text-site-azul shadow-[0_14px_30px_-14px_rgb(0_0_0/0.45)] hover:bg-[#f3f6ff] sm:w-auto"
-                >
-                  <IconeWhats className="size-5 text-site-whats" /> Quero
-                  conhecer a SYN
-                </a>
+                <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                  <a
+                    href="#contato"
+                    data-contato="teste"
+                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-white px-7 text-[16px] font-semibold text-site-azul shadow-[0_14px_30px_-14px_rgb(0_0_0/0.45)] hover:bg-[#f3f6ff] sm:w-auto"
+                  >
+                    <Gift className="size-5 text-site-whats" strokeWidth={2} aria-hidden /> {TESTE_GRATIS.botao}
+                  </a>
+                  <a
+                    href="#contato"
+                    data-contato="conversar"
+                    className="botao-site inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl border border-white/50 px-7 text-[16px] font-semibold text-white hover:bg-white/10 sm:w-auto"
+                  >
+                    Falar com o time
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -715,6 +701,9 @@ export default function SiteSyn() {
         </div>
       </footer>
 
+      {/* formulário "Fale com o time": abre com qualquer link data-contato */}
+      <FormularioContato />
+
       {/* WhatsApp flutuante */}
       <a
         href={whatsGeral}
@@ -779,32 +768,10 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
       {destaque && <ConfeteElite />}
       <p className="relative mt-2.5 min-h-[3.2em] text-[15px] leading-relaxed text-site-texto">{plano.descricao}</p>
 
+      {/* sem preço no site (02/12/2026): o valor é passado pelo time */}
       <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
-        {plano.precoMensal === null ? (
-          <>
-            <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor sob consulta</p>
-            <p className="mt-0.5 text-[13px] text-site-texto">Montado junto com a sua empresa</p>
-          </>
-        ) : (
-          <>
-            {plano.precoCheio && (
-              <p className="flex items-center justify-between gap-2">
-                <span className="preco-riscado text-[14.5px] font-semibold">R$ {reais(plano.precoCheio)}</span>
-                <span className="selo-desconto rounded-full px-2.5 py-0.5 text-[12.5px] font-bold">
-                  -{descontoPercentual(plano.precoCheio, plano.precoMensal)}%
-                </span>
-              </p>
-            )}
-            <p className="mt-0.5 font-site-titulo whitespace-nowrap text-site-marinho">
-              <span className="align-top text-[14px] font-semibold">R$ </span>
-              <span className="text-[34px] font-bold tracking-tight lg:text-[30px] xl:text-[34px]">{reais(plano.precoMensal).split(",")[0]}</span>
-              <span className="text-[18px] font-bold">,{reais(plano.precoMensal).split(",")[1]}</span>
-              <span className="text-[14px] text-site-texto">/mês</span>
-            </p>
-            {plano.precoCheio && PROMOCAO.ativa && <p className="mt-0.5 text-[12px] font-medium text-[#b42330]">{PROMOCAO.nome}</p>}
-          </>
-        )}
-        <p className="mt-1.5 text-[12.5px] text-site-texto">+ implantação, paga uma única vez</p>
+        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">Valor com o nosso time</p>
+        <p className="mt-0.5 text-[13px] text-site-texto">De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias</p>
       </div>
 
       <div className="relative mt-5 flex-1">
@@ -846,14 +813,13 @@ function CartaoPlano({ plano, como = "li" }: { plano: Plano; como?: "li" | "div"
       </div>
 
       {destaque ? (
-        <Botao href={linkWhatsapp(MENSAGENS.plano(plano.nome))} externo className="relative mt-7 w-full">
+        <Botao href="#contato" contato={`plano:${plano.nome}`} className="relative mt-7 w-full">
           {plano.textoBotao ?? `Quero o ${plano.nome}`}
         </Botao>
       ) : (
         <a
-          href={linkWhatsapp(MENSAGENS.plano(plano.nome))}
-          target="_blank"
-          rel="noopener noreferrer"
+          href="#contato"
+          data-contato={`plano:${plano.nome}`}
           className="plano-botao botao-site relative mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-semibold whitespace-nowrap lg:text-[14.5px]"
         >
           {plano.textoBotao ?? `Quero o ${plano.nome}`}

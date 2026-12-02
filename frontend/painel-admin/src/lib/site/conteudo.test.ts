@@ -1,33 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { CONTATO, DEMONSTRACAO, descontoPercentual, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS, reais, TESTE_GRATIS } from "./conteudo";
+import { CONTATO, DEMONSTRACAO, linkWhatsapp, MENSAGENS, PERGUNTAS, PLANOS, TESTE_GRATIS } from "./conteudo";
 
 describe("site: link do WhatsApp comercial", () => {
   it("sem número cadastrado, usa o link curto (sem mensagem pronta)", () => {
     expect(linkWhatsapp("Oi", { whatsappNumero: "", whatsappLinkCurto: "https://wa.me/message/X" })).toBe("https://wa.me/message/X");
   });
 
-  it("com número, abre a conversa com a mensagem do plano escolhido", () => {
-    const link = linkWhatsapp(MENSAGENS.plano("SYN PRO"), { whatsappNumero: "+55 (11) 99999-8888", whatsappLinkCurto: "x" });
+  it("com número, abre a conversa com a mensagem pronta", () => {
+    const link = linkWhatsapp(MENSAGENS.testeGratis, { whatsappNumero: "+55 (11) 99999-8888", whatsappLinkCurto: "x" });
     expect(link.startsWith("https://wa.me/5511999998888?text=")).toBe(true);
-    expect(decodeURIComponent(link.split("text=")[1])).toContain("plano SYN PRO");
+    expect(decodeURIComponent(link.split("text=")[1])).toContain("testar a SYN");
   });
 
-  it("preços da promoção de inauguração (tabela do Matheus, 27/11/2026)", () => {
+  it("sem preço no site (02/12/2026): valores só com o time", () => {
     expect(PLANOS.map((p) => p.nome)).toEqual(["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"]);
     expect(PLANOS.filter((p) => p.recomendado).map((p) => p.id)).toEqual(["elite"]);
-    const tabela = Object.fromEntries(PLANOS.map((p) => [p.id, [p.precoCheio ?? null, p.precoMensal]]));
-    expect(tabela).toEqual({ start: [249.9, 199.9], pro: [359.9, 299.9], elite: [419.9, 349.9], personalizado: [null, null] });
-    expect(descontoPercentual(249.9, 199.9)).toBe(20);
-    expect(descontoPercentual(359.9, 299.9)).toBe(17);
-    expect(descontoPercentual(419.9, 349.9)).toBe(17);
-    expect(reais(199.9)).toBe("199,90");
+    const tudo = JSON.stringify({ PLANOS, PERGUNTAS, TESTE_GRATIS, MENSAGENS: Object.values(MENSAGENS) });
+    expect(tudo).not.toMatch(/R\$\s*\d/);
+    expect(tudo).not.toMatch(/\d+,\d{2}/);
+    expect(tudo).not.toMatch(/promoç/i);
+    expect(PLANOS.some((p) => "precoMensal" in p)).toBe(false);
   });
 
-  it("simulação: cada negócio mostra um exemplo de agenda e um de follow-up", () => {
-    for (const c of DEMONSTRACAO) {
-      const tipos = c.perguntas.map((p) => p.efeito?.tipo).filter(Boolean);
-      expect(tipos, c.nome).toContain("agenda");
-      expect(tipos, c.nome).toContain("followup");
+  it("simulação: Restaurantes, Clínicas e Lojas, com vários exemplos; cada um mostra agenda e follow-up", () => {
+    expect(DEMONSTRACAO.map((c) => c.nome)).toEqual(["Restaurantes", "Clínicas", "Lojas"]);
+    const ids = DEMONSTRACAO.flatMap((c) => c.exemplos.map((e) => e.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const cat of DEMONSTRACAO) {
+      expect(cat.exemplos.length, cat.nome).toBeGreaterThanOrEqual(3);
+      for (const c of cat.exemplos) {
+        const tipos = c.perguntas.map((p) => p.efeito?.tipo).filter(Boolean);
+        expect(tipos, c.contato).toContain("agenda");
+        expect(tipos, c.contato).toContain("followup");
+      }
     }
   });
 
@@ -48,11 +53,12 @@ describe("site: link do WhatsApp comercial", () => {
     expect(PLANOS.find((p) => p.id === "elite")?.recursos).toContainEqual({ emBreve: "IA no Instagram" });
   });
 
-  it("teste grátis: abre o WhatsApp com a mensagem certa e não promete prazo", () => {
+  it("teste grátis de 3 dias", () => {
     expect(TESTE_GRATIS.ativo).toBe(true);
+    expect(TESTE_GRATIS.dias).toBe(3);
+    expect(TESTE_GRATIS.titulo).toContain("3 dias");
     expect(MENSAGENS.testeGratis).toMatch(/testar a SYN grátis/);
-    // prazo do teste ainda não foi decidido pelos sócios: nada de "7 dias" etc. no site
-    expect(Object.values(TESTE_GRATIS).join(" ")).not.toMatch(/\d+\s*dias?/i);
+    expect(PERGUNTAS.some((p) => p.pergunta.startsWith("Posso testar"))).toBe(true);
   });
 
   it("FAQ fala dos quatro planos", () => {

@@ -5,8 +5,25 @@
  */
 import { useId } from "react";
 
-export function FotoPerfil({ id, className = "size-9" }: { id: string; className?: string }) {
+export function FotoPerfil({ id, foto, className = "size-9" }: { id: string; foto?: { emoji: string; de: string; ate: string }; className?: string }) {
   const g = `fp-${id}-${useId().replace(/:/g, "")}`;
+  // exemplos novos (02/12/2026): um emoji sobre o degradê do negócio
+  if (foto) {
+    return (
+      <svg aria-hidden viewBox="0 0 40 40" className={`shrink-0 rounded-full ${className}`}>
+        <defs>
+          <linearGradient id={g} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={foto.de} />
+            <stop offset="1" stopColor={foto.ate} />
+          </linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="20" fill={`url(#${g})`} />
+        <text x="20" y="21" textAnchor="middle" dominantBaseline="central" fontSize="21">
+          {foto.emoji}
+        </text>
+      </svg>
+    );
+  }
   return (
     <svg aria-hidden viewBox="0 0 40 40" className={`shrink-0 rounded-full ${className}`}>
       {id === "pizzaria" && (

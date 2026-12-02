@@ -49,23 +49,27 @@ const variantes = {
     "bg-site-whats text-white shadow-[0_8px_20px_-10px_rgb(31_168_85/0.7)] hover:bg-[#178a45]",
 };
 
-/** Botão do site (link). `externo` abre em outra aba (WhatsApp, Instagram). */
+/** Botão do site (link). `externo` abre em outra aba (WhatsApp, Instagram); `contato` abre o formulário. */
 export function Botao({
   href,
   children,
   variante = "primario",
   externo = false,
   className = "",
+  contato,
 }: {
   href: string;
   children: ReactNode;
   variante?: keyof typeof variantes;
   externo?: boolean;
   className?: string;
+  /** Abre o formulário "Fale com o time" (ver formulario-contato.tsx): "teste", "conversar" ou "plano:<nome>". */
+  contato?: string;
 }) {
   return (
     <a
       href={href}
+      {...(contato ? { "data-contato": contato } : {})}
       {...(externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={`botao-site inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-[15px] font-semibold ${variantes[variante]} ${className}`}
     >
