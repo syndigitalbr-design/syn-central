@@ -128,3 +128,6 @@ Lista fixa em `src/lib/saude.ts`. Qualquer resposta abaixo de 500 em até 3 s co
 
 Toda chave nova entra em `CHAVES` (`src/lib/integracoes/chaves.ts`) com `onde` (link para pegar
 a chave) e `passo` (frase curta do que clicar), e ganha uma verificação em `verificar.ts`.
+
+## Áudio: transcrição pela OpenAI (02/12/2026)
+A Claude não recebe áudio, então o áudio do contato é baixado da Evolution (`/chat/getBase64FromMediaMessage`) e transcrito pela OpenAI (`gpt-4o-transcribe`, `language=pt`) com a chave `OPENAI_API_KEY` de Configurações → APIs. A mensagem entra como "[áudio: transcrevendo…]" e vira "🎤 [áudio] <texto>"; o atendente espera até 90 s pela transcrição. Limites por plano e custo em `src/lib/audio-ia.ts`.

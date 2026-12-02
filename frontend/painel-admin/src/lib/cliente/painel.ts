@@ -234,6 +234,7 @@ export async function configuracaoCliente(db: Db, clinicaId: string) {
       modo: clinicaIa.modoResposta,
       esperaSegundos: clinicaIa.esperaSegundos,
       agendaLigada: clinicaIa.agendaLigada,
+      audioLigado: clinicaIa.audioLigado,
       followupLigado: clinicaIa.followupLigado,
       followupHoras: clinicaIa.followupHoras,
       followupMax: clinicaIa.followupMax,

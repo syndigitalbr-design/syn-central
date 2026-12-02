@@ -295,6 +295,13 @@
       "when": 1796184880273,
       "tag": "0041_ritmo_e_fila",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796186531921,
+      "tag": "0042_audio",
+      "breakpoints": true
     }
   ]
 }

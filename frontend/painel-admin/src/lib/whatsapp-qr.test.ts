@@ -143,6 +143,7 @@ function evoLogout(roteiro: { status: number; motivo?: string }[], reabre: boole
       return true;
     }),
     desconectar: vi.fn(async () => undefined),
+    baixarMidia: vi.fn(async () => null),
     apagar: vi.fn(async () => {
       passos.push("apagar");
       if (op.apagaFalha) throw new Error("A Evolution recusou apagar a instância (erro 500).");

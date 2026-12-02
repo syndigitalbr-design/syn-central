@@ -5,6 +5,7 @@ import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens, preferencias
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { foiEnvioDaIa } from "./envios-ia";
+import { decidirAudio, TRANSCREVENDO } from "./audio-ia";
 import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
 
@@ -178,24 +179,55 @@ function quando(ts: unknown): Date {
 }
 
 /** Grava uma mensagem do webhook da Evolution. Devolve o que fez (para os testes e o log). */
-export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar, resumir?: Resumir): Promise<string> {
+/** Quem transcreve o áudio de uma mensagem (trocável nos testes). Padrão: Evolution + OpenAI. */
+export type Ouvir = (p: { db: Db; instancia: string; chave: { id: string; remoteJid?: string; fromMe?: boolean }; mensagemId: string; clinicaId: string; segundos: number }) => Promise<void>;
+
+const ouvirDeVerdade: Ouvir = async (p) => {
+  const [{ transcreverMensagem, transcreverOpenAi }, { evolution }, { lerChave }, { contarCusto }] = await Promise.all([
+    import("./audio-ia"),
+    import("./integracoes/evolution"),
+    import("./integracoes/chaves"),
+    import("./ia-atendente"),
+  ]);
+  const chave = await lerChave(p.db, "OPENAI_API_KEY");
+  await transcreverMensagem(p.db, p.mensagemId, p.segundos, {
+    baixar: async () => (await evolution()).baixarMidia(p.instancia, p.chave),
+    transcrever: async (dados, tipo) => {
+      if (!chave) throw new Error("falta a chave da OpenAI em Configurações → APIs");
+      return transcreverOpenAi(chave, dados, tipo);
+    },
+    contarCusto: (micro) => contarCusto(p.db, p.clinicaId, micro),
+  });
+};
+
+/** O áudio que veio nesta mensagem (também dentro de mensagem temporária), com a duração. */
+function audioDe(m: Record<string, unknown> | undefined): { segundos: number } | null {
+  if (!m) return null;
+  const dentro = (m.ephemeralMessage ?? m.viewOnceMessage ?? m.viewOnceMessageV2) as { message?: Record<string, unknown> } | undefined;
+  if (dentro?.message) return audioDe(dentro.message);
+  const a = m.audioMessage as { seconds?: unknown } | undefined;
+  return a ? { segundos: Number(a.seconds) || 0 } : null;
+}
+
+export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar, resumir?: Resumir, ouvir: Ouvir = ouvirDeVerdade): Promise<string> {
   const ev = corpo as { event?: string; instance?: string; data?: DadosMensagem | DadosMensagem[] };
   const evento = String(ev?.event ?? "").toLowerCase().replace(/_/g, ".");
   if (evento !== "messages.upsert") return "ignorado: evento";
   const lista = Array.isArray(ev.data) ? ev.data : ev.data ? [ev.data] : [];
   const feitos: string[] = [];
-  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar, resumir));
+  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar, resumir, ouvir));
   if (feitos.some((f) => f === "gravada")) avisarTelaMudou();
   return feitos.join(", ") || "ignorado: vazio";
 }
 
-async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar, resumir?: Resumir): Promise<string> {
+async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar, resumir?: Resumir, ouvir?: Ouvir): Promise<string> {
   const k = d.key ?? {};
   if (!instancia || !k.id) return "ignorado: sem id";
   const telefone = telefoneDe(d);
   if (!telefone) return "ignorado: não é conversa";
-  const texto = textoDaMensagem(d.message);
+  let texto = textoDaMensagem(d.message);
   if (texto === null) return "ignorado: sem texto";
+  const audio = audioDe(d.message);
   const grupo = telefone.endsWith("@g.us");
   const deMim = k.fromMe === true;
 
@@ -217,6 +249,15 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
     if (c) dono = { clinicaId: c.id, recursoId: null };
   }
   if (!dono) return "ignorado: instância sem dono";
+  // áudio do contato num cliente com "IA ouve áudio" ligado (e no plano): transcreve depois de gravar
+  let ouvirEste = false;
+  if (audio && !deMim && !grupo && dono.clinicaId) {
+    const decisao = await decidirAudio(db, dono.clinicaId, audio.segundos);
+    if (decisao.ouvir) {
+      ouvirEste = true;
+      texto = TRANSCREVENDO;
+    } else texto = decisao.texto;
+  }
 
   const doDono = and(
     dono.clinicaId ? eq(contatos.clinicaId, dono.clinicaId) : eq(contatos.recursoId, dono.recursoId!),
@@ -253,6 +294,14 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
     .onConflictDoNothing({ target: mensagens.whatsappId })
     .returning({ id: mensagens.id });
   if (!m) return "repetida";
+  if (ouvirEste && ouvir && dono.clinicaId) {
+    const clinicaId = dono.clinicaId;
+    const id = k.id!;
+    // nunca derruba a gravação: a transcrição roda por fora
+    void Promise.resolve()
+      .then(() => ouvir({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagemId: m.id, clinicaId, segundos: audio?.segundos ?? 0 }))
+      .catch((e) => console.error("[áudio]", e instanceof Error ? e.message : e));
+  }
   try {
     // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
     if (deMim && !daIa && !grupo && dono.clinicaId) {

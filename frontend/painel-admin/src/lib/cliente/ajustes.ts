@@ -28,6 +28,12 @@ export function agendaCliente(db: Db, clinicaId: string, ligada: boolean) {
   return definirAgenda(db, null, clinicaId, ligada);
 }
 
+/** A IA ouve os áudios do cliente (só nos planos PRO e ELITE). */
+export async function audioCliente(db: Db, clinicaId: string, ligado: boolean) {
+  const { definirAudio } = await import("@/lib/audio-ia");
+  return definirAudio(db, null, clinicaId, ligado);
+}
+
 /** Quanto tempo a IA espera a pessoa terminar de escrever antes de responder (0 a 300 s). */
 export function esperaCliente(db: Db, clinicaId: string, segundos: number) {
   return salvarEspera(db, null, clinicaId, String(segundos));

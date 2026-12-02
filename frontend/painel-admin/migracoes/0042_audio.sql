@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_ia" ADD COLUMN "audio_ligado" boolean DEFAULT false NOT NULL;

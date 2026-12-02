@@ -173,3 +173,12 @@ export async function acaoSalvarRitmo(id: string, _: Resultado, f: FormData): Pr
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
+
+/** A IA ouve áudio (transcreve e responde): liga ou desliga. */
+export async function acaoAudio(id: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { definirAudio } = await import("@/lib/audio-ia");
+  const r = await tentar(ligar ? "Pronto: a IA ouve os áudios deste cliente." : "Pronto: a IA não ouve mais áudio.", async () => definirAudio(await db(), admin.id, id, ligar));
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}

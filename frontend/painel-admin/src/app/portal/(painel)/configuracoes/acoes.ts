@@ -5,7 +5,7 @@ import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { atualizarPerfilCliente } from "@/lib/cliente/auth";
-import { agendaCliente, esperaCliente, followupCliente, ligarIaCliente } from "@/lib/cliente/ajustes";
+import { agendaCliente, audioCliente, esperaCliente, followupCliente, ligarIaCliente } from "@/lib/cliente/ajustes";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { exigirAcesso } from "@/lib/cliente/planos";
 
@@ -55,6 +55,11 @@ async function mudarComAviso(fazer: (clinicaId: string) => Promise<unknown>): Pr
 /** Liga/desliga a IA (ligar só se a SYN já preparou). */
 export async function acaoLigarIa(ligado: boolean) {
   return mudarComAviso(async (id) => ligarIaCliente(await db(), id, ligado));
+}
+
+/** A IA ouve os áudios. */
+export async function acaoAudioCliente(ligado: boolean) {
+  return mudarComAviso(async (id) => audioCliente(await db(), id, ligado));
 }
 
 /** A IA marca horários na agenda. */

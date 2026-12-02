@@ -148,6 +148,13 @@ export function criarEvolution(cfg: Config) {
       return id;
     },
 
+    /** Baixa a mídia de uma mensagem (áudio do contato) em base64. */
+    async baixarMidia(instancia: string, chave: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{ base64: string; mimetype: string } | null> {
+      const { status, dados } = await chamar("POST", `/chat/getBase64FromMediaMessage/${nome(instancia)}`, { message: { key: chave }, convertToMp4: false }, 30_000);
+      if (status >= 400 || typeof dados.base64 !== "string") return null;
+      return { base64: dados.base64, mimetype: typeof dados.mimetype === "string" ? dados.mimetype : "audio/ogg" };
+    },
+
     /** Grupos de que este número participa (para ligar um grupo que já existe). */
     async listarGrupos(instancia: string): Promise<{ id: string; nome: string; membros: number | null }[]> {
       const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`);

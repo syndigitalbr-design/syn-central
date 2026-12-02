@@ -15,6 +15,8 @@ import { lerConversaTeste } from "@/lib/conversa-teste";
 import { chaveDoModelo, MODOS_DO_PAINEL } from "@/lib/ia";
 import { custoUsd, dolaresParaCampo, modeloDaTabela, MODELOS_IA } from "@/lib/ia-modelos";
 import { lerRitmo } from "@/lib/ritmo-ia";
+import { LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
+import { nivelDoPlano } from "@/lib/cliente/planos";
 import { lerChave } from "@/lib/integracoes/chaves";
 import { arvoreComportamento, categoriasDoCliente, ehPrioridade, lerComportamento } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
@@ -26,6 +28,7 @@ import {
   acaoPublicarPrompt,
   acaoRecomecarTeste,
   acaoSalvarRitmo,
+  acaoAudio,
   acaoSalvarNumerosIa,
   acaoSalvarIa,
   acaoSimular,
@@ -279,6 +282,26 @@ export default async function AbaIa({ params }: PageProps<"/clinicas/[id]/ia">) 
             ajuda="Um por linha, com DDD. Para voltar a responder todo mundo, apague tudo e salve."
           />
         </Formulario>
+      </Painel>
+
+      <Painel
+        titulo="A IA ouve áudio"
+        faixa={ia.audioLigado ? "verde" : undefined}
+        descricao="Quando o contato manda áudio, o sistema transcreve (OpenAI, em português) e a IA lê e responde normalmente. A transcrição aparece em Conversas com 🎤 e custa cerca de US$ 0,006 por minuto, no gasto do cliente. Precisa da chave da OpenAI em Configurações → APIs."
+      >
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="font-bold">
+            {ia.audioLigado ? "Ligado" : "Desligado"} · plano {c.plano || "sem plano (tudo liberado)"}: {textoLimites(nivelDoPlano(c.plano))}
+          </p>
+          {LIMITES_AUDIO[nivelDoPlano(c.plano)] && (
+            <Formulario
+              acao={acaoAudio.bind(null, id, !ia.audioLigado)}
+              textoBotao={ia.audioLigado ? "Desligar áudio" : "Ligar áudio"}
+              textoEnviando="Salvando…"
+              variante={ia.audioLigado ? "secundario" : "primario"}
+            />
+          )}
+        </div>
       </Painel>
 
       <Painel

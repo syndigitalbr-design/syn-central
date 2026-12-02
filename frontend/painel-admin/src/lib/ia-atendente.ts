@@ -23,6 +23,7 @@ import { mesmoNumero } from "./numero-clinica";
 import { conversaOcupada, rodarCarteiro } from "./carteiro-ia";
 import { BLOCO_PARTES, contatoRapido, dividirResposta, lerRitmo, MARCA_PARTE, planoPadrao, planoRealista } from "./ritmo-ia";
 import { ROTULO_AGORA } from "./agenda-ia";
+import { ESPERA_TRANSCRICAO_MS, TRANSCREVENDO } from "./audio-ia";
 import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
 
 /** Cria o horário combinado na agenda do cliente (trocável nos testes). */
@@ -124,7 +125,7 @@ export async function contarCusto(db: Db, clinicaId: string, micro: number) {
   if (centavosReais > 0) await db.insert(custosIa).values({ clinicaId, centavos: centavosReais });
 }
 
-type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; espera: number; ritmoModo: "padrao" | "realista"; ritmo: unknown };
+type Pendente = { id: string; conversaId: string; clinicaId: string; criadaEm: Date; texto: string; espera: number; ritmoModo: "padrao" | "realista"; ritmo: unknown };
 
 /** Uma rodada: responde o que tiver para responder. Devolve quantas respondeu e pulou. */
 export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ respondidas: number; puladas: number; erros: number }> {
@@ -134,7 +135,7 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
 
   // mensagens de contatos, recentes, de clientes no modo IA, que o atendente ainda não viu
   const candidatas = await db
-    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, espera: clinicaIa.esperaSegundos, ritmoModo: clinicaIa.ritmoModo, ritmo: clinicaIa.ritmo })
+    .select({ id: mensagens.id, conversaId: mensagens.conversaId, clinicaId: mensagens.clinicaId, criadaEm: mensagens.criadaEm, texto: mensagens.texto, espera: clinicaIa.esperaSegundos, ritmoModo: clinicaIa.ritmoModo, ritmo: clinicaIa.ritmo })
     .from(mensagens)
     .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, mensagens.clinicaId))
     .where(
@@ -159,6 +160,8 @@ export async function rodarAtendente(db: Db, deps: DepsAtendente): Promise<{ res
   const total = { respondidas: 0, puladas: 0, erros: 0 };
   for (const [, pendentes] of porConversa) {
     const ultima = pendentes.at(-1)!;
+    // áudio ainda sendo transcrito: espera ele virar texto (no máximo 90 s)
+    if (pendentes.some((p) => p.texto === TRANSCREVENDO && agora.getTime() - p.criadaEm.getTime() < ESPERA_TRANSCRICAO_MS)) continue;
     // ainda tem partes da resposta anterior para sair: termina o assunto antes (responde depois, tudo junto)
     if (await conversaOcupada(db, ultima.conversaId)) continue;
     // quanto esperar o contato parar de mandar (junta as mensagens picadas e responde de uma vez):

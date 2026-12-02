@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BellRing, Bot, CalendarCheck, Check, Clock, Crown, KeyRound, Lock, LogOut, MoonStar, Repeat, Timer } from "lucide-react";
+import { BellRing, Bot, CalendarCheck, Mic, Check, Clock, Crown, KeyRound, Lock, LogOut, MoonStar, Repeat, Timer } from "lucide-react";
 import { CampoFoto } from "@/components/campo-foto";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
@@ -12,9 +12,10 @@ import { telefone } from "@/lib/formato";
 import { sairDoPainelCliente } from "../../entrar/acoes";
 import { EscolhaTema } from "../tema";
 import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
-import { acaoAgenda, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
+import { acaoAgenda, acaoAudioCliente, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
 import { FalarComSyn } from "../suporte";
+import { textoLimites } from "@/lib/audio-ia";
 import { CONVITE, NOME_PAINEL, NOME_PLANO, nivelDoPlano, PLANO_MINIMO, temAcesso, type RecursoPainel } from "@/lib/cliente/planos";
 
 const ABAS: [string, string][] = [
@@ -118,9 +119,22 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             Icone={CalendarCheck}
             cor="bg-superficie-2 text-tinta-media"
             titulo="Combinar horários com o cliente"
-            texto="Ligado, a IA combina o dia e a hora na conversa e registra no CRM e nos relatórios. Ela não consulta a sua agenda: confirme os horários. Desligado, passa o pedido para a equipe."
+            texto="Ligado, a IA combina o dia e a hora na conversa e registra no CRM e nos relatórios. Com a sua agenda do Google ligada pela SYN, ela só oferece horários livres e já marca na agenda. Desligado, passa o pedido para a equipe."
           >
             <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Combinar horários com o cliente" />
+          </Ajuste>
+
+          <Ajuste
+            Icone={Mic}
+            cor="bg-superficie-2 text-tinta-media"
+            titulo="Ouvir áudios"
+            texto={`Ligado, a IA escuta os áudios que os seus clientes mandam e responde normalmente. ${textoLimites(nivel)}`}
+          >
+            {nivel === "start" ? (
+              <span className="text-xs text-tinta-suave">Disponível a partir do plano SYN PRO.</span>
+            ) : (
+              <Interruptor ligado={!!cfg?.audioLigado} mudar={acaoAudioCliente} rotulo="Ouvir áudios" />
+            )}
           </Ajuste>
 
           {comFollowup ? (
