@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 type Cotacao = { valor: number; variacao: number | null; aoVivo: boolean };
 
 /**
- * Dólar do Início em tempo real (03/12/2026, pedido do Matheus): pergunta ao servidor de 10 em 10
- * segundos (o servidor busca na AwesomeAPI) e pisca quando o valor muda. Mostra "ao vivo" ou, se o
+ * Dólar do Início em tempo real (03/12/2026, pedido do Matheus): pergunta ao servidor de 5 em 5
+ * segundos (o servidor busca no Yahoo Finance, com a AwesomeAPI de reserva) e pisca quando o valor muda. Mostra "ao vivo" ou, se o
  * serviço cair, "cotação salva".
  */
 export function DolarAoVivo({ inicial }: { inicial: Cotacao }) {
@@ -24,7 +24,7 @@ export function DolarAoVivo({ inicial }: { inicial: Cotacao }) {
         if (!r.ok) return;
         const novo = (await r.json()) as Cotacao;
         if (!vivo || !(novo.valor > 0)) return;
-        if (novo.valor !== anterior.current) {
+        if (novo.valor.toFixed(2) !== anterior.current.toFixed(2)) {
           setMudou(novo.valor > anterior.current ? "subiu" : "caiu");
           setTimeout(() => vivo && setMudou(null), 1500);
           anterior.current = novo.valor;
@@ -34,7 +34,7 @@ export function DolarAoVivo({ inicial }: { inicial: Cotacao }) {
         // sem internet: fica o último valor
       }
     }
-    const t = setInterval(buscar, 10_000);
+    const t = setInterval(buscar, 5_000);
     document.addEventListener("visibilitychange", buscar);
     return () => {
       vivo = false;
@@ -48,7 +48,7 @@ export function DolarAoVivo({ inicial }: { inicial: Cotacao }) {
       href="/dashboard"
       title={
         c.aoVivo
-          ? "Cotação do dólar em tempo real (atualiza a cada 10 segundos)"
+          ? "Cotação do dólar em tempo real (atualiza a cada 5 segundos)"
           : "Sem conexão com a cotação: mostrando a última salva"
       }
       className="vidro-escuro flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-1.5 shadow-[2px_2px_0_var(--sombra)] backdrop-blur-sm"
@@ -72,7 +72,7 @@ export function DolarAoVivo({ inicial }: { inicial: Cotacao }) {
         <span
           className={`font-titulo text-lg leading-none font-extrabold tabular-nums transition-colors duration-700 ${mudou === "subiu" ? "text-falha" : mudou === "caiu" ? "text-ok" : ""}`}
         >
-          R$ {c.valor.toFixed(3).replace(".", ",")}
+          R$ {c.valor.toFixed(2).replace(".", ",")}
         </span>
       </span>
       {c.variacao !== null && (
