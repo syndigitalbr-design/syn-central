@@ -106,7 +106,7 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
         {numeros.map(([nome, valor]) => (
           <div key={nome} className="lg:px-4 lg:first:pl-0">
             <dt className="text-[12px] text-tinta-suave">{nome}</dt>
-            <dd className="text-[17px] font-semibold text-tinta tabular-nums">{valor}</dd>
+            <dd className={`text-[17px] font-semibold tabular-nums ${/vendid/i.test(nome) ? "text-verde-suave" : /negocia/i.test(nome) ? "text-azul" : /convers/i.test(nome) ? "text-roxo-suave" : "text-tinta"}`}>{valor}</dd>
           </div>
         ))}
         <Link href={`/crm${consulta({ ver: visao === "lista" ? "lista" : "", situacao: filtro.situacao === "atrasadas" ? "" : "atrasadas" })}`} className="group lg:px-4">

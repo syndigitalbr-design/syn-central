@@ -47,8 +47,8 @@
 
 ## 5. Painel do cliente (clientes.syngroup.online)
 - [x] Início acolhedor e vivo; tema escuro mais bonito
-- [ ] Conversas com mais informações; CRM mais vivo
-- [ ] Relatórios com mais dados, menos texto
+- [x] Conversas com mais informações; CRM mais vivo
+- [x] Relatórios com mais dados, menos texto
 - [x] Minha IA com tamanhos padronizados
 
 ## 6. Site (syngroup.online)

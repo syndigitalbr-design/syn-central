@@ -57,12 +57,27 @@ function Barras({ itens, altura = "h-32", rotulos }: { itens: { rotulo: string; 
   );
 }
 
+/** Cor de cada número (03/12/2026: mais dados, menos texto, mais cor). */
+const COR_NUMERO: Record<string, string> = {
+  "Pessoas atendidas": "#3b82f6",
+  "Cuidadas só pela IA": "#22c55e",
+  "Respostas fora do horário": "#8b5cf6",
+  "Tempo economizado": "#f59e0b",
+  "Mensagens recebidas": "#06b6d4",
+  "Contatos novos": "#ec4899",
+  "Horários combinados": "#14b8a6",
+  "Com a sua equipe": "#64748b",
+};
 function Numero({ nome, valor, detalhe, muda }: { nome: string; valor: string; detalhe?: string; muda?: number | null }) {
+  const cor = COR_NUMERO[nome] ?? "#3b82f6";
   return (
-    <div className="bg-superficie px-5 py-4">
-      <dt className="text-[13px] text-tinta-media">{nome}</dt>
+    <div className="border-t-[3px] bg-superficie px-5 py-4" style={{ borderTopColor: cor }}>
+      <dt className="flex items-center gap-1.5 text-[13px] text-tinta-media">
+        <span className="size-2 rounded-full" style={{ background: cor }} aria-hidden />
+        {nome}
+      </dt>
       <dd className="mt-1 flex items-baseline gap-2">
-        <span className="text-[26px] leading-none font-semibold tracking-tight text-tinta tabular-nums">{valor}</span>
+        <span className="text-[26px] leading-none font-semibold tracking-tight tabular-nums" style={{ color: valor === "0" || valor === "0 h" ? undefined : cor }}>{valor}</span>
         {muda !== undefined && muda !== null && muda !== 0 && (
           <span className={`text-[13px] font-medium tabular-nums ${muda > 0 ? "text-verde-suave" : "text-laranja-suave"}`} title="Comparado ao período anterior do mesmo tamanho">
             {muda > 0 ? "+" : ""}
@@ -86,17 +101,24 @@ const Bloco = ({ titulo, sub, children, className = "" }: { titulo: string; sub?
 /** START: a resposta em uma frase + 4 números + mensagens por dia. Útil, sem detalhe. */
 function Resumo({ r, rotulo }: { r: Relatorio; rotulo: string }) {
   if (!r.recebidas) return <p className="cartao p-5 text-[15px] text-tinta-media">Nenhuma mensagem chegou neste período.</p>;
+  // 03/12/2026: menos texto: o resumo virou três números grandes
+  const itens: [string, number, string][] = [
+    [r.pessoas === 1 ? "pessoa falou com você" : "pessoas falaram com você", r.pessoas, "#3b82f6"],
+    [r.daIa === 1 ? "resposta da IA" : "respostas da IA", r.daIa, "#22c55e"],
+    [r.soIa === 1 ? "conversa só com a IA" : "conversas só com a IA", r.soIa, "#8b5cf6"],
+  ];
   return (
-    <p className="cartao p-5 text-[16px] leading-relaxed text-tinta sm:text-[18px]">
-      {rotulo}: <b>{pl(r.pessoas, "pessoa falou", "pessoas falaram")}</b> com a sua empresa.{" "}
-      {r.daIa > 0 ? (
-        <>
-          A IA mandou <b>{pl(r.daIa, "resposta", "respostas")}</b> e cuidou sozinha de <b>{pl(r.soIa, "conversa", "conversas")}</b>.
-        </>
-      ) : (
-        "A IA ainda não respondeu ninguém."
-      )}
-    </p>
+    <section className="cartao flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4" aria-label={rotulo}>
+      <span className="text-[13px] font-medium text-tinta-suave">{rotulo}</span>
+      {itens.map(([texto, n, cor]) => (
+        <span key={texto} className="flex items-baseline gap-2">
+          <b className="text-[28px] leading-none font-semibold tabular-nums" style={{ color: cor }}>
+            {n.toLocaleString("pt-BR")}
+          </b>
+          <span className="text-[14px] text-tinta-media">{texto}</span>
+        </span>
+      ))}
+    </section>
   );
 }
 
@@ -118,7 +140,7 @@ function Velocidade({ r }: { r: Relatorio }) {
   return (
     <Bloco titulo="Velocidade de resposta" sub="Tempo em que metade das respostas já tinha saído.">
       <div className="space-y-4">
-        {linha("IA", ia, r.tempoIa.n, "bg-marca")}
+        {linha("IA", ia, r.tempoIa.n, "bg-[#22c55e]")}
         {linha("Sua equipe", equipe, r.tempoEquipe.n, "bg-tinta-suave")}
       </div>
       <p className="mt-4 text-[13px] text-tinta-media">
@@ -269,7 +291,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
                 <li key={col.etapa} className="grid grid-cols-[8.5rem_1fr_auto] items-center gap-3 text-[13px]">
                   <span className="truncate text-tinta">{col.nome}</span>
                   <span className="h-2.5 overflow-hidden rounded-sm bg-trilho">
-                    <span className={`block h-full rounded-r-[4px] ${col.tipo === "perdido" ? "bg-tinta-suave" : "bg-marca"}`} style={{ width: `${pct(col.cartoes.length, Math.max(1, ...funil.colunas.map((x) => x.cartoes.length)))}%` }} />
+                    <span className={`block h-full rounded-r-[4px] ${col.tipo === "perdido" ? "bg-[#ef4444]" : /cliente|vend|fech/i.test(`${col.etapa} ${col.nome}`) ? "bg-[#22c55e]" : "bg-marca"}`} style={{ width: `${pct(col.cartoes.length, Math.max(1, ...funil.colunas.map((x) => x.cartoes.length)))}%` }} />
                   </span>
                   <span className="min-w-28 text-right text-tinta-media tabular-nums">
                     <b className="text-tinta">{col.cartoes.length}</b> {col.valorCentavos ? reais(col.valorCentavos) : ""}

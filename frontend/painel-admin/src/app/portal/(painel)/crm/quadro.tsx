@@ -4,6 +4,15 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { FotoContato } from "../ui";
 
+/** Cor de cada etapa (03/12/2026: CRM mais vivo). Virou cliente = verde, perdido = vermelho. */
+const CORES_ETAPA = ["#3b82f6", "#8b5cf6", "#06b6d4", "#f59e0b", "#ec4899", "#14b8a6"];
+function corEtapa(etapa: string, nome: string, i: number) {
+  const t = `${etapa} ${nome}`.toLowerCase();
+  if (/perdid/.test(t)) return "#ef4444";
+  if (/cliente|vendid|fechad|ganh/.test(t)) return "#22c55e";
+  return CORES_ETAPA[i % CORES_ETAPA.length];
+}
+
 export type CartaoCrm = {
   id: string;
   href: string;
@@ -48,7 +57,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
         </p>
       )}
       <div className="flex snap-x gap-3 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1">
-        {estado.map((col) => (
+        {estado.map((col, i) => (
           <section
             key={col.etapa}
             onDragOver={(e) => {
@@ -62,12 +71,14 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
               const id = e.dataTransfer.getData("text/plain");
               if (id && !col.cartoes.some((x) => x.id === id)) levar(id, col.etapa);
             }}
-            className={`flex w-[264px] shrink-0 snap-start flex-col rounded-xl border bg-superficie-2 xl:min-w-[200px] xl:flex-1 xl:shrink max-lg:max-h-[75dvh] ${sobre === col.etapa ? "border-azul" : "border-linha"}`}
+            style={{ "--cor-etapa": corEtapa(col.etapa, col.nome, i) } as React.CSSProperties}
+            className={`flex w-[264px] shrink-0 snap-start flex-col rounded-xl border border-t-4 border-t-[var(--cor-etapa)] bg-superficie-2 xl:min-w-[200px] xl:flex-1 xl:shrink max-lg:max-h-[75dvh] ${sobre === col.etapa ? "border-azul" : "border-linha"}`}
           >
             <header className="border-b border-linha px-3 py-2.5">
               <h2 className="flex items-baseline gap-2 text-[13.5px] font-semibold text-tinta">
+                <span className="size-2.5 shrink-0 self-center rounded-full bg-[var(--cor-etapa)]" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{col.nome}</span>
-                <span className="font-normal text-tinta-suave tabular-nums">{col.cartoes.length}</span>
+                <span className="rounded-full bg-[var(--cor-etapa)]/15 px-2 font-semibold text-[var(--cor-etapa)] tabular-nums">{col.cartoes.length}</span>
               </h2>
               <p className="mt-0.5 text-[12px] text-tinta-suave tabular-nums">{col.valor ?? "Sem valor informado"}</p>
             </header>
@@ -80,7 +91,7 @@ export function QuadroCrm({ colunas, mover }: { colunas: ColunaCrm[]; mover: (co
                     e.dataTransfer.setData("text/plain", x.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  className="cursor-grab rounded-lg border border-linha bg-superficie p-3 transition hover:border-linha-forte active:cursor-grabbing"
+                  className="cursor-grab rounded-lg border border-l-[3px] border-linha border-l-[var(--cor-etapa)] bg-superficie p-3 transition hover:-translate-y-0.5 hover:border-linha-forte hover:shadow-md active:cursor-grabbing"
                 >
                   <Link href={x.href} scroll={false} draggable={false} className="block">
                     <span className="flex items-center gap-2.5">

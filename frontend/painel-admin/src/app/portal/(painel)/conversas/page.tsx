@@ -189,6 +189,30 @@ export default async function ConversasCliente({ searchParams }: { searchParams:
                 )}
               </header>
 
+              {/* mais informações da conversa (03/12/2026), numa faixa só para não roubar espaço */}
+              {historico.length > 0 && (
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-black/5 bg-[var(--wa-topo)] px-4 pb-2 text-[12px] text-[var(--wa-suave)]">
+                  <span>
+                    <b className="text-[var(--wa-texto)]">{historico.length}</b> mensagens
+                  </span>
+                  <span>
+                    🙋 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "paciente").length}</b> do contato
+                  </span>
+                  <span>
+                    🤖 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "ia").length}</b> da IA
+                  </span>
+                  <span>
+                    👤 <b className="text-[var(--wa-texto)]">{historico.filter((m) => m.origem === "humano").length}</b> da equipe
+                  </span>
+                  <span>
+                    primeira mensagem em <b className="text-[var(--wa-texto)]">{historico[0].criadaEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" })}</b>
+                  </span>
+                  <Link href={`/crm?busca=${encodeURIComponent(aberta.telefone.replace(/\D/g, "").slice(-8))}`} className="font-semibold text-azul hover:underline">
+                    Ver no CRM →
+                  </Link>
+                </p>
+              )}
+
               {estado.pausadaAte && (
                 <p className="flex items-center gap-2 bg-[#a9701f] px-4 py-2 text-[13px] font-medium text-[#1f1400]">
                   <PauseCircle className="size-4 shrink-0" /> Sua equipe está atendendo. A IA volta às {hora(estado.pausadaAte)}.
