@@ -18,7 +18,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
 import { extrairSinais } from "./sinais-ia";
 import { registrarAuditoria } from "./auditoria";
-import { custoUsd, modeloDaTabela } from "./ia-modelos";
+import { custoDoUso, modeloDaTabela, tokensEscritos, tokensLidos } from "./ia-modelos";
 import type { Evolution } from "./integracoes/evolution";
 import { mesmoNumero } from "./numero-clinica";
 import { conversaOcupada, rodarCarteiro } from "./carteiro-ia";
@@ -366,15 +366,16 @@ async function atenderConversa(db: Db, deps: DepsAtendente, pendentes: Pendente[
     );
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
-    const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
-    await contarCusto(db, l.c.id, micro, { tipo: "resposta", modelo: r.model, entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0, conversaId: ultima.conversaId, contatoId: l.contato.id });
+    // custo com o cache (03/12/2026): o que a IA leu do cache também é pago (mais barato) e conta
+    const micro = Math.round((custoDoUso(l.ia.modelo, r.usage) ?? 0) * 1_000_000);
+    await contarCusto(db, l.c.id, micro, { tipo: "resposta", modelo: r.model, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage), conversaId: ultima.conversaId, contatoId: l.contato.id });
 
     await marcar("respondida", {
       resposta: texto,
       modelo: r.model,
       custo: micro,
-      entrada: r.usage.input_tokens ?? 0,
-      saida: r.usage.output_tokens ?? 0,
+      entrada: tokensLidos(r.usage),
+      saida: tokensEscritos(r.usage),
     });
     await registrarSinais(db, { clinicaId: l.c.id, conversaId: ultima.conversaId, contatoId: l.contato.id, agendamento, equipe, agenda: { calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "", duracaoMin: l.ia.agendaDuracaoMin, contato: l.contato.nome ?? l.contato.telefone, telefone: l.contato.telefone } }, deps.criarEvento);
     return "respondidas";

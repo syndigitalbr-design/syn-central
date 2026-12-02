@@ -130,6 +130,9 @@ export async function historicoDoContato(
         number | null
       >`${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}`,
       custoMicro: respostasIa.custoMicrodolares,
+      // separado (03/12/2026): o que a IA leu (prompt, base, histórico, mensagem) e o que escreveu
+      tokensLidos: respostasIa.tokensEntrada,
+      tokensEscritos: respostasIa.tokensSaida,
     })
     .from(mensagens)
     .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
@@ -269,6 +272,8 @@ export async function gastoIaConversas(
   const [r] = await db
     .select({
       tokens: sql<number>`coalesce(sum(${gastosIa.tokensEntrada} + ${gastosIa.tokensSaida}), 0)::bigint`,
+      lidos: sql<number>`coalesce(sum(${gastosIa.tokensEntrada}), 0)::bigint`,
+      escritos: sql<number>`coalesce(sum(${gastosIa.tokensSaida}), 0)::bigint`,
       micro: sql<number>`coalesce(sum(${gastosIa.custoMicrodolares}), 0)::bigint`,
       respostas: sql<number>`count(*) filter (where ${gastosIa.tipo} = 'resposta')::int`,
     })
@@ -282,6 +287,8 @@ export async function gastoIaConversas(
     );
   return {
     tokens: Number(r?.tokens ?? 0),
+    lidos: Number(r?.lidos ?? 0),
+    escritos: Number(r?.escritos ?? 0),
     micro: Number(r?.micro ?? 0),
     respostas: Number(r?.respostas ?? 0),
   };

@@ -6,7 +6,7 @@ import { extrairSinais } from "./sinais-ia";
 import { contarCusto, dentroDoHorario, type DepsAtendente } from "./ia-atendente";
 import { anotarEnvioDaIa } from "./envios-ia";
 import { montarSistema } from "./ia-contexto";
-import { custoUsd, modeloDaTabela } from "./ia-modelos";
+import { custoDoUso, modeloDaTabela, tokensEscritos, tokensLidos } from "./ia-modelos";
 import { mesmoNumero } from "./numero-clinica";
 import { montarPedidoIa, type FalaSimulada } from "./simulador";
 
@@ -118,8 +118,8 @@ async function mandarFollowup(db: Db, deps: DepsAtendente, conversaId: string, h
     // a "mensagem nova" é um aviso interno (não é do contato): pede o follow-up agora
     const r = await deps.claude(chave).beta.messages.create(montarPedidoIa(l.ia.modelo, sistema, falas, "(aviso interno do sistema, não é do contato: escreva agora a mensagem de follow-up)"));
     const { texto } = extrairSinais(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
-    const micro = Math.round((custoUsd(l.ia.modelo, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000);
-    await contarCusto(db, l.c.id, micro, { tipo: "followup", modelo: l.ia.modelo, entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0, conversaId, contatoId: l.contato.id });
+    const micro = Math.round((custoDoUso(l.ia.modelo, r.usage) ?? 0) * 1_000_000);
+    await contarCusto(db, l.c.id, micro, { tipo: "followup", modelo: l.ia.modelo, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage), conversaId, contatoId: l.contato.id });
     if (r.stop_reason === "refusal" || !texto || texto.includes(SEM)) {
       await fechar({ status: "pulado", motivo: texto.includes(SEM) ? "a conversa já tinha terminado" : "a IA não escreveu nada", custoMicrodolares: micro });
       return "pulado";

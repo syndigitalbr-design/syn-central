@@ -169,9 +169,11 @@ export async function PainelConversas({
           {gastoCliente && gastoCliente.respostas > 0 && (
             <span
               className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
-              title="Soma de todas as respostas da IA deste cliente"
+              title={`Soma de todas as respostas da IA deste cliente: ${fmtTokens(gastoCliente.lidos)} lidos (prompt, base, histórico e mensagens) e ${fmtTokens(gastoCliente.escritos)} escritos (as respostas)`}
             >
-              IA no total: {fmtTokens(gastoCliente.tokens)} tokens ·{" "}
+              IA no total: {fmtTokens(gastoCliente.tokens)} tokens (
+              {fmtTokens(gastoCliente.lidos)} lidos ·{" "}
+              {fmtTokens(gastoCliente.escritos)} escritos) ·{" "}
               {usd(gastoCliente.micro)} · {gastoCliente.respostas}{" "}
               {gastoCliente.respostas === 1 ? "resposta" : "respostas"}
             </span>
@@ -322,7 +324,9 @@ export async function PainelConversas({
                       title="Tokens e custo da IA nesta conversa"
                     >
                       IA nesta conversa: {fmtTokens(gastoConversa.tokens)}{" "}
-                      tokens · {usd(gastoConversa.micro)}
+                      tokens ({fmtTokens(gastoConversa.lidos)} lidos ·{" "}
+                      {fmtTokens(gastoConversa.escritos)} escritos) ·{" "}
+                      {usd(gastoConversa.micro)}
                     </p>
                   )}
                   {/* parada por humano assumiu/pediu uma pessoa = desligado; ligar aqui religa e avisa o grupo */}
@@ -466,9 +470,14 @@ function Mensagem({
             )}
           </p>
           {m.origem === "ia" && m.tokens !== null && (
-            <p className="text-[11px] font-semibold text-tinta-suave tabular-nums">
-              {Number(m.tokens).toLocaleString("pt-BR")} tokens ·{" "}
-              {usd(Number(m.custoMicro ?? 0))}
+            <p
+              className="text-[11px] font-semibold text-tinta-suave tabular-nums"
+              title="Lidos = o que a IA leu para responder (prompt, comportamento, base, histórico e a mensagem). Escritos = a resposta."
+            >
+              {Number(m.tokens).toLocaleString("pt-BR")} tokens (
+              {Number(m.tokensLidos ?? 0).toLocaleString("pt-BR")} lidos ·{" "}
+              {Number(m.tokensEscritos ?? 0).toLocaleString("pt-BR")} escritos)
+              · {usd(Number(m.custoMicro ?? 0))}
             </p>
           )}
           <TextoWhatsapp texto={m.texto} />

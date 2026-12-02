@@ -165,7 +165,7 @@ export async function responderTeste(
       r.custoUsd !== null
         ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}`
         : "",
-      `${r.tokensEntrada + r.tokensSaida} tokens`,
+      `${(r.tokensEntrada + r.tokensSaida).toLocaleString("pt-BR")} tokens (${r.tokensEntrada.toLocaleString("pt-BR")} lidos · ${r.tokensSaida.toLocaleString("pt-BR")} escritos)`,
       pedido.versaoPrompt === "publicado"
         ? "prompt publicado"
         : "prompt escrito",

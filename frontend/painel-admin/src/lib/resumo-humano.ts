@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicas, conversas, mensagens } from "@/db/schema";
 import { contarCusto } from "./ia-atendente";
-import { custoUsd } from "./ia-modelos";
+import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
 import { criarClienteIa, MAX_TOKENS, type ClienteIa } from "./simulador";
 
@@ -154,7 +154,7 @@ export function criarResumir(db: Db, criar: (chave: string) => ClienteIa = criar
         },
         { timeout: ESPERA_MAX_MS, maxRetries: 0 },
       );
-      await contarCusto(db, p.clinicaId, Math.round((custoUsd(MODELO_RESUMO, r.usage.input_tokens ?? 0, r.usage.output_tokens ?? 0) ?? 0) * 1_000_000), { tipo: "resumo", modelo: MODELO_RESUMO, entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0, conversaId: p.conversaId, contatoId: p.contatoId });
+      await contarCusto(db, p.clinicaId, Math.round((custoDoUso(MODELO_RESUMO, r.usage) ?? 0) * 1_000_000), { tipo: "resumo", modelo: MODELO_RESUMO, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage), conversaId: p.conversaId, contatoId: p.contatoId });
       if (r.stop_reason === "refusal") return { sinais, ia: null };
       const texto = r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
       return { sinais, ia: lerResumo(texto, falas.filter((f) => f.origem !== "paciente").map((f) => f.texto).join("\n")) };
