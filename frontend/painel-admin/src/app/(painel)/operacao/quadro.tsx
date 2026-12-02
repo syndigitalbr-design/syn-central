@@ -2,6 +2,7 @@
 
 import { createContext, use, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   DragOverlay,
@@ -60,6 +61,23 @@ const COR_ETAPA: Record<Etapa, string> = {
   perdido: "bg-apagado",
 };
 
+/** A mesma cor da bolinha da etapa, para o fundo do cartão (02/12/2026: bater o olho e diferenciar). */
+const TOM_ETAPA: Record<Etapa, string> = {
+  lead_frio: "#9d8cf0",
+  primeiro_contato: "#b3a6f5",
+  respondeu: "#7fd1ff",
+  conversando: "var(--acao)",
+  reuniao: "#ffd479",
+  proposta: "#ff9f43",
+  negociacao: "#ff7f50",
+  fechado: "var(--secundaria)",
+  perdido: "var(--apagado)",
+};
+const fundoDaEtapa = (e: Etapa) => ({ background: `color-mix(in srgb, ${TOM_ETAPA[e]} 30%, var(--superficie))` });
+
+/** Hora do último arraste: o clique que vem junto com o soltar não abre a ficha. */
+let ultimoArraste = 0;
+
 /**
  * Quadro da Operação: arraste o cartão para a coluna da etapa.
  * Mouse: clique e arraste. Celular: segure o cartão um instante e arraste.
@@ -81,6 +99,12 @@ export function QuadroOperacao({
 }) {
   // mudança feita aqui e ainda não confirmada pelo servidor (o cartão já aparece na coluna nova)
   const [movidos, setMovidos] = useState<Record<string, Etapa>>({});
+  // chegou a lista nova do servidor (inclusive o que o sócio moveu): ela vale, o que era só local some
+  const [listaAnterior, setListaAnterior] = useState(contatos);
+  if (listaAnterior !== contatos) {
+    setListaAnterior(contatos);
+    setMovidos({});
+  }
   const [arrastando, setArrastando] = useState<CartaoContato | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [, comecar] = useTransition();
@@ -104,6 +128,7 @@ export function QuadroOperacao({
   };
 
   const aoSoltar = (e: DragEndEvent) => {
+    ultimoArraste = Date.now();
     setArrastando(null);
     const c = contatos.find((x) => x.id === e.active.id);
     const destino = e.over?.id as Etapa | undefined;
@@ -166,7 +191,7 @@ export function QuadroOperacao({
               key={etapa}
               etapa={etapa}
               nome={nomes[etapa]}
-              cartoes={contatos.filter((c) => etapaDe(c) === etapa)}
+              cartoes={contatos.filter((c) => etapaDe(c) === etapa).map((c) => ({ ...c, etapa }))}
               hoje={hoje}
               idArrastando={arrastando?.id ?? null}
             />
@@ -285,6 +310,7 @@ function Cartao({
   levantado?: boolean;
 }) {
   const base = use(BaseLead);
+  const router = useRouter();
   const atrasado =
     c.atrasado ??
     (c.proximoContato &&
@@ -293,7 +319,13 @@ function Cartao({
       c.etapa !== "perdido");
   return (
     <div
-      className={`rounded-xl border-2 border-contorno bg-superficie transition-transform ${
+      // o cartão inteiro abre a ficha (não só o nome); links de dentro continuam funcionando
+      onClick={(e) => {
+        if (Date.now() - ultimoArraste < 400 || (e.target as HTMLElement).closest("a")) return;
+        router.push(hrefLead(base, c.id), { scroll: false });
+      }}
+      style={fundoDaEtapa(c.etapa)}
+      className={`cursor-pointer rounded-xl border-2 border-contorno transition-transform ${
         levantado
           ? "shadow-[6px_6px_0_var(--sombra)]"
           : "shadow-[2px_2px_0_var(--sombra)] hover:-translate-y-0.5"

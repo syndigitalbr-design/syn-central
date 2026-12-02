@@ -175,9 +175,10 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
               {contatos.map((c) => {
                 const atrasado = estaAtrasado(c, agora, config.atrasoDias);
                 return (
-                  <tr key={c.id} className="item-lista">
+                  <tr key={c.id} className="item-lista relative">
                     <td className="px-3 py-2">
-                      <Link href={link({ lead: c.id })} scroll={false} className="font-bold hover:underline">
+                      {/* o link cobre a linha inteira: clicar em qualquer parte abre a ficha */}
+                      <Link href={link({ lead: c.id })} scroll={false} className="font-bold after:absolute after:inset-0 hover:underline">
                         {c.empresa}
                       </Link>
                       {c.cidade && <span className="block text-xs text-tinta-suave">{c.cidade}</span>}

@@ -30,9 +30,9 @@ const campo = "w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-
 export function RegistrarContato({ id }: { id: string }) {
   return (
     <Formulario acao={acaoRegistrarInteracao.bind(null, id)} textoBotao="Registrar" textoEnviando="Registrando…" className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-sm">
-          <span className="mb-1 block font-bold">O que você fez</span>
+          <span className="mb-1 block font-bold">1. Como você falou com ele?</span>
           <select name="tipo" defaultValue="whatsapp" className={campo} id="registrar-tipo">
             {TIPOS_INTERACAO.map((t) => (
               <option key={t} value={t}>
@@ -42,9 +42,9 @@ export function RegistrarContato({ id }: { id: string }) {
           </select>
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-bold">Resultado</span>
+          <span className="mb-1 block font-bold">2. O que aconteceu?</span>
           <select name="resultado" defaultValue="" className={campo}>
-            <option value="">—</option>
+            <option value="">Só uma conversa</option>
             {RESULTADOS_INTERACAO.map((r) => (
               <option key={r} value={r}>
                 {NOMES_RESULTADO[r]}
@@ -54,16 +54,16 @@ export function RegistrarContato({ id }: { id: string }) {
         </label>
       </div>
       <label className="block text-sm">
-        <span className="mb-1 block font-bold">Como foi (opcional)</span>
+        <span className="mb-1 block font-bold">3. Resumo em uma frase (opcional)</span>
         <textarea name="conteudo" rows={2} maxLength={3000} className={campo} placeholder="Ex.: Pediu proposta para 2 unidades" />
       </label>
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <label className="block text-sm">
-          <span className="mb-1 block font-bold">Próximo passo</span>
+          <span className="mb-1 block font-bold">4. Quando falar de novo?</span>
           <input type="datetime-local" name="proximoPasso" defaultValue={amanha9h()} className={campo} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-bold">Tipo</span>
+          <span className="mb-1 block font-bold">Como</span>
           <select name="proximoTipo" defaultValue="followup" className={campo}>
             <option value="followup">Follow-up</option>
             <option value="ligacao">Ligação</option>
@@ -73,7 +73,7 @@ export function RegistrarContato({ id }: { id: string }) {
         </label>
       </div>
       <p className="text-xs text-tinta-suave">
-        Lead ativo nunca fica sem próximo passo. “Agendou reunião” move para Reunião marcada e cria a reunião no horário do próximo passo.
+        O lead entra no Hoje na data do passo 4, para ninguém esquecer dele. Se no passo 2 escolher “Agendou reunião”, ele vai para Reunião marcada e a reunião é criada nessa data.
       </p>
     </Formulario>
   );

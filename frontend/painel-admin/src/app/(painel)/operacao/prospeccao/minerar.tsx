@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 import Link from "next/link";
 import { useContext, useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -60,15 +62,18 @@ export function OndeProcurar() {
   );
 }
 
-type Linha = { empresa: string; contato: string; whatsapp: string; instagram: string; cidade: string; nicho: string; canal: string };
-const vazia = (base: Partial<Linha> = {}): Linha => ({ empresa: "", contato: "", whatsapp: "", instagram: "", cidade: "", nicho: "", canal: "", ...base });
+type Linha = { empresa: string; contato: string; whatsapp: string; instagram: string; site: string; cidade: string; nicho: string; canal: string };
+const vazia = (base: Partial<Linha> = {}): Linha => ({ empresa: "", contato: "", whatsapp: "", instagram: "", site: "", cidade: "", nicho: "", canal: "", ...base });
 
 /** Cadastro rápido: várias linhas de lead de uma vez, com cidade/nicho/origem para todas. */
 export function CadastroRapido({
   canais,
   cadastrar,
+  nichos = [],
 }: {
   canais: [string, string][];
+  /** Nichos que já temos (áreas dos clientes e os já usados nos leads): aparecem ao clicar no campo. */
+  nichos?: string[];
   cadastrar: (linhas: Record<string, string>[], canalPadrao: string) => Promise<Resultado>;
 }) {
   const somenteLeitura = useContext(SomenteLeitura);
@@ -76,6 +81,16 @@ export function CadastroRapido({
   const [linhas, setLinhas] = useState<Linha[]>([vazia(), vazia(), vazia()]);
   const [r, setR] = useState<Resultado>(null);
   const [indo, comecar] = useTransition();
+  // Enter (ou o botão) na "cidade/nicho de todos": preenche de verdade as linhas que estão em branco
+  const aplicar = (campoDe: "cidade" | "nicho") => {
+    const v = padrao[campoDe].trim();
+    if (v) setLinhas((ls) => ls.map((l) => (l[campoDe].trim() ? l : { ...l, [campoDe]: v })));
+  };
+  const aoEnter = (campoDe: "cidade" | "nicho") => (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    aplicar(campoDe);
+  };
   const mudar = (i: number, p: Partial<Linha>) => setLinhas((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const enviar = () =>
     comecar(async () => {
@@ -93,11 +108,11 @@ export function CadastroRapido({
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="text-sm font-bold">
           Cidade de todos
-          <input value={padrao.cidade} onChange={(e) => setPadrao({ ...padrao, cidade: e.target.value })} className={campo} placeholder="(opcional)" />
+          <input value={padrao.cidade} onChange={(e) => setPadrao({ ...padrao, cidade: e.target.value })} onKeyDown={aoEnter("cidade")} className={campo} placeholder="Digite e aperte Enter" />
         </label>
         <label className="text-sm font-bold">
           Nicho de todos
-          <input value={padrao.nicho} onChange={(e) => setPadrao({ ...padrao, nicho: e.target.value })} className={campo} placeholder="(opcional)" />
+          <input value={padrao.nicho} onChange={(e) => setPadrao({ ...padrao, nicho: e.target.value })} onKeyDown={aoEnter("nicho")} list="nichos-syn" className={campo} placeholder="Escolha ou digite e aperte Enter" />
         </label>
         <label className="text-sm font-bold">
           Origem de todos
@@ -110,9 +125,15 @@ export function CadastroRapido({
           </select>
         </label>
       </div>
+      <datalist id="nichos-syn">
+        {nichos.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      <p className="text-xs text-tinta-suave">Cidade e nicho de todos: aperte Enter para preencher as linhas em branco abaixo. O nicho mostra a lista do que já temos ao clicar.</p>
       <div className="space-y-2">
         {linhas.map((l, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-1.5 rounded-xl border-2 border-dashed border-linha p-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_1fr_8rem_auto]">
+          <div key={i} className="grid grid-cols-2 items-center gap-1.5 rounded-xl border-2 border-dashed border-linha p-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_1fr_1fr_8rem_auto]">
             <input
               value={l.empresa}
               onChange={(e) => mudar(i, { empresa: e.target.value })}
@@ -123,8 +144,9 @@ export function CadastroRapido({
             <input value={l.contato} onChange={(e) => mudar(i, { contato: e.target.value })} placeholder="Contato" aria-label="Contato" className={campo} />
             <input value={l.whatsapp} onChange={(e) => mudar(i, { whatsapp: e.target.value })} placeholder="WhatsApp" inputMode="tel" aria-label="WhatsApp" className={campo} />
             <input value={l.instagram} onChange={(e) => mudar(i, { instagram: e.target.value })} placeholder="@instagram" aria-label="Instagram" className={campo} />
+            <input value={l.site} onChange={(e) => mudar(i, { site: e.target.value })} placeholder="Site" inputMode="url" aria-label="Site" className={campo} />
             <input value={l.cidade} onChange={(e) => mudar(i, { cidade: e.target.value })} placeholder={padrao.cidade || "Cidade"} aria-label="Cidade" className={campo} />
-            <input value={l.nicho} onChange={(e) => mudar(i, { nicho: e.target.value })} placeholder={padrao.nicho || "Nicho"} aria-label="Nicho" className={campo} />
+            <input value={l.nicho} onChange={(e) => mudar(i, { nicho: e.target.value })} placeholder={padrao.nicho || "Nicho"} aria-label="Nicho" list="nichos-syn" className={campo} />
             <select value={l.canal} onChange={(e) => mudar(i, { canal: e.target.value })} aria-label="Origem" className={campo}>
               <option value="">Origem: a de todos</option>
               {canais.map(([v, n]) => (

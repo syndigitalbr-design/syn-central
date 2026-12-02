@@ -3,7 +3,8 @@ import { asc } from "drizzle-orm";
 import { Formulario } from "@/components/formulario";
 import { Cabecalho, Painel } from "@/components/ui";
 import { db } from "@/db";
-import { admins, CANAIS_CRM } from "@/db/schema";
+import { admins, CANAIS_CRM, crmContatos } from "@/db/schema";
+import { listarOpcoes } from "@/lib/opcoes";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { NOMES_CANAL, NOMES_ETAPA } from "@/lib/crm";
 import { leadsDaProspeccao } from "@/lib/crm-hoje";
@@ -17,11 +18,21 @@ import { listarCadencias } from "@/lib/crm-cadencias";
 export default async function Prospeccao() {
   await exigirAdmin();
   const banco = await db();
-  const [leads, equipe, cadencias] = await Promise.all([
+  const [leads, equipe, cadencias, areas, usados] = await Promise.all([
     leadsDaProspeccao(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
     listarCadencias(banco).then((cs) => cs.filter((c) => c.ativa).map((c) => ({ id: c.id, nome: c.nome }))),
+    listarOpcoes(banco, "area"),
+    banco.selectDistinct({ n: crmContatos.nicho }).from(crmContatos),
   ]);
+  // nichos que já temos: as áreas dos clientes e os já usados nos leads
+  const nichos = [...new Set([...areas.map((a) => a.nome), ...usados.map((u) => u.n?.trim() ?? "")].filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const linkDe = (v: string | null, tipo: "instagram" | "site") => {
+    const t = v?.trim();
+    if (!t) return null;
+    if (/^https?:\/\//i.test(t)) return t;
+    return tipo === "instagram" ? `https://instagram.com/${t.replace(/^@/, "").replace(/^(www\.)?instagram\.com\//i, "")}` : `https://${t}`;
+  };
   const nome = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
 
   return (
@@ -33,20 +44,33 @@ export default async function Prospeccao() {
           <OndeProcurar />
         </Painel>
         <Painel titulo="Cadastro rápido" descricao="Uma linha por lead. Cidade, nicho e origem de cima valem para as linhas que ficarem em branco.">
-          <CadastroRapido canais={CANAIS_CRM.map((c) => [c, NOMES_CANAL[c]])} cadastrar={acaoCadastroRapido} />
+          <CadastroRapido canais={CANAIS_CRM.map((c) => [c, NOMES_CANAL[c]])} cadastrar={acaoCadastroRapido} nichos={nichos} />
         </Painel>
         <Painel
           faixa="verde"
           titulo="Importar planilha"
-          descricao="Arquivo .csv (no Excel ou Google Planilhas: Arquivo → Salvar/Baixar como CSV). Primeira linha com os nomes das colunas."
+          descricao="Para cadastrar muitos leads de uma vez, a partir de uma planilha do Excel ou do Google Planilhas."
         >
           <Formulario acao={acaoImportarLeads} textoBotao="Importar" textoEnviando="Importando…">
-            <p className="text-sm">
-              Colunas aceitas: <b>empresa</b> (obrigatória), contato, telefone, whatsapp, email, instagram, site, cidade, nicho, origem. Quem já existe
-              (mesmo telefone, e-mail ou nome) fica de fora.
-            </p>
+            <ol className="list-decimal space-y-1 pl-5 text-sm">
+              <li>
+                Monte a planilha com uma coluna por informação. A primeira linha tem os nomes: <b>empresa</b> (a única obrigatória), contato, telefone, whatsapp,
+                email, instagram, site, cidade, nicho, origem.{" "}
+                <a href={`data:text/csv;charset=utf-8,${encodeURIComponent("empresa,contato,whatsapp,instagram,site,cidade,nicho\nClínica Exemplo,Ana,15999990000,@clinicaexemplo,clinicaexemplo.com.br,Sorocaba,Odontologia\n")}`} download="modelo-leads.csv" className="font-bold underline">
+                  Baixar um modelo pronto
+                </a>
+              </li>
+              <li>Salve como CSV: no Excel, Arquivo → Salvar como → CSV; no Google Planilhas, Arquivo → Fazer download → CSV.</li>
+              <li>Escolha o arquivo abaixo e clique em Importar. Quem já existe (mesmo telefone, e-mail ou nome) fica de fora e aparece no aviso.</li>
+            </ol>
             <div className="flex flex-wrap items-center gap-3">
-              <input type="file" name="arquivo" accept=".csv,text/csv" required className="text-sm" />
+              <input
+                type="file"
+                name="arquivo"
+                accept=".csv,text/csv"
+                required
+                className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-2 file:border-contorno file:bg-acao file:px-4 file:py-2 file:font-bold file:text-[#211d3a] file:shadow-[3px_3px_0_var(--sombra)] hover:file:-translate-y-0.5 active:file:translate-y-0.5 active:file:shadow-none"
+              />
               <label className="flex items-center gap-2 text-sm">
                 Canal de origem
                 <select name="canal" defaultValue="outro" className="rounded-full border-2 border-contorno bg-superficie px-3 py-1.5 text-sm">
@@ -61,7 +85,7 @@ export default async function Prospeccao() {
           </Formulario>
         </Painel>
 
-        <Painel faixa="roxo" titulo={`Lista de prospecção (${leads.length})`} descricao="Leads frios e em primeiro contato, dos mais antigos para os mais novos.">
+        <Painel faixa="roxo" titulo={`Lista de prospecção (${leads.length})`} descricao="Todos os leads que ainda não responderam (frios e em primeiro contato), dos mais antigos para os mais novos. Marque vários para, de uma vez: dividir entre a equipe, adiar o contato, colocar numa cadência de mensagens ou apagar. Clique no nome para abrir a ficha.">
           {leads.length === 0 ? (
             <p className="text-tinta-suave">Nenhum lead frio ainda. Importe uma planilha acima ou crie no Pipeline.</p>
           ) : (
@@ -84,6 +108,16 @@ export default async function Prospeccao() {
                       {l.canalOrigem ? ` · ${NOMES_CANAL[l.canalOrigem]}` : ""}
                       {l.whatsapp || l.telefone ? ` · ${l.whatsapp || l.telefone}` : ""}
                       {l.responsavelId ? ` · ${nome.get(l.responsavelId) ?? "—"}` : ""}
+                      {linkDe(l.instagram, "instagram") && (
+                        <a href={linkDe(l.instagram, "instagram")!} target="_blank" rel="noopener noreferrer" className="ml-1.5 font-bold text-tinta underline">
+                          Instagram
+                        </a>
+                      )}
+                      {linkDe(l.site, "site") && (
+                        <a href={linkDe(l.site, "site")!} target="_blank" rel="noopener noreferrer" className="ml-1.5 font-bold text-tinta underline">
+                          Site
+                        </a>
+                      )}
                     </span>
                   </div>
                 ),

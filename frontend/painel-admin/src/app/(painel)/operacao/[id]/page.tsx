@@ -50,13 +50,26 @@ export default async function FichaContato({ params }: PageProps<"/operacao/[id]
           </a>
         )}
         <span className="mx-1 h-6 w-px bg-linha" aria-hidden />
-        {ETAPAS_CRM.map((e) => (
-          <form key={e} action={acaoMoverEtapa.bind(null, c.id, e)}>
-            <button aria-current={c.etapa === e ? "true" : undefined} className="pilula py-1 text-sm">
-              {NOMES_ETAPA[e]}
-            </button>
-          </form>
-        ))}
+        {/* etapa: um botão só, que abre a lista (02/12/2026: antes eram 9 botões soltos) */}
+        <details className="relative">
+          <summary className="pilula cursor-pointer py-1 text-sm" aria-current="true">
+            Etapa: <b>{NOMES_ETAPA[c.etapa]}</b> ▾
+          </summary>
+          <div className="absolute z-20 mt-1 w-60 rounded-xl border-2 border-contorno bg-superficie p-1 shadow-[4px_4px_0_var(--sombra)]">
+            <p className="px-2 py-1 text-xs text-tinta-suave">Mover este lead para:</p>
+            {ETAPAS_CRM.map((e) => (
+              <form key={e} action={acaoMoverEtapa.bind(null, c.id, e)}>
+                <button
+                  disabled={c.etapa === e}
+                  className="w-full rounded-lg px-2 py-1.5 text-left text-sm font-bold hover:bg-superficie-2 disabled:bg-acao/20 disabled:opacity-100"
+                >
+                  {NOMES_ETAPA[e]}
+                  {c.etapa === e ? " (agora)" : ""}
+                </button>
+              </form>
+            ))}
+          </div>
+        </details>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
@@ -90,7 +103,7 @@ export default async function FichaContato({ params }: PageProps<"/operacao/[id]
             <Formulario acao={acaoApagarLead.bind(null, c.id)} textoBotao="Apagar lead" textoEnviando="Apagando…" variante="perigo" className="" confirmar={`Apagar "${c.empresa}" de vez? Somem também a linha do tempo, as tarefas e as cadências dele (e os eventos no Google Agenda). Não dá para desfazer. Se só não deu certo, prefira mover para "Perdido".`} />
           </Painel>
 
-          <Painel titulo="Registrar contato" faixa="roxo" descricao="Ligação, WhatsApp, e-mail, reunião… com o resultado e o próximo passo.">
+          <Painel titulo="Registrar contato" faixa="roxo" descricao="Anote cada conversa com o lead. Fica na linha do tempo e define quando falar de novo.">
             <RegistrarContato id={c.id} />
           </Painel>
           <Painel titulo="Linha do tempo">
