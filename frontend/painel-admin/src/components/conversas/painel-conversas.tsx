@@ -168,7 +168,7 @@ export async function PainelConversas({
                     href={hrefContato(c.id)}
                     scroll={false}
                     aria-current={aberto ? "true" : undefined}
-                    className={`item-lista flex gap-3 px-3 py-2.5 ${aberto ? "bg-superficie-2" : ""}`}
+                    className={`item-lista flex gap-3 px-3 py-2 ${aberto ? "bg-superficie-2" : ""}`}
                   >
                     <AvatarContato c={c} Icone={Icone} />
                     <span className="min-w-0 flex-1">
@@ -180,7 +180,7 @@ export async function PainelConversas({
                         {c.ultimaOrigem && c.ultimaOrigem !== "paciente" && <strong>{nomeDeQuem(c.ultimaOrigem, dono)}: </strong>}
                         {c.ultimoTexto ?? "Sem mensagens"}
                       </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-1 empty:hidden [&:not(:empty)]:mt-1">
                         {c.transferida && (
                           <span className="inline-flex items-center gap-1 rounded-full border-2 border-contorno bg-atencao px-1.5 text-[11px] font-bold text-[#211d3a]">
                             <Headset aria-hidden className="size-3" /> esperando humano

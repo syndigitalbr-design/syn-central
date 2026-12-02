@@ -43,7 +43,7 @@
 - [x] Aparência: escolha livre de cores, mais lugares, layout novo, sem criar "Minhas cores 5, 6, 7"
 - [x] Painel do cliente editável em Configurações e no perfil do cliente; busca de clientes (nome, nicho, valor…)
 - [x] Busca inteligente de nichos/subnichos (clientes, painel do cliente, comportamento da IA)
-- [ ] Conversas: menos rolagem para acompanhar
+- [x] Conversas: menos rolagem para acompanhar
 
 ## 5. Painel do cliente (clientes.syngroup.online)
 - [ ] Início acolhedor e vivo; tema escuro mais bonito
