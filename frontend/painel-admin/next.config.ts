@@ -13,7 +13,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // o clima do Início vem do Open-Meteo, direto do navegador (03/12/2026: a regra estava bloqueando)
+  "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
   "media-src 'self' blob: https:",
   "frame-ancestors 'none'",
   "object-src 'none'",

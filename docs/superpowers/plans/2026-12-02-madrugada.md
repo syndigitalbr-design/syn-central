@@ -23,11 +23,11 @@
 - [x] Cor ao vivo: dois mudando ao mesmo tempo sem conflito; cursor leve em qualquer navegador
 
 ## 3. Início
-- [ ] Temperatura: localização funcionando (fallback por cidade quando o navegador não deixa)
-- [ ] Cotação do dólar em real
-- [ ] Frases aleatórias de destaque ("e se estiver mais perto do que a gente pensa?"), mais destacadas
-- [ ] Novo layout do resumo ("Tudo rodando…")
-- [ ] Números ao vivo (clientes ativos, pedidos de humano) + leads de hoje e mais informações úteis
+- [x] Temperatura: localização funcionando (fallback por cidade quando o navegador não deixa)
+- [x] Cotação do dólar em real
+- [x] Frases aleatórias de destaque ("e se estiver mais perto do que a gente pensa?"), mais destacadas
+- [x] Novo layout do resumo ("Tudo rodando…")
+- [x] Números ao vivo (clientes ativos, pedidos de humano) + leads de hoje e mais informações úteis
 
 ## 4. Admin: limpeza e visual
 - [ ] Tirar TUDO de Telegram (aba do cliente, APIs, textos, n8n)

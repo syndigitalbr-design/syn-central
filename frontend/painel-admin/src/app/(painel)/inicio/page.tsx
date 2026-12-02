@@ -16,6 +16,9 @@ import { horaBrasilia } from "@/lib/hora";
 import { FaixaBoasVindas } from "./faixa";
 import { NOMES_META, NOMES_PERIODO_META, resumoMetas } from "@/lib/crm-metas";
 import { fraseDoDia } from "@/lib/frase-do-dia";
+import { cotacaoDolar } from "@/lib/cotacao-dolar";
+import { lt } from "drizzle-orm";
+import { crmTarefas } from "@/db/schema";
 import { and, count, gte, inArray } from "drizzle-orm";
 import { admins as tabelaAdmins, crmContatos } from "@/db/schema";
 
@@ -55,14 +58,25 @@ export default async function Inicio() {
   const primeiroNome = admin.nome.trim().split(/\s+/)[0];
   // frase do dia (02/12/2026): aniversário, feriado, meta de hoje, conversão do mês ou motivação
   const inicioMes = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1) + 3 * 3600_000);
-  const [aniversarios, decididos] = await Promise.all([
+  // faixa "Hoje" (03/12/2026): o que importa bater o olho
+  const inicioHoje = new Date(Date.UTC(new Date(agora.getTime() - 3 * 3600_000).getUTCFullYear(), new Date(agora.getTime() - 3 * 3600_000).getUTCMonth(), new Date(agora.getTime() - 3 * 3600_000).getUTCDate()) + 3 * 3600_000);
+  const fimHoje = new Date(inicioHoje.getTime() + 86_400_000);
+  const [aniversarios, decididos, [leadsHoje], [followupsHoje], [reunioesHoje], dolar] = await Promise.all([
     banco.select({ nome: tabelaAdmins.nome, diaMes: tabelaAdmins.aniversario }).from(tabelaAdmins),
     banco
       .select({ etapa: crmContatos.etapa, n: count() })
       .from(crmContatos)
       .where(and(inArray(crmContatos.etapa, ["fechado", "perdido"]), gte(crmContatos.atualizadoEm, inicioMes)))
       .groupBy(crmContatos.etapa),
+    banco.select({ n: count() }).from(crmContatos).where(gte(crmContatos.criadoEm, inicioHoje)),
+    banco.select({ n: count() }).from(crmContatos).where(and(gte(crmContatos.proximoFollowupEm, inicioHoje), lt(crmContatos.proximoFollowupEm, fimHoje))),
+    banco.select({ n: count() }).from(crmTarefas).where(and(inArray(crmTarefas.tipo, ["reuniao"]), gte(crmTarefas.inicio, inicioHoje), lt(crmTarefas.inicio, fimHoje))),
+    cotacaoDolar(banco),
   ]);
+  const fechados = Number(decididos.find((x) => x.etapa === "fechado")?.n ?? 0);
+  const perdidos = Number(decididos.find((x) => x.etapa === "perdido")?.n ?? 0);
+  const taxa = fechados + perdidos ? Math.round((fechados / (fechados + perdidos)) * 100) : null;
+  const metaHoje = metas.find((m) => m.periodo === "dia" && m.feito < m.alvo);
   const frase = fraseDoDia({
     agora,
     aniversarios,
@@ -104,24 +118,61 @@ export default async function Inicio() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <AtualizarSozinho segundos={30} />
+      <AtualizarSozinho segundos={10} />
 
       {/* boas-vindas: fundo muda com a hora e com o clima (sol, estrelas, nuvens, chuva) */}
       <FaixaBoasVindas hora={horaBrasilia(agora)} direita={<Relogio inicio={agora.toISOString()} />}>
           <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-16 sm:size-24 text-3xl sm:text-4xl" />
           <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto sm:flex-1">
             <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
-            <p className="mt-1 text-sm font-bold text-tinta-suave">{frase}</p>
-            <p className="mt-2 text-base text-tinta-suave sm:text-lg">
-              {esperando
-                ? `${numeros.humanosEsperando === 1 ? "Tem 1 pessoa esperando" : `Tem ${numeros.humanosEsperando} pessoas esperando`} um humano. Bora lá?`
-                : pendencias.length
-                  ? `Tudo rodando. ${pendencias.length === 1 ? "Só 1 coisa" : `${pendencias.length} coisas`} para olhar quando der.`
-                  : "Tudo rodando e em dia. Bom trabalho! 🎉"}{" "}
-              {gasto.respostasHoje > 0 && `A IA já respondeu ${gasto.respostasHoje.toLocaleString("pt-BR")} ${gasto.respostasHoje === 1 ? "vez" : "vezes"} hoje (${usd(gasto.hojeMicro)}).`}
-            </p>
+            {/* frase de destaque (03/12/2026): grande, em itálico, aleatória */}
+            <p className="mt-2 max-w-xl border-l-4 border-acao pl-3 font-titulo text-lg leading-snug font-extrabold italic sm:text-xl">“{frase}”</p>
+            {/* situação em selos, no lugar do texto corrido */}
+            <ul className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
+              {esperando ? (
+                <li className="rounded-full border-2 border-falha bg-falha/20 px-3 py-1">
+                  🙋 {numeros.humanosEsperando === 1 ? "1 pessoa esperando um humano" : `${numeros.humanosEsperando} pessoas esperando um humano`}
+                </li>
+              ) : (
+                <li className="rounded-full border-2 border-ok bg-ok/20 px-3 py-1">✅ Tudo rodando</li>
+              )}
+              {pendencias.length > 0 && (
+                <li className="rounded-full border-2 border-atencao bg-atencao/20 px-3 py-1">
+                  👀 {pendencias.length === 1 ? "1 coisa para olhar" : `${pendencias.length} coisas para olhar`}
+                </li>
+              )}
+              <li className="rounded-full border-2 border-contorno/40 bg-superficie/60 px-3 py-1">
+                🤖 IA respondeu {gasto.respostasHoje.toLocaleString("pt-BR")} {gasto.respostasHoje === 1 ? "vez" : "vezes"} hoje · {usd(gasto.hojeMicro)}
+              </li>
+            </ul>
           </div>
       </FaixaBoasVindas>
+
+      {/* faixa "Hoje" (03/12/2026): Operação e dinheiro de relance; verde = bom, vermelho = atenção */}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {(
+          [
+            ["Leads novos hoje", Number(leadsHoje?.n ?? 0).toLocaleString("pt-BR"), "/operacao", Number(leadsHoje?.n ?? 0) > 0 ? "ok" : ""],
+            ["Follow-ups para hoje", Number(followupsHoje?.n ?? 0).toLocaleString("pt-BR"), "/operacao/followups", ""],
+            ["Reuniões hoje", Number(reunioesHoje?.n ?? 0).toLocaleString("pt-BR"), "/operacao/reunioes", ""],
+            ["Conversão do mês", taxa === null ? "—" : `${taxa}%`, "/operacao/relatorios", taxa === null ? "" : taxa >= 30 ? "ok" : "falha"],
+            [metaHoje ? `Falta para a meta (${NOMES_META[metaHoje.tipo].toLowerCase()})` : "Metas de hoje", metaHoje ? String(metaHoje.alvo - metaHoje.feito) : metas.some((m) => m.periodo === "dia") ? "batidas ✓" : "—", "/operacao/metas", metaHoje ? "falha" : metas.some((m) => m.periodo === "dia") ? "ok" : ""],
+            ["Dólar hoje", `R$ ${dolar.valor.toFixed(2).replace(".", ",")}`, "/dashboard", dolar.variacao === null ? "" : dolar.variacao <= 0 ? "ok" : "falha"],
+          ] as const
+        ).map(([nome, valor, href, tom]) => (
+          <li key={nome}>
+            <Link href={href} className={`cartao block h-full p-3 transition-transform hover:-translate-y-0.5 ${tom === "ok" ? "border-ok" : tom === "falha" ? "border-falha" : ""}`}>
+              <span className="block text-xs font-bold text-tinta-suave">{nome}</span>
+              <span className={`block font-titulo text-2xl font-extrabold tabular-nums ${tom === "ok" ? "text-ok" : tom === "falha" ? "text-falha" : ""}`}>{valor}</span>
+              {nome === "Dólar hoje" && dolar.variacao !== null && (
+                <span className={`text-xs font-bold ${dolar.variacao <= 0 ? "text-ok" : "text-falha"}`}>
+                  {dolar.variacao > 0 ? "▲" : "▼"} {Math.abs(dolar.variacao).toFixed(2).replace(".", ",")}% hoje
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       {/* três números grandes do dia */}
       <div className="grid gap-3 sm:grid-cols-3">

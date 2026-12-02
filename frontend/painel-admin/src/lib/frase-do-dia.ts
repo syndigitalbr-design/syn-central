@@ -57,18 +57,26 @@ export function dataEspecial(diaLocal: Date): string | null {
   return moveis[desde] ?? FIXAS[chave] ?? null;
 }
 
-const MOTIVACAO = [
-  "Cada conversa respondida rápido é um cliente que não foi para o concorrente.",
-  "Constância vence talento: um contato a mais por dia muda o mês.",
-  "Quem faz follow-up fecha. Quem espera, esquece.",
-  "Hoje é um bom dia para ligar para aquele lead que sumiu.",
-  "A IA cuida do repetitivo. Vocês cuidam de crescer.",
-  "Pequenas vitórias todo dia viram uma grande empresa.",
-  "Um cliente bem atendido traz outros dois.",
-  "Foco no próximo passo, não na lista inteira.",
+/** Frases de destaque (03/12/2026): aleatórias, curtas, que provocam. Uma diferente a cada vez. */
+export const FRASES = [
+  "E se estiver mais perto do que a gente pensa?",
+  "Quantos clientes falaram com a gente hoje sem a gente perceber?",
+  "O próximo grande cliente pode estar no WhatsApp agora.",
+  "Quem responde primeiro, fecha primeiro.",
+  "Um follow-up a mais pode ser o contrato do mês.",
+  "E se hoje for o dia do sim?",
+  "A IA cuida da fila. Vocês cuidam do crescimento.",
+  "Cada \"vou pensar\" é uma conversa que ainda não terminou.",
+  "O cliente não lembra de quem atendeu rápido. Lembra de quem não atendeu.",
+  "Pequeno hoje, gigante logo ali.",
+  "Qual lead merece uma ligação agora?",
+  "Ninguém fica esperando quando a SYN está ligada.",
+  "O que separa a gente do próximo nível é uma conversa.",
+  "Foco no que move o ponteiro.",
+  "Hoje é um bom dia para alguém dizer \"fechado\".",
   "Feito é melhor que perfeito. Bora!",
-  "Seu cliente não espera. Sua IA também não. E vocês?",
 ];
+
 
 export type DadosFrase = {
   agora: Date;
@@ -79,6 +87,8 @@ export type DadosFrase = {
   /** Fechados e perdidos no mês (para a conversão). */
   fechadosMes: number;
   perdidosMes: number;
+  /** Para os testes: qual frase sair (senão é sorteada). */
+  sorteio?: number;
 };
 
 export function fraseDoDia(d: DadosFrase): string {
@@ -88,13 +98,6 @@ export function fraseDoDia(d: DadosFrase): string {
   if (quem.length) return `Feliz aniversário, ${quem.join(" e ")}! 🎂`;
   const especial = dataEspecial(local);
   if (especial) return especial;
-  const meta = d.metasHoje.find((m) => m.falta > 0);
-  if (meta) return `Faltam ${meta.falta} ${meta.nome.toLowerCase()} para a meta de hoje. Dá tempo! 🎯`;
-  const decididos = d.fechadosMes + d.perdidosMes;
-  if (decididos >= 3) {
-    const taxa = Math.round((d.fechadosMes / decididos) * 100);
-    return `Conversão do mês: ${taxa}% (${d.fechadosMes} de ${decididos} negociações decididas). ${taxa >= 30 ? "Mandando bem!" : "Cada follow-up conta."}`;
-  }
-  const n = Math.floor(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) / 86_400_000);
-  return MOTIVACAO[n % MOTIVACAO.length];
+  // sem data especial: uma frase aleatória de destaque (meta e conversão ficam na faixa "Hoje")
+  return FRASES[(d.sorteio ?? Math.floor(Math.random() * FRASES.length)) % FRASES.length];
 }
