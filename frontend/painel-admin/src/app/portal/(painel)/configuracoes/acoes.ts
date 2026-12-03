@@ -98,3 +98,12 @@ export async function acaoEspera(_: Resultado, form: FormData): Promise<Resultad
   revalidatePath("/portal", "layout");
   return r;
 }
+
+/** Desconecta o Google Agenda do cliente: a IA para de marcar na agenda dele. */
+export async function acaoDesconectarGoogle(_: Resultado): Promise<Resultado> {
+  const c = await exigirCliente();
+  const { desconectarCliente } = await import("@/lib/integracoes/google");
+  const r = await tentar("Google Agenda desconectado.", async () => desconectarCliente(await db(), c.clinicaId, null));
+  revalidatePath("/portal", "layout");
+  return r;
+}

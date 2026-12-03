@@ -9,10 +9,11 @@ import { configuracaoCliente, DIAS, NOMES_DIA, resumoHorarios } from "@/lib/clie
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { FOLLOWUP_MAX } from "@/lib/ia-followup";
 import { telefone } from "@/lib/formato";
+import { conexaoCliente } from "@/lib/integracoes/google";
 import { sairDoPainelCliente } from "../../entrar/acoes";
 import { EscolhaTema } from "../tema";
 import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
-import { acaoAgenda, acaoAudioCliente, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
+import { acaoAgenda, acaoAudioCliente, acaoDesconectarGoogle, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
 import { FalarComSyn } from "../suporte";
 import { textoLimites } from "@/lib/audio-ia";
@@ -71,6 +72,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   const horarios = resumoHorarios(cfg?.horarios);
   const iaLigada = cfg?.modo === "ia";
   const whatsOk = cfg?.whatsapp === "conectado";
+  const google = aba === "integracoes" ? await conexaoCliente(await db(), c.clinicaId) : null;
   const comFollowup = temAcesso(cfg?.plano, "followup");
   const nivel = nivelDoPlano(cfg?.plano);
   const recursos: RecursoPainel[] = ["relatorioCompleto", "bi", "crm", "followup"];
@@ -119,7 +121,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             Icone={CalendarCheck}
             cor="bg-superficie-2 text-tinta-media"
             titulo="Combinar horários com o cliente"
-            texto="Ligado, a IA combina o dia e a hora na conversa e registra no CRM e nos relatórios. Com a sua agenda do Google ligada pela SYN, ela só oferece horários livres e já marca na agenda. Desligado, passa o pedido para a equipe."
+            texto="Ligado, a IA combina o dia e a hora na conversa e registra no CRM e nos relatórios. Com o Google Agenda conectado (em WhatsApp e canais), ela só oferece horários livres e já marca na agenda. Desligado, passa o pedido para a equipe."
           >
             <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Combinar horários com o cliente" />
           </Ajuste>
@@ -334,6 +336,16 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
 
       {aba === "integracoes" && (
         <div className="grid gap-4 lg:grid-cols-2">
+          {sp.google === "ok" && (
+            <p role="status" className="rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm text-tinta lg:col-span-2">
+              Google Agenda conectado. A IA já usa a sua agenda para oferecer e marcar horários.
+            </p>
+          )}
+          {sp.google === "erro" && (
+            <p role="alert" className="rounded-xl border border-falha/40 bg-falha/10 p-3 text-sm text-tinta lg:col-span-2">
+              Não deu para conectar o Google Agenda. {typeof sp.motivo === "string" ? sp.motivo.slice(0, 200) : ""}
+            </p>
+          )}
           <section className="cartao p-4">
             <div className={subcartao}>
               <IconeWhatsapp className="size-12" />
@@ -344,6 +356,38 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               <Link href="/whatsapp" className={botaoPequeno}>
                 {whatsOk ? "Ver" : "Conectar"}
               </Link>
+            </div>
+          </section>
+          <section className="cartao p-4">
+            <div className={subcartao}>
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-superficie-2 text-azul">
+                <CalendarCheck className="size-6" />
+              </span>
+              <div className="min-w-0 flex-1 basis-44">
+                <p className="text-[14px] font-semibold text-tinta">Google Agenda</p>
+                <p className="text-xs text-tinta-suave">
+                  {!google
+                    ? "A IA marca os horários direto na sua agenda."
+                    : google.status === "revogado"
+                      ? "A permissão foi cancelada no Google. Conecte de novo."
+                      : `Conectado como ${google.email}`}
+                </p>
+              </div>
+              {google?.status === "conectado" ? (
+                <Formulario
+                  acao={acaoDesconectarGoogle}
+                  textoBotao="Desconectar"
+                  textoEnviando="Desconectando…"
+                  variante="secundario"
+                  className=""
+                  confirmar="A IA vai parar de marcar na sua agenda. Desconectar?"
+                />
+              ) : (
+                // link comum (não <Link>): a rota manda para o Google, fora do painel
+                <a href="/api/portal/google/conectar" className={botaoPequeno}>
+                  Conectar Google Agenda
+                </a>
+              )}
             </div>
           </section>
           <section className="cartao p-4">
