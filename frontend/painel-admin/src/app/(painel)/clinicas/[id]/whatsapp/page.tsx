@@ -32,6 +32,9 @@ export default async function AbaWhatsapp({
     const perfil = c.whatsapp.metaPhoneNumberId
       ? await lerPerfilMeta(await db(), id).catch(() => null)
       : null;
+    const mm = await import("@/lib/whatsapp/meta-modelos");
+    const escolhidos = await mm.modelosDoCliente(await db(), id);
+    const todos = await mm.listarModelos(await db()).catch(() => null);
     return (
       <div className="space-y-6">
         <EscolhaConexao id={id} atual="meta" />
@@ -40,6 +43,13 @@ export default async function AbaWhatsapp({
           w={c.whatsapp}
           perfil={perfil}
           nomeCliente={c.nome}
+          modelos={{
+            escolhidos,
+            aprovados: (todos ?? [])
+              .filter((x) => x.status === "APPROVED")
+              .map((x) => x.nome),
+            lidos: todos !== null,
+          }}
         />
       </div>
     );

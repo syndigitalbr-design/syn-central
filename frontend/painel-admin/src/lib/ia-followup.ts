@@ -204,6 +204,64 @@ async function mandarFollowup(
   const fechar = (campos: Partial<typeof followupsIa.$inferInsert>) =>
     db.update(followupsIa).set(campos).where(eq(followupsIa.id, trava.id));
 
+  // janela de 24 h (etapa 5): cliente na Meta e o contato não escreve há mais de 24 h → só modelo
+  if (l.w.conexao === "meta") {
+    const { dentroDaJanela, modeloAprovado } =
+      await import("./whatsapp/meta-modelos");
+    if (!(await dentroDaJanela(db, conversaId, agora))) {
+      const modelo = await modeloAprovado(db, l.c.id, "followup");
+      if (!modelo) {
+        await fechar({
+          status: "pulado",
+          motivo: "fora das 24 h da Meta e sem modelo aprovado de follow-up",
+        });
+        return "pulado";
+      }
+      try {
+        const { provedorDoCliente } = await import("./whatsapp/provedor");
+        const primeiro =
+          (l.contato.nome ?? "").trim().split(/\s+/)[0] || "tudo bem";
+        const texto = `[modelo ${modelo.nome}]`;
+        const idWhats = await (
+          await provedorDoCliente(db, l.w, deps.evo)
+        ).enviarModelo(l.contato.telefone, {
+          nome: modelo.nome,
+          idioma: modelo.idioma,
+          variaveis: [primeiro, l.c.nome],
+        });
+        const [enviada] = await db
+          .insert(mensagens)
+          .values({
+            clinicaId: l.c.id,
+            conversaId,
+            direcao: "saida",
+            origem: "ia",
+            texto,
+            whatsappId: idWhats,
+            criadaEm: deps.agora(),
+          })
+          .onConflictDoUpdate({
+            target: mensagens.whatsappId,
+            set: { origem: "ia" },
+          })
+          .returning({ id: mensagens.id });
+        await fechar({
+          status: "enviado",
+          texto,
+          mensagemId: enviada?.id ?? null,
+          custoMicrodolares: 0,
+        });
+        return "enviado";
+      } catch (e) {
+        await fechar({
+          status: "pulado",
+          motivo: (e instanceof Error ? e.message : "erro").slice(0, 300),
+        });
+        return "pulado";
+      }
+    }
+  }
+
   try {
     const ultimas = (
       await db

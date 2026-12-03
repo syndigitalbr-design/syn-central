@@ -138,6 +138,8 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
   metaStatus: text("meta_status"),
   metaErro: text("meta_erro"),
   metaConferidoEm: timestamp("meta_conferido_em", { withTimezone: true }),
+  /** Qual modelo aprovado cada automação usa fora das 24 h (etapa 5): { lembrete, followup }. */
+  metaModelos: jsonb("meta_modelos").notNull().default({}),
 });
 
 export const clinicaTelegram = pgTable("clinica_telegram", {
@@ -422,6 +424,11 @@ export const enviosIa = pgTable(
     iniciarEm: timestamp("iniciar_em", { withTimezone: true }).notNull(),
     digitarMs: integer("digitar_ms").notNull(),
     status: text("status", { enum: ["pendente", "enviando", "enviada", "cancelada", "erro"] }).notNull().default("pendente"),
+    /**
+     * API oficial (etapa 5): se cair fora das 24 h, sai como este modelo aprovado
+     * (ex.: { tipo: "lembrete", variaveis: ["Maria", "Limpeza", "sáb 05/12 às 09:00", "Clínica"] }).
+     */
+    modelo: jsonb("modelo").$type<{ tipo: "lembrete" | "followup"; variaveis: string[] }>(),
     motivo: text("motivo"),
     enviadaEm: timestamp("enviada_em", { withTimezone: true }),
     tentativas: integer("tentativas").notNull().default(0),

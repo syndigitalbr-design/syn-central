@@ -147,6 +147,16 @@ export async function agendarLembrete(
       }),
       iniciarEm: quando,
       digitarMs: 2_500,
+      // API oficial (etapa 5): fora das 24 h sai como o modelo aprovado de lembrete
+      modelo: {
+        tipo: "lembrete",
+        variaveis: [
+          p.nome.trim().split(/\s+/)[0] || "tudo bem",
+          p.servico || "atendimento",
+          quandoLegivel(p.inicio),
+          p.empresa || "nossa empresa",
+        ],
+      },
     })
     .returning({ id: enviosIa.id });
   return e?.id ?? null;

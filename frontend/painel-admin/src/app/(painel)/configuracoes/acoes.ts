@@ -543,3 +543,51 @@ export async function acaoAssinarContaMeta(
     return { erro: e instanceof Error ? e.message : "Não deu para ligar." };
   }
 }
+
+// ── Modelos do WhatsApp (API oficial, etapa 5) ──
+export async function acaoCriarModelosProntos(
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { criarModelosProntos } = await import("@/lib/whatsapp/meta-modelos");
+  const r = await tentar(
+    "Modelos mandados para a aprovação da Meta.",
+    async () => criarModelosProntos(await db(), admin.id),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoCriarModeloMeta(
+  _: Resultado,
+  f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { criarModelo } = await import("@/lib/whatsapp/meta-modelos");
+  const r = await tentar("Modelo mandado para a aprovação da Meta.", async () =>
+    criarModelo(await db(), admin.id, {
+      nome: String(f.get("nome") ?? ""),
+      categoria:
+        String(f.get("categoria")) === "MARKETING" ? "MARKETING" : "UTILITY",
+      texto: String(f.get("texto") ?? ""),
+      exemplo: String(f.get("exemplo") ?? "").split(","),
+    }),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}
+
+export async function acaoApagarModeloMeta(
+  nome: string,
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { apagarModelo } = await import("@/lib/whatsapp/meta-modelos");
+  const r = await tentar("Modelo apagado na Meta.", async () =>
+    apagarModelo(await db(), admin.id, nome),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}

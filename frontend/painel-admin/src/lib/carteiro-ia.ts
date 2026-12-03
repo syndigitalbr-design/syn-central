@@ -174,10 +174,38 @@ async function enviarParte(
               .where(eq(mensagens.id, parte.mensagemId))
           )[0]?.w ?? null)
         : null;
-    const idWhats = await porta.enviarTexto(l.contato.telefone, parte.texto, {
-      digitarMs: parte.digitarMs,
-      respondendo,
-    });
+    // janela de 24 h (etapa 5): na Meta, mensagem automática (lembrete) fora das 24 h só como modelo aprovado
+    let idWhats: string | null;
+    const { dentroDaJanela, modeloAprovado } =
+      await import("./whatsapp/meta-modelos");
+    if (
+      porta.tipo === "meta" &&
+      !parte.mensagemId &&
+      !(await dentroDaJanela(db, parte.conversaId, deps.agora()))
+    ) {
+      const modelo = parte.modelo
+        ? await modeloAprovado(db, parte.clinicaId, parte.modelo.tipo)
+        : null;
+      if (!modelo || !parte.modelo) {
+        const motivo =
+          "fora das 24 h da Meta e sem modelo aprovado para esta mensagem";
+        await db
+          .update(enviosIa)
+          .set({ status: "cancelada", motivo })
+          .where(eq(enviosIa.id, parte.id));
+        return;
+      }
+      idWhats = await porta.enviarModelo(l.contato.telefone, {
+        nome: modelo.nome,
+        idioma: modelo.idioma,
+        variaveis: parte.modelo.variaveis,
+      });
+    } else {
+      idWhats = await porta.enviarTexto(l.contato.telefone, parte.texto, {
+        digitarMs: parte.digitarMs,
+        respondendo,
+      });
+    }
     // se a cópia do webhook chegou antes, só corrige a origem para "ia"
     const [m] = await db
       .insert(mensagens)

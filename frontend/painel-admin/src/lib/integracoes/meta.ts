@@ -266,6 +266,59 @@ export function criarMeta(cfg: ConfigMeta) {
         mimetype: m.mime_type ?? "audio/ogg",
       };
     },
+    // ── Modelos (etapa 5) ──
+    async modelos(wabaId: string) {
+      const r = await chamar<{
+        data?: {
+          id: string;
+          name: string;
+          status?: string;
+          category?: string;
+          language?: string;
+          rejected_reason?: string;
+          components?: { type: string; text?: string }[];
+        }[];
+      }>(
+        "GET",
+        `${wabaId}/message_templates?fields=id,name,status,category,language,rejected_reason,components&limit=200`,
+      );
+      return r.data ?? [];
+    },
+    async criarModelo(
+      wabaId: string,
+      m: {
+        nome: string;
+        categoria: "UTILITY" | "MARKETING";
+        idioma: string;
+        texto: string;
+        exemplo: string[];
+      },
+    ) {
+      return chamar<{ id: string; status?: string }>(
+        "POST",
+        `${wabaId}/message_templates`,
+        {
+          name: m.nome,
+          category: m.categoria,
+          language: m.idioma,
+          components: [
+            {
+              type: "BODY",
+              text: m.texto,
+              ...(m.exemplo.length
+                ? { example: { body_text: [m.exemplo] } }
+                : {}),
+            },
+          ],
+        },
+      );
+    },
+    async apagarModelo(wabaId: string, nome: string) {
+      return chamar<{ success?: boolean }>(
+        "DELETE",
+        `${wabaId}/message_templates?name=${encodeURIComponent(nome)}`,
+      );
+    },
     /** Manda uma mensagem pelo número (texto, mídia, modelo…). Devolve o id da mensagem (wamid). */
     async enviar(phoneNumberId: string, corpo: Record<string, unknown>) {
       const r = await chamar<{ messages?: { id?: string }[] }>(

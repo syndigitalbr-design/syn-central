@@ -307,6 +307,26 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
     }
   }
 
+  // 2 — mensagens automáticas que não saíram: fora das 24 h da Meta e sem modelo aprovado (etapa 5)
+  {
+    const { barradasPelaJanela } = await import("./whatsapp/meta-modelos");
+    const n = await barradasPelaJanela(db, ctx.agora);
+    if (n > 0) {
+      lista.push({
+        id: "meta-sem-modelo",
+        urgencia: 2,
+        titulo:
+          n === 1
+            ? "1 mensagem automática não saiu (falta modelo aprovado)"
+            : `${n} mensagens automáticas não saíram (falta modelo aprovado)`,
+        detalhe:
+          "Lembretes ou follow-ups de clientes na API oficial: o contato não escrevia há mais de 24 h e não havia modelo aprovado na Meta.",
+        href: "/configuracoes?aba=modelos-whatsapp",
+        acao: "Ver os modelos",
+      });
+    }
+  }
+
   // 2 — erros recentes
   const outrasFalhas = falhas
     .filter((f) => !f.acao.startsWith("login."))

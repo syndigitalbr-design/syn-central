@@ -330,3 +330,23 @@ export async function acaoTestarEnvioMeta(
     (await m()).testarEnvioMeta(await db(), admin.id, id, texto(f, "para")),
   );
 }
+
+export async function acaoEscolherModeloMeta(
+  id: string,
+  tipo: "lembrete" | "followup",
+  _: Resultado,
+  f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Modelo escolhido.", async () =>
+    (await import("@/lib/whatsapp/meta-modelos")).escolherModelo(
+      await db(),
+      admin.id,
+      id,
+      tipo,
+      texto(f, "modelo"),
+    ),
+  );
+  atualizar(id);
+  return r;
+}

@@ -8,6 +8,7 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import { Formulario } from "@/components/formulario";
+import { AUTOMACOES, type TipoAutomacao } from "@/lib/whatsapp/meta-modelos";
 import { Campo, Painel } from "@/components/ui";
 import type { clinicaWhatsapp } from "@/db/schema";
 import {
@@ -22,6 +23,7 @@ import {
   acaoPedirCodigoMeta,
   acaoSalvarPerfilMeta,
   acaoTestarEnvioMeta,
+  acaoEscolherModeloMeta,
 } from "./acoes";
 
 type W = typeof clinicaWhatsapp.$inferSelect;
@@ -101,11 +103,17 @@ export function PainelMeta({
   w,
   perfil,
   nomeCliente,
+  modelos,
 }: {
   id: string;
   w: W;
   perfil: PerfilEmpresa | null;
   nomeCliente: string;
+  modelos: {
+    escolhidos: Record<TipoAutomacao, string>;
+    aprovados: string[];
+    lidos: boolean;
+  };
 }) {
   const q = w.metaQualidade ? QUALIDADE[w.metaQualidade] : null;
   const ativo = w.metaStatus === "CONNECTED";
@@ -374,6 +382,53 @@ export function PainelMeta({
             </div>
           </Formulario>
         )}
+      </Painel>
+
+      <Painel
+        titulo="Mensagens depois de 24 horas"
+        descricao="Quando o contato não escreve há mais de 24 h, a Meta só deixa mandar um modelo aprovado. Escolha qual modelo cada automação usa. Sem modelo aprovado, a mensagem não sai e aparece um aviso no Início. Os modelos são criados em Configurações → Modelos do WhatsApp."
+      >
+        {!modelos.lidos && (
+          <p className="mb-3 text-sm font-bold text-falha">
+            Não deu para ler os modelos na Meta agora.
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {AUTOMACOES.map((a) => {
+            const atual = modelos.escolhidos[a.id];
+            const aprovado = modelos.aprovados.includes(atual);
+            const opcoes = Array.from(new Set([atual, ...modelos.aprovados]));
+            return (
+              <Formulario
+                key={a.id}
+                acao={acaoEscolherModeloMeta.bind(null, id, a.id)}
+                textoBotao="Salvar"
+                variante="secundario"
+                className="space-y-2 rounded-xl bg-superficie-2 p-3"
+              >
+                <p className="text-sm font-bold">{a.nome}</p>
+                <select
+                  name="modelo"
+                  defaultValue={atual}
+                  className="w-full rounded-campo border-2 border-contorno bg-superficie px-3 py-2 text-sm"
+                >
+                  {opcoes.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                      {modelos.aprovados.includes(n) ? "" : " (não aprovado)"}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-tinta-suave">
+                  {aprovado
+                    ? "✓ Aprovado: sai sozinho depois de 24 h."
+                    : "⚠ Ainda não aprovado: depois de 24 h esta mensagem não sai."}{" "}
+                  Campos: {a.variaveis}
+                </p>
+              </Formulario>
+            );
+          })}
+        </div>
       </Painel>
 
       <Painel

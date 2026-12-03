@@ -64,7 +64,7 @@ Cada pedido à Meta leva `appsecret_proof`, que é o HMAC do token com o App Sec
 | 2 | Webhook `https://admin.syngroup.online/api/webhooks/meta` (verificação + assinatura) | ✅ 03/12/2026 |
 | 3 | "Porta" única de envio (Evolution e Meta): texto, digitando, lida, mídia, modelo. **+ o painel liga o webhook sozinho** (app e conta), sem colar nada na Meta | ✅ 03/12/2026 |
 | 4 | Por cliente: escolher Evolution ou Meta, **menu de configurações** do cliente na aba WhatsApp, **cadastrar e ativar o número pelo painel** (código do SMS digitado no painel), **perfil da empresa** (foto, descrição…), Montagem, entrada das mensagens nas Conversas, status (enviada, entregue, lida) | ✅ 03/12/2026 |
-| 5 | Janela de 24 h e **modelos** (criar, editar, acompanhar a aprovação; follow-up, retomada, lembrete) | a fazer |
+| 5 | Janela de 24 h e **modelos** (criar, editar, acompanhar a aprovação; follow-up, retomada, lembrete) | ✅ 03/12/2026 |
 | 6 | **Números e gastos:** aba WhatsApp do cliente (conversas, média por dia, gasto, média no mês, dia de maior gasto…) e **Dashboard → WhatsApp oficial** da SYN (gasto total, conversas restantes, quem mais gastou). Controle → Recursos: números e modelos | a fazer |
 | 7 | **Assistente "sem abrir a Meta"** (admin e painel do cliente): passo a passo de link → copiar → colar → confirmar para o que só a Meta faz (pagamento, verificação, token) | a fazer |
 | 8 | Teste com o número de teste da Meta (+1 555 159 4932) | a fazer |
@@ -139,6 +139,25 @@ O "Verificar de novo" do grupo confere três coisas:
   pela Meta quando o cliente está nela.
 - **Montagem:** para cliente da Meta, o passo "Instância do WhatsApp" confere o número na Meta, e o
   passo "Webhook" é pulado, porque as mensagens chegam pelo webhook da Meta.
+
+### Etapa 5: janela de 24 h e modelos
+
+- **A regra da Meta:** texto livre só até 24 h depois da última mensagem **do contato**. Depois disso,
+  só um **modelo aprovado** (template). Código: `src/lib/whatsapp/meta-modelos.ts`.
+- **Configurações → Modelos do WhatsApp:** lista os modelos da conta direto da Meta (aprovado, em análise,
+  recusado com o motivo), cria um modelo novo (nome em minúsculas e `_`, tipo Utilidade ou Marketing,
+  texto com `{{1}}`, `{{2}}`… e um exemplo para cada um) e apaga (pede confirmação). O botão
+  **"Criar os modelos que faltam"** cria os modelos prontos da SYN:
+  - `syn_lembrete_horario` (Utilidade): `{{1}}` nome · `{{2}}` serviço · `{{3}}` quando · `{{4}}` empresa;
+  - `syn_retomar_conversa` (Marketing): `{{1}}` nome · `{{2}}` empresa.
+- **Cada cliente na Meta** escolhe, na aba WhatsApp, qual modelo cada automação usa (lembrete da agenda,
+  follow-up). Sem escolha, vale o pronto da SYN. Guardado em `clinica_whatsapp.meta_modelos`.
+- **Na hora de mandar:** o lembrete da agenda já nasce com os dados do modelo (`envios_ia.modelo`). O
+  carteiro e o follow-up conferem a janela: dentro das 24 h, texto normal; fora, o modelo aprovado; sem
+  modelo aprovado, **não manda** (lembrete fica "cancelada", follow-up "pulado", com o motivo) e aparece
+  um aviso no Início com o número de mensagens que não saíram nas últimas 24 h.
+- As respostas da IA nunca caem fora da janela, porque respondem a uma mensagem que acabou de chegar.
+- Evolution não tem janela: os clientes na Evolution continuam iguais.
 
 ## O que os sócios fazem na Meta (não é código)
 - Gerar o token permanente (usuário do sistema) e colar no painel.
