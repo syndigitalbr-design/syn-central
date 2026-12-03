@@ -4,6 +4,8 @@ import { clinicaIa, clinicaRegras, type BloqueioAgenda, type Horarios } from "@/
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
+import { contaAgendaDoCliente } from "./agenda-conta";
+import type { ContaAgenda } from "./integracoes/google";
 
 /**
  * AGENDA REAL PARA A IA (02/12/2026). O sistema consulta a agenda do Google do cliente, calcula os
@@ -105,32 +107,34 @@ export const AGENDA_FORA =
   "Agenda consultada agora no sistema: não foi possível ler a agenda neste momento. Não confirme nenhum horário: anote o dia e o período que a pessoa prefere e diga que a equipe vai confirmar.";
 
 /** Quem lê a agenda do Google (trocável nos testes). */
-export type LerAgenda = (db: Db, calendario: string, de: Date, ate: Date) => Promise<Intervalo[]>;
+export type LerAgenda = (db: Db, conta: ContaAgenda, de: Date, ate: Date) => Promise<Intervalo[]>;
 
 const cache = new Map<string, { em: number; ocupados: Intervalo[] }>();
 const CACHE_MS = 60_000;
 /** Depois de criar um evento, a próxima resposta lê a agenda de novo. */
 export const esquecerAgenda = (clinicaId: string) => cache.delete(clinicaId);
 
-async function lerAgendaGoogle(db: Db, calendario: string, de: Date, ate: Date) {
+async function lerAgendaGoogle(db: Db, conta: ContaAgenda, de: Date, ate: Date) {
   const { ocupadosDaAgenda } = await import("./integracoes/google");
-  return ocupadosDaAgenda(db, { dono: "syn", calendario }, de, ate);
+  return ocupadosDaAgenda(db, conta, de, ate);
 }
 
 /** O que a IA deste cliente recebe da agenda agora ("" = sem agenda real configurada). */
 export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, ler: LerAgenda = lerAgendaGoogle): Promise<string> {
   const [ia] = await db
-    .select({ ligada: clinicaIa.agendaLigada, calendario: clinicaIa.agendaCalendario, duracao: clinicaIa.agendaDuracaoMin })
+    .select({ ligada: clinicaIa.agendaLigada, duracao: clinicaIa.agendaDuracaoMin })
     .from(clinicaIa)
     .where(eq(clinicaIa.clinicaId, clinicaId));
-  if (!ia?.ligada || !ia.calendario.trim()) return "";
+  if (!ia?.ligada) return "";
+  const conta = await contaAgendaDoCliente(db, clinicaId);
+  if (!conta) return "";
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   const cfg = await lerConfigAgenda(db, clinicaId);
   try {
     const guardado = cache.get(clinicaId);
     let ocupados = guardado && agora.getTime() - guardado.em < CACHE_MS ? guardado.ocupados : null;
     if (!ocupados) {
-      ocupados = await ler(db, ia.calendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+      ocupados = await ler(db, conta, agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
       cache.set(clinicaId, { em: agora.getTime(), ocupados });
     }
     return livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.duracao, cfg);
@@ -180,11 +184,12 @@ export async function salvarAgendaGoogle(db: Db, adminId: string | null, clinica
 /** Para a tela: os próximos horários livres de verdade, ou o motivo de não conseguir ler. */
 export async function previaAgenda(db: Db, clinicaId: string, agora = new Date()): Promise<{ ok: true; texto: string } | { ok: false; erro: string }> {
   const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  if (!ia?.agendaCalendario.trim()) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
+  const conta = await contaAgendaDoCliente(db, clinicaId);
+  if (!ia || !conta) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   try {
     const cfg = await lerConfigAgenda(db, clinicaId);
-    const ocupados = await lerAgendaGoogle(db, ia.agendaCalendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+    const ocupados = await lerAgendaGoogle(db, conta, agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
     return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.agendaDuracaoMin, cfg).split("\n").slice(1, -1).join("\n") };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Não consegui ler a agenda." };

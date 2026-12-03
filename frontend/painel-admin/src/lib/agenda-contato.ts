@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { conversas, enviosIa, eventos } from "@/db/schema";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
+import type { ContaAgenda } from "./integracoes/google";
 
 /**
  * HORÁRIOS DE CADA CONTATO (03/12/2026, pendência do Matheus: "a IA remarcar/cancelar o horário que
@@ -180,24 +181,25 @@ export async function cancelarLembrete(
 export type GoogleAgenda = {
   mover: (
     db: Db,
-    calendario: string,
+    conta: ContaAgenda,
     eventoId: string,
     e: { inicio: Date; fim: Date },
   ) => Promise<void>;
-  apagar: (db: Db, calendario: string, eventoId: string) => Promise<void>;
+  apagar: (db: Db, conta: ContaAgenda, eventoId: string) => Promise<void>;
 };
 export const googleAgendaPadrao: GoogleAgenda = {
-  mover: async (db, cal, id, e) =>
-    (await import("./integracoes/google")).moverEventoNaAgenda(db, { dono: "syn", calendario: cal }, id, e),
-  apagar: async (db, cal, id) =>
-    (await import("./integracoes/google")).apagarEventoNaAgenda(db, { dono: "syn", calendario: cal }, id),
+  mover: async (db, conta, id, e) =>
+    (await import("./integracoes/google")).moverEventoNaAgenda(db, conta, id, e),
+  apagar: async (db, conta, id) =>
+    (await import("./integracoes/google")).apagarEventoNaAgenda(db, conta, id),
 };
 
 type Contexto = {
   clinicaId: string;
   contatoId: string;
   conversaId: string;
-  calendario: string;
+  /** Onde o horário está no Google (null = sem agenda real). */
+  conta: ContaAgenda | null;
   duracaoPadrao: number;
   nome: string;
   empresa: string;
@@ -231,9 +233,9 @@ export async function remarcarHorario(
       duracaoDoServico(servico, cfg.servicos, c.duracaoPadrao) * 60_000,
   );
   let erroGoogle: string | undefined;
-  if (atual.googleEvento && c.calendario) {
+  if (atual.googleEvento && c.conta) {
     try {
-      await google.mover(db, c.calendario, atual.googleEvento, { inicio, fim });
+      await google.mover(db, c.conta, atual.googleEvento, { inicio, fim });
       esquecerAgenda(c.clinicaId);
     } catch (e) {
       erroGoogle = (e instanceof Error ? e.message : "erro").slice(0, 200);
@@ -291,9 +293,9 @@ export async function cancelarHorario(
       motivo: "o contato não tinha horário marcado",
     };
   let erroGoogle: string | undefined;
-  if (atual.googleEvento && c.calendario) {
+  if (atual.googleEvento && c.conta) {
     try {
-      await google.apagar(db, c.calendario, atual.googleEvento);
+      await google.apagar(db, c.conta, atual.googleEvento);
       esquecerAgenda(c.clinicaId);
     } catch (e) {
       erroGoogle = (e instanceof Error ? e.message : "erro").slice(0, 200);

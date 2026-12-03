@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras } from "@/db/schema";
+import { clinicaIa, clinicaRegras, googleContas } from "@/db/schema";
+import { ErroGoogle } from "./integracoes/google";
 import { criarClinica } from "./clinicas";
 import { AGENDA_FORA, blocoAgendaLivre, blocoAgora, esquecerAgenda, horariosLivres, lerInicio, quandoLegivel } from "./agenda-ia";
 
@@ -53,8 +54,23 @@ describe("agenda real: o que a IA recebe", () => {
     const bloco = await blocoAgendaLivre(db, id, AGORA, ler);
     expect(bloco).toContain("terça-feira 01/12 (2026-12-01): 11:00");
     expect(bloco).not.toContain("quarta-feira 02/12"); // dia todo ocupado
-    expect(ler).toHaveBeenCalledWith(db, "agenda@group.calendar.google.com", AGORA, expect.any(Date));
+    expect(ler).toHaveBeenCalledWith(db, { dono: "syn", calendario: "agenda@group.calendar.google.com" }, AGORA, expect.any(Date));
     esquecerAgenda(id);
     expect(await blocoAgendaLivre(db, id, AGORA, async () => Promise.reject(new Error("fora")))).toBe(AGENDA_FORA);
+  });
+
+  it("com o Google do próprio cliente conectado, lê a conta dele", async () => {
+    await db.update(clinicaIa).set({ agendaLigada: true }).where(eq(clinicaIa.clinicaId, id));
+    await db.insert(googleContas).values({ dono: `clinica:${id}`, email: "b@gmail.com", refreshTokenCifrado: "x" });
+    const ler = vi.fn(async () => []);
+    await blocoAgendaLivre(db, id, AGORA, ler);
+    expect(ler).toHaveBeenCalledWith(db, { dono: `clinica:${id}`, calendario: "primary" }, AGORA, expect.any(Date));
+  });
+
+  it("conta revogada → bloco AGENDA_FORA (a IA não confirma horário)", async () => {
+    await db.update(clinicaIa).set({ agendaLigada: true }).where(eq(clinicaIa.clinicaId, id));
+    await db.insert(googleContas).values({ dono: `clinica:${id}`, email: "b@gmail.com", refreshTokenCifrado: "x", status: "revogado" });
+    const ler = async () => Promise.reject(new ErroGoogle("A permissão do Google Agenda foi cancelada. Conecte de novo.", 401));
+    expect(await blocoAgendaLivre(db, id, AGORA, ler)).toBe(AGENDA_FORA);
   });
 });

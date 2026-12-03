@@ -60,17 +60,17 @@ async function montar() {
     .returning();
   const chamadas: string[] = [];
   const google: GoogleAgenda = {
-    mover: async (_db, cal, id, e) =>
+    mover: async (_db, conta, id, e) =>
       void chamadas.push(
-        `mover ${cal} ${id} ${e.inicio.toISOString()} ${e.fim.toISOString()}`,
+        `mover ${conta.calendario} ${id} ${e.inicio.toISOString()} ${e.fim.toISOString()}`,
       ),
-    apagar: async (_db, cal, id) => void chamadas.push(`apagar ${cal} ${id}`),
+    apagar: async (_db, conta, id) => void chamadas.push(`apagar ${conta.calendario} ${id}`),
   };
   const ctx = {
     clinicaId,
     contatoId: contato.id,
     conversaId: cv.id,
-    calendario: "agenda@x",
+    conta: { dono: "syn", calendario: "agenda@x" },
     duracaoPadrao: 60,
     nome: "Maria Souza",
     empresa: "Sorriso",

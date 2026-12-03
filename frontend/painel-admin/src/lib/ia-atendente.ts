@@ -56,15 +56,17 @@ import {
 import { ROTULO_AGORA } from "./agenda-ia";
 import { ESPERA_TRANSCRICAO_MS, TRANSCREVENDO } from "./audio-ia";
 import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
+import { contaAgendaDoCliente } from "./agenda-conta";
+import type { ContaAgenda } from "./integracoes/google";
 
 /** Cria o horário combinado na agenda do cliente (trocável nos testes). */
 export type CriarEvento = (
   db: Db,
-  calendario: string,
+  conta: ContaAgenda,
   e: { titulo: string; inicio: Date; fim: Date; descricao: string },
 ) => Promise<string>;
-const criarEventoGoogle: CriarEvento = async (db, calendario, e) =>
-  (await import("./integracoes/google")).criarEventoNaAgenda(db, { dono: "syn", calendario }, e);
+const criarEventoGoogle: CriarEvento = async (db, conta, e) =>
+  (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e);
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
@@ -661,7 +663,7 @@ async function atenderConversa(
         cancelado,
         equipe,
         agenda: {
-          calendario: l.ia.agendaLigada ? l.ia.agendaCalendario : "",
+          conta: l.ia.agendaLigada ? await contaAgendaDoCliente(db, l.c.id) : null,
           duracaoMin: l.ia.agendaDuracaoMin,
           contato: l.contato.nome ?? l.contato.telefone,
           telefone: l.contato.telefone,
@@ -696,7 +698,8 @@ async function registrarSinais(
     cancelado?: string | null;
     equipe: string | null;
     agenda?: {
-      calendario: string;
+      /** Onde marcar no Google (null = sem agenda real). */
+      conta: ContaAgenda | null;
       duracaoMin: number;
       contato: string;
       telefone: string;
@@ -716,7 +719,7 @@ async function registrarSinais(
         clinicaId: p.clinicaId,
         contatoId: p.contatoId,
         conversaId: p.conversaId,
-        calendario: p.agenda.calendario.trim(),
+        conta: p.agenda.conta,
         duracaoPadrao: p.agenda.duracaoMin,
         nome: p.agenda.contato,
         empresa: p.agenda.empresa ?? "",
@@ -742,11 +745,11 @@ async function registrarSinais(
           ? { quando: quandoLegivel(inicio), inicio: inicio.toISOString() }
           : {}),
       };
-      if (inicio && p.agenda?.calendario.trim()) {
+      if (inicio && p.agenda?.conta) {
         try {
           dados.googleEvento = await criarEvento(
             db,
-            p.agenda.calendario.trim(),
+            p.agenda.conta,
             {
               titulo: `${p.agendamento.servico || "Atendimento"} — ${p.agenda.contato}`,
               inicio,
