@@ -291,6 +291,11 @@ export async function conectarCliente(
 ): Promise<{ email: string }> {
   const { refresh, escopos, perfil } = await trocarCodigo(db, "cliente", codigo, base);
   const dono = donoCliente(clinicaId);
+  // reconectou a MESMA conta (ex.: depois de cancelar a permissão): mantém a agenda escolhida no admin
+  const [antes] = await db
+    .select({ email: googleContas.email, calendario: googleContas.calendario })
+    .from(googleContas)
+    .where(eq(googleContas.dono, dono));
   const valores = {
     email: perfil.email,
     nome: perfil.name ?? null,
@@ -299,7 +304,7 @@ export async function conectarCliente(
     escopos,
     conectadoEm: new Date(),
     status: "conectado",
-    calendario: "primary",
+    calendario: antes && antes.email === perfil.email ? antes.calendario : "primary",
   };
   await db
     .insert(googleContas)

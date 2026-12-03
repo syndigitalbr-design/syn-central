@@ -226,6 +226,18 @@ describe("Google Agenda do próprio cliente (03/12/2026)", () => {
     expect(JSON.parse(ev.corpo).start.timeZone).toBe("America/Manaus");
   });
 
+  it("cliente: reconectar a mesma conta mantém a agenda escolhida; outra conta volta para a principal", async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", BASE);
+    await escolherAgendaCliente(db, adminId, clinica, "barbearia@group.calendar.google.com");
+    await db.update(googleContas).set({ status: "revogado" }).where(eq(googleContas.dono, donoCliente(clinica)));
+    await conectarCliente(db, clinica, "codigo", BASE);
+    expect(await linha()).toMatchObject({ status: "conectado", calendario: "barbearia@group.calendar.google.com" });
+    await db.update(googleContas).set({ email: "outro@gmail.com" }).where(eq(googleContas.dono, donoCliente(clinica)));
+    await conectarCliente(db, clinica, "codigo", BASE);
+    expect(await linha()).toMatchObject({ email: "ana@gmail.com", calendario: "primary" });
+  });
+
   it("listarAgendas devolve id, nome e principal", async () => {
     googleFalso({ escopoCliente: true });
     await conectarCliente(db, clinica, "codigo", BASE);
