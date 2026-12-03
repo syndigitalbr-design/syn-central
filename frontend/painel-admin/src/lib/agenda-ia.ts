@@ -114,7 +114,7 @@ export const esquecerAgenda = (clinicaId: string) => cache.delete(clinicaId);
 
 async function lerAgendaGoogle(db: Db, calendario: string, de: Date, ate: Date) {
   const { ocupadosDaAgenda } = await import("./integracoes/google");
-  return ocupadosDaAgenda(db, calendario, de, ate);
+  return ocupadosDaAgenda(db, { dono: "syn", calendario }, de, ate);
 }
 
 /** O que a IA deste cliente recebe da agenda agora ("" = sem agenda real configurada). */

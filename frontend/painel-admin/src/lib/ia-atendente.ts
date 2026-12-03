@@ -64,7 +64,7 @@ export type CriarEvento = (
   e: { titulo: string; inicio: Date; fim: Date; descricao: string },
 ) => Promise<string>;
 const criarEventoGoogle: CriarEvento = async (db, calendario, e) =>
-  (await import("./integracoes/google")).criarEventoNaAgenda(db, calendario, e);
+  (await import("./integracoes/google")).criarEventoNaAgenda(db, { dono: "syn", calendario }, e);
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";

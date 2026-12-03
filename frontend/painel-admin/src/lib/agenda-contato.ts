@@ -188,9 +188,9 @@ export type GoogleAgenda = {
 };
 export const googleAgendaPadrao: GoogleAgenda = {
   mover: async (db, cal, id, e) =>
-    (await import("./integracoes/google")).moverEventoNaAgenda(db, cal, id, e),
+    (await import("./integracoes/google")).moverEventoNaAgenda(db, { dono: "syn", calendario: cal }, id, e),
   apagar: async (db, cal, id) =>
-    (await import("./integracoes/google")).apagarEventoNaAgenda(db, cal, id),
+    (await import("./integracoes/google")).apagarEventoNaAgenda(db, { dono: "syn", calendario: cal }, id),
 };
 
 type Contexto = {

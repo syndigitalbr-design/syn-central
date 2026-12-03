@@ -6,12 +6,21 @@ import { admins, googleContas } from "@/db/schema";
 import { salvarChave } from "./chaves";
 import {
   _trocarFetchGoogle,
+  conectarCliente,
   conectarComCodigo,
+  conexaoCliente,
   contaGoogle,
+  criarEventoNaAgenda,
   criarEventoSyn,
   criarSalaMeet,
   desconectar,
+  desconectarCliente,
+  donoCliente,
+  enderecoRetorno,
   ErroGoogle,
+  escolherAgendaCliente,
+  listarAgendas,
+  ocupadosDaAgenda,
   urlAutorizacao,
 } from "./google";
 
@@ -20,8 +29,14 @@ let adminId: string;
 let pedidos: { url: string; metodo: string; corpo: string }[];
 
 /** Google de mentira: responde token, perfil, foto, agenda e meet. */
-function googleFalso(opcoes: { meetDesligado?: boolean; semRefresh?: boolean } = {}) {
+let _escopoDoToken = "";
+function googleFalso(
+  opcoes: { meetDesligado?: boolean; semRefresh?: boolean; escopoCliente?: boolean; revogado?: boolean; revogarFalha?: boolean; cota?: boolean } = {},
+) {
   pedidos = [];
+  _escopoDoToken = opcoes.escopoCliente
+    ? "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+    : "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/meetings.space.created";
   _trocarFetchGoogle(async (entrada, init) => {
     const url = String(entrada);
     const corpo = typeof init?.body === "string" ? init.body : init?.body ? String(init.body) : "";
@@ -33,10 +48,21 @@ function googleFalso(opcoes: { meetDesligado?: boolean; semRefresh?: boolean } =
           access_token: "acesso-1",
           expires_in: 3600,
           ...(opcoes.semRefresh ? {} : { refresh_token: "permanente-1" }),
-          scope: "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/meetings.space.created",
+          scope: _escopoDoToken,
         });
       }
+      if (opcoes.revogado) return json({ error: "invalid_grant" }, 400);
       return json({ access_token: "acesso-2", expires_in: 3600 });
+    }
+    if (url.startsWith("https://oauth2.googleapis.com/revoke") && opcoes.revogarFalha) throw new Error("rede caiu");
+    if (opcoes.cota && url.startsWith("https://www.googleapis.com/calendar")) return json({ error: { message: "Rate Limit Exceeded" } }, 429);
+    if (url.startsWith("https://www.googleapis.com/calendar/v3/users/me/calendarList")) {
+      return json({
+        items: [
+          { id: "ana@gmail.com", summary: "Ana", primary: true },
+          { id: "barbearia@group.calendar.google.com", summary: "Barbearia" },
+        ],
+      });
     }
     if (url.startsWith("https://openidconnect.googleapis.com")) return json({ email: "ana@gmail.com", name: "Ana", picture: "https://lh3.googleusercontent.com/a/foto=s96-c" });
     if (url.startsWith("https://lh3.googleusercontent.com")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
@@ -107,11 +133,98 @@ describe("Google (etapa 9)", () => {
     await expect(conectarComCodigo(db, adminId, "syn", "c", "https://admin.syngroup.online")).rejects.toThrow(/permissão permanente/);
   });
 
+  it("429 vira mensagem de limite de uso", async () => {
+    googleFalso({ cota: true });
+    await conectarComCodigo(db, adminId, "syn", "c", "https://admin.syngroup.online");
+    await expect(criarEventoSyn(db, { titulo: "x", inicio: new Date(), fim: new Date() })).rejects.toThrow(/limite de uso/);
+  });
+
   it("desconectar apaga a conexão", async () => {
     googleFalso();
     await conectarComCodigo(db, adminId, "syn", "c", "https://admin.syngroup.online");
     await desconectar(db, adminId, "syn");
     expect(await contaGoogle(db, "syn")).toBeNull();
     expect(pedidos.some((p) => p.url.includes("/revoke"))).toBe(true);
+  });
+});
+
+describe("Google Agenda do próprio cliente (03/12/2026)", () => {
+  const BASE = "https://clientes.syngroup.online";
+  const clinica = "11111111-1111-1111-1111-111111111111";
+  const conta = { dono: donoCliente(clinica), calendario: "primary" };
+  const linha = async () => (await db.select().from(googleContas).where(eq(googleContas.dono, donoCliente(clinica))))[0];
+
+  it("cliente: endereço de autorização com escopos de agenda e retorno do portal", async () => {
+    const u = new URL(await urlAutorizacao(db, "cliente", BASE, "x"));
+    expect(u.searchParams.get("redirect_uri")).toBe("https://clientes.syngroup.online/api/portal/google/retorno");
+    expect(u.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/calendar.events");
+    expect(u.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/calendar.calendarlist.readonly");
+    expect(u.searchParams.get("access_type")).toBe("offline");
+    expect(enderecoRetorno("https://admin.syngroup.online")).toBe("https://admin.syngroup.online/api/google/retorno");
+  });
+
+  it("cliente: conectar grava a conta da clínica, cifrada, com primary e conectado", async () => {
+    googleFalso({ escopoCliente: true });
+    expect(await conectarCliente(db, clinica, "codigo", BASE)).toEqual({ email: "ana@gmail.com" });
+    const c = await linha();
+    expect(c).toMatchObject({ status: "conectado", calendario: "primary", email: "ana@gmail.com" });
+    expect(c.refreshTokenCifrado).not.toContain("permanente-1");
+    expect(await conexaoCliente(db, clinica)).toMatchObject({ email: "ana@gmail.com", status: "conectado", calendario: "primary" });
+    const troca = pedidos.find((p) => p.corpo.includes("authorization_code"))!;
+    expect(troca.corpo).toContain(encodeURIComponent("https://clientes.syngroup.online/api/portal/google/retorno"));
+  });
+
+  it("cliente: sem a permissão de agenda marcada, recusa e não grava", async () => {
+    googleFalso();
+    _escopoDoToken = "openid email profile";
+    await expect(conectarCliente(db, clinica, "codigo", BASE)).rejects.toThrow(/Faltou marcar/);
+    expect(await linha()).toBeUndefined();
+  });
+
+  it("cliente: invalid_grant marca revogado e a próxima chamada nem vai ao Google", async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", BASE);
+    googleFalso({ revogado: true });
+    await expect(ocupadosDaAgenda(db, conta, new Date(), new Date())).rejects.toThrow(/cancelada/);
+    expect((await linha()).status).toBe("revogado");
+    const antes = pedidos.length;
+    await expect(ocupadosDaAgenda(db, conta, new Date(), new Date())).rejects.toThrow(/foi cancelada/);
+    expect(pedidos.length).toBe(antes);
+    expect(await conexaoCliente(db, clinica)).toMatchObject({ status: "revogado" });
+  });
+
+  it("cliente: sem conexão avisa que não está conectado", async () => {
+    await expect(ocupadosDaAgenda(db, conta, new Date(), new Date())).rejects.toThrow(/não está conectado/);
+    expect(await conexaoCliente(db, clinica)).toBeNull();
+  });
+
+  it("cliente: desconectar apaga mesmo se a revogação falhar", async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", BASE);
+    googleFalso({ revogarFalha: true });
+    await desconectarCliente(db, clinica, null);
+    expect(await linha()).toBeUndefined();
+  });
+
+  it("cliente: eventos e leitura vão para a agenda escolhida, na conta do cliente", async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", BASE);
+    await escolherAgendaCliente(db, adminId, clinica, "barbearia@group.calendar.google.com");
+    expect((await linha()).calendario).toBe("barbearia@group.calendar.google.com");
+    await expect(escolherAgendaCliente(db, adminId, clinica, "com espaço")).rejects.toThrow(/espaços/);
+    const c2 = { dono: donoCliente(clinica), calendario: "barbearia@group.calendar.google.com" };
+    expect(await criarEventoNaAgenda(db, c2, { titulo: "Corte", inicio: new Date("2026-12-10T13:00:00Z"), fim: new Date("2026-12-10T13:30:00Z"), descricao: "" }, "America/Manaus")).toBe("evento-1");
+    const ev = pedidos.find((p) => p.metodo === "POST" && p.url.includes("/calendars/barbearia%40group.calendar.google.com/events"))!;
+    expect(JSON.parse(ev.corpo).start.timeZone).toBe("America/Manaus");
+  });
+
+  it("listarAgendas devolve id, nome e principal", async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", BASE);
+    expect(await listarAgendas(db, donoCliente(clinica))).toEqual([
+      { id: "ana@gmail.com", nome: "Ana", principal: true },
+      { id: "barbearia@group.calendar.google.com", nome: "Barbearia", principal: false },
+    ]);
+    expect(pedidos.some((p) => p.url.includes("/users/me/calendarList") && p.url.includes("minAccessRole=writer"))).toBe(true);
   });
 });
