@@ -176,6 +176,7 @@ async function enviarParte(
         : null;
     // janela de 24 h (etapa 5): na Meta, mensagem automática (lembrete) fora das 24 h só como modelo aprovado
     let idWhats: string | null;
+    let usouModelo: string | null = null;
     const { dentroDaJanela, modeloAprovado } =
       await import("./whatsapp/meta-modelos");
     if (
@@ -195,6 +196,7 @@ async function enviarParte(
           .where(eq(enviosIa.id, parte.id));
         return;
       }
+      usouModelo = modelo.nome;
       idWhats = await porta.enviarModelo(l.contato.telefone, {
         nome: modelo.nome,
         idioma: modelo.idioma,
@@ -216,6 +218,7 @@ async function enviarParte(
         origem: "ia",
         texto: parte.texto,
         whatsappId: idWhats,
+        modelo: usouModelo,
         criadaEm: deps.agora(),
       })
       .onConflictDoUpdate({

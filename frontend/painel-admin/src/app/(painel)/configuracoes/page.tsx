@@ -57,6 +57,7 @@ import { coresDaEquipe } from "@/lib/cursores";
 import { acaoSalvarCor } from "./acoes";
 import { AbaComportamento } from "./comportamento";
 import { AbaModelosWhatsapp } from "./modelos-whatsapp";
+import { AbaPassosMeta } from "./passos-meta";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -66,6 +67,7 @@ const ABAS = [
   ["painel-cliente", "Painel do cliente"],
   ["listas", "Nichos e categorias"],
   ["comportamento", "Comportamento da IA"],
+  ["meta-passos", "WhatsApp oficial: passo a passo"],
   ["modelos-whatsapp", "Modelos do WhatsApp"],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
@@ -252,6 +254,7 @@ export default async function Configuracoes({
       {aba === "painel-cliente" && <AbaPainelCliente />}
       {aba === "listas" && <AbaListas />}
       {aba === "comportamento" && <AbaComportamento />}
+      {aba === "meta-passos" && <AbaPassosMeta />}
       {aba === "modelos-whatsapp" && <AbaModelosWhatsapp />}
     </>
   );

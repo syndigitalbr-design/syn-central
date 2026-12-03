@@ -591,3 +591,20 @@ export async function acaoApagarModeloMeta(
   revalidatePath("/configuracoes");
   return r;
 }
+
+// ── WhatsApp oficial: passo a passo (etapa 7) ──
+export async function acaoConfirmarPassoMeta(
+  id: import("@/lib/whatsapp/meta-passos").IdPasso,
+  feito: boolean,
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { confirmarPasso } = await import("@/lib/whatsapp/meta-passos");
+  const r = await tentar(
+    feito ? "Marcado como feito." : "Desmarcado.",
+    async () => confirmarPasso(await db(), admin.id, id, feito),
+  );
+  revalidatePath("/configuracoes");
+  return r;
+}

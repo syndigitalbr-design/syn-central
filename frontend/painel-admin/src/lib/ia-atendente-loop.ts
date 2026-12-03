@@ -10,7 +10,10 @@ export const INTERVALO_MS = 2_000;
 /** De quanto em quanto tempo confere se as instâncias mandam as mensagens para o painel. */
 const ENTRADA_MS = 10 * 60_000;
 
-const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __synEntrada?: NodeJS.Timeout };
+const global_ = globalThis as unknown as {
+  __synAtendente?: NodeJS.Timeout;
+  __synEntrada?: NodeJS.Timeout;
+};
 
 /**
  * Entrada direta do WhatsApp (src/lib/whatsapp-entrada.ts): 20 s depois de ligar (o painel já
@@ -18,15 +21,27 @@ const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __sy
  * instâncias para ele. Só em produção. Desligar: WHATSAPP_ENTRADA=n8n no Easypanel.
  */
 function iniciarEntrada() {
-  if (global_.__synEntrada || process.env.NODE_ENV !== "production" || process.env.WHATSAPP_ENTRADA === "n8n") return;
+  if (
+    global_.__synEntrada ||
+    process.env.NODE_ENV !== "production" ||
+    process.env.WHATSAPP_ENTRADA === "n8n"
+  )
+    return;
   const rodar = async () => {
     try {
       const { db } = await import("@/db");
       const { evolution } = await import("./integracoes/evolution");
-      const { prepararEntrada, WF02_PADRAO } = await import("./whatsapp-entrada");
+      const { prepararEntrada, WF02_PADRAO } =
+        await import("./whatsapp-entrada");
       const { n8n } = await import("./integracoes/n8n");
-      const desligarMotor = async () => (await n8n()).desativarFluxo(process.env.N8N_WF02_ID || WF02_PADRAO);
-      const r = await prepararEntrada(await db(), await evolution(), fetch, desligarMotor);
+      const desligarMotor = async () =>
+        (await n8n()).desativarFluxo(process.env.N8N_WF02_ID || WF02_PADRAO);
+      const r = await prepararEntrada(
+        await db(),
+        await evolution(),
+        fetch,
+        desligarMotor,
+      );
       console.log("[entrada whatsapp]", r.detalhe);
     } catch (e) {
       console.error("[entrada whatsapp]", e instanceof Error ? e.message : e);
@@ -65,6 +80,17 @@ function iniciarEntrada() {
     }
   }, 60_000);
   fotos.unref?.();
+  // gastos da API oficial (03/12/2026, etapa 6): copia da Meta de hora em hora (sem token, não faz nada)
+  const gastos = setInterval(async () => {
+    try {
+      const { db } = await import("@/db");
+      const { sincronizarGastosMeta } = await import("./whatsapp/meta-gastos");
+      await sincronizarGastosMeta(await db());
+    } catch (e) {
+      console.error("[gastos meta]", e instanceof Error ? e.message : e);
+    }
+  }, 10 * 60_000);
+  gastos.unref?.();
 }
 
 export async function iniciarAtendente() {
@@ -127,5 +153,7 @@ export async function iniciarAtendente() {
     }
   }, INTERVALO_MS);
   global_.__synAtendente.unref?.();
-  console.log("[atendente de IA] ligado: responde no WhatsApp quem está no modo IA");
+  console.log(
+    "[atendente de IA] ligado: responde no WhatsApp quem está no modo IA",
+  );
 }

@@ -20,12 +20,25 @@ import {
 } from "./acoes";
 import { QrWhatsapp } from "./qr";
 import { EscolhaConexao, PainelMeta } from "./meta";
+import { NumerosWhatsapp } from "@/components/whatsapp/numeros";
+import { acaoAtualizarGastosMeta } from "../../../dashboard/whatsapp/acoes";
 
 export default async function AbaWhatsapp({
   params,
 }: PageProps<"/clinicas/[id]/whatsapp">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
+  // números do WhatsApp (03/12/2026, etapa 6): conversas e, na API oficial, gastos e limite
+  const { numerosDoCliente, sincronizarGastosMeta } =
+    await import("@/lib/whatsapp/meta-gastos");
+  if (c.whatsapp.conexao === "meta")
+    await sincronizarGastosMeta(await db()).catch(() => null);
+  const [numeros, dolar] = await Promise.all([
+    numerosDoCliente(await db(), id),
+    (await import("@/lib/cotacao-dolar"))
+      .cotacaoDolar(await db())
+      .then((d) => d.valor),
+  ]);
   // API oficial da Meta (03/12/2026, etapa 4): o cliente escolhe por onde fala; na Meta, o menu dela
   if (c.whatsapp.conexao === "meta") {
     const { lerPerfilMeta } = await import("@/lib/whatsapp/meta-cliente");
@@ -51,6 +64,16 @@ export default async function AbaWhatsapp({
             lidos: todos !== null,
           }}
         />
+        <Painel
+          titulo="Números do WhatsApp"
+          descricao="Últimos 30 dias. Na API oficial, também os gastos que a Meta cobra e quantas pessoas ainda dá para chamar hoje."
+        >
+          <NumerosWhatsapp
+            n={numeros}
+            dolar={dolar}
+            atualizar={acaoAtualizarGastosMeta}
+          />
+        </Painel>
       </div>
     );
   }
@@ -245,6 +268,12 @@ export default async function AbaWhatsapp({
           </Formulario>
         </Painel>
       )}
+      <Painel
+        titulo="Números do WhatsApp"
+        descricao="Últimos 30 dias. Na API oficial, também os gastos que a Meta cobra e quantas pessoas ainda dá para chamar hoje."
+      >
+        <NumerosWhatsapp n={numeros} dolar={dolar} />
+      </Painel>
     </div>
   );
 }

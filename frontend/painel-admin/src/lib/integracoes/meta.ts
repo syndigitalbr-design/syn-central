@@ -266,6 +266,55 @@ export function criarMeta(cfg: ConfigMeta) {
         mimetype: m.mime_type ?? "audio/ogg",
       };
     },
+    // ── Gastos e conferências (etapas 6 e 7) ──
+    /** Gastos por dia, número, categoria e tipo (pricing_analytics). Início e fim em segundos (unix). */
+    async gastos(wabaId: string, inicio: number, fim: number) {
+      const r = await chamar<{
+        pricing_analytics?: {
+          data?: {
+            data_points?: {
+              start: number;
+              end: number;
+              phone_number?: string;
+              pricing_category?: string;
+              pricing_type?: string;
+              volume?: number;
+              cost?: number;
+            }[];
+          }[];
+        };
+      }>(
+        "GET",
+        `${wabaId}?fields=pricing_analytics.start(${Math.floor(inicio)}).end(${Math.floor(fim)}).granularity(DAILY).dimensions(PHONE,PRICING_CATEGORY,PRICING_TYPE)`,
+      );
+      return (r.pricing_analytics?.data ?? []).flatMap(
+        (d) => d.data_points ?? [],
+      );
+    },
+    /** Um campo qualquer de um objeto da Meta (ex.: currency da conta, name_status do número). */
+    async campo<T = unknown>(
+      id: string,
+      campo: string,
+    ): Promise<T | undefined> {
+      const r = await chamar<Record<string, unknown>>(
+        "GET",
+        `${id}?fields=${campo}`,
+      );
+      return r[campo] as T | undefined;
+    },
+    /** O token é permanente? (debug_token, com o token do app). */
+    async infoDoToken(appId: string, appSecret: string) {
+      const u = `debug_token?input_token=${encodeURIComponent(cfg.token)}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`;
+      const r = await chamar<{
+        data?: {
+          is_valid?: boolean;
+          expires_at?: number;
+          scopes?: string[];
+          type?: string;
+        };
+      }>("GET", u, undefined, false);
+      return r.data ?? {};
+    },
     // ── Modelos (etapa 5) ──
     async modelos(wabaId: string) {
       const r = await chamar<{

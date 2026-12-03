@@ -234,6 +234,7 @@ async function mandarFollowup(
           .values({
             clinicaId: l.c.id,
             conversaId,
+            modelo: modelo.nome,
             direcao: "saida",
             origem: "ia",
             texto,
