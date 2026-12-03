@@ -49,6 +49,9 @@ em `frontend/painel-admin/src/lib`.
   sozinho para "agendado".
 - A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar**, usando as marcas
   REMARCADO e CANCELADO (`agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.
+- Antes de responder, a IA **confere no Google** os horários futuros do contato (03/12/2026,
+  `agenda-cliente.ts`): se a clínica apagou ou mudou o evento direto no Google, o registro e o lembrete
+  acompanham. A IA continua recebendo só horários livres (nunca nomes de outros pacientes).
 - **Lembrete**: quando um horário é marcado, entra na fila uma mensagem de lembrete no WhatsApp,
   X horas antes (aba Agenda → Lembrete; padrão 1 dia). Ela muda se o horário for remarcado e é
   tirada se for cancelado.
