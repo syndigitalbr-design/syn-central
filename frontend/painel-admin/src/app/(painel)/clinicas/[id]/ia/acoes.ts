@@ -273,20 +273,13 @@ export async function acaoSalvarRitmo(
     letrasPorSeg: n(`${p}_letras`),
     maxDigitandoSeg: n(`${p}_max`),
   });
-  // jeito pronto (Ágil, Natural, Calmo): os números vêm dele; "personalizado" usa os campos
-  const { JEITOS_RITMO } = await import("@/lib/ritmo-ia");
-  const jeito = String(f.get("jeito") ?? "");
-  const pronto =
-    jeito in JEITOS_RITMO
-      ? JEITOS_RITMO[jeito as keyof typeof JEITOS_RITMO].config
-      : null;
   const r = await tentar(
     "Ritmo salvo. Vale a partir da próxima resposta.",
     async () =>
       salvarRitmo(await db(), admin.id, id, {
         modo: String(f.get("modo") ?? ""),
         segundos: String(f.get("segundos") ?? ""),
-        ritmo: pronto ?? {
+        ritmo: {
           janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
           normal: andamento("n"),
           rapido: andamento("r"),
@@ -318,12 +311,35 @@ export async function acaoAudio(
   return r;
 }
 
-/** Bateria de testes da IA (03/12/2026): 10 mensagens difíceis na IA de verdade, com nota. */
-export async function acaoRodarBateria(id: string) {
-  await exigirEscrita();
-  const { rodarBateria } = await import("@/lib/bateria-ia");
-  const r = await rodarBateria(await db(), id);
+/** Testes da IA (03/12/2026): roda as mensagens escolhidas na IA de verdade, em segundo plano. */
+export async function acaoRodarTestes(
+  id: string,
+  escolhidas: { categoria: string; mensagem: string }[],
+) {
+  const admin = await exigirEscrita();
+  const { comecarRodada } = await import("@/lib/bateria-ia");
+  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  const r = await comecarRodada(await db(), id, admin.id, escolhidas, {
+    avisar: avisarTelaMudou,
+  });
+  avisarTelaMudou();
+  revalidatePath(`/clinicas/${id}/ia`);
+  return r;
+}
+
+/** Aprovar / reprovar uma resposta do teste (e a nota). */
+export async function acaoAvaliarTeste(
+  id: string,
+  itemId: string,
+  d: { avaliacao?: "aprovada" | "reprovada" | null; nota?: string },
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { avaliarTeste } = await import("@/lib/bateria-ia");
+  const r = await tentar("Avaliação salva.", async () =>
+    avaliarTeste(await db(), admin.id, id, itemId, d),
+  );
   const { avisarTelaMudou } = await import("@/lib/ao-vivo");
   avisarTelaMudou();
+  revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }

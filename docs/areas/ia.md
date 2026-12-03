@@ -56,15 +56,16 @@ em `frontend/painel-admin/src/lib`.
   Configurações → APIs.
 - **Follow-up com IA** (`ia-followup.ts`): quando o contato para de responder, a IA retoma a conversa
   depois de X horas, no máximo N vezes.
-- **Ritmo humanizado** (`ritmo-ia.ts`): a IA espera e aparece como "digitando" igual uma pessoa. Tem 3 jeitos prontos (Ágil, Natural, Calmo, em `JEITOS_RITMO`) ou "Do meu jeito".
+- **Ritmo humanizado** (`ritmo-ia.ts`): a IA espera e aparece como "digitando" igual uma pessoa. Cada tempo é ajustado numa frase ("Esperar [10] segundos…"), com um exemplo ao vivo do tempo de resposta.
 - **Pedido de humano**: a IA para naquela conversa e avisa o grupo de avisos do cliente.
 - **Simulador** na aba IA: é fiel ao WhatsApp, inclusive no tempo de resposta, em juntar as mensagens e no modo humanizado com partes (`teste-ia.ts`). Tem rascunho, "Publicar" e histórico de versões.
 - **Painel do cliente → Minha IA**: o cliente vê o que a IA sabe e pede ajustes.
 
-**Bateria de testes** (aba IA, `bateria-ia.ts`): 10 mensagens difíceis na IA de verdade, com a
-montagem completa do cliente: pedir o prompt, trocar de papel, desconto falso, preço inventado,
-dados de outra pessoa, marcar horário, pedir uma pessoa, fora do assunto, ofensa e "oi". Cada
-resposta é conferida por regra fixa e por um corretor (Claude Haiku).
+**Testes da IA** (aba IA, `bateria-ia.ts` + catálogo em `testes-ia-catalogo.ts`): os sócios escolhem
+mensagens de um catálogo com mais de 120, em 15 assuntos, e/ou escrevem as suas. Cada uma vai para a
+IA de verdade, com a montagem completa do cliente. Eles leem a resposta e clicam Aprovar ou Reprovar,
+com nota. Fica tudo no histórico (tabelas `testes_ia_rodadas` e `testes_ia_itens`). Não tem corretor
+automático: quem avalia são os sócios.
 
 ## Próximos passos
 - Avisar o grupo do cliente quando a IA remarcar ou cancelar um horário (hoje só o agendamento avisa).

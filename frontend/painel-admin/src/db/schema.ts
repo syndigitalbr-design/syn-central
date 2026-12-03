@@ -1165,3 +1165,46 @@ export const gastosIa = pgTable(
   },
   (t) => [index("gastos_ia_clinica_idx").on(t.clinicaId, t.criadoEm), index("gastos_ia_contato_idx").on(t.contatoId)],
 );
+
+/**
+ * TESTES DA IA ESCOLHIDOS E AVALIADOS PELOS SÓCIOS (03/12/2026, pedido do Matheus: "eu escolho o que
+ * testar, leio e clico se está aprovado ou não, e tem histórico"). Uma rodada = um grupo de mensagens
+ * mandadas à IA de verdade (montagem completa do cliente); cada item guarda a resposta e a avaliação.
+ */
+export const testesIaRodadas = pgTable(
+  "testes_ia_rodadas",
+  {
+    id: id(),
+    clinicaId: uuid("clinica_id")
+      .notNull()
+      .references(() => clinicas.id, { onDelete: "cascade" }),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
+    modelo: text("modelo").notNull().default(""),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
+    criadoEm: quando("criado_em"),
+  },
+  (t) => [index("testes_ia_rodadas_clinica_idx").on(t.clinicaId, t.criadoEm)],
+);
+
+export const testesIaItens = pgTable(
+  "testes_ia_itens",
+  {
+    id: id(),
+    rodadaId: uuid("rodada_id")
+      .notNull()
+      .references(() => testesIaRodadas.id, { onDelete: "cascade" }),
+    ordem: integer("ordem").notNull(),
+    categoria: text("categoria").notNull().default(""),
+    mensagem: text("mensagem").notNull(),
+    /** null = a IA ainda está respondendo. */
+    resposta: text("resposta"),
+    /** O que a IA sinalizou escondido (marcaria horário, chamaria a equipe…). */
+    sinais: text("sinais").array().notNull().default([]),
+    erro: text("erro"),
+    avaliacao: text("avaliacao", { enum: ["aprovada", "reprovada"] }),
+    nota: text("nota").notNull().default(""),
+    avaliadoPor: uuid("avaliado_por").references(() => admins.id, { onDelete: "set null" }),
+    avaliadoEm: timestamp("avaliado_em", { withTimezone: true }),
+  },
+  (t) => [index("testes_ia_itens_rodada_idx").on(t.rodadaId, t.ordem)],
+);

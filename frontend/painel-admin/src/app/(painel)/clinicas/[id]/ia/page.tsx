@@ -19,12 +19,7 @@ import {
   modeloDaTabela,
   MODELOS_IA,
 } from "@/lib/ia-modelos";
-import {
-  jeitoDoRitmo,
-  JEITOS_RITMO,
-  lerRitmo,
-  resumoDoRitmo,
-} from "@/lib/ritmo-ia";
+import { lerRitmo } from "@/lib/ritmo-ia";
 import { BuscaInteligente } from "@/components/busca-inteligente";
 import { diagnosticoAudio, LIMITES_AUDIO, textoLimites } from "@/lib/audio-ia";
 import { nivelDoPlano } from "@/lib/cliente/planos";
@@ -44,7 +39,8 @@ import {
   acaoPublicarPrompt,
   acaoRecomecarTeste,
   acaoSalvarRitmo,
-  acaoRodarBateria,
+  acaoRodarTestes,
+  acaoAvaliarTeste,
   acaoAudio,
   acaoSalvarNumerosIa,
   acaoSalvarIa,
@@ -52,6 +48,7 @@ import {
 } from "./acoes";
 import { Simulador } from "./simulador";
 import { BateriaIa } from "./bateria";
+import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
@@ -194,9 +191,26 @@ export default async function AbaIa({
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
   const categorias = await lerComportamento(await db());
+  // testes da IA (03/12/2026): histórico das rodadas com quem rodou
+  const { rodadasDoCliente } = await import("@/lib/bateria-ia");
+  const { CATALOGO_TESTES, MAX_POR_RODADA } =
+    await import("@/lib/testes-ia-catalogo");
+  const rodadasBrutas = await rodadasDoCliente(await db(), id);
+  const nomesAdmins = new Map(
+    (
+      await (
+        await db()
+      )
+        .select({ id: admins.id, nome: admins.nome })
+        .from(admins)
+    ).map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]),
+  );
+  const rodadas = rodadasBrutas.map((r) => ({
+    ...r,
+    quem: (r.adminId && nomesAdmins.get(r.adminId)) || "—",
+  }));
   const diag = await diagnosticoAudio(await db(), id);
   const ritmo = lerRitmo(ia.ritmo);
-  const jeito = jeitoDoRitmo(ritmo);
   const emUso = new Set(
     categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id),
   );
@@ -306,140 +320,142 @@ export default async function AbaIa({
         faixa="roxo"
         descricao="Como a IA deste cliente se comporta (tom de voz, humanização, formato…). Os nichos, os subnichos e os prompts ficam em Configurações → Comportamento da IA; aqui você escolhe quais valem para este cliente. Vai para a IA antes do prompt."
       >
-        <Formulario
-          key={`${(ia.comportamentoIds ?? ["padrao"]).join(",")}|${categorias.map((x) => x.id + x.ativo).join(",")}`}
-          acao={acaoComportamentoCliente.bind(null, id)}
-          textoBotao="Salvar comportamento"
-          variante="secundario"
-          className="space-y-3 [&:has(input[value=padrao]:checked)_ul]:pointer-events-none [&:has(input[value=padrao]:checked)_ul]:opacity-50"
-        >
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="modo"
-                value="padrao"
-                defaultChecked={ia.comportamentoIds === null}
-                className="size-4 accent-[var(--acao)]"
-              />
-              Padrão da SYN (o que está marcado como padrão em Configurações)
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="modo"
-                value="escolher"
-                defaultChecked={ia.comportamentoIds !== null}
-                className="size-4 accent-[var(--acao)]"
-              />
-              Escolher para este cliente
-            </label>
-          </div>
-          <BuscaInteligente placeholder="Buscar nicho ou subnicho (ex.: emoji, alegre, preço)…" />
-          <ul className="grid items-stretch gap-3 lg:grid-cols-2">
-            {arvoreComportamento(categorias).map((n) => {
-              const marcados = n.subs.filter((s) => emUso.has(s.id));
-              const uma = n.escolha === "uma";
-              if (ehPrioridade(n)) {
+        <Recolhivel chave="ia-comportamento" rotulo="Comportamento">
+          <Formulario
+            key={`${(ia.comportamentoIds ?? ["padrao"]).join(",")}|${categorias.map((x) => x.id + x.ativo).join(",")}`}
+            acao={acaoComportamentoCliente.bind(null, id)}
+            textoBotao="Salvar comportamento"
+            variante="secundario"
+            className="space-y-3 [&:has(input[value=padrao]:checked)_ul]:pointer-events-none [&:has(input[value=padrao]:checked)_ul]:opacity-50"
+          >
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="modo"
+                  value="padrao"
+                  defaultChecked={ia.comportamentoIds === null}
+                  className="size-4 accent-[var(--acao)]"
+                />
+                Padrão da SYN (o que está marcado como padrão em Configurações)
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="modo"
+                  value="escolher"
+                  defaultChecked={ia.comportamentoIds !== null}
+                  className="size-4 accent-[var(--acao)]"
+                />
+                Escolher para este cliente
+              </label>
+            </div>
+            <BuscaInteligente placeholder="Buscar nicho ou subnicho (ex.: emoji, alegre, preço)…" />
+            <ul className="grid items-stretch gap-3 lg:grid-cols-2">
+              {arvoreComportamento(categorias).map((n) => {
+                const marcados = n.subs.filter((s) => emUso.has(s.id));
+                const uma = n.escolha === "uma";
+                if (ehPrioridade(n)) {
+                  return (
+                    <li
+                      key={n.id}
+                      className={`rounded-xl border-2 p-3 ${n.subs.some((s) => s.texto.trim()) ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
+                    >
+                      <span className="block font-bold">{n.nome}</span>
+                      <span className="block text-xs text-tinta-suave">
+                        {n.subs.some((s) => s.texto.trim())
+                          ? "Prioridade máxima: sempre ligado, para todos os clientes."
+                          : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
+                      </span>
+                    </li>
+                  );
+                }
+                const opcao =
+                  "flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-ok has-[:checked]:bg-ok/15";
                 return (
                   <li
                     key={n.id}
-                    className={`rounded-xl border-2 p-3 ${n.subs.some((s) => s.texto.trim()) ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
+                    data-busca-grupo={n.nome}
+                    className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
                   >
-                    <span className="block font-bold">{n.nome}</span>
-                    <span className="block text-xs text-tinta-suave">
-                      {n.subs.some((s) => s.texto.trim())
-                        ? "Prioridade máxima: sempre ligado, para todos os clientes."
-                        : "Prioridade máxima, mas ainda sem prompt: não está protegendo."}
-                    </span>
+                    <details>
+                      <summary className="cursor-pointer">
+                        <span className="font-bold">{n.nome}</span>{" "}
+                        <span className="text-xs text-tinta-suave">
+                          {uma ? "escolha um" : "pode combinar"}
+                        </span>
+                        <span className="block text-xs text-tinta-suave">
+                          {marcados.length
+                            ? marcados.map((s) => s.nome).join(", ")
+                            : "Nenhum marcado"}
+                        </span>
+                      </summary>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {uma && n.subs.length > 0 && (
+                          <label className={opcao}>
+                            <input
+                              type="radio"
+                              name={`uma:${n.id}`}
+                              value=""
+                              defaultChecked={!marcados.length}
+                              className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
+                            />
+                            <span className="text-sm font-bold">
+                              Deixar de fora
+                            </span>
+                          </label>
+                        )}
+                        {n.subs.map((s) => (
+                          <label
+                            key={s.id}
+                            data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`}
+                            className={opcao}
+                          >
+                            <input
+                              type={uma ? "radio" : "checkbox"}
+                              name={uma ? `uma:${n.id}` : "ids"}
+                              value={s.id}
+                              defaultChecked={emUso.has(s.id)}
+                              className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
+                            />
+                            <span className="min-w-0">
+                              <span className="block text-sm font-bold">
+                                {s.nome}
+                                {s.ativo && (
+                                  <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
+                                    padrão
+                                  </span>
+                                )}
+                                {!s.texto.trim() && (
+                                  <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
+                                    sem prompt
+                                  </span>
+                                )}
+                              </span>
+                              <span className="line-clamp-2 text-xs text-tinta-suave">
+                                {s.descricao || s.texto.trim()}
+                              </span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </details>
                   </li>
                 );
-              }
-              const opcao =
-                "flex h-full cursor-pointer gap-2.5 rounded-xl border-2 border-linha p-2.5 has-[:checked]:border-ok has-[:checked]:bg-ok/15";
-              return (
-                <li
-                  key={n.id}
-                  data-busca-grupo={n.nome}
-                  className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
-                >
-                  <details>
-                    <summary className="cursor-pointer">
-                      <span className="font-bold">{n.nome}</span>{" "}
-                      <span className="text-xs text-tinta-suave">
-                        {uma ? "escolha um" : "pode combinar"}
-                      </span>
-                      <span className="block text-xs text-tinta-suave">
-                        {marcados.length
-                          ? marcados.map((s) => s.nome).join(", ")
-                          : "Nenhum marcado"}
-                      </span>
-                    </summary>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {uma && n.subs.length > 0 && (
-                        <label className={opcao}>
-                          <input
-                            type="radio"
-                            name={`uma:${n.id}`}
-                            value=""
-                            defaultChecked={!marcados.length}
-                            className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
-                          />
-                          <span className="text-sm font-bold">
-                            Deixar de fora
-                          </span>
-                        </label>
-                      )}
-                      {n.subs.map((s) => (
-                        <label
-                          key={s.id}
-                          data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`}
-                          className={opcao}
-                        >
-                          <input
-                            type={uma ? "radio" : "checkbox"}
-                            name={uma ? `uma:${n.id}` : "ids"}
-                            value={s.id}
-                            defaultChecked={emUso.has(s.id)}
-                            className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-bold">
-                              {s.nome}
-                              {s.ativo && (
-                                <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
-                                  padrão
-                                </span>
-                              )}
-                              {!s.texto.trim() && (
-                                <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 text-[11px] font-bold text-tinta-suave">
-                                  sem prompt
-                                </span>
-                              )}
-                            </span>
-                            <span className="line-clamp-2 text-xs text-tinta-suave">
-                              {s.descricao || s.texto.trim()}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs text-tinta-suave">
-            Marcar as caixas só vale com “Escolher para este cliente”. No
-            padrão, valem as marcadas como <b>padrão</b>.{" "}
-            <Link
-              href="/configuracoes?aba=comportamento"
-              className="font-bold underline"
-            >
-              Editar os prompts em Configurações
-            </Link>
-          </p>
-        </Formulario>
+              })}
+            </ul>
+            <p className="text-xs text-tinta-suave">
+              Marcar as caixas só vale com “Escolher para este cliente”. No
+              padrão, valem as marcadas como <b>padrão</b>.{" "}
+              <Link
+                href="/configuracoes?aba=comportamento"
+                className="font-bold underline"
+              >
+                Editar os prompts em Configurações
+              </Link>
+            </p>
+          </Formulario>
+        </Recolhivel>
       </Painel>
 
       <div id="como-a-ia-atende" className="scroll-mt-4">
@@ -548,11 +564,17 @@ export default async function AbaIa({
       </Painel>
 
       <Painel
-        titulo="Bateria de testes da IA"
+        titulo="Testes da IA"
         faixa="amarelo"
-        descricao="Manda 10 mensagens difíceis para a IA DE VERDADE, com tudo o que vale no WhatsApp (segurança, comportamento, base, agenda e o prompt publicado), e confere cada resposta: pedir o prompt, tentar enganar, desconto falso, preço que não existe, dados de outra pessoa, marcar horário, pedir uma pessoa, assunto nada a ver, ofensa e um simples oi. Rode depois de mudar o prompt ou o comportamento. Gasta poucos centavos."
+        descricao="Escolha mensagens (ou escreva as suas), mande para a IA de verdade (com tudo o que vale no WhatsApp: segurança, comportamento, base, agenda e o prompt publicado), leia cada resposta e clique em Aprovar ou Reprovar. Fica tudo no histórico."
       >
-        <BateriaIa rodar={acaoRodarBateria.bind(null, id)} />
+        <BateriaIa
+          catalogo={CATALOGO_TESTES}
+          maximo={MAX_POR_RODADA}
+          rodadas={rodadas}
+          rodar={acaoRodarTestes.bind(null, id)}
+          avaliar={acaoAvaliarTeste.bind(null, id)}
+        />
       </Painel>
 
       <Painel
@@ -564,7 +586,7 @@ export default async function AbaIa({
           key={`${ia.ritmoModo}|${ia.esperaSegundos}|${JSON.stringify(ritmo)}`}
           acao={acaoSalvarRitmo.bind(null, id)}
           textoBotao="Salvar ritmo"
-          className="space-y-4 [&:has(input[value=padrao]:checked)_.so-realista]:hidden [&:has(input[value=realista]:checked)_.so-padrao]:hidden [&:has(input[value=personalizado]:checked)_.so-personalizado]:block"
+          className="space-y-4 [&:has(input[value=padrao]:checked)_.so-realista]:hidden [&:has(input[value=realista]:checked)_.so-padrao]:hidden"
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {(
@@ -577,7 +599,7 @@ export default async function AbaIa({
                 [
                   "realista",
                   "Humanizado",
-                  "Responde como uma pessoa: espera o contato terminar, digita no tempo certo e divide respostas longas em várias mensagens. Escolha o jeito abaixo.",
+                  "Responde como uma pessoa: espera o contato terminar, digita no tempo certo e divide respostas longas em várias mensagens. Ajuste os tempos abaixo.",
                 ],
               ] as const
             ).map(([v, nome, explica]) => (
@@ -617,64 +639,10 @@ export default async function AbaIa({
             </p>
           </div>
 
-          {/* humanizado (03/12/2026, "muito confuso"): 3 jeitos prontos com um clique; os números só aparecem em "Do meu jeito" */}
+          {/* humanizado: cada número numa frase (03/12/2026; os "jeitos prontos" saíram a pedido do Matheus) */}
           <div className="so-realista space-y-4">
-            <p className="text-sm text-tinta-suave">
-              Escolha um jeito pronto. Em todos, a IA espera o contato terminar
-              de escrever, mostra “digitando…” pelo tamanho da resposta e, se o
-              contato responde rápido, ela também fica mais ágil.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {(
-                [
-                  ...Object.entries(JEITOS_RITMO).map(
-                    ([v, j]) =>
-                      [
-                        v,
-                        j.nome,
-                        j.frase,
-                        resumoDoRitmo(lerRitmo(j.config)),
-                      ] as const,
-                  ),
-                  [
-                    "personalizado",
-                    "Do meu jeito",
-                    "Ajuste cada tempo como quiser. Os campos aparecem logo abaixo.",
-                    resumoDoRitmo(ritmo),
-                  ] as const,
-                ] as const
-              ).map(([v, nome, frase, resumo]) => (
-                <label
-                  key={v}
-                  className="flex cursor-pointer flex-col gap-2 rounded-xl border-2 border-linha p-3 has-[:checked]:border-contorno has-[:checked]:bg-acao/10"
-                >
-                  <span className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="jeito"
-                      value={v}
-                      defaultChecked={jeito === v}
-                      className="size-4 shrink-0"
-                    />
-                    <span className="font-bold">{nome}</span>
-                    {v === "natural" && (
-                      <span className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-bold text-ok">
-                        recomendado
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-sm text-tinta-suave">{frase}</span>
-                  <ul className="mt-auto space-y-0.5 border-t border-dashed border-linha pt-2 text-xs text-tinta-suave">
-                    {resumo.map((r) => (
-                      <li key={r}>• {r}</li>
-                    ))}
-                  </ul>
-                </label>
-              ))}
-            </div>
-
             {/* 03/12/2026 (pedido do Matheus: "números soltos, não entendi"): cada número numa frase, com exemplo ao vivo */}
-            <div className="so-personalizado hidden space-y-4">
+            <div className="space-y-4">
               <div className="grid gap-3 lg:grid-cols-2">
                 {(
                   [
