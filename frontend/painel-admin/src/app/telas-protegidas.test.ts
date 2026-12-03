@@ -29,4 +29,11 @@ describe("toda tela confere o login no servidor", () => {
     const sem = telas(join(raiz, "portal", "(painel)")).filter((f) => !CHECA_CLIENTE.test(readFileSync(f, "utf8")));
     expect(sem.map((f) => relative(raiz, f))).toEqual([]);
   });
+
+  it("rotas do painel do cliente: api/portal (contrato, Google Agenda)", () => {
+    const rotas = telas(join(raiz, "api", "portal"));
+    expect(rotas.some((f) => f.includes("google"))).toBe(true);
+    const sem = rotas.filter((f) => !CHECA_CLIENTE.test(readFileSync(f, "utf8")));
+    expect(sem.map((f) => relative(raiz, f))).toEqual([]);
+  });
 });
