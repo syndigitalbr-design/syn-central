@@ -100,3 +100,28 @@ export async function acaoDesconectarGoogleCliente(id: string, _: Resultado): Pr
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
+
+// ── Calendário da agenda do cliente (03/12/2026): grava direto no Google do cliente ──
+type DadosEvento = { titulo?: string; descricao?: string; inicio: string; fim: string };
+async function naAgenda(id: string, ok: string, fazer: (banco: Awaited<ReturnType<typeof db>>) => Promise<unknown>): Promise<Resultado> {
+  await exigirEscrita();
+  const r = await tentar(ok, async () => fazer(await db()));
+  revalidatePath(`/clinicas/${id}/agenda`);
+  (await import("@/lib/ao-vivo")).avisarTelaMudou();
+  return r;
+}
+
+export async function acaoCriarEventoCliente(id: string, d: DadosEvento & { titulo: string; descricao: string }): Promise<Resultado> {
+  const { criarNaAgenda } = await import("@/lib/agenda-cliente");
+  return naAgenda(id, "Horário criado na agenda do cliente.", (b) => criarNaAgenda(b, id, { titulo: d.titulo, descricao: d.descricao, inicio: new Date(d.inicio), fim: new Date(d.fim) }));
+}
+
+export async function acaoMudarEventoCliente(id: string, eventoId: string, d: DadosEvento): Promise<Resultado> {
+  const { mudarNaAgenda } = await import("@/lib/agenda-cliente");
+  return naAgenda(id, "Horário salvo na agenda do cliente.", (b) => mudarNaAgenda(b, id, eventoId, { titulo: d.titulo, descricao: d.descricao, inicio: new Date(d.inicio), fim: new Date(d.fim) }, new Date()));
+}
+
+export async function acaoApagarEventoCliente(id: string, eventoId: string): Promise<Resultado> {
+  const { apagarDaAgenda } = await import("@/lib/agenda-cliente");
+  return naAgenda(id, "Horário apagado da agenda do cliente.", (b) => apagarDaAgenda(b, id, eventoId, new Date()));
+}

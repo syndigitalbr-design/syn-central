@@ -22,13 +22,17 @@ import {
 import { conexaoCliente, contaGoogle, donoCliente, listarAgendas } from "@/lib/integracoes/google";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import {
+  acaoApagarEventoCliente,
+  acaoCriarEventoCliente,
   acaoDefinirAgenda,
   acaoDesconectarGoogleCliente,
+  acaoMudarEventoCliente,
   acaoEscolherAgendaCliente,
   acaoSalvarAgendaGoogle,
   acaoSalvarBaseAgenda,
 } from "./acoes";
 import { CopiarFicha, EditorAgenda } from "./editor";
+import { AgendaDoCliente } from "@/components/agenda/agenda-do-cliente";
 
 const ANCORA: Record<string, string> = {
   ligada: "#pode-agendar",
@@ -49,8 +53,10 @@ const ANCORA: Record<string, string> = {
  */
 export default async function AbaAgenda({
   params,
+  searchParams,
 }: PageProps<"/clinicas/[id]/agenda">) {
   const { id } = await params;
+  const busca = await searchParams;
   const c = await clinicaDaRota(id);
   const ligada = c.ia.agendaLigada;
   const Icone = ligada ? CalendarCheck : CalendarX;
@@ -132,6 +138,45 @@ export default async function AbaAgenda({
         </p>
       </section>
 
+      {/* 03/12/2026 (Matheus): a agenda de verdade do cliente, no visual da agenda da Operação */}
+      <section className="cartao p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-extrabold">
+            <CalendarCheck aria-hidden className="size-5" /> Agenda do cliente
+          </h2>
+          {google?.status === "conectado" ? (
+            <span className="rounded-full bg-ok/15 px-3 py-1 text-sm font-bold">
+              ✓ Google conectado e verificado: {google.email}
+            </span>
+          ) : google?.status === "revogado" ? (
+            <span className="rounded-full bg-atencao/15 px-3 py-1 text-sm font-bold">Permissão cancelada no Google: {google.email}</span>
+          ) : c.ia.agendaCalendario ? (
+            <span className="rounded-full bg-superficie-2 px-3 py-1 text-sm font-bold">Agenda compartilhada com a SYN (jeito antigo)</span>
+          ) : null}
+        </div>
+        {google?.status === "revogado" ? (
+          <p className="text-sm text-tinta-suave">
+            O cliente cancelou a permissão no Google. Peça para ele conectar de novo no painel dele, em <b>Agenda</b>.
+          </p>
+        ) : google || c.ia.agendaCalendario ? (
+          <AgendaDoCliente
+            clinicaId={id}
+            endereco={`/clinicas/${id}/agenda`}
+            busca={busca}
+            acoes={{
+              criar: acaoCriarEventoCliente.bind(null, id),
+              mudar: acaoMudarEventoCliente.bind(null, id),
+              apagar: acaoApagarEventoCliente.bind(null, id),
+            }}
+          />
+        ) : (
+          <p className="text-sm text-tinta-suave">
+            O cliente ainda não conectou o Google Agenda dele. Ele conecta no painel dele (clientes.syngroup.online), no menu{" "}
+            <b>Agenda</b>: entra na conta Google e clica em Permitir. Assim que conectar, a agenda aparece aqui.
+          </p>
+        )}
+      </section>
+
       <div id="pode-agendar" className="scroll-mt-24">
         <Painel
           titulo="1. A IA pode agendar?"
@@ -175,20 +220,18 @@ export default async function AbaAgenda({
             <p className="font-bold">Google Agenda do próprio cliente</p>
             {!google ? (
               <p className="mt-1 text-tinta-suave">
-                O cliente ainda não conectou o Google dele. Ele conecta em{" "}
-                <b>clientes.syngroup.online → Configurações → WhatsApp e canais</b>{" "}
-                (um clique: entra na conta Google e clica em Permitir). Enquanto isso, dá para usar
-                uma agenda compartilhada com o Google da SYN, logo abaixo.
+                O cliente ainda não conectou o Google dele. Só ele conecta, no painel dele, no menu{" "}
+                <b>Agenda</b> (um clique: entra na conta Google e clica em Permitir).
               </p>
             ) : google.status === "revogado" ? (
               <p className="mt-1 rounded-lg border border-atencao/40 bg-atencao/10 p-2 text-tinta">
                 O cliente cancelou a permissão no Google ({google.email}). A IA não confirma
-                horários até ele conectar de novo no painel dele (Configurações → WhatsApp e canais).
+                horários até ele conectar de novo no painel dele (menu Agenda).
               </p>
             ) : (
               <>
                 <p className="mt-1 text-tinta-suave">
-                  Conectado como <b className="text-tinta">{google.email}</b> desde{" "}
+                  ✓ Conectado e verificado como <b className="text-tinta">{google.email}</b> desde{" "}
                   {google.conectadoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. A IA lê
                   e marca os horários nesta conta.
                 </p>
@@ -232,7 +275,7 @@ export default async function AbaAgenda({
               </>
             )}
           </div>
-          {google?.status !== "conectado" && (
+          {!google && c.ia.agendaCalendario && (
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm">
             <li>
               No Google Agenda da clínica:{" "}
@@ -259,11 +302,12 @@ export default async function AbaAgenda({
           )}
           <Formulario
             acao={acaoSalvarAgendaGoogle.bind(null, id)}
-            textoBotao={google?.status === "conectado" ? "Salvar duração e fuso" : "Salvar agenda"}
+            textoBotao={google || !c.ia.agendaCalendario ? "Salvar duração e fuso" : "Salvar agenda"}
             className="flex flex-wrap items-end gap-3"
           >
-            {google?.status === "conectado" ? (
-              // com o Google do cliente conectado, o ID colado fica guardado (volta a valer se desconectar)
+            {google || !c.ia.agendaCalendario ? (
+              // 03/12/2026: a conta Google só se conecta pelo painel do cliente. O ID colado (jeito antigo)
+              // só aparece para quem já usa; com o Google do cliente, fica guardado (volta a valer se desconectar)
               <input type="hidden" name="calendario" value={c.ia.agendaCalendario} />
             ) : (
               <Campo
