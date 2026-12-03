@@ -126,7 +126,7 @@ function Conteudo({ abertura, fechar }: { abertura: Abertura; fechar: () => void
 
       <div className="mt-4 space-y-3.5">
         <Campo rotulo="Nome completo" nome="nome" autoComplete="name" placeholder="Ex.: Ana Souza" valor={nome} aoMudar={setNome} />
-        <Campo rotulo="Nome do seu negócio" nome="negocio" autoComplete="organization" placeholder="Ex.: Barbearia do Zé" valor={negocio} aoMudar={setNegocio} />
+        <Campo rotulo="Qual o ramo do seu negócio?" nome="negocio" autoComplete="off" placeholder="Ex.: clínica odontológica, estética, barbearia" valor={negocio} aoMudar={setNegocio} />
         <Campo
           rotulo="Seu WhatsApp (com DDD)"
           nome="whatsapp"

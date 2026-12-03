@@ -41,7 +41,7 @@ const texto = (min: number, max: number, msg: string) =>
 
 export const esquemaLeadSite = z.object({
   nome: texto(3, 80, "Digite o seu nome completo.").refine((v) => v.includes(" "), "Digite o seu nome completo (nome e sobrenome)."),
-  negocio: texto(2, 120, "Digite o nome do seu negócio."),
+  negocio: texto(2, 120, "Conte o ramo do seu negócio."),
   whatsapp: z
     .string()
     .transform((v, ctx) => {
@@ -91,7 +91,7 @@ export function resumoDoPedido(l: LeadSite): string {
   return [
     `Pedido pelo site (syngroup.online): ${INTERESSES[l.interesse]}.`,
     l.plano ? `Clicou no plano ${l.plano}.` : null,
-    `Nome: ${l.nome} · Negócio: ${l.negocio} · WhatsApp: ${whatsappLegivel(l.whatsapp)}.`,
+    `Nome: ${l.nome} · Ramo: ${l.negocio} · WhatsApp: ${whatsappLegivel(l.whatsapp)}.`,
   ]
     .filter(Boolean)
     .join(" ");
