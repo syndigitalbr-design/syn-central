@@ -204,6 +204,8 @@ export const clinicaIa = pgTable("clinica_ia", {
   agendaCalendario: text("agenda_calendario").notNull().default(""),
   /** Quanto dura um atendimento, em minutos (tamanho de cada horário livre). */
   agendaDuracaoMin: integer("agenda_duracao_min").notNull().default(60),
+  /** Fuso horário da agenda deste cliente (03/12/2026). O Brasil não tem horário de verão. */
+  agendaFuso: text("agenda_fuso").notNull().default("America/Sao_Paulo"),
   /**
    * Comportamento da IA deste cliente (25/11/2026): ids das categorias de Configurações → Comportamento
    * da IA que valem para ele. null = o padrão (as marcadas como "Padrão" lá).
@@ -1033,7 +1035,8 @@ export const sessoesAdminPainelCliente = pgTable(
 /**
  * Contas do Google conectadas ao painel. dono = "syn" (o Google da SYN: a agenda de todas as
  * tarefas e reuniões) ou o id de um acesso (o Google de cada sócio: cria a sala do Meet no nome
- * dele e traz a foto do perfil). O refresh token fica cifrado (nunca aparece na tela).
+ * dele e traz a foto do perfil) ou "clinica:<id>" (03/12/2026: o Google Agenda do próprio cliente,
+ * conectado por ele no painel do cliente). O refresh token fica cifrado (nunca aparece na tela).
  */
 export const googleContas = pgTable("google_contas", {
   id: id(),
@@ -1044,6 +1047,10 @@ export const googleContas = pgTable("google_contas", {
   refreshTokenCifrado: text("refresh_token_cifrado").notNull(),
   escopos: text("escopos").notNull().default(""),
   conectadoEm: quando("conectado_em"),
+  /** 03/12/2026: "conectado" ou "revogado" (a pessoa cancelou a permissão no Google). */
+  status: text("status").notNull().default("conectado"),
+  /** 03/12/2026: conta de cliente — qual agenda da conta a IA usa ("primary" = a principal). */
+  calendario: text("calendario").notNull().default("primary"),
 });
 
 // ── Metas da Operação (25/11/2026) ──
