@@ -37,8 +37,12 @@ em `frontend/painel-admin/src/lib`.
 8. No fim, a data e a hora de agora e os **horários livres reais** do Google Agenda (`agenda-ia.ts`).
 
 **Agenda real**
-- O sistema lê o Google Agenda do cliente e entrega à IA só os horários livres. A conta lida é a
-  agenda compartilhada com o Google da SYN.
+- O sistema lê o Google Agenda do cliente e entrega à IA só os horários livres. A conta usada
+  (`agenda-conta.ts`): o **Google do próprio cliente**, se ele conectou no painel dele (03/12/2026,
+  ver [painel-admin/google-agenda-cliente.md](../painel-admin/google-agenda-cliente.md)); senão, a agenda
+  compartilhada com o Google da SYN pelo ID colado no admin. Permissão cancelada = a IA não confirma horário.
+- **Fuso horário por cliente** (aba Agenda; padrão Brasília): horários livres, data combinada, lembrete e
+  eventos seguem o fuso do cliente.
 - Os horários livres respeitam o horário de atendimento, a antecedência mínima, os dias à frente, a
   folga entre atendimentos e os dias fechados.
 - Quando a pessoa confirma, o horário vira evento no Google com a duração do serviço. O CRM avança

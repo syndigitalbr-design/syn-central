@@ -16,7 +16,7 @@
   - site de vendas (syngroup.online).
 - **A IA atende no WhatsApp pelo próprio painel**, não pelo n8n, usando o Claude pela API da Anthropic.
   - Ela tem regra de segurança, comportamento por categorias, base de dados do cliente e agenda real
-    no Google Agenda.
+    no Google Agenda (desde 03/12/2026 o próprio cliente conecta o Google dele no painel do cliente).
   - A **base da agenda** inclui serviços com duração, quem atende, regras, dias fechados, o que pedir
     e os combinados.
   - Também tem áudio (transcrito pela OpenAI), follow-up e pedido de humano.
@@ -33,7 +33,7 @@
   - Início, Conversas (carregam aos poucos), CRM, Relatórios, Painéis BI (PRO e ELITE), Minha IA,
     WhatsApp, Contrato e Configurações.
   - Um login por cliente, criado pela SYN.
-- **Banco:** migrations até a `0047` (índices das conversas). Lista em [painel-admin/banco.md](painel-admin/banco.md).
+- **Banco:** migrations até a `0053` (Google Agenda do próprio cliente e fuso da agenda). Lista em [painel-admin/banco.md](painel-admin/banco.md).
 - **O que mudou, dia a dia:** [CHANGELOG.md](CHANGELOG.md).
 
 ## 0. Mapa da documentação
@@ -48,6 +48,7 @@
 | **WhatsApp oficial (Meta Cloud API)**: decisões, etapas, onde ficam os segredos | [painel-admin/whatsapp-oficial.md](painel-admin/whatsapp-oficial.md) |
 | Painel: login, sessão, dono, acessos, criptografia | [painel-admin/seguranca.md](painel-admin/seguranca.md) |
 | Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
+| Google Agenda conectado pelo próprio cliente (e passo a passo do Google Cloud) | [painel-admin/google-agenda-cliente.md](painel-admin/google-agenda-cliente.md) |
 | Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |
 | **Pedido para a IA** (o simulador chama a Claude direto do painel; o motor do n8n manda igual) | [specs/contrato-n8n.md → Pedido para a IA](specs/contrato-n8n.md#pedido-para-a-ia-modo-ia--igual-ao-simulador-do-painel-23112026) |
 | **O que o n8n lê e grava no banco** (para ligar os workflows) | [specs/contrato-n8n.md](specs/contrato-n8n.md) + o SQL exato, testado: [specs/contrato-n8n.sql](specs/contrato-n8n.sql) |
@@ -152,7 +153,7 @@
 | Webhook do WF 08 (aviso de atualização) | GitHub → syn-central → Settings → Secrets → Actions → `N8N_UPDATE_WEBHOOK` |
 | Token GitHub `easypanel-ghcr` (read:packages, sem expiração) | Easypanel → syn-central → Source (Password) + cópia guardada pelo Matheus |
 | Chave da API do Easypanel (para o painel ler o uso do servidor) | Gerar em Easypanel → **Settings → Users → Generate API Key** e cadastrar dentro do painel admin (Configurações → APIs) |
-| Google (Agenda e Meet), desde 25/11/2026 | Credencial OAuth (ID do cliente e chave secreta) criada no Google Cloud, projeto **SYN Central**, e colada no painel em Configurações → APIs (grupo "Google (Agenda e Meet)"). Endereço de retorno cadastrado: `https://admin.syngroup.online/api/google/retorno`. APIs que precisam estar ativadas no projeto: **Google Calendar API** e **Google Meet API**. A permissão de cada conta conectada fica cifrada na tabela `google_contas` do banco do painel. Páginas públicas exigidas pelo Google: `/privacidade` e `/termos` |
+| Google (Agenda e Meet), desde 25/11/2026 | Credencial OAuth (ID do cliente e chave secreta) criada no Google Cloud, projeto **SYN Central**, e colada no painel em Configurações → APIs (grupo "Google (Agenda e Meet)"). Endereços de retorno cadastrados: `https://admin.syngroup.online/api/google/retorno` e (desde 03/12/2026, Google Agenda conectado pelo próprio cliente) `https://clientes.syngroup.online/api/portal/google/retorno`. Escopos do cliente: `calendar.events` e `calendar.calendarlist.readonly`; o app precisa estar **publicado** (em "Teste" a conexão cai a cada 7 dias) e, para tirar o aviso de "app não verificado", **verificado** — passo a passo em [painel-admin/google-agenda-cliente.md](painel-admin/google-agenda-cliente.md). APIs que precisam estar ativadas no projeto: **Google Calendar API** e **Google Meet API**. A permissão de cada conta conectada fica cifrada na tabela `google_contas` do banco do painel. Páginas públicas exigidas pelo Google: `/privacidade` e `/termos` |
 | Chaves de API cadastradas no painel (Evolution, Telegram, IA, n8n, Easypanel, Google) | Banco do painel, tabela `integracoes`, **cifradas** com a `APP_SECRET_KEY`. ⚠️ As que foram cadastradas no painel do PC **não vão** para o servidor: cadastrar de novo em admin.syngroup.online → Configurações → APIs |
 | Senhas de acesso ao painel | Banco do painel, tabela `admins`, só o resumo scrypt (ninguém consegue ler a senha) |
 | Senha do usuário `n8n_app` (a criar) | Credencial Postgres no n8n + gerenciador de senhas do Matheus |

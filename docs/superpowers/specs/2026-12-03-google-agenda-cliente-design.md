@@ -42,8 +42,8 @@ pronto. Ele nunca abre Google Cloud nem configurações do Google.
 - Escopos do cliente: `openid email` + `calendar.events` (ler e mexer nos eventos) +
   `calendar.calendarlist.readonly` (listar as agendas da conta para o admin escolher). Mínimo
   necessário; a leitura de ocupados continua pela lista de eventos, que já funciona.
-- `access_type=offline`, `prompt=consent`, `state` assinado (HMAC) com o id do cliente e validade
-  de 10 min, além de cookie, para proteger contra golpe.
+- `access_type=offline`, `prompt=consent`, e um estado aleatório amarrado à clínica da sessão, guardado
+  em cookie httpOnly de 10 min (o retorno só grava na clínica de quem está logado e só se o estado bater).
 - Retorno do Google do painel do cliente: `https://clientes.syngroup.online/api/portal/google/retorno`
   (os sócios cadastram no Google Cloud). O do admin continua igual.
 - Guardar por cliente: refresh token cifrado, e-mail da conta, agenda escolhida (padrão `primary`),
