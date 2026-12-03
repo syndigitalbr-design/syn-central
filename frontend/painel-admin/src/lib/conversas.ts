@@ -130,6 +130,9 @@ export async function historicoDoContato(
         number | null
       >`${respostasIa.tokensEntrada} + ${respostasIa.tokensSaida}`,
       custoMicro: respostasIa.custoMicrodolares,
+      // API oficial (03/12/2026): enviada, entregue, lida ou falhou
+      statusEntrega: mensagens.statusEntrega,
+      statusErro: mensagens.statusErro,
       // separado (03/12/2026): o que a IA leu (prompt, base, histórico, mensagem) e o que escreveu
       tokensLidos: respostasIa.tokensEntrada,
       tokensEscritos: respostasIa.tokensSaida,

@@ -1,3 +1,4 @@
+import { whatsappPronto } from "./whatsapp/provedor";
 import {
   and,
   asc,
@@ -147,7 +148,7 @@ async function enviarParte(
         ? "resposta desligada para este contato"
         : l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora
           ? "alguém da equipe assumiu a conversa"
-          : !l.w.instancia || l.w.status !== "conectado"
+          : !whatsappPronto(l.w)
             ? "o WhatsApp do cliente desconectou"
             : null;
   if (motivo || !l) {

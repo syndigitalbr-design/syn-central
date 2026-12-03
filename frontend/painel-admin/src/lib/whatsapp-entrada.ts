@@ -1,13 +1,22 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicas, clinicaWhatsapp, contatos, conversas, mensagens, preferencias, recursosControle } from "@/db/schema";
+import {
+  clinicas,
+  clinicaWhatsapp,
+  contatos,
+  conversas,
+  mensagens,
+  preferencias,
+  recursosControle,
+} from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { foiEnvioDaIa } from "./envios-ia";
 import { decidirAudio, TRANSCREVENDO } from "./audio-ia";
 import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
+import { ehMeta, phoneNumberIdDe } from "./whatsapp/meta-entrada";
 
 /**
  * ENTRADA DIRETA DO WHATSAPP NO PAINEL (23/11/2026).
@@ -29,17 +38,27 @@ const BASE_PADRAO = "http://agenciadeia_syn-central:3000";
 /** ID do WF 02 ("motor" antigo das mensagens) no n8n. Outro ID: variável N8N_WF02_ID. */
 export const WF02_PADRAO = "gDV39ZxVv7vEtUUi";
 
-export const baseInterna = () => (process.env.PAINEL_URL_INTERNA || BASE_PADRAO).replace(/\/+$/, "");
+export const baseInterna = () =>
+  (process.env.PAINEL_URL_INTERNA || BASE_PADRAO).replace(/\/+$/, "");
 
-async function lerPreferencia<T>(db: Db, chave: string): Promise<T | undefined> {
-  const [p] = await db.select().from(preferencias).where(eq(preferencias.chave, chave));
+async function lerPreferencia<T>(
+  db: Db,
+  chave: string,
+): Promise<T | undefined> {
+  const [p] = await db
+    .select()
+    .from(preferencias)
+    .where(eq(preferencias.chave, chave));
   return p?.valor as T | undefined;
 }
 async function gravarPreferencia(db: Db, chave: string, valor: unknown) {
   await db
     .insert(preferencias)
     .values({ chave, valor })
-    .onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: new Date() } });
+    .onConflictDoUpdate({
+      target: preferencias.chave,
+      set: { valor, atualizadoEm: new Date() },
+    });
 }
 
 /** O segredo do endereço (cria na primeira vez). */
@@ -51,16 +70,21 @@ export async function segredoDaEntrada(db: Db): Promise<string> {
   return novo;
 }
 
-export async function conferirSegredo(db: Db, recebido: string): Promise<boolean> {
+export async function conferirSegredo(
+  db: Db,
+  recebido: string,
+): Promise<boolean> {
   const certo = Buffer.from(await segredoDaEntrada(db));
   const veio = Buffer.from(recebido);
   return certo.length === veio.length && timingSafeEqual(certo, veio);
 }
 
-export const enderecoDaEntrada = async (db: Db) => `${baseInterna()}/api/whatsapp/entrada/${await segredoDaEntrada(db)}`;
+export const enderecoDaEntrada = async (db: Db) =>
+  `${baseInterna()}/api/whatsapp/entrada/${await segredoDaEntrada(db)}`;
 
 export type SituacaoEntrada = { ok: boolean; em: string; detalhe: string };
-export const lerSituacaoEntrada = (db: Db) => lerPreferencia<SituacaoEntrada>(db, CHAVE_SITUACAO);
+export const lerSituacaoEntrada = (db: Db) =>
+  lerPreferencia<SituacaoEntrada>(db, CHAVE_SITUACAO);
 
 /** Para onde as instâncias devem mandar as mensagens: o painel (se ele se alcança) ou o n8n. */
 export async function destinoDoWebhook(db: Db): Promise<string | undefined> {
@@ -83,10 +107,17 @@ export async function prepararEntrada(
 ): Promise<SituacaoEntrada & { instancias: string[] }> {
   const em = new Date().toISOString();
   try {
-    const r = await buscar(`${baseInterna()}/api/saude`, { signal: AbortSignal.timeout(4_000), cache: "no-store" });
+    const r = await buscar(`${baseInterna()}/api/saude`, {
+      signal: AbortSignal.timeout(4_000),
+      cache: "no-store",
+    });
     if (!r.ok) throw new Error(`respondeu ${r.status}`);
   } catch (e) {
-    const s = { ok: false, em, detalhe: `O painel não se alcança em ${baseInterna()} (${e instanceof Error ? e.message : e}). As mensagens continuam indo para o n8n.` };
+    const s = {
+      ok: false,
+      em,
+      detalhe: `O painel não se alcança em ${baseInterna()} (${e instanceof Error ? e.message : e}). As mensagens continuam indo para o n8n.`,
+    };
     await gravarPreferencia(db, CHAVE_SITUACAO, s);
     return { ...s, instancias: [] };
   }
@@ -95,18 +126,31 @@ export async function prepararEntrada(
     .select({ i: clinicaWhatsapp.instancia })
     .from(clinicaWhatsapp)
     .innerJoin(clinicas, eq(clinicas.id, clinicaWhatsapp.clinicaId))
-    .where(and(isNotNull(clinicaWhatsapp.instancia), isNull(clinicas.excluidaEm)));
+    .where(
+      and(isNotNull(clinicaWhatsapp.instancia), isNull(clinicas.excluidaEm)),
+    );
   const doControle = await db
     .select({ i: recursosControle.instancia })
     .from(recursosControle)
-    .where(and(isNotNull(recursosControle.instancia), isNull(recursosControle.excluidoEm)));
-  const instancias = [...new Set([...deClientes, ...doControle].map((x) => x.i!))];
+    .where(
+      and(
+        isNotNull(recursosControle.instancia),
+        isNull(recursosControle.excluidoEm),
+      ),
+    );
+  const instancias = [
+    ...new Set([...deClientes, ...doControle].map((x) => x.i!)),
+  ];
   const erros: string[] = [];
   for (const i of instancias) {
     try {
       if ((await evo.status(i)) === "inexistente") continue;
-      if (!webhookNoMotor(await evo.webhook(i), url)) await evo.definirWebhook(i, url);
-      await db.update(clinicaWhatsapp).set({ webhookOk: true, webhookUrl: url }).where(eq(clinicaWhatsapp.instancia, i));
+      if (!webhookNoMotor(await evo.webhook(i), url))
+        await evo.definirWebhook(i, url);
+      await db
+        .update(clinicaWhatsapp)
+        .set({ webhookOk: true, webhookUrl: url })
+        .where(eq(clinicaWhatsapp.instancia, i));
     } catch (e) {
       erros.push(`${i}: ${e instanceof Error ? e.message : e}`);
     }
@@ -115,7 +159,8 @@ export async function prepararEntrada(
   // recebe tudo agora (autorizado pelo Matheus em 24/11/2026). Só quando TODAS foram apontadas.
   if (!erros.length && desligarMotor) {
     try {
-      if (await desligarMotor()) console.log("[entrada whatsapp] WF 02 do n8n desligado");
+      if (await desligarMotor())
+        console.log("[entrada whatsapp] WF 02 do n8n desligado");
     } catch (e) {
       erros.push(`WF 02 do n8n: ${e instanceof Error ? e.message : e}`);
     }
@@ -123,7 +168,9 @@ export async function prepararEntrada(
   const s = {
     ok: true,
     em,
-    detalhe: erros.length ? `Mensagens direto no painel, menos: ${erros.join("; ")}` : "As mensagens do WhatsApp chegam direto no painel.",
+    detalhe: erros.length
+      ? `Mensagens direto no painel, menos: ${erros.join("; ")}`
+      : "As mensagens do WhatsApp chegam direto no painel.",
   };
   await gravarPreferencia(db, CHAVE_SITUACAO, s);
   return { ...s, instancias };
@@ -131,28 +178,57 @@ export async function prepararEntrada(
 
 // ── Recebendo uma mensagem ──
 
-type Chave = { remoteJid?: string; fromMe?: boolean; id?: string; participant?: string; remoteJidAlt?: string; senderPn?: string; participantAlt?: string };
-type DadosMensagem = { key?: Chave; pushName?: string; message?: Record<string, unknown>; messageTimestamp?: unknown; senderPn?: string };
+type Chave = {
+  remoteJid?: string;
+  fromMe?: boolean;
+  id?: string;
+  participant?: string;
+  remoteJidAlt?: string;
+  senderPn?: string;
+  participantAlt?: string;
+};
+type DadosMensagem = {
+  key?: Chave;
+  pushName?: string;
+  message?: Record<string, unknown>;
+  messageTimestamp?: unknown;
+  senderPn?: string;
+};
 
 /** Texto da mensagem (ou um marcador para áudio, imagem…). null = não é conversa (reação, apagou, etc.). */
-export function textoDaMensagem(m: Record<string, unknown> | undefined): string | null {
+export function textoDaMensagem(
+  m: Record<string, unknown> | undefined,
+): string | null {
   if (!m) return null;
-  const dentro = (m.ephemeralMessage ?? m.viewOnceMessage ?? m.viewOnceMessageV2 ?? m.documentWithCaptionMessage) as { message?: Record<string, unknown> } | undefined;
+  const dentro = (m.ephemeralMessage ??
+    m.viewOnceMessage ??
+    m.viewOnceMessageV2 ??
+    m.documentWithCaptionMessage) as
+    { message?: Record<string, unknown> } | undefined;
   if (dentro?.message) return textoDaMensagem(dentro.message);
   const o = (k: string) => m[k] as Record<string, unknown> | undefined;
   const t = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
   if (t(m.conversation)) return t(m.conversation);
-  if (t(o("extendedTextMessage")?.text)) return t(o("extendedTextMessage")?.text);
-  for (const [k, nome] of [["imageMessage", "imagem"], ["videoMessage", "vídeo"], ["documentMessage", "documento"]] as const) {
-    if (o(k)) return t(o(k)?.caption) ? `[${nome}] ${o(k)!.caption}` : `[${nome}]`;
+  if (t(o("extendedTextMessage")?.text))
+    return t(o("extendedTextMessage")?.text);
+  for (const [k, nome] of [
+    ["imageMessage", "imagem"],
+    ["videoMessage", "vídeo"],
+    ["documentMessage", "documento"],
+  ] as const) {
+    if (o(k))
+      return t(o(k)?.caption) ? `[${nome}] ${o(k)!.caption}` : `[${nome}]`;
   }
   if (o("audioMessage")) return "[áudio]";
   if (o("stickerMessage")) return "[figurinha]";
   if (o("locationMessage") || o("liveLocationMessage")) return "[localização]";
   if (o("contactMessage") || o("contactsArrayMessage")) return "[contato]";
-  if (t(o("buttonsResponseMessage")?.selectedDisplayText)) return t(o("buttonsResponseMessage")?.selectedDisplayText);
-  if (t(o("listResponseMessage")?.title)) return t(o("listResponseMessage")?.title);
-  if (t(o("templateButtonReplyMessage")?.selectedDisplayText)) return t(o("templateButtonReplyMessage")?.selectedDisplayText);
+  if (t(o("buttonsResponseMessage")?.selectedDisplayText))
+    return t(o("buttonsResponseMessage")?.selectedDisplayText);
+  if (t(o("listResponseMessage")?.title))
+    return t(o("listResponseMessage")?.title);
+  if (t(o("templateButtonReplyMessage")?.selectedDisplayText))
+    return t(o("templateButtonReplyMessage")?.selectedDisplayText);
   return null; // reação, mensagem apagada/editada, enquete, chamada…
 }
 
@@ -164,26 +240,61 @@ export function textoDaMensagem(m: Record<string, unknown> | undefined): string 
 export function telefoneDe(d: DadosMensagem): string | null {
   const k = d.key ?? {};
   const jid = k.remoteJid ?? "";
-  if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) return null;
+  if (
+    !jid ||
+    jid === "status@broadcast" ||
+    jid.endsWith("@newsletter") ||
+    jid.endsWith("@broadcast")
+  )
+    return null;
   if (jid.endsWith("@g.us")) return jid;
-  const numero = [jid, k.remoteJidAlt, k.senderPn, d.senderPn].find((j) => typeof j === "string" && j.endsWith("@s.whatsapp.net"));
+  const numero = [jid, k.remoteJidAlt, k.senderPn, d.senderPn].find(
+    (j) => typeof j === "string" && j.endsWith("@s.whatsapp.net"),
+  );
   if (numero) return numero.split("@")[0].replace(/\D/g, "");
-  return jid.endsWith("@lid") ? jid : jid.split("@")[0].replace(/\D/g, "") || null;
+  return jid.endsWith("@lid")
+    ? jid
+    : jid.split("@")[0].replace(/\D/g, "") || null;
 }
 
 function quando(ts: unknown): Date {
-  const n = typeof ts === "number" ? ts : typeof ts === "string" ? Number(ts) : Number((ts as { low?: number } | null)?.low);
+  const n =
+    typeof ts === "number"
+      ? ts
+      : typeof ts === "string"
+        ? Number(ts)
+        : Number((ts as { low?: number } | null)?.low);
   const d = Number.isFinite(n) && n > 0 ? new Date(n * 1000) : null;
   const agora = Date.now();
-  return d && Math.abs(agora - d.getTime()) < 24 * 3600_000 ? new Date(Math.min(d.getTime(), agora)) : new Date(agora);
+  return d && Math.abs(agora - d.getTime()) < 24 * 3600_000
+    ? new Date(Math.min(d.getTime(), agora))
+    : new Date(agora);
 }
 
 /** Grava uma mensagem do webhook da Evolution. Devolve o que fez (para os testes e o log). */
 /** Quem transcreve o áudio de uma mensagem (trocável nos testes). Padrão: Evolution + OpenAI. */
-export type Ouvir = (p: { db: Db; instancia: string; chave: { id: string; remoteJid?: string; fromMe?: boolean }; mensagem?: Record<string, unknown>; mensagemId: string; clinicaId: string; segundos: number }) => Promise<void>;
+export type Ouvir = (p: {
+  db: Db;
+  instancia: string;
+  chave: { id: string; remoteJid?: string; fromMe?: boolean };
+  mensagem?: Record<string, unknown>;
+  mensagemId: string;
+  clinicaId: string;
+  segundos: number;
+}) => Promise<void>;
 
 const ouvirDeVerdade: Ouvir = async (p) => {
-  const [{ transcreverMensagem, transcreverOpenAi, base64DaMensagem }, { evolution }, { lerChave }, { contarCusto }] = await Promise.all([
+  // API oficial (03/12/2026): o áudio vem pelo id da mídia na Meta
+  const metaMidiaId =
+    ehMeta(p.instancia) && typeof p.mensagem?.metaMidiaId === "string"
+      ? p.mensagem.metaMidiaId
+      : null;
+  const [
+    { transcreverMensagem, transcreverOpenAi, base64DaMensagem },
+    { evolution },
+    { lerChave },
+    { contarCusto },
+  ] = await Promise.all([
     import("./audio-ia"),
     import("./integracoes/evolution"),
     import("./integracoes/chaves"),
@@ -192,36 +303,104 @@ const ouvirDeVerdade: Ouvir = async (p) => {
   const chave = await lerChave(p.db, "OPENAI_API_KEY");
   await transcreverMensagem(p.db, p.mensagemId, p.segundos, {
     // o áudio que já veio na mensagem (webhook com base64) ou pedido à Evolution
-    baixar: async () => base64DaMensagem(p.mensagem) ?? (await evolution()).baixarMidia(p.instancia, p.chave, p.mensagem),
+    baixar: async () => {
+      if (metaMidiaId) {
+        const { metaDoCliente } = await import("./whatsapp/meta-cliente");
+        return (await metaDoCliente(p.db, p.clinicaId)).meta.baixarMidia(
+          metaMidiaId,
+        );
+      }
+      return (
+        base64DaMensagem(p.mensagem) ??
+        (await evolution()).baixarMidia(p.instancia, p.chave, p.mensagem)
+      );
+    },
     transcrever: async (dados, tipo) => {
-      if (!chave) throw new Error("falta a chave da OpenAI em Configurações → APIs");
+      if (!chave)
+        throw new Error("falta a chave da OpenAI em Configurações → APIs");
       return transcreverOpenAi(chave, dados, tipo);
     },
-    contarCusto: (micro) => contarCusto(p.db, p.clinicaId, micro, { tipo: "audio", modelo: "gpt-4o-transcribe" }),
+    contarCusto: (micro) =>
+      contarCusto(p.db, p.clinicaId, micro, {
+        tipo: "audio",
+        modelo: "gpt-4o-transcribe",
+      }),
   });
 };
 
 /** O áudio que veio nesta mensagem (também dentro de mensagem temporária), com a duração. */
-function audioDe(m: Record<string, unknown> | undefined): { segundos: number } | null {
+function audioDe(
+  m: Record<string, unknown> | undefined,
+): { segundos: number } | null {
   if (!m) return null;
-  const dentro = (m.ephemeralMessage ?? m.viewOnceMessage ?? m.viewOnceMessageV2) as { message?: Record<string, unknown> } | undefined;
+  const dentro = (m.ephemeralMessage ??
+    m.viewOnceMessage ??
+    m.viewOnceMessageV2) as { message?: Record<string, unknown> } | undefined;
   if (dentro?.message) return audioDe(dentro.message);
   const a = m.audioMessage as { seconds?: unknown } | undefined;
   return a ? { segundos: Number(a.seconds) || 0 } : null;
 }
 
-export async function receberEvento(db: Db, corpo: unknown, enviar?: Enviar, resumir?: Resumir, ouvir: Ouvir = ouvirDeVerdade): Promise<string> {
-  const ev = corpo as { event?: string; instance?: string; data?: DadosMensagem | DadosMensagem[] };
-  const evento = String(ev?.event ?? "").toLowerCase().replace(/_/g, ".");
+export async function receberEvento(
+  db: Db,
+  corpo: unknown,
+  enviar?: Enviar,
+  resumir?: Resumir,
+  ouvir: Ouvir = ouvirDeVerdade,
+): Promise<string> {
+  const ev = corpo as {
+    event?: string;
+    instance?: string;
+    data?: DadosMensagem | DadosMensagem[];
+  };
+  const evento = String(ev?.event ?? "")
+    .toLowerCase()
+    .replace(/_/g, ".");
   if (evento !== "messages.upsert") return "ignorado: evento";
   const lista = Array.isArray(ev.data) ? ev.data : ev.data ? [ev.data] : [];
   const feitos: string[] = [];
-  for (const d of lista) feitos.push(await gravarUma(db, String(ev.instance ?? ""), d, enviar, resumir, ouvir));
+  for (const d of lista)
+    feitos.push(
+      await gravarUma(db, String(ev.instance ?? ""), d, enviar, resumir, ouvir),
+    );
   if (feitos.some((f) => f === "gravada")) avisarTelaMudou();
   return feitos.join(", ") || "ignorado: vazio";
 }
 
-async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: Enviar, resumir?: Resumir, ouvir?: Ouvir): Promise<string> {
+/**
+ * Mensagens da API oficial (Meta, 03/12/2026): cada uma vira o formato comum e passa pela MESMA
+ * gravação da Evolution (contato, conversa, áudio, IA). Devolve o que fez com cada uma.
+ */
+export async function receberMensagensMeta(
+  db: Db,
+  lista: { phoneNumberId: string; dados: DadosMensagem }[],
+  ouvir: Ouvir = ouvirDeVerdade,
+): Promise<string[]> {
+  const { instanciaMeta } = await import("./whatsapp/meta-entrada");
+  const feitos: string[] = [];
+  for (const m of lista)
+    feitos.push(
+      await gravarUma(
+        db,
+        instanciaMeta(m.phoneNumberId),
+        m.dados,
+        undefined,
+        undefined,
+        ouvir,
+      ),
+    );
+  if (feitos.some((f) => f === "gravada")) avisarTelaMudou();
+  return feitos;
+}
+
+async function gravarUma(
+  db: Db,
+  instancia: string,
+  d: DadosMensagem,
+  enviar?: Enviar,
+  resumir?: Resumir,
+  ouvir?: Ouvir,
+): Promise<string> {
   const k = d.key ?? {};
   if (!instancia || !k.id) return "ignorado: sem id";
   const telefone = telefoneDe(d);
@@ -233,20 +412,34 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
   const deMim = k.fromMe === true;
 
   // de quem é: grupo cadastrado no Controle vem antes; senão, o cliente dono da instância
-  let dono: { clinicaId: string | null; recursoId: string | null } | null = null;
+  let dono: { clinicaId: string | null; recursoId: string | null } | null =
+    null;
   if (grupo) {
     const [r] = await db
       .select({ id: recursosControle.id })
       .from(recursosControle)
-      .where(and(eq(recursosControle.whatsappGrupoId, telefone), isNull(recursosControle.excluidoEm)));
+      .where(
+        and(
+          eq(recursosControle.whatsappGrupoId, telefone),
+          isNull(recursosControle.excluidoEm),
+        ),
+      );
     if (r) dono = { clinicaId: null, recursoId: r.id };
   }
   if (!dono) {
+    // API oficial (03/12/2026): o "meta:<Phone Number ID>" acha o cliente pelo número na Meta
     const [c] = await db
       .select({ id: clinicas.id })
       .from(clinicaWhatsapp)
       .innerJoin(clinicas, eq(clinicas.id, clinicaWhatsapp.clinicaId))
-      .where(and(eq(clinicaWhatsapp.instancia, instancia), isNull(clinicas.excluidaEm)));
+      .where(
+        and(
+          ehMeta(instancia)
+            ? eq(clinicaWhatsapp.metaPhoneNumberId, phoneNumberIdDe(instancia))
+            : eq(clinicaWhatsapp.instancia, instancia),
+          isNull(clinicas.excluidaEm),
+        ),
+      );
     if (c) dono = { clinicaId: c.id, recursoId: null };
   }
   if (!dono) return "ignorado: instância sem dono";
@@ -261,20 +454,32 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
   }
 
   const doDono = and(
-    dono.clinicaId ? eq(contatos.clinicaId, dono.clinicaId) : eq(contatos.recursoId, dono.recursoId!),
+    dono.clinicaId
+      ? eq(contatos.clinicaId, dono.clinicaId)
+      : eq(contatos.recursoId, dono.recursoId!),
     eq(contatos.telefone, telefone),
   );
-  const nome = !grupo && !deMim && d.pushName?.trim() ? d.pushName.trim() : null;
-  await db.insert(contatos).values({ ...dono, telefone, nome }).onConflictDoNothing();
+  const nome =
+    !grupo && !deMim && d.pushName?.trim() ? d.pushName.trim() : null;
+  await db
+    .insert(contatos)
+    .values({ ...dono, telefone, nome })
+    .onConflictDoNothing();
   const [contato] = await db.select().from(contatos).where(doDono);
   if (!contato) return "ignorado: contato";
-  if (nome && contato.nome !== nome) await db.update(contatos).set({ nome }).where(eq(contatos.id, contato.id));
+  if (nome && contato.nome !== nome)
+    await db.update(contatos).set({ nome }).where(eq(contatos.id, contato.id));
 
-  await db.insert(conversas).values({ ...dono, contatoId: contato.id }).onConflictDoNothing();
+  await db
+    .insert(conversas)
+    .values({ ...dono, contatoId: contato.id })
+    .onConflictDoNothing();
   const [conversa] = await db
     .select({ id: conversas.id })
     .from(conversas)
-    .where(and(eq(conversas.contatoId, contato.id), eq(conversas.status, "aberta")));
+    .where(
+      and(eq(conversas.contatoId, contato.id), eq(conversas.status, "aberta")),
+    );
   if (!conversa) return "ignorado: conversa";
   // cópia de uma resposta que a IA acabou de mandar: é da IA, não da equipe
   const daIa = deMim && foiEnvioDaIa(conversa.id, texto);
@@ -289,7 +494,10 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
       texto,
       whatsappId: k.id,
       autorNome: grupo && !deMim ? d.pushName?.trim() || null : null,
-      autorNumero: grupo && k.participant ? k.participant.split("@")[0].replace(/\D/g, "") || null : null,
+      autorNumero:
+        grupo && k.participant
+          ? k.participant.split("@")[0].replace(/\D/g, "") || null
+          : null,
       criadaEm: quando(d.messageTimestamp),
     })
     .onConflictDoNothing({ target: mensagens.whatsappId })
@@ -300,18 +508,43 @@ async function gravarUma(db: Db, instancia: string, d: DadosMensagem, enviar?: E
     const id = k.id!;
     // nunca derruba a gravação: a transcrição roda por fora
     void Promise.resolve()
-      .then(() => ouvir({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagem: d.message, mensagemId: m.id, clinicaId, segundos: audio?.segundos ?? 0 }))
-      .catch((e) => console.error("[áudio]", e instanceof Error ? e.message : e));
+      .then(() =>
+        ouvir({
+          db,
+          instancia,
+          chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe },
+          mensagem: d.message,
+          mensagemId: m.id,
+          clinicaId,
+          segundos: audio?.segundos ?? 0,
+        }),
+      )
+      .catch((e) =>
+        console.error("[áudio]", e instanceof Error ? e.message : e),
+      );
   }
   try {
     // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
     if (deMim && !daIa && !grupo && dono.clinicaId) {
-      await humanoAssumiu(db, { conversaId: conversa.id, clinicaId: dono.clinicaId, contatoId: contato.id }, enviar, resumir);
+      await humanoAssumiu(
+        db,
+        {
+          conversaId: conversa.id,
+          clinicaId: dono.clinicaId,
+          contatoId: contato.id,
+        },
+        enviar,
+        resumir,
+      );
     }
     // "IA 4821" no grupo de alertas: a IA volta naquela conversa
-    if (grupo && dono.recursoId) await codigoNoGrupo(db, dono.recursoId, texto, enviar);
+    if (grupo && dono.recursoId)
+      await codigoNoGrupo(db, dono.recursoId, texto, enviar);
   } catch (e) {
-    console.error("[entrada whatsapp] pausa humana", e instanceof Error ? e.message : e);
+    console.error(
+      "[entrada whatsapp] pausa humana",
+      e instanceof Error ? e.message : e,
+    );
   }
   return "gravada";
 }

@@ -11,39 +11,84 @@ import { sinalWhatsapp } from "@/lib/rotulos";
 import { sincronizarWhatsapp } from "@/lib/whatsapp";
 import { mesmoNumero } from "@/lib/numero-clinica";
 import { lerSituacaoEntrada } from "@/lib/whatsapp-entrada";
-import { acaoConectar, acaoDesconectar, acaoReconectar, acaoTrocarNumero, acaoVincular } from "./acoes";
+import {
+  acaoConectar,
+  acaoDesconectar,
+  acaoReconectar,
+  acaoTrocarNumero,
+  acaoVincular,
+} from "./acoes";
 import { QrWhatsapp } from "./qr";
+import { EscolhaConexao, PainelMeta } from "./meta";
 
-export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/whatsapp">) {
+export default async function AbaWhatsapp({
+  params,
+}: PageProps<"/clinicas/[id]/whatsapp">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
+  // API oficial da Meta (03/12/2026, etapa 4): o cliente escolhe por onde fala; na Meta, o menu dela
+  if (c.whatsapp.conexao === "meta") {
+    const { lerPerfilMeta } = await import("@/lib/whatsapp/meta-cliente");
+    const perfil = c.whatsapp.metaPhoneNumberId
+      ? await lerPerfilMeta(await db(), id).catch(() => null)
+      : null;
+    return (
+      <div className="space-y-6">
+        <EscolhaConexao id={id} atual="meta" />
+        <PainelMeta
+          id={id}
+          w={c.whatsapp}
+          perfil={perfil}
+          nomeCliente={c.nome}
+        />
+      </div>
+    );
+  }
 
   let status = c.whatsapp.status;
   let erro: string | null = null;
   try {
     status = await sincronizarWhatsapp(await db(), await evolution(), id);
   } catch (e) {
-    erro = e instanceof Error ? e.message : "Não foi possível consultar a Evolution.";
+    erro =
+      e instanceof Error
+        ? e.message
+        : "Não foi possível consultar a Evolution.";
   }
-  const [estado, texto] = erro ? (["falha", "Evolution indisponível"] as const) : sinalWhatsapp[status];
+  const [estado, texto] = erro
+    ? (["falha", "Evolution indisponível"] as const)
+    : sinalWhatsapp[status];
   const esperado = c.whatsapp.numeroEsperado;
   // só compara quando o WhatsApp devolveu um número de telefone de verdade (às vezes vem um
   // identificador interno, "@lid", que não é o número: aí não dá para comparar e não avisa)
-  const numeroConectado = c.whatsapp.numero && /^55\d{10,11}$/.test(c.whatsapp.numero) ? c.whatsapp.numero : null;
+  const numeroConectado =
+    c.whatsapp.numero && /^55\d{10,11}$/.test(c.whatsapp.numero)
+      ? c.whatsapp.numero
+      : null;
   const entrada = await lerSituacaoEntrada(await db());
-  const diretoNoPainel = !!c.whatsapp.webhookUrl?.includes("/api/whatsapp/entrada/");
-  const numeroErrado = status === "conectado" && !!numeroConectado && !!esperado && !mesmoNumero(numeroConectado, esperado);
+  const diretoNoPainel = !!c.whatsapp.webhookUrl?.includes(
+    "/api/whatsapp/entrada/",
+  );
+  const numeroErrado =
+    status === "conectado" &&
+    !!numeroConectado &&
+    !!esperado &&
+    !mesmoNumero(numeroConectado, esperado);
 
   return (
     <div className="space-y-6">
       {/* confere a situação na Evolution sozinho: depois de escanear, muda sem F5 */}
       <AtualizarSozinho segundos={10} />
+      <EscolhaConexao id={id} atual="evolution" />
       <Painel
         titulo="Conexão"
         descricao="O número de WhatsApp da empresa, onde a IA atende os pacientes."
         acoes={
           <span className="flex flex-wrap items-center gap-2">
-            <Link href={`/controle/grupos?cliente=${id}`} className="botao botao-secundario px-3 py-1.5 text-sm">
+            <Link
+              href={`/controle/grupos?cliente=${id}`}
+              className="botao botao-secundario px-3 py-1.5 text-sm"
+            >
               Criar grupo de avisos
             </Link>
             <Sinal estado={estado} rotulo={texto} />
@@ -58,8 +103,9 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         {numeroErrado && (
           <div className="mb-4">
             <Aviso tipo="erro">
-              Conectou o número {telefone(c.whatsapp.numero!)}, mas o da empresa é {telefone(esperado!)}. Use “Reconectar” com o celular
-              certo, ou troque o número da empresa abaixo.
+              Conectou o número {telefone(c.whatsapp.numero!)}, mas o da empresa
+              é {telefone(esperado!)}. Use “Reconectar” com o celular certo, ou
+              troque o número da empresa abaixo.
             </Aviso>
           </div>
         )}
@@ -67,30 +113,48 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         {status === "sem_instancia" && !erro && (
           <div className="space-y-3">
             <p className="max-w-prose">
-              Este cliente ainda não tem WhatsApp. Ao clicar em conectar, criamos na Evolution uma conexão chamada{" "}
-              <code className="codigo">syn-{c.slug}</code> e mostramos o QR Code para escanear
-              com o celular da empresa.
+              Este cliente ainda não tem WhatsApp. Ao clicar em conectar,
+              criamos na Evolution uma conexão chamada{" "}
+              <code className="codigo">syn-{c.slug}</code> e mostramos o QR Code
+              para escanear com o celular da empresa.
             </p>
-            <Formulario acao={acaoConectar.bind(null, id)} textoBotao="Conectar WhatsApp" textoEnviando="Criando…" />
+            <Formulario
+              acao={acaoConectar.bind(null, id)}
+              textoBotao="Conectar WhatsApp"
+              textoEnviando="Criando…"
+            />
           </div>
         )}
 
-        {(status === "conectando" || status === "desconectado") && !erro && <QrWhatsapp id={id} />}
+        {(status === "conectando" || status === "desconectado") && !erro && (
+          <QrWhatsapp id={id} />
+        )}
 
         {status === "conectado" && !erro && (
           <div className="flex flex-wrap items-center gap-3">
             <FotoClinica nome={c.nome} foto={c.whatsapp.foto} />
             <p className="min-w-0 flex-1">
-              {c.whatsapp.nomePerfil && <strong className="block">{c.whatsapp.nomePerfil}</strong>}
-              {c.whatsapp.numero && <span className="block tabular-nums">{telefone(c.whatsapp.numero)}</span>}
+              {c.whatsapp.nomePerfil && (
+                <strong className="block">{c.whatsapp.nomePerfil}</strong>
+              )}
+              {c.whatsapp.numero && (
+                <span className="block tabular-nums">
+                  {telefone(c.whatsapp.numero)}
+                </span>
+              )}
               <span className="text-sm text-tinta-suave">
-                Conectado pela conexão <code className="codigo">{c.whatsapp.instancia}</code> da Evolution. A foto e o nome
-                vêm do próprio WhatsApp e se atualizam sozinhos.
+                Conectado pela conexão{" "}
+                <code className="codigo">{c.whatsapp.instancia}</code> da
+                Evolution. A foto e o nome vêm do próprio WhatsApp e se
+                atualizam sozinhos.
               </span>
-              <span className={`mt-1 block text-sm font-semibold ${diretoNoPainel ? "text-ok" : "text-tinta-suave"}`}>
+              <span
+                className={`mt-1 block text-sm font-semibold ${diretoNoPainel ? "text-ok" : "text-tinta-suave"}`}
+              >
                 {diretoNoPainel
                   ? "✓ As mensagens chegam direto no painel: qualquer número que mandar mensagem aparece em Conversas."
-                  : (entrada?.detalhe ?? "As mensagens ainda vão pelo n8n. O painel confere e passa a receber direto em até 10 minutos.")}
+                  : (entrada?.detalhe ??
+                    "As mensagens ainda vão pelo n8n. O painel confere e passa a receber direto em até 10 minutos.")}
               </span>
             </p>
           </div>
@@ -101,7 +165,12 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
         titulo="Número da empresa"
         descricao="O WhatsApp que deve ser conectado aqui. A Evolution confere se o número existe antes de salvar."
       >
-        <Formulario acao={acaoTrocarNumero.bind(null, id)} textoBotao={esperado ? "Trocar número" : "Salvar número"} variante="secundario" className="flex flex-wrap items-end gap-3">
+        <Formulario
+          acao={acaoTrocarNumero.bind(null, id)}
+          textoBotao={esperado ? "Trocar número" : "Salvar número"}
+          variante="secundario"
+          className="flex flex-wrap items-end gap-3"
+        >
           <Campo
             rotulo="WhatsApp da empresa"
             name="numero"
@@ -156,7 +225,13 @@ export default async function AbaWhatsapp({ params }: PageProps<"/clinicas/[id]/
             textoEnviando="Conferindo…"
             variante="secundario"
           >
-            <Campo rotulo="Nome da conexão na Evolution" name="instancia" placeholder="syn-teste" required className="max-w-sm" />
+            <Campo
+              rotulo="Nome da conexão na Evolution"
+              name="instancia"
+              placeholder="syn-teste"
+              required
+              className="max-w-sm"
+            />
           </Formulario>
         </Painel>
       )}

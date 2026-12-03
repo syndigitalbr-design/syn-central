@@ -155,11 +155,23 @@ export async function metaDoPainel(
 }
 
 /** O que o painel sabe da conexão de um cliente (a etapa 4 adiciona o tipo e o número da Meta). */
+/** O WhatsApp do cliente está pronto para mandar? (Evolution conectada ou número da Meta ativo) */
+export function whatsappPronto(w: {
+  status: string;
+  instancia: string | null;
+  conexao?: string | null;
+  metaPhoneNumberId?: string | null;
+}) {
+  if (w.status !== "conectado") return false;
+  return w.conexao === "meta" ? !!w.metaPhoneNumberId : !!w.instancia;
+}
+
 export type ConexaoCliente = {
   instancia: string | null;
   conexao?: string | null;
   metaPhoneNumberId?: string | null;
   metaToken?: string | null;
+  metaTokenCifrado?: string | null;
 };
 
 /**
@@ -176,7 +188,11 @@ export async function provedorDoCliente(
       throw new Error(
         "O cliente está na API oficial, mas o número da Meta não foi cadastrado.",
       );
-    const meta = await metaDoPainel(db, w.metaToken);
+    const { decifrar } = await import("../seguranca/cripto");
+    const meta = await metaDoPainel(
+      db,
+      w.metaToken ?? (w.metaTokenCifrado ? decifrar(w.metaTokenCifrado) : null),
+    );
     if (!meta)
       throw new Error(
         "Falta o token da Meta em Configurações → APIs → WhatsApp oficial (Meta).",

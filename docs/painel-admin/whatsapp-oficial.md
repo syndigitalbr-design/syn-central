@@ -63,7 +63,7 @@ Cada pedido à Meta leva `appsecret_proof`, que é o HMAC do token com o App Sec
 | 1 | Chaves em Configurações → APIs (salvar, verificar, remover, gerar verify token) | ✅ 03/12/2026 |
 | 2 | Webhook `https://admin.syngroup.online/api/webhooks/meta` (verificação + assinatura) | ✅ 03/12/2026 |
 | 3 | "Porta" única de envio (Evolution e Meta): texto, digitando, lida, mídia, modelo. **+ o painel liga o webhook sozinho** (app e conta), sem colar nada na Meta | ✅ 03/12/2026 |
-| 4 | Por cliente: escolher Evolution ou Meta, **menu de configurações** do cliente na aba WhatsApp, **cadastrar e ativar o número pelo painel** (código do SMS digitado no painel), **perfil da empresa** (foto, descrição…), Montagem, entrada das mensagens nas Conversas, status (enviada, entregue, lida) | a fazer |
+| 4 | Por cliente: escolher Evolution ou Meta, **menu de configurações** do cliente na aba WhatsApp, **cadastrar e ativar o número pelo painel** (código do SMS digitado no painel), **perfil da empresa** (foto, descrição…), Montagem, entrada das mensagens nas Conversas, status (enviada, entregue, lida) | ✅ 03/12/2026 |
 | 5 | Janela de 24 h e **modelos** (criar, editar, acompanhar a aprovação; follow-up, retomada, lembrete) | a fazer |
 | 6 | **Números e gastos:** aba WhatsApp do cliente (conversas, média por dia, gasto, média no mês, dia de maior gasto…) e **Dashboard → WhatsApp oficial** da SYN (gasto total, conversas restantes, quem mais gastou). Controle → Recursos: números e modelos | a fazer |
 | 7 | **Assistente "sem abrir a Meta"** (admin e painel do cliente): passo a passo de link → copiar → colar → confirmar para o que só a Meta faz (pagamento, verificação, token) | a fazer |
@@ -111,6 +111,34 @@ O "Verificar de novo" do grupo confere três coisas:
   2. configura o webhook do app (`POST /{app_id}/subscriptions`: endereço, verify token, campo
      `messages`);
   3. liga a conta (`POST /{waba}/subscribed_apps`).
+
+### Etapa 4: cada cliente escolhe Evolution ou Meta
+- **Banco** (migration `0050_whatsapp_meta`):
+  - `clinica_whatsapp.conexao`: `evolution`, que é o padrão, ou `meta`.
+  - `meta_phone_number_id` (único), `meta_waba_id`, `meta_token_cifrado` e `meta_pin_cifrado`.
+  - O que a Meta devolve: número, nome, qualidade, limite, situação, erro e quando foi conferido.
+  - `mensagens.status_entrega`: enviada, entregue, lida ou falhou, com `status_erro`.
+- **Aba WhatsApp do cliente:** a escolha "Por onde este cliente fala" e, na Meta, o menu dela
+  (`src/app/(painel)/clinicas/[id]/whatsapp/meta.tsx` + `src/lib/whatsapp/meta-cliente.ts`):
+  - conferir um número que já existe pelo Phone Number ID (WABA e token próprio são opcionais);
+  - **cadastrar um número novo** na conta da SYN: o painel cria, a Meta manda o código por SMS ou
+    ligação, e o código é digitado **no painel**. O painel ativa o número com um PIN de duas etapas
+    que ele mesmo cria e guarda cifrado;
+  - perfil da empresa: recado, descrição, endereço, e-mail, sites e categoria;
+  - testar o envio com o modelo `hello_world`.
+- **Número ativo na Meta = "conectado"** no painel: Início, lista de clientes e painel do cliente
+  funcionam igual. A sincronização com a Evolution não mexe em cliente da Meta. Fotos de contatos e
+  grupos de avisos ficam só para a Evolution.
+- **Entrada:**
+  - `processarAviso` (em `meta-webhook.ts`) traduz as mensagens da Meta para o formato comum
+    (`whatsapp/meta-entrada.ts`) e grava pelo **mesmo caminho da Evolution**
+    (`receberMensagensMeta`): contato, conversa, áudio transcrito (baixado da Meta) e IA.
+  - Os avisos de entrega atualizam a mensagem.
+  - Em Conversas aparecem ✓ (enviada), ✓✓ (entregue), ✓✓ azul (lida) e ⚠ (não entregue).
+- **Envio:** a IA, as partes e o follow-up usam `whatsappPronto` e `provedorDoCliente`, então saem
+  pela Meta quando o cliente está nela.
+- **Montagem:** para cliente da Meta, o passo "Instância do WhatsApp" confere o número na Meta, e o
+  passo "Webhook" é pulado, porque as mensagens chegam pelo webhook da Meta.
 
 ## O que os sócios fazem na Meta (não é código)
 - Gerar o token permanente (usuário do sistema) e colar no painel.

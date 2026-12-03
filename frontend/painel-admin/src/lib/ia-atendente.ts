@@ -1,3 +1,4 @@
+import { whatsappPronto } from "./whatsapp/provedor";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import type { GoogleAgenda } from "./agenda-contato";
 import {
@@ -412,7 +413,7 @@ async function atenderConversa(
   if (l.ia.modoResposta !== "ia") return pular("o cliente não está no modo IA");
   if (l.c.excluidaEm) return pular("cliente na lixeira");
   if (l.c.status === "pausada") return pular("cliente pausado");
-  if (!l.w.instancia || l.w.status !== "conectado")
+  if (!whatsappPronto(l.w))
     return pular("o cliente não tem WhatsApp conectado");
   if (l.contato.telefone.endsWith("@g.us"))
     return pular("grupo: a IA não responde em grupo");
@@ -616,19 +617,17 @@ async function atenderConversa(
           deps.agora(),
         )
       : planoPadrao(texto, ultimaDoContato, l.ia.esperaSegundos, deps.agora());
-    await db
-      .insert(enviosIa)
-      .values(
-        plano.map((p) => ({
-          clinicaId: l.c.id,
-          conversaId: ultima.conversaId,
-          mensagemId: ultima.id,
-          ordem: p.ordem,
-          texto: p.texto,
-          iniciarEm: p.iniciarEm,
-          digitarMs: p.digitarMs,
-        })),
-      );
+    await db.insert(enviosIa).values(
+      plano.map((p) => ({
+        clinicaId: l.c.id,
+        conversaId: ultima.conversaId,
+        mensagemId: ultima.id,
+        ordem: p.ordem,
+        texto: p.texto,
+        iniciarEm: p.iniciarEm,
+        digitarMs: p.digitarMs,
+      })),
+    );
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     // custo com o cache (03/12/2026): o que a IA leu do cache também é pago (mais barato) e conta
@@ -786,14 +785,12 @@ async function registrarSinais(
           agora: p.agenda.agora ?? new Date(),
         });
       }
-      await db
-        .insert(eventos)
-        .values({
-          clinicaId: p.clinicaId,
-          conversaId: p.conversaId,
-          tipo: "agendamento",
-          dados,
-        });
+      await db.insert(eventos).values({
+        clinicaId: p.clinicaId,
+        conversaId: p.conversaId,
+        tipo: "agendamento",
+        dados,
+      });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
     if (p.equipe) {
@@ -804,14 +801,12 @@ async function registrarSinais(
           clinicaId: p.clinicaId,
           contatoId: p.contatoId,
         });
-      await db
-        .insert(eventos)
-        .values({
-          clinicaId: p.clinicaId,
-          conversaId: p.conversaId,
-          tipo: "transferencia",
-          dados: { motivo: p.equipe, origem: "ia" },
-        });
+      await db.insert(eventos).values({
+        clinicaId: p.clinicaId,
+        conversaId: p.conversaId,
+        tipo: "transferencia",
+        dados: { motivo: p.equipe, origem: "ia" },
+      });
     }
   } catch (e) {
     console.error("[sinais da IA]", e instanceof Error ? e.message : e);

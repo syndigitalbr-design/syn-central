@@ -172,6 +172,7 @@ export async function registrarAviso(
     ultimoResumo: resumo,
     total: (s.total ?? 0) + 1,
   }));
+  await processarAviso(db, corpo);
 }
 
 /** Para o Início: problema no webhook da Meta nas últimas 24 h, depois do último aviso aceito. */
@@ -240,4 +241,28 @@ export async function ligarTudoNaMeta(
     throw e;
   }
   return { wabaId: c.wabaId, tokenNovo };
+}
+
+/**
+ * Etapa 4 (03/12/2026): as mensagens entram nas Conversas do cliente (mesmo caminho da Evolution) e os
+ * avisos de entrega (enviada, entregue, lida, falhou) atualizam as mensagens que saíram.
+ */
+export async function processarAviso(db: Db, corpo: unknown) {
+  const { mensagensDoAviso, statusesDoAviso } =
+    await import("./whatsapp/meta-entrada");
+  const { receberMensagensMeta } = await import("./whatsapp-entrada");
+  const { mensagens } = await import("@/db/schema");
+  const c = corpo as Parameters<typeof mensagensDoAviso>[0];
+  const novas = mensagensDoAviso(c);
+  if (novas.length) await receberMensagensMeta(db, novas);
+  for (const s of statusesDoAviso(c)) {
+    if (!["sent", "delivered", "read", "failed"].includes(s.status)) continue;
+    await db
+      .update(mensagens)
+      .set({
+        statusEntrega: s.status as "sent" | "delivered" | "read" | "failed",
+        statusErro: s.erro,
+      })
+      .where(eq(mensagens.whatsappId, s.id));
+  }
 }

@@ -1,3 +1,4 @@
+import { whatsappPronto } from "./whatsapp/provedor";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
@@ -159,7 +160,7 @@ async function mandarFollowup(
   if (!l) return "pulado";
   // mesmas regras do atendente
   if (l.c.excluidaEm || l.c.status === "pausada") return "pulado";
-  if (!l.w.instancia || l.w.status !== "conectado") return "pulado";
+  if (!whatsappPronto(l.w)) return "pulado";
   if (l.contato.telefone.endsWith("@g.us") || !l.contato.iaLigada)
     return "pulado";
   if (

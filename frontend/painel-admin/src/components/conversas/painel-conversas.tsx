@@ -491,6 +491,27 @@ function Mensagem({
               </span>
             )}
             {hora(m.criadaEm)}
+            {/* API oficial (03/12/2026): ✓ enviada, ✓✓ entregue, ✓✓ azul lida, ! falhou */}
+            {m.direcao === "saida" && m.statusEntrega && (
+              <span
+                title={
+                  m.statusEntrega === "failed"
+                    ? `Não foi entregue${m.statusErro ? `: ${m.statusErro}` : ""}`
+                    : m.statusEntrega === "read"
+                      ? "Lida"
+                      : m.statusEntrega === "delivered"
+                        ? "Entregue"
+                        : "Enviada"
+                }
+                className={`font-bold ${m.statusEntrega === "read" ? "text-[#53bdeb]" : m.statusEntrega === "failed" ? "text-falha" : ""}`}
+              >
+                {m.statusEntrega === "failed"
+                  ? "⚠ não entregue"
+                  : m.statusEntrega === "sent"
+                    ? "✓"
+                    : "✓✓"}
+              </span>
+            )}
           </p>
         </div>
       </li>

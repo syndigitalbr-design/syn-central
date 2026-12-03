@@ -117,6 +117,27 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
    * aparelho já saiu do celular) e a tela continua desconectada. Some ao gerar QR/código novo.
    */
   desconectadoEm: timestamp("desconectado_em", { withTimezone: true }),
+  /**
+   * API OFICIAL DA META (03/12/2026, etapa 4). `conexao` = por onde o cliente fala: "evolution" (QR Code,
+   * o de sempre) ou "meta" (API oficial). Os campos meta_* só valem no modo "meta".
+   */
+  conexao: text("conexao", { enum: ["evolution", "meta"] }).notNull().default("evolution"),
+  /** Phone Number ID do número na Meta (é por ele que as mensagens chegam e saem). */
+  metaPhoneNumberId: text("meta_phone_number_id").unique(),
+  /** Conta do WhatsApp (WABA) do cliente; vazio = a conta padrão da SYN. */
+  metaWabaId: text("meta_waba_id"),
+  /** Token próprio (só se o cliente tiver a conta dele); cifrado. Vazio = o token da SYN. */
+  metaTokenCifrado: text("meta_token_cifrado"),
+  /** PIN de duas etapas criado pelo painel ao ativar o número; cifrado. */
+  metaPinCifrado: text("meta_pin_cifrado"),
+  /** O que a Meta devolveu na última conferência. */
+  metaNumero: text("meta_numero"),
+  metaNome: text("meta_nome"),
+  metaQualidade: text("meta_qualidade"),
+  metaLimite: text("meta_limite"),
+  metaStatus: text("meta_status"),
+  metaErro: text("meta_erro"),
+  metaConferidoEm: timestamp("meta_conferido_em", { withTimezone: true }),
 });
 
 export const clinicaTelegram = pgTable("clinica_telegram", {
@@ -360,6 +381,9 @@ export const mensagens = pgTable(
     texto: text("texto").notNull(),
     /** id da mensagem no WhatsApp (key.id): único, para o n8n nunca gravar a mesma duas vezes. */
     whatsappId: text("whatsapp_id").unique(),
+    /** API oficial (03/12/2026): enviada → entregue → lida, ou falhou (com o motivo). */
+    statusEntrega: text("status_entrega", { enum: ["sent", "delivered", "read", "failed"] }),
+    statusErro: text("status_erro"),
     /** Em grupo: quem escreveu (nome do perfil e número). Fora de grupo: vazio. */
     autorNome: text("autor_nome"),
     autorNumero: text("autor_numero"),

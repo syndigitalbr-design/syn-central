@@ -145,6 +145,127 @@ export function criarMeta(cfg: ConfigMeta) {
       );
       return r.data ?? [];
     },
+    // ── Números (etapa 4: tudo pelo painel, sem abrir a Meta) ──
+    /** Um número: exibido, nome verificado, qualidade, limite de mensagens e situação. */
+    async numero(phoneNumberId: string) {
+      return chamar<{
+        id: string;
+        display_phone_number?: string;
+        verified_name?: string;
+        quality_rating?: string;
+        messaging_limit_tier?: string;
+        status?: string;
+        name_status?: string;
+        code_verification_status?: string;
+      }>(
+        "GET",
+        `${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating,messaging_limit_tier,status,name_status,code_verification_status`,
+      );
+    },
+    /** Cadastra um número novo na conta (WABA). Devolve o Phone Number ID. */
+    async criarNumero(
+      wabaId: string,
+      ddi: string,
+      numero: string,
+      nomeExibido: string,
+    ) {
+      return chamar<{ id: string }>("POST", `${wabaId}/phone_numbers`, {
+        cc: ddi,
+        phone_number: numero,
+        verified_name: nomeExibido,
+      });
+    },
+    /** Pede o código de verificação por SMS ou ligação. */
+    async pedirCodigo(phoneNumberId: string, metodo: "SMS" | "VOICE") {
+      return chamar<{ success?: boolean }>(
+        "POST",
+        `${phoneNumberId}/request_code`,
+        { code_method: metodo, language: "pt_BR" },
+      );
+    },
+    /** Confere o código que chegou. */
+    async verificarCodigo(phoneNumberId: string, codigo: string) {
+      return chamar<{ success?: boolean }>(
+        "POST",
+        `${phoneNumberId}/verify_code`,
+        { code: codigo },
+      );
+    },
+    /** Ativa o número na API (com o PIN de duas etapas). */
+    async registrar(phoneNumberId: string, pin: string) {
+      return chamar<{ success?: boolean }>(
+        "POST",
+        `${phoneNumberId}/register`,
+        { messaging_product: "whatsapp", pin },
+      );
+    },
+    /** Perfil da empresa no WhatsApp. */
+    async perfil(phoneNumberId: string) {
+      const r = await chamar<{
+        data?: {
+          about?: string;
+          address?: string;
+          description?: string;
+          email?: string;
+          websites?: string[];
+          vertical?: string;
+          profile_picture_url?: string;
+        }[];
+      }>(
+        "GET",
+        `${phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,websites,vertical,profile_picture_url`,
+      );
+      return r.data?.[0] ?? {};
+    },
+    async salvarPerfil(
+      phoneNumberId: string,
+      p: {
+        about?: string;
+        description?: string;
+        address?: string;
+        email?: string;
+        websites?: string[];
+        vertical?: string;
+      },
+    ) {
+      const corpo = Object.fromEntries(
+        Object.entries(p).filter(([, v]) => v !== undefined && v !== ""),
+      );
+      return chamar<{ success?: boolean }>(
+        "POST",
+        `${phoneNumberId}/whatsapp_business_profile`,
+        { messaging_product: "whatsapp", ...corpo },
+      );
+    },
+    /** Baixa uma mídia recebida (áudio, foto…): primeiro o endereço, depois o arquivo (com o token). */
+    async baixarMidia(
+      mediaId: string,
+    ): Promise<{ base64: string; mimetype: string }> {
+      const m = await chamar<{ url?: string; mime_type?: string }>(
+        "GET",
+        mediaId,
+      );
+      if (!m.url) throw new Error("A Meta não deu o endereço da mídia.");
+      let r: Response;
+      try {
+        r = await (cfg.fetch ?? fetch)(m.url, {
+          headers: { authorization: `Bearer ${cfg.token}` },
+          signal: AbortSignal.timeout(30_000),
+          cache: "no-store",
+        });
+      } catch {
+        throw new IntegracaoIndisponivel("Meta", "não deu para baixar a mídia");
+      }
+      if (!r.ok)
+        throw new ErroMeta(
+          `A Meta não entregou a mídia (erro ${r.status}).`,
+          r.status,
+        );
+      return {
+        base64: Buffer.from(await r.arrayBuffer()).toString("base64"),
+        mimetype: m.mime_type ?? "audio/ogg",
+      };
+    },
     /** Manda uma mensagem pelo número (texto, mídia, modelo…). Devolve o id da mensagem (wamid). */
     async enviar(phoneNumberId: string, corpo: Record<string, unknown>) {
       const r = await chamar<{ messages?: { id?: string }[] }>(
