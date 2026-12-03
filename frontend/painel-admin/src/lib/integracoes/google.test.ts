@@ -19,6 +19,8 @@ import {
   enderecoRetorno,
   ErroGoogle,
   escolherAgendaCliente,
+  eventosDaAgenda,
+  lerEventoDaAgenda,
   listarAgendas,
   ocupadosDaAgenda,
   urlAutorizacao,
@@ -246,5 +248,54 @@ describe("Google Agenda do próprio cliente (03/12/2026)", () => {
       { id: "barbearia@group.calendar.google.com", nome: "Barbearia", principal: false },
     ]);
     expect(pedidos.some((p) => p.url.includes("/users/me/calendarList") && p.url.includes("minAccessRole=writer"))).toBe(true);
+  });
+});
+
+describe("Agenda do cliente no painel: ler eventos (03/12/2026)", () => {
+  const clinica = "22222222-2222-2222-2222-222222222222";
+  const conta = { dono: donoCliente(clinica), calendario: "primary" };
+  /** Google de mentira só com token e eventos. */
+  const googleComEventos = (resposta: (url: string) => Response) =>
+    _trocarFetchGoogle(async (entrada) => {
+      const url = String(entrada);
+      if (url.startsWith("https://oauth2.googleapis.com/token")) return new Response(JSON.stringify({ access_token: "a", expires_in: 3600 }), { headers: { "content-type": "application/json" } });
+      return resposta(url);
+    });
+  const json = (j: unknown, status = 200) => new Response(JSON.stringify(j), { status, headers: { "content-type": "application/json" } });
+  beforeEach(async () => {
+    googleFalso({ escopoCliente: true });
+    await conectarCliente(db, clinica, "codigo", "https://clientes.syngroup.online");
+  });
+
+  it("eventosDaAgenda lê título, descrição, dia inteiro e ignora cancelados", async () => {
+    googleComEventos(() =>
+      json({
+        items: [
+          { id: "e1", summary: "Corte — Ana", description: "Marcado pela IA", htmlLink: "https://g/e1", start: { dateTime: "2026-12-10T13:00:00Z" }, end: { dateTime: "2026-12-10T13:30:00Z" } },
+          { id: "e2", start: { date: "2026-12-11" }, end: { date: "2026-12-12" } },
+          { id: "e3", status: "cancelled", summary: "x", start: { dateTime: "2026-12-10T15:00:00Z" }, end: { dateTime: "2026-12-10T16:00:00Z" } },
+        ],
+      }),
+    );
+    const r = await eventosDaAgenda(db, conta, new Date("2026-12-07T03:00:00Z"), new Date("2026-12-14T03:00:00Z"));
+    expect(r).toHaveLength(2);
+    expect(r[0]).toMatchObject({ id: "e1", titulo: "Corte — Ana", descricao: "Marcado pela IA", diaInteiro: false, link: "https://g/e1" });
+    expect(r[0].fim.toISOString()).toBe("2026-12-10T13:30:00.000Z");
+    expect(r[1]).toMatchObject({ id: "e2", titulo: "(sem título)", diaInteiro: true });
+    expect(r[1].inicio.toISOString()).toBe("2026-12-11T03:00:00.000Z");
+    expect(r[1].fim.toISOString()).toBe("2026-12-12T03:00:00.000Z");
+  });
+
+  it("lerEventoDaAgenda: existe → evento; 404 → null; cancelado → null", async () => {
+    googleComEventos((url) =>
+      url.endsWith("/e1")
+        ? json({ id: "e1", summary: "Corte", start: { dateTime: "2026-12-10T13:00:00Z" }, end: { dateTime: "2026-12-10T13:30:00Z" } })
+        : url.endsWith("/e2")
+          ? json({ id: "e2", status: "cancelled" })
+          : json({ error: { message: "Not Found" } }, 404),
+    );
+    expect((await lerEventoDaAgenda(db, conta, "e1"))?.inicio.toISOString()).toBe("2026-12-10T13:00:00.000Z");
+    expect(await lerEventoDaAgenda(db, conta, "e2")).toBeNull();
+    expect(await lerEventoDaAgenda(db, conta, "nao-existe")).toBeNull();
   });
 });

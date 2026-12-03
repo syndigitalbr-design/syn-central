@@ -652,11 +652,12 @@ export async function moverEventoNaAgenda(
   db: Db,
   conta: ContaAgenda,
   eventoId: string,
-  e: { inicio: Date; fim: Date; titulo?: string },
+  e: { inicio: Date; fim: Date; titulo?: string; descricao?: string },
   fuso = "America/Sao_Paulo",
 ) {
   await chamar(db, conta.dono, "PATCH", `${agendaDe(conta.calendario)}/${encodeURIComponent(eventoId)}`, {
     ...(e.titulo ? { summary: e.titulo } : {}),
+    ...(e.descricao !== undefined ? { description: e.descricao } : {}),
     start: quandoEvento(e.inicio, fuso),
     end: quandoEvento(e.fim, fuso),
   });
@@ -674,6 +675,59 @@ export async function apagarEventoNaAgenda(
       return;
     throw e;
   });
+}
+
+// ── Agenda do cliente no painel (03/12/2026): o calendário do admin e do portal ──
+export type EventoDaAgenda = {
+  id: string;
+  titulo: string;
+  descricao: string;
+  inicio: Date;
+  fim: Date;
+  diaInteiro: boolean;
+  link: string | null;
+};
+type ItemDaAgenda = {
+  id: string;
+  status?: string;
+  summary?: string;
+  description?: string;
+  htmlLink?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+};
+/** Item do Google → evento (dia inteiro começa às 0h de Brasília). null = cancelado ou sem data. */
+function paraEvento(i: ItemDaAgenda): EventoDaAgenda | null {
+  const data = (x?: { dateTime?: string; date?: string }) =>
+    x?.dateTime ? new Date(x.dateTime) : x?.date ? new Date(`${x.date}T03:00:00Z`) : null;
+  const inicio = data(i.start);
+  if (i.status === "cancelled" || !inicio) return null;
+  return {
+    id: i.id,
+    titulo: i.summary?.trim() || "(sem título)",
+    descricao: i.description ?? "",
+    inicio,
+    fim: data(i.end) ?? new Date(inicio.getTime() + 30 * 60_000),
+    diaInteiro: !i.start?.dateTime,
+    link: i.htmlLink ?? null,
+  };
+}
+
+/** Todos os eventos da agenda do cliente no período (com título e descrição), para o calendário do painel. */
+export async function eventosDaAgenda(db: Db, conta: ContaAgenda, de: Date, ate: Date): Promise<EventoDaAgenda[]> {
+  const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: ate.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "500" });
+  const r = await chamar<{ items?: ItemDaAgenda[] }>(db, conta.dono, "GET", `${agendaDe(conta.calendario)}?${q}`).catch(semAcessoAgenda(conta));
+  return (r.items ?? []).flatMap((i) => paraEvento(i) ?? []);
+}
+
+/** Um evento da agenda do cliente como está no Google agora (null = apagado ou cancelado lá). */
+export async function lerEventoDaAgenda(db: Db, conta: ContaAgenda, eventoId: string): Promise<EventoDaAgenda | null> {
+  try {
+    return paraEvento(await chamar<ItemDaAgenda>(db, conta.dono, "GET", `${agendaDe(conta.calendario)}/${encodeURIComponent(eventoId)}`));
+  } catch (e) {
+    if (e instanceof ErroGoogle && (e.status === 404 || e.status === 410)) return null;
+    throw e;
+  }
 }
 
 export type EventoGoogle = {
