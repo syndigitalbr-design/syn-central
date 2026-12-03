@@ -1,4 +1,16 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   admins,
@@ -28,7 +40,8 @@ export const ESPERA_HUMANO_MIN = 10;
 /** Tentativas de login erradas em 24 h que viram alerta de segurança. */
 export const LOGINS_ERRADOS_ALERTA = 5;
 
-const inicioDoDia = (agora: Date) => new Date(`${hojeBrasilia(agora)}T00:00:00-03:00`);
+const inicioDoDia = (agora: Date) =>
+  new Date(`${hojeBrasilia(agora)}T00:00:00-03:00`);
 
 export type NumerosDoDia = {
   /** Mensagens que clientes mandaram hoje para as clínicas (fora da lixeira). */
@@ -41,7 +54,10 @@ export type NumerosDoDia = {
 };
 
 /** Um número que não pode quebrar a tela: se a consulta falhar, vale 0 (e fica no log). */
-async function contar(nome: string, consulta: Promise<{ n: number }[]>): Promise<number> {
+async function contar(
+  nome: string,
+  consulta: Promise<{ n: number }[]>,
+): Promise<number> {
   try {
     return Number((await consulta)[0]?.n ?? 0);
   } catch (e) {
@@ -57,18 +73,34 @@ async function contar(nome: string, consulta: Promise<{ n: number }[]>): Promise
 export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
   const de = inicioDoDia(agora);
   const ultimaOrigem = sql`(select ${mensagens.origem} from ${mensagens} where ${mensagens.conversaId} = ${conversas.id} order by ${mensagens.criadaEm} desc limit 1)`;
-  const [mensagensHoje, mensagensControleHoje, humanosEsperando, clinicasAtivas] = await Promise.all([
+  const [
+    mensagensHoje,
+    mensagensControleHoje,
+    humanosEsperando,
+    clinicasAtivas,
+  ] = await Promise.all([
     contar(
       "mensagens de hoje",
       db
         .select({ n: count() })
         .from(mensagens)
         .innerJoin(clinicas, eq(clinicas.id, mensagens.clinicaId))
-        .where(and(eq(mensagens.direcao, "entrada"), gte(mensagens.criadaEm, de), isNull(clinicas.excluidaEm))),
+        .where(
+          and(
+            eq(mensagens.direcao, "entrada"),
+            gte(mensagens.criadaEm, de),
+            isNull(clinicas.excluidaEm),
+          ),
+        ),
     ),
     contar(
       "mensagens do Controle",
-      db.select({ n: count() }).from(mensagens).where(and(isNotNull(mensagens.recursoId), gte(mensagens.criadaEm, de))),
+      db
+        .select({ n: count() })
+        .from(mensagens)
+        .where(
+          and(isNotNull(mensagens.recursoId), gte(mensagens.criadaEm, de)),
+        ),
     ),
     contar(
       "pedidos de humano",
@@ -87,15 +119,30 @@ export async function numerosDoDia(db: Db, agora: Date): Promise<NumerosDoDia> {
     ),
     contar(
       "clientes ativos",
-      db.select({ n: count() }).from(clinicas).where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
+      db
+        .select({ n: count() })
+        .from(clinicas)
+        .where(and(eq(clinicas.status, "ativa"), isNull(clinicas.excluidaEm))),
     ),
   ]);
-  return { mensagensHoje, mensagensControleHoje, humanosEsperando, clinicasAtivas };
+  return {
+    mensagensHoje,
+    mensagensControleHoje,
+    humanosEsperando,
+    clinicasAtivas,
+  };
 }
 
 /** 1 = agora (alguém esperando, cliente sem atendimento) · 2 = hoje · 3 = quando der. */
 export type Urgencia = 1 | 2 | 3;
-export type Alerta = { id: string; urgencia: Urgencia; titulo: string; detalhe: string; href: string; acao: string };
+export type Alerta = {
+  id: string;
+  urgencia: Urgencia;
+  titulo: string;
+  detalhe: string;
+  href: string;
+  acao: string;
+};
 
 type Contexto = {
   agora: Date;
@@ -107,7 +154,10 @@ type Contexto = {
 };
 
 const minutos = (ms: number) => Math.max(1, Math.round(ms / 60_000));
-const tempo = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim());
+const tempo = (min: number) =>
+  min < 60
+    ? `${min} min`
+    : `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim();
 
 export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
   const lista: Alerta[] = [];
@@ -123,12 +173,20 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
         contato: contatos.nome,
         telefone: contatos.telefone,
         ultima: sql<Date>`(select max(${mensagens.criadaEm}) from ${mensagens} where ${mensagens.conversaId} = ${conversas.id})`,
-        ultimaOrigem: sql<string | null>`(select ${mensagens.origem} from ${mensagens} where ${mensagens.conversaId} = ${conversas.id} order by ${mensagens.criadaEm} desc limit 1)`,
+        ultimaOrigem: sql<
+          string | null
+        >`(select ${mensagens.origem} from ${mensagens} where ${mensagens.conversaId} = ${conversas.id} order by ${mensagens.criadaEm} desc limit 1)`,
       })
       .from(conversas)
       .innerJoin(clinicas, eq(clinicas.id, conversas.clinicaId))
       .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
-      .where(and(eq(conversas.status, "aberta"), eq(conversas.transferida, true), isNull(clinicas.excluidaEm))),
+      .where(
+        and(
+          eq(conversas.status, "aberta"),
+          eq(conversas.transferida, true),
+          isNull(clinicas.excluidaEm),
+        ),
+      ),
     db
       .select({
         id: clinicas.id,
@@ -148,9 +206,14 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
     db
       .select({ acao: auditoria.acao, n: count() })
       .from(auditoria)
-      .where(and(eq(auditoria.sucesso, false), gte(auditoria.criadoEm, umDiaAtras)))
+      .where(
+        and(eq(auditoria.sucesso, false), gte(auditoria.criadoEm, umDiaAtras)),
+      )
       .groupBy(auditoria.acao),
-    db.select({ nome: verificacoesApi.nome }).from(verificacoesApi).where(eq(verificacoesApi.ok, false)),
+    db
+      .select({ nome: verificacoesApi.nome })
+      .from(verificacoesApi)
+      .where(eq(verificacoesApi.ok, false)),
   ]);
 
   // 1 — humano esperando
@@ -171,7 +234,13 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
   // 1 — conectaram o celular errado (número diferente do cadastrado)
   const { mesmoNumero } = await import("./numero-clinica");
   for (const c of clinicasAtivas) {
-    if (c.whatsapp !== "conectado" || !c.numero || !c.numeroEsperado || mesmoNumero(c.numero, c.numeroEsperado)) continue;
+    if (
+      c.whatsapp !== "conectado" ||
+      !c.numero ||
+      !c.numeroEsperado ||
+      mesmoNumero(c.numero, c.numeroEsperado)
+    )
+      continue;
     lista.push({
       id: `numero-${c.id}`,
       urgencia: 1,
@@ -189,7 +258,8 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: `whatsapp-${c.id}`,
       urgencia: 1,
       titulo: `WhatsApp de ${c.nome} desconectado`,
-      detalhe: "O cliente está ativo, mas os pacientes não estão sendo atendidos. Gere o QR Code e escaneie de novo.",
+      detalhe:
+        "O cliente está ativo, mas os pacientes não estão sendo atendidos. Gere o QR Code e escaneie de novo.",
       href: `/clinicas/${c.id}/whatsapp`,
       acao: "Reconectar",
     });
@@ -201,7 +271,8 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: "cloudflare-access",
       urgencia: 2,
       titulo: "Painel aberto para a internet",
-      detalhe: "A Cloudflare Access ainda não está protegendo admin.syngroup.online. Qualquer pessoa chega até a tela de login.",
+      detalhe:
+        "A Cloudflare Access ainda não está protegendo admin.syngroup.online. Qualquer pessoa chega até a tela de login.",
       href: "https://one.dash.cloudflare.com/",
       acao: "Abrir a Cloudflare",
     });
@@ -212,20 +283,44 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       id: "logins-errados",
       urgencia: 2,
       titulo: `${loginsErrados} tentativas de login erradas em 24 h`,
-      detalhe: "Pode ser alguém tentando adivinhar uma senha. Veja na Auditoria quais e-mails foram usados.",
+      detalhe:
+        "Pode ser alguém tentando adivinhar uma senha. Veja na Auditoria quais e-mails foram usados.",
       href: "/auditoria",
       acao: "Ver na Auditoria",
     });
   }
 
+  // 2 — webhook da Meta (API oficial do WhatsApp, 03/12/2026) com problema nas últimas 24 h
+  {
+    const { lerSituacaoWebhookMeta, problemaRecente } =
+      await import("./meta-webhook");
+    const motivo = problemaRecente(await lerSituacaoWebhookMeta(db), ctx.agora);
+    if (motivo) {
+      lista.push({
+        id: "webhook-meta",
+        urgencia: 2,
+        titulo: "Webhook do WhatsApp oficial (Meta) com problema",
+        detalhe: motivo,
+        href: "/configuracoes?aba=apis",
+        acao: "Ver em APIs",
+      });
+    }
+  }
+
   // 2 — erros recentes
-  const outrasFalhas = falhas.filter((f) => !f.acao.startsWith("login.")).reduce((s, f) => s + f.n, 0);
+  const outrasFalhas = falhas
+    .filter((f) => !f.acao.startsWith("login."))
+    .reduce((s, f) => s + f.n, 0);
   if (outrasFalhas > 0) {
     lista.push({
       id: "falhas",
       urgencia: 2,
-      titulo: outrasFalhas === 1 ? "1 ação deu erro nas últimas 24 h" : `${outrasFalhas} ações deram erro nas últimas 24 h`,
-      detalhe: "Algo que alguém tentou fazer no painel não funcionou (ex.: conectar WhatsApp, testar Telegram).",
+      titulo:
+        outrasFalhas === 1
+          ? "1 ação deu erro nas últimas 24 h"
+          : `${outrasFalhas} ações deram erro nas últimas 24 h`,
+      detalhe:
+        "Algo que alguém tentou fazer no painel não funcionou (ex.: conectar WhatsApp, testar Telegram).",
       href: "/auditoria",
       acao: "Ver o que foi",
     });
@@ -234,7 +329,10 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
     lista.push({
       id: "chaves",
       urgencia: 2,
-      titulo: chavesRuins.length === 1 ? "1 chave de API com problema" : `${chavesRuins.length} chaves de API com problema`,
+      titulo:
+        chavesRuins.length === 1
+          ? "1 chave de API com problema"
+          : `${chavesRuins.length} chaves de API com problema`,
       detalhe: `Não funcionaram na última conferência: ${chavesRuins.map((c) => c.nome).join(", ")}.`,
       href: "/configuracoes?aba=apis",
       acao: "Conferir chaves",
@@ -270,7 +368,10 @@ export type Atividade = {
 };
 
 /** As últimas ações que mudaram algo (as mesmas que viram aviso ao vivo). */
-export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[]> {
+export async function ultimasAtividades(
+  db: Db,
+  limite = 10,
+): Promise<Atividade[]> {
   const linhas = await db
     .select({
       id: auditoria.id,
@@ -288,8 +389,23 @@ export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[
     .leftJoin(admins, eq(admins.id, auditoria.adminId))
     .leftJoin(clinicas, sql`${clinicas.id}::text = ${auditoria.alvo}`)
     .leftJoin(crmContatos, sql`${crmContatos.id}::text = ${auditoria.alvo}`)
-    .leftJoin(recursosControle, sql`${recursosControle.id}::text = ${auditoria.alvo}`)
-    .where(and(eq(auditoria.sucesso, true), not(inArray(auditoria.acao, ["login.senha", "login.2fa", "logout", "telegram.teste"]))))
+    .leftJoin(
+      recursosControle,
+      sql`${recursosControle.id}::text = ${auditoria.alvo}`,
+    )
+    .where(
+      and(
+        eq(auditoria.sucesso, true),
+        not(
+          inArray(auditoria.acao, [
+            "login.senha",
+            "login.2fa",
+            "logout",
+            "telegram.teste",
+          ]),
+        ),
+      ),
+    )
     .orderBy(desc(auditoria.criadoEm))
     .limit(limite * 2);
 
@@ -298,16 +414,26 @@ export async function ultimasAtividades(db: Db, limite = 10): Promise<Atividade[
     .filter((l) => geraAviso(l.acao))
     .slice(0, limite)
     .map((l) => {
-      const dados = (l.depois ?? l.antes ?? null) as Record<string, unknown> | null;
+      const dados = (l.depois ?? l.antes ?? null) as Record<
+        string,
+        unknown
+      > | null;
       let alvo: string | null = l.clinica ?? l.contato ?? null;
-      if (l.acao.startsWith("lancamento.") && dados?.descricao) alvo = `“${String(dados.descricao)}”`;
-      else if (l.acao.startsWith("ia.contato.") && typeof dados?.contato === "string") alvo = dados.contato;
+      if (l.acao.startsWith("lancamento.") && dados?.descricao)
+        alvo = `“${String(dados.descricao)}”`;
+      else if (
+        l.acao.startsWith("ia.contato.") &&
+        typeof dados?.contato === "string"
+      )
+        alvo = dados.contato;
       else if (l.acao.startsWith("ia.recurso.")) alvo = l.recurso;
-      else if (l.acao === "ia.modo" && alvo) alvo = `${alvo} no modo ${({ desligado: "Desligado", teste: "Teste", ia: "IA" } as Record<string, string>)[String(dados?.modo)] ?? ""}`;
+      else if (l.acao === "ia.modo" && alvo)
+        alvo = `${alvo} no modo ${({ desligado: "Desligado", teste: "Teste", ia: "IA" } as Record<string, string>)[String(dados?.modo)] ?? ""}`;
       else if (!alvo && l.alvo && !UUID.test(l.alvo)) alvo = l.alvo;
       // "moveu Odonto Prime" → "moveu Odonto Prime para “Proposta enviada”"
       const etapa = NOMES_ETAPA[dados?.etapa as keyof typeof NOMES_ETAPA];
-      if (l.acao === "crm.etapa" && alvo && etapa) alvo = `${alvo} para “${etapa}”`;
+      if (l.acao === "crm.etapa" && alvo && etapa)
+        alvo = `${alvo} para “${etapa}”`;
       return {
         id: l.id,
         quem: l.quem?.trim().split(/\s+/)[0] ?? "Alguém",
@@ -348,8 +474,16 @@ export async function progressoImplantacao(db: Db): Promise<Implantacao[]> {
     nome: c.nome,
     status: c.status,
     passos: [
-      { nome: "WhatsApp", feito: c.whatsapp === "conectado", href: `/clinicas/${c.id}/whatsapp` },
-      { nome: "Prompt", feito: !!c.prompt?.trim(), href: `/clinicas/${c.id}/ia` },
+      {
+        nome: "WhatsApp",
+        feito: c.whatsapp === "conectado",
+        href: `/clinicas/${c.id}/whatsapp`,
+      },
+      {
+        nome: "Prompt",
+        feito: !!c.prompt?.trim(),
+        href: `/clinicas/${c.id}/ia`,
+      },
       { nome: "IA ligada", feito: !!c.ia, href: `/clinicas/${c.id}/ia` },
     ],
   }));

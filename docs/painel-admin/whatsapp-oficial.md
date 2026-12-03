@@ -40,7 +40,7 @@ Cada pedido à Meta leva `appsecret_proof`, que é o HMAC do token com o App Sec
 | # | Etapa | Situação |
 |---|---|---|
 | 1 | Chaves em Configurações → APIs (salvar, verificar, remover, gerar verify token) | ✅ 03/12/2026 |
-| 2 | Webhook `https://admin.syngroup.online/api/webhooks/meta` (verificação + assinatura) | a fazer |
+| 2 | Webhook `https://admin.syngroup.online/api/webhooks/meta` (verificação + assinatura) | ✅ 03/12/2026 |
 | 3 | "Porta" única de envio (Evolution e Meta): texto, digitando, lida, mídia, modelo | a fazer |
 | 4 | Tipo de conexão por cliente, aba WhatsApp, Montagem, entrada das mensagens, status | a fazer |
 | 5 | Janela de 24h e modelos (follow-up, retomada, lembrete) | a fazer |
@@ -52,6 +52,25 @@ O "Verificar de novo" do grupo confere três coisas:
 1. **App ID + App Secret:** o próprio app se apresenta à Meta com `id|segredo`.
 2. **Token + WABA:** lê a conta e a lista de números.
 3. **Verify token:** confere que ele existe. A Meta não tem como conferir esse aqui.
+
+### Etapa 2: o webhook
+- Rota: `src/app/api/webhooks/meta/route.ts`. Lógica: `src/lib/meta-webhook.ts`. Fica aberta sem login no
+  `src/proxy.ts`, porque quem protege é a assinatura.
+- **GET:** a Meta confere o endereço. Se o `hub.verify_token` for igual ao verify token salvo, o painel
+  devolve o `hub.challenge` (texto puro, 200); se não, devolve 403.
+- **POST:** confere o `X-Hub-Signature-256` (HMAC-SHA256 do corpo cru com o App Secret). Se estiver
+  errado, ou se não houver App Secret salvo, devolve 401. Se estiver certo, devolve 200 na hora e
+  registra depois.
+- Nesta etapa o painel **só registra** o aviso: quantos chegaram, de que tipo, quando e o número. Ele
+  **não guarda o texto das mensagens**. Gravar nas Conversas e responder vem na etapa 4.
+- A situação fica na preferência `meta.webhook.situacao` e aparece em Configurações → APIs → WhatsApp
+  oficial (Meta), no quadro "Webhook".
+- Um problema nas últimas 24 h (assinatura errada, verify token diferente, App Secret faltando) vira
+  aviso em **Início → Precisa de você**.
+- Botão **"Ligar a conta no app"**: faz `POST /{waba}/subscribed_apps`. Sem isso, a Meta não manda as
+  mensagens da conta para o app.
+- **Cloudflare Access:** se for ligado no admin, **liberar o caminho `/api/webhooks/meta`** (bypass).
+  Senão, a Meta é bloqueada.
 
 ## O que os sócios fazem na Meta (não é código)
 - Gerar o token permanente (usuário do sistema) e colar no painel.

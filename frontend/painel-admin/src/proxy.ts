@@ -42,7 +42,7 @@ export const ehHostCliente = (host: string) => /^clientes\./.test(host);
 export const ehHostSite = (host: string) => /^(www\.)?syngroup\.online$|^site\./.test(host.replace(/:\d+$/, ""));
 
 /** Admin: o que abre sem login. */
-const PUBLICO_ADMIN = /^\/(entrar|privacidade|termos|api\/saude|api\/local|api\/whatsapp\/entrada)(\/|$)/;
+const PUBLICO_ADMIN = /^\/(entrar|privacidade|termos|api\/saude|api\/local|api\/whatsapp\/entrada|api\/webhooks\/meta)(\/|$)/;
 /** Cliente: o que abre sem login (o resto vai para /entrar). */
 const PUBLICO_CLIENTE = /^\/(entrar|privacidade|termos)(\/|$)/;
 

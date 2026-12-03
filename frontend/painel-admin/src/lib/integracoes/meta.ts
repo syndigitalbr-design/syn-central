@@ -145,6 +145,19 @@ export function criarMeta(cfg: ConfigMeta) {
       );
       return r.data ?? [];
     },
+    /** Liga o app SYN IA na conta (WABA): sem isto a Meta não manda as mensagens para o webhook. */
+    async assinarApp(wabaId: string) {
+      return chamar<{ success?: boolean }>("POST", `${wabaId}/subscribed_apps`);
+    },
+    /** Apps ligados na conta (para conferir se o SYN IA está). */
+    async appsAssinados(wabaId: string) {
+      const r = await chamar<{
+        data?: {
+          whatsapp_business_api_data?: { id?: string; name?: string };
+        }[];
+      }>("GET", `${wabaId}/subscribed_apps`);
+      return (r.data ?? []).map((a) => a.whatsapp_business_api_data ?? {});
+    },
   };
 }
 export type Meta = ReturnType<typeof criarMeta>;

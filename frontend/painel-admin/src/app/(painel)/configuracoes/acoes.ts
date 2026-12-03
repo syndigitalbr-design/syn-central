@@ -524,3 +524,46 @@ export async function acaoPaletasProntas(
           : "Todas as paletas prontas já estão na lista.",
       };
 }
+
+/** WhatsApp oficial (Meta, etapa 2): liga o app SYN IA na conta do WhatsApp (subscribed_apps). */
+export async function acaoAssinarContaMeta(
+  _: Resultado,
+  _f: FormData,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { configMeta, criarMeta } = await import("@/lib/integracoes/meta");
+  const { registrarAuditoria } = await import("@/lib/auditoria");
+  const banco = await db();
+  const c = await configMeta(banco);
+  if (!c.token)
+    return { erro: "Salve antes o token permanente da Meta (acima)." };
+  try {
+    const meta = criarMeta({
+      token: c.token,
+      appSecret: c.appSecret,
+      versao: c.versao,
+    });
+    await meta.assinarApp(c.wabaId);
+    const apps = await meta.appsAssinados(c.wabaId);
+    await registrarAuditoria(banco, {
+      adminId: admin.id,
+      acao: "meta.assinar_conta",
+      alvo: c.wabaId,
+      sucesso: true,
+    });
+    revalidatePath("/configuracoes");
+    return {
+      ok: `Pronto: a conta ${c.wabaId} manda as mensagens para o app. Apps ligados: ${apps.map((a) => a.name ?? a.id).join(", ") || "—"}.`,
+    };
+  } catch (e) {
+    await registrarAuditoria(banco, {
+      adminId: admin.id,
+      acao: "meta.assinar_conta",
+      alvo: c.wabaId,
+      sucesso: false,
+    });
+    return {
+      erro: e instanceof Error ? e.message : "Não deu para ligar a conta.",
+    };
+  }
+}

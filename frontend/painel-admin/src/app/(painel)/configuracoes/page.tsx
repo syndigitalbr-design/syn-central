@@ -1,3 +1,4 @@
+import { ENDERECO_WEBHOOK_META } from "@/lib/meta-webhook";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { after } from "next/server";
@@ -28,6 +29,7 @@ import {
   acaoTrocarSenha,
   acaoVerificarGrupo,
   acaoGerarVerifyToken,
+  acaoAssinarContaMeta,
 } from "./acoes";
 import { ehDono, listarAcessos, NOMES_PAPEL } from "@/lib/auth/acessos";
 import { AREAS } from "@/lib/auth/areas";
@@ -252,6 +254,53 @@ export default async function Configuracoes({
   );
 }
 
+/** WhatsApp oficial (Meta, etapa 2): o endereço do webhook para colar na Meta, o que já chegou e o botão de ligar a conta. */
+function QuadroWebhookMeta({
+  situacao: s,
+}: {
+  situacao: import("@/lib/meta-webhook").SituacaoWebhookMeta;
+}) {
+  return (
+    <div className="mt-4 space-y-2 rounded-xl border-2 border-dashed border-linha p-3 text-sm">
+      <p className="font-bold">Webhook (onde a Meta entrega as mensagens)</p>
+      <p className="text-xs text-tinta-suave">
+        No app SYN IA da Meta: Casos de uso → WhatsApp → Configuração →
+        Webhooks. Cole este endereço em “URL de callback”, o verify token
+        (acima) em “Verificar token”, clique em Verificar e salvar e assine o
+        campo <b>messages</b>. Depois clique em “Ligar a conta no app”, aqui
+        embaixo.
+      </p>
+      <p className="rounded-lg bg-superficie-2 px-3 py-1.5 font-mono text-xs break-all select-all">
+        {ENDERECO_WEBHOOK_META}
+      </p>
+      <ul className="space-y-0.5 text-xs">
+        <li>
+          {s.verificadoEm
+            ? `✓ A Meta conferiu o endereço em ${dataHora(new Date(s.verificadoEm))}.`
+            : "• A Meta ainda não conferiu o endereço."}
+        </li>
+        <li>
+          {s.ultimaEm
+            ? `✓ ${s.total ?? 1} ${s.total === 1 ? "aviso recebido" : "avisos recebidos"}; o último em ${dataHora(new Date(s.ultimaEm))} (${s.ultimoResumo ?? ""}).`
+            : "• Nenhum aviso da Meta chegou ainda."}
+        </li>
+        {s.ultimoErro && (
+          <li className="font-bold text-falha">
+            ⚠ {dataHora(new Date(s.ultimoErro.em))}: {s.ultimoErro.motivo}
+          </li>
+        )}
+      </ul>
+      <Formulario
+        acao={acaoAssinarContaMeta}
+        textoBotao="Ligar a conta no app"
+        textoEnviando="Ligando…"
+        variante="secundario"
+        className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs [&>p]:mt-1 [&>p]:text-xs"
+      />
+    </div>
+  );
+}
+
 /** Chaves que têm um padrão no código (dados da Meta que não são segredo): vazias = usam o padrão. */
 const COM_PADRAO = new Set([
   "META_APP_ID",
@@ -261,9 +310,11 @@ const COM_PADRAO = new Set([
 
 async function AbaApis() {
   const banco = await db();
-  const [todas, verificadas] = await Promise.all([
+  const { lerSituacaoWebhookMeta } = await import("@/lib/meta-webhook");
+  const [todas, verificadas, webhookMeta] = await Promise.all([
     resumoChaves(banco),
     ultimasVerificacoes(banco),
+    lerSituacaoWebhookMeta(banco),
   ]);
   // Telegram saiu do painel (03/12/2026): a chave some da tela
   const chaves = todas.filter((c) => c.grupo !== "Telegram");
@@ -397,6 +448,9 @@ async function AbaApis() {
                   </li>
                 ))}
             </ul>
+            {g === "WhatsApp oficial (Meta)" && (
+              <QuadroWebhookMeta situacao={webhookMeta} />
+            )}
           </Painel>
         ))}
       </div>
