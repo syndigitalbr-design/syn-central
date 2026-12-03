@@ -1,12 +1,17 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   ArrowRight,
   Bot,
   ChartNoAxesColumn,
   CheckCircle2,
   Clock3,
+  Hourglass,
+  MessageCircle,
   MessageSquareText,
   Percent,
+  Timer,
+  UserPlus,
 } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -15,8 +20,12 @@ import { primeiroNomeCliente } from "@/lib/cliente/auth";
 import {
   atendimentosPorDia,
   configuracaoCliente,
+  conversasPainel,
+  NOMES_STATUS,
   numerosInicio,
+  type StatusConversa,
 } from "@/lib/cliente/painel";
+import { esperandoResposta } from "@/lib/cliente/relatorio";
 import {
   MINUTOS_POR_RESPOSTA,
   retornoDoMes,
@@ -26,6 +35,7 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { FalarComSyn } from "./suporte";
 import { WhatsappPrimeiro } from "./trava";
 import { GraficoAtendimentos } from "./grafico-atendimentos";
+import { FotoContato, Sparkline } from "./ui";
 import { Contador } from "./vivo";
 
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
@@ -67,12 +77,95 @@ function saudacao() {
       ? "Boa tarde"
       : "Boa noite";
 }
+const tempo = (s: number | null) =>
+  s === null
+    ? "—"
+    : s < 60
+      ? `${Math.round(s)} s`
+      : `${Math.round(s / 60)} min`;
+const ha = (d: Date) => {
+  const min = Math.round((Date.now() - d.getTime()) / 60_000);
+  return min < 1
+    ? "agora"
+    : min < 60
+      ? `há ${min} min`
+      : min < 1440
+        ? `há ${Math.round(min / 60)} h`
+        : `há ${Math.round(min / 1440)} d`;
+};
+const COR_STATUS: Record<StatusConversa, string> = {
+  nova: "bg-azul/15 text-azul",
+  ia: "bg-[#8b5cf6]/15 text-[#8b5cf6]",
+  em_atendimento: "bg-[#f59e0b]/15 text-[#c27803]",
+  resolvida: "bg-[#22c55e]/15 text-[#16a34a]",
+};
+
+/** Um número do dia, com a cor dele, a variação e a linhazinha dos últimos 7 dias. */
+function NumeroDoDia({
+  titulo,
+  valor,
+  sufixo = "",
+  nota,
+  variacao,
+  serie,
+  cor,
+  Icone,
+}: {
+  titulo: string;
+  valor: ReactNode;
+  sufixo?: string;
+  nota: string;
+  variacao?: number | null;
+  serie?: number[];
+  cor: string;
+  Icone: typeof Clock3;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-linha bg-superficie p-4">
+      <span
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-1"
+        style={{ background: cor }}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] font-medium text-tinta-media">{titulo}</p>
+        <span
+          className="grid size-8 place-items-center rounded-lg"
+          style={{ background: `${cor}1f`, color: cor }}
+        >
+          <Icone aria-hidden className="size-4" strokeWidth={2.2} />
+        </span>
+      </div>
+      <p className="mt-2 font-titulo text-[30px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
+        {valor}
+        {sufixo && (
+          <span className="ml-0.5 text-[18px] text-tinta-media">{sufixo}</span>
+        )}
+      </p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-tinta-suave">
+        {variacao !== undefined && variacao !== null && (
+          <span
+            className={`rounded-full px-1.5 py-0.5 font-semibold ${variacao >= 0 ? "bg-[#22c55e]/15 text-[#16a34a]" : "bg-[#ef4444]/15 text-[#dc2626]"}`}
+          >
+            {variacao >= 0 ? "▲" : "▼"} {Math.abs(variacao)}%
+          </span>
+        )}
+        {nota}
+      </p>
+      {serie && serie.some((v) => v > 0) && (
+        <Sparkline valores={serie} className="mt-2 h-8 w-full" />
+      )}
+    </div>
+  );
+}
 
 /**
- * INÍCIO (refeito em 28/11/2026, pedido do Matheus): acolhedor e cabendo numa tela, sem rolar.
- * Em cima, as boas-vindas com a foto do WhatsApp da empresa e UMA frase verdadeira sobre o que a IA
- * fez (ou o próximo passo). No meio, em destaque, "O que a IA fez em <mês>" e "Respondidas pela IA"
- * (Mensagens hoje, Contatos novos e Tempo médio saíram em 28/11/2026, pedido do Breno). Embaixo, o gráfico.
+ * INÍCIO DO PAINEL DO CLIENTE (refeito em 03/12/2026, pedido do Matheus: "bugado, dados feios; faça algo
+ * bonito, inspirado no painel admin"). De cima para baixo:
+ * 1. a faixa de boas-vindas (saudação, situação do WhatsApp e da IA, o próximo passo);
+ * 2. os números de hoje (mensagens, contatos novos, tempo de resposta da IA, respondidas pela IA);
+ * 3. à esquerda, o que a IA fez no mês e o gráfico; à direita, quem está esperando a equipe e as
+ *    últimas conversas (cada uma abre a conversa).
  */
 export default async function InicioCliente({
   searchParams,
@@ -83,69 +176,47 @@ export default async function InicioCliente({
   const sp = await searchParams;
   const dias = sp.dias === "30" ? 30 : 7;
   const banco = await db();
-  const [n, serie, cfg, retorno] = await Promise.all([
-    numerosInicio(banco, c.clinicaId),
-    atendimentosPorDia(banco, c.clinicaId, dias),
-    configuracaoCliente(banco, c.clinicaId),
-    retornoDoMes(banco, c.clinicaId),
-  ]);
+  const [n, serie, cfg, retorno, esperando, conversas, [dono]] =
+    await Promise.all([
+      numerosInicio(banco, c.clinicaId),
+      atendimentosPorDia(banco, c.clinicaId, dias),
+      configuracaoCliente(banco, c.clinicaId),
+      retornoDoMes(banco, c.clinicaId),
+      esperandoResposta(banco, c.clinicaId),
+      conversasPainel(banco, c.clinicaId, "todas"),
+      banco
+        .select({ responsavel: clinicas.responsavel })
+        .from(clinicas)
+        .where(eq(clinicas.id, c.clinicaId)),
+    ]);
   const online = cfg?.whatsapp === "conectado";
-  // pulou o QR e nunca conectou: boas-vindas + convite, sem números
   const travado = travadoSemWhatsapp(cfg, c.admin);
   const iaLigada = cfg?.modo === "ia";
-  // 03/12/2026 (pedido do Matheus): a saudação é sempre para o CLIENTE, mesmo quando quem abriu é um
-  // admin ou outro login: o responsável cadastrado na clínica (primeiro nome) ou, sem ele, o nome da empresa
-  const [dono] = await banco
-    .select({ responsavel: clinicas.responsavel })
-    .from(clinicas)
-    .where(eq(clinicas.id, c.clinicaId));
+  // a saudação é sempre para o CLIENTE (o responsável cadastrado), mesmo com um admin logado
   const nome = primeiroNomeCliente(dono?.responsavel ?? "") || c.clinicaNome;
   const foto = cfg?.foto || c.fotoUrl;
   const mes = MESES[Number(retorno.mes.slice(5)) - 1];
+  const ultimas = conversas.lista.slice(0, 6);
 
-  const retornoItens = [
-    {
-      valor: retorno.horasEconomizadas,
-      casas: retorno.horasEconomizadas % 1 ? 1 : 0,
-      sufixo: " h",
-      rotulo: "economizadas (estimativa)",
-      Icone: Clock3,
-      cor: "#3b82f6",
-      ajuda: `Estimativa: ${MINUTOS_POR_RESPOSTA} min por resposta da IA`,
-    },
-    {
-      valor: retorno.semHumano,
-      casas: 0,
-      sufixo: "",
-      rotulo: "resolvidas só pela IA",
-      Icone: CheckCircle2,
-      cor: "#22c55e",
-      ajuda: "Conversas sem ninguém da equipe",
-    },
-    {
-      valor: retorno.respostasIa,
-      casas: 0,
-      sufixo: "",
-      rotulo: "mensagens da IA",
-      Icone: MessageSquareText,
-      cor: "#8b5cf6",
-      ajuda: "Que a equipe não precisou escrever",
-    },
-  ];
-
-  // a frase das boas-vindas: sempre verdadeira, com o próximo passo quando falta algo
   const frase = !online
-    ? "Que bom ter você aqui! Falta só um passo para a IA começar a atender: conectar o WhatsApp da empresa."
+    ? "Falta só um passo para a IA começar a atender: conectar o WhatsApp da empresa."
     : !iaLigada
       ? "Seu WhatsApp está conectado e as mensagens já aparecem aqui. A IA ainda está desligada."
       : retorno.respostasIa > 0
-        ? `Este mês a IA já respondeu ${retorno.respostasIa.toLocaleString("pt-BR")} ${retorno.respostasIa === 1 ? "mensagem" : "mensagens"} por você. Pode ficar tranquilo(a), ela está atendendo.`
-        : "Tudo pronto! A IA está ligada e responde assim que alguém escrever no seu WhatsApp.";
+        ? `Este mês a IA já respondeu ${retorno.respostasIa.toLocaleString("pt-BR")} ${retorno.respostasIa === 1 ? "mensagem" : "mensagens"} por você.`
+        : "Tudo pronto! A IA responde assim que alguém escrever no seu WhatsApp.";
 
   return (
-    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-      {/* boas-vindas */}
-      <section className="syn-surgir relative overflow-hidden rounded-xl border border-linha bg-superficie px-5 py-5 sm:px-7">
+    <div className="space-y-4">
+      {/* 1. boas-vindas */}
+      <section className="syn-surgir relative overflow-hidden rounded-2xl bg-[linear-gradient(120deg,#13285c_0%,#1d4ed8_60%,#3b82f6_100%)] px-5 py-6 text-white sm:px-8">
+        <svg
+          aria-hidden
+          viewBox="0 0 120 120"
+          className="pointer-events-none absolute -top-10 -right-6 size-56 opacity-[0.12]"
+        >
+          <path d="M28 0H62L120 92V120H96Z" fill="#fff" />
+        </svg>
         <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
           <Link
             href="/whatsapp"
@@ -157,56 +228,64 @@ export default async function InicioCliente({
               <img
                 src={foto}
                 alt=""
-                className={`size-[72px] rounded-full object-cover ring-4 ${online ? "ring-[#25d366]/60" : "ring-linha"}`}
+                className="size-[76px] rounded-full object-cover ring-4 ring-white/30"
               />
             ) : (
-              <span
-                className={`grid size-[72px] place-items-center rounded-full bg-marca text-[28px] font-bold text-white ring-4 ${online ? "ring-[#25d366]/60" : "ring-linha"}`}
-              >
+              <span className="grid size-[76px] place-items-center rounded-full bg-white/15 text-[30px] font-bold ring-4 ring-white/30">
                 {(nome[0] ?? "?").toUpperCase()}
               </span>
             )}
             <span
-              className={`absolute right-0.5 bottom-0.5 size-4 rounded-full border-[3px] border-superficie ${online ? "bg-[#25d366]" : "bg-[#b4403a]"}`}
+              className={`absolute right-0.5 bottom-0.5 size-4 rounded-full border-[3px] border-[#1d4ed8] ${online ? "bg-[#25d366]" : "bg-[#f87171]"}`}
             />
           </Link>
-          <div className="min-w-0 flex-1 basis-72">
-            <p className="text-[13px] text-tinta-suave first-letter:uppercase">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-[13px] text-white/75 first-letter:uppercase">
               {hojeExtenso()} · {c.clinicaNome}
             </p>
-            <h1 className="mt-0.5 font-titulo text-[24px] leading-tight font-semibold tracking-tight text-tinta sm:text-[28px]">
+            <h1 className="mt-0.5 font-titulo text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]">
               {saudacao()}, {nome}!
             </h1>
-            <p className="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-tinta-media">
+            <p className="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-white/85">
               {frase}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {travado ? null : !online ? (
-              <Link
-                href="/whatsapp"
-                className="inline-flex items-center gap-2 rounded-full bg-marca px-5 py-2.5 text-[14px] font-semibold text-white "
-              >
-                Conectar WhatsApp <ArrowRight className="size-4" />
-              </Link>
-            ) : !iaLigada ? (
-              <FalarComSyn
-                mensagem={`Olá! Sou da ${c.clinicaNome} e quero ligar a IA no nosso WhatsApp.`}
-              >
-                Pedir para ligar a IA
-              </FalarComSyn>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#2f7d57]/40 bg-[#2f7d57]/10 px-3.5 py-1.5 text-[13px] font-semibold text-verde-suave">
-                  <span className="syn-pulso size-2 rounded-full bg-[#2f7d57] text-[#2f7d57]/60" />{" "}
-                  WhatsApp conectado
+            <div className="mt-3 flex flex-wrap gap-2 text-[12.5px] font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1">
+                <span
+                  className={`size-2 rounded-full ${online ? "syn-pulso bg-[#25d366]" : "bg-[#f87171]"}`}
+                />
+                {online ? "WhatsApp conectado" : "WhatsApp desconectado"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1">
+                <Bot aria-hidden className="size-3.5" />{" "}
+                {iaLigada ? "IA atendendo" : "IA desligada"}
+              </span>
+              {esperando.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f59e0b] px-3 py-1 text-[#3b2400]">
+                  <Hourglass aria-hidden className="size-3.5" />{" "}
+                  {esperando.length}{" "}
+                  {esperando.length === 1
+                    ? "pessoa esperando"
+                    : "pessoas esperando"}{" "}
+                  a equipe
                 </span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-azul/40 bg-azul/10 px-3.5 py-1.5 text-[13px] font-semibold text-azul">
-                  <Bot className="size-4" /> IA atendendo
-                </span>
-              </>
-            )}
+              )}
+            </div>
           </div>
+          {!travado && !online ? (
+            <Link
+              href="/whatsapp"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#1d4ed8] hover:bg-white/90"
+            >
+              Conectar WhatsApp <ArrowRight className="size-4" />
+            </Link>
+          ) : !travado && !iaLigada ? (
+            <FalarComSyn
+              mensagem={`Olá! Sou da ${c.clinicaNome} e quero ligar a IA no nosso WhatsApp.`}
+            >
+              Pedir para ligar a IA
+            </FalarComSyn>
+          ) : null}
         </div>
       </section>
 
@@ -214,108 +293,247 @@ export default async function InicioCliente({
         <WhatsappPrimeiro oQue="os seus números" clinicaNome={c.clinicaNome} />
       ) : (
         <>
-          {/* o que a IA fez no mês + respondidas pela IA: quatro números numa faixa só */}
-          <section className="cartao px-5 py-4 sm:px-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-titulo text-[15px] font-semibold text-tinta">
-                O que a IA fez em {mes}
-              </h2>
-              <Link
-                href="/relatorios"
-                className="text-[13px] font-medium text-azul hover:underline"
-              >
-                Ver o relatório
-              </Link>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              {retornoItens.map(
-                ({ valor, casas, sufixo, rotulo, ajuda, Icone, cor }) => (
-                  <div
-                    key={rotulo}
-                    title={ajuda}
-                    className="flex items-start gap-3 rounded-xl bg-superficie-2 px-3.5 py-3"
-                  >
-                    <span
-                      className="grid size-10 shrink-0 place-items-center rounded-xl"
-                      style={{ background: `${cor}22`, color: cor }}
-                      aria-hidden
-                    >
-                      <Icone className="size-5" strokeWidth={2.2} />
-                    </span>
-                    <span>
-                      <p className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
-                        <Contador valor={valor} casas={casas} sufixo={sufixo} />
-                      </p>
-                      <p className="mt-1.5 text-[13px] text-tinta-media">
-                        {rotulo}
-                      </p>
-                    </span>
-                  </div>
-                ),
-              )}
-              <div
-                title="Das mensagens recebidas nos últimos 7 dias"
-                className="flex items-start gap-3 rounded-xl bg-superficie-2 px-3.5 py-3"
-              >
-                <span
-                  className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f59e0b]/15 text-[#f59e0b]"
-                  aria-hidden
-                >
-                  <Percent className="size-5" strokeWidth={2.2} />
-                </span>
-                <span>
-                  <p className="font-titulo text-[28px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
-                    {n.taxaResposta.valor === null ? (
-                      "—"
-                    ) : (
-                      <Contador valor={n.taxaResposta.valor} sufixo="%" />
-                    )}
-                  </p>
-                  <p className="mt-1.5 text-[13px] text-tinta-media">
-                    respondidas pela IA (7 dias)
-                  </p>
-                </span>
-              </div>
-            </div>
+          {/* 2. os números de hoje */}
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <NumeroDoDia
+              titulo="Mensagens hoje"
+              valor={<Contador valor={n.mensagensHoje.valor} />}
+              nota="em relação a ontem"
+              variacao={n.mensagensHoje.variacao}
+              serie={n.mensagensHoje.serie}
+              cor="#3b82f6"
+              Icone={MessageCircle}
+            />
+            <NumeroDoDia
+              titulo="Contatos novos"
+              valor={<Contador valor={n.contatosNovos.valor} />}
+              nota="nos últimos 7 dias"
+              variacao={n.contatosNovos.variacao}
+              serie={n.contatosNovos.serie}
+              cor="#22c55e"
+              Icone={UserPlus}
+            />
+            <NumeroDoDia
+              titulo="Tempo de resposta"
+              valor={tempo(n.tempoResposta.segundos)}
+              nota="média da IA, 7 dias"
+              cor="#8b5cf6"
+              Icone={Timer}
+            />
+            <NumeroDoDia
+              titulo="Respondidas pela IA"
+              valor={
+                n.taxaResposta.valor === null ? (
+                  "—"
+                ) : (
+                  <Contador valor={n.taxaResposta.valor} />
+                )
+              }
+              sufixo={n.taxaResposta.valor === null ? "" : "%"}
+              nota="das mensagens, 7 dias"
+              cor="#f59e0b"
+              Icone={Percent}
+            />
           </section>
 
-          {/* gráfico */}
-          <section className="cartao flex flex-col p-5 sm:px-7">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-titulo text-[15px] font-semibold text-tinta">
-                <ChartNoAxesColumn
-                  className="size-5 text-azul"
-                  strokeWidth={2.4}
-                />{" "}
-                Atendimentos por dia
-              </h2>
-              <div
-                role="tablist"
-                className="flex rounded-full border border-linha bg-superficie-2 p-0.5 text-xs"
-              >
-                {[7, 30].map((d) => (
+          {/* 3. o mês + gráfico | esperando + últimas conversas */}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4">
+              <section className="cartao p-5 sm:px-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="font-titulo text-[16px] font-semibold text-tinta">
+                    O que a IA fez em {mes}
+                  </h2>
                   <Link
-                    key={d}
-                    href={d === 7 ? "/" : "/?dias=30"}
-                    aria-current={dias === d ? "true" : undefined}
-                    className={`rounded-full px-3 py-1 font-medium transition ${dias === d ? "bg-marca text-white" : "text-tinta-media hover:text-tinta"}`}
+                    href="/relatorios"
+                    className="text-[13px] font-medium text-azul hover:underline"
                   >
-                    {d} dias
+                    Ver o relatório →
                   </Link>
-                ))}
-              </div>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      v: retorno.horasEconomizadas,
+                      casas: retorno.horasEconomizadas % 1 ? 1 : 0,
+                      suf: " h",
+                      r: "economizadas",
+                      a: `Estimativa: ${MINUTOS_POR_RESPOSTA} min por resposta da IA`,
+                      I: Clock3,
+                      cor: "#3b82f6",
+                    },
+                    {
+                      v: retorno.semHumano,
+                      casas: 0,
+                      suf: "",
+                      r: "conversas resolvidas só pela IA",
+                      a: "Sem ninguém da equipe",
+                      I: CheckCircle2,
+                      cor: "#22c55e",
+                    },
+                    {
+                      v: retorno.respostasIa,
+                      casas: 0,
+                      suf: "",
+                      r: "mensagens que a equipe não precisou escrever",
+                      a: "Respostas da IA no mês",
+                      I: MessageSquareText,
+                      cor: "#8b5cf6",
+                    },
+                  ].map(({ v, casas, suf, r, a, I, cor }) => (
+                    <div
+                      key={r}
+                      title={a}
+                      className="rounded-xl p-4"
+                      style={{ background: `${cor}14` }}
+                    >
+                      <I
+                        aria-hidden
+                        className="size-5"
+                        style={{ color: cor }}
+                        strokeWidth={2.2}
+                      />
+                      <p className="mt-2 font-titulo text-[30px] leading-none font-semibold tracking-tight text-tinta tabular-nums">
+                        <Contador valor={v} casas={casas} sufixo={suf} />
+                      </p>
+                      <p className="mt-1.5 text-[13px] leading-snug text-tinta-media">
+                        {r}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="cartao p-5 sm:px-6">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 font-titulo text-[16px] font-semibold text-tinta">
+                    <ChartNoAxesColumn
+                      className="size-5 text-azul"
+                      strokeWidth={2.4}
+                    />{" "}
+                    Atendimentos por dia
+                  </h2>
+                  <div
+                    role="tablist"
+                    className="flex rounded-full border border-linha bg-superficie-2 p-0.5 text-xs"
+                  >
+                    {[7, 30].map((d) => (
+                      <Link
+                        key={d}
+                        href={d === 7 ? "/" : "/?dias=30"}
+                        aria-current={dias === d ? "true" : undefined}
+                        className={`rounded-full px-3 py-1 font-medium transition ${dias === d ? "bg-marca text-white" : "text-tinta-media hover:text-tinta"}`}
+                      >
+                        {d} dias
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+                <GraficoAtendimentos
+                  key={dias}
+                  pontos={serie.map((d, i) => ({
+                    rotulo: rotuloDia(d.dia, dias === 7),
+                    valor: d.n,
+                    hoje: i === serie.length - 1,
+                  }))}
+                />
+              </section>
             </div>
-            <div className="mt-3 flex w-full items-center">
-              <GraficoAtendimentos
-                key={dias}
-                pontos={serie.map((d, i) => ({
-                  rotulo: rotuloDia(d.dia, dias === 7),
-                  valor: d.n,
-                  hoje: i === serie.length - 1,
-                }))}
-              />
+
+            <div className="min-w-0 space-y-4">
+              <section className="cartao p-5">
+                <h2 className="flex items-center gap-2 font-titulo text-[16px] font-semibold text-tinta">
+                  <Hourglass aria-hidden className="size-4 text-[#f59e0b]" />{" "}
+                  Esperando a equipe
+                </h2>
+                {esperando.length === 0 ? (
+                  <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#22c55e]/10 px-3 py-2.5 text-[13.5px] text-tinta-media">
+                    <CheckCircle2
+                      aria-hidden
+                      className="size-4 text-[#22c55e]"
+                    />{" "}
+                    Ninguém esperando. Tudo respondido!
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-1.5">
+                    {esperando.slice(0, 5).map((e) => (
+                      <li key={e.contatoId}>
+                        <Link
+                          href={`/conversas?c=${e.contatoId}`}
+                          className="flex items-center justify-between gap-3 rounded-xl bg-[#f59e0b]/10 px-3 py-2 text-[13.5px] hover:bg-[#f59e0b]/20"
+                        >
+                          <span className="min-w-0 truncate font-medium text-tinta">
+                            {e.nome || e.telefone}
+                          </span>
+                          <span className="shrink-0 text-[12px] text-tinta-suave">
+                            {ha(e.em)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="cartao p-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-titulo text-[16px] font-semibold text-tinta">
+                    Últimas conversas
+                  </h2>
+                  <Link
+                    href="/conversas"
+                    className="text-[13px] font-medium text-azul hover:underline"
+                  >
+                    Ver todas →
+                  </Link>
+                </div>
+                {ultimas.length === 0 ? (
+                  <p className="mt-3 text-[13.5px] text-tinta-suave">
+                    Nenhuma conversa ainda. Assim que alguém escrever no
+                    WhatsApp, ela aparece aqui.
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-linha">
+                    {ultimas.map((x) => (
+                      <li key={x.id}>
+                        <Link
+                          href={`/conversas?c=${x.id}`}
+                          className="flex items-center gap-3 py-2.5 hover:opacity-80"
+                        >
+                          <FotoContato foto={x.foto} className="size-9" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[14px] font-medium text-tinta">
+                                {x.nome || x.telefone}
+                              </span>
+                              <span className="shrink-0 text-[11.5px] text-tinta-suave">
+                                {ha(x.ultimaEm)}
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                              <span className="min-w-0 flex-1 truncate text-[12.5px] text-tinta-suave">
+                                {x.ultimaOrigem === "ia"
+                                  ? "IA: "
+                                  : x.ultimaOrigem === "humano"
+                                    ? "Equipe: "
+                                    : ""}
+                                {x.ultimoTexto}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${COR_STATUS[x.status]}`}
+                              >
+                                {NOMES_STATUS[x.status]}
+                              </span>
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
-          </section>
+          </div>
         </>
       )}
     </div>
