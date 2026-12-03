@@ -560,6 +560,10 @@ async function atenderConversa(
     if (l.ia.agendaLigada) {
       const { blocoHorariosDoContato, horariosDoContato } =
         await import("./agenda-contato");
+      // 03/12/2026: se a clínica mudou ou apagou o horário direto no Google, o registro acompanha antes
+      await (await import("./agenda-cliente"))
+        .conferirHorariosNoGoogle(db, l.c.id, l.contato.id, agora)
+        .catch(() => {});
       const bloco = blocoHorariosDoContato(
         await horariosDoContato(db, l.c.id, l.contato.id, agora),
         l.ia.agendaFuso,
