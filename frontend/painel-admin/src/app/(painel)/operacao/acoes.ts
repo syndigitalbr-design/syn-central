@@ -489,3 +489,51 @@ export async function acaoNovaAtividade(_: Resultado, f: FormData): Promise<Resu
   atualizarOperacao();
   return r;
 }
+
+// ── Prospecção com IA e funil (03/12/2026) ──
+/** Salva as linhas lidas da tabela colada (já padronizadas no navegador). Grupo = a "origem" de todas. */
+export async function acaoSalvarLeadsIa(
+  linhas: { empresa: string; nicho: string; cidade: string; bairro: string; whatsapp: string; instagram: string; site: string; porque: string; responsavel: string }[],
+  grupo: string,
+): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  if (!linhas.length) return { erro: "Nada para salvar: cole a tabela da IA primeiro." };
+  if (linhas.length > 500) return { erro: "No máximo 500 leads por vez." };
+  const { cadastrarLinhas } = await import("@/lib/crm-hoje");
+  try {
+    const r = await cadastrarLinhas(
+      await db(),
+      admin.id,
+      linhas.map((l) => ({
+        empresa: l.empresa,
+        nicho: l.nicho,
+        cidade: l.cidade,
+        bairro: l.bairro,
+        whatsapp: l.whatsapp,
+        instagram: l.instagram,
+        site: l.site,
+        porque: l.porque,
+        contato: l.responsavel,
+        origem: grupo.trim(),
+      })),
+      "google",
+      "crm.minerar",
+    );
+    atualizarOperacao();
+    const partes = [`${r.criados} ${r.criados === 1 ? "lead salvo" : "leads salvos"}`];
+    if (r.duplicados.length) partes.push(`${r.duplicados.length} já existiam e ficaram de fora (${r.duplicados.slice(0, 5).join(", ")}${r.duplicados.length > 5 ? "…" : ""})`);
+    if (r.erros.length) partes.push(r.erros.slice(0, 3).join(" "));
+    return r.criados ? { ok: `${partes.join(". ")}.` } : { erro: partes.join(". ") };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para salvar." };
+  }
+}
+
+/** Botão rápido do funil: o que aconteceu com o lead, por qual canal. */
+export async function acaoResultadoRapido(contatoId: string, canal: string, resultado: string, quando?: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { registrarRapido } = await import("@/lib/crm-funil");
+  const r = await tentar("Registrado.", async () => registrarRapido(await db(), admin.id, contatoId, { canal, resultado, quando }));
+  atualizarOperacao();
+  return r;
+}

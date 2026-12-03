@@ -233,6 +233,8 @@ export async function cadastrarLinhas(
         whatsapp,
         email,
         cidade: pegar(l, "cidade", "municipio"),
+        bairro: pegar(l, "bairro") || undefined,
+        porque: pegar(l, "porque", "por que", "motivo") || undefined,
         nicho: pegar(l, "nicho", "segmento", "area"),
         instagram: pegar(l, "instagram"),
         site: pegar(l, "site", "website"),

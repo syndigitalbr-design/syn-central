@@ -11,6 +11,8 @@ type Valores = {
   email?: string | null;
   nicho?: string | null;
   cidade?: string | null;
+  bairro?: string | null;
+  porque?: string | null;
   origem?: string | null;
   etapa?: string;
   valorMensalCentavos?: number;
@@ -29,6 +31,7 @@ export function CamposContato({ v = {} }: { v?: Valores }) {
         <Campo rotulo="E-mail" name="email" type="email" defaultValue={v.email ?? ""} />
         <Campo rotulo="Área" name="nicho" defaultValue={v.nicho ?? ""} placeholder="Odonto, estética, fisio…" />
         <Campo rotulo="Cidade" name="cidade" defaultValue={v.cidade ?? ""} />
+        <Campo rotulo="Bairro" name="bairro" defaultValue={v.bairro ?? ""} />
         <Campo rotulo="Como chegou" name="origem" defaultValue={v.origem ?? ""} placeholder="Indicação, Instagram…" />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -41,6 +44,7 @@ export function CamposContato({ v = {} }: { v?: Valores }) {
         />
         <Campo rotulo="Próximo contato" name="proximoContato" type="date" defaultValue={v.proximoContato ?? ""} />
       </div>
+      <Campo rotulo="Por que é um bom lead" name="porque" defaultValue={v.porque ?? ""} placeholder="Ex.: 800 avaliações, preço alto, atende com hora marcada" />
       <AreaTexto rotulo="Observações" name="observacoes" rows={3} defaultValue={v.observacoes ?? ""} />
     </div>
   );

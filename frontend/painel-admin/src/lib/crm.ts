@@ -98,6 +98,9 @@ export const esquemaContato = z.object({
     .transform((v) => v || null),
   nicho: opcional,
   cidade: opcional,
+  // prospecção com IA (03/12/2026): sem o campo no formulário, não mexe no que já está gravado
+  bairro: z.string().trim().max(120).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  porque: z.string().trim().max(500).optional().transform((v) => (v === undefined ? undefined : v || null)),
   origem: opcional,
   cargo: opcional,
   instagram: opcional,

@@ -32,9 +32,7 @@ export const admins = pgTable("admins", {
   /** Foto da conta Google (preenchida ao entrar com Google). */
   fotoUrl: text("foto_url"),
   /** "total" = muda tudo (menos acessos, que são do dono) · "leitura" = só vê (item K). */
-  papel: text("papel", { enum: ["total", "leitura"] })
-    .notNull()
-    .default("total"),
+  papel: text("papel", { enum: ["total", "leitura"] }).notNull().default("total"),
   /** Áreas que esta pessoa NÃO vê (02/12/2026; ver src/lib/auth/areas.ts). Vazio = vê tudo. */
   areasBloqueadas: text("areas_bloqueadas").array().notNull().default([]),
   /** Aniversário ("DD/MM", sem ano) para o parabéns no Início (02/12/2026). Vazio = não informado. */
@@ -123,9 +121,7 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
    * API OFICIAL DA META (03/12/2026, etapa 4). `conexao` = por onde o cliente fala: "evolution" (QR Code,
    * o de sempre) ou "meta" (API oficial). Os campos meta_* só valem no modo "meta".
    */
-  conexao: text("conexao", { enum: ["evolution", "meta"] })
-    .notNull()
-    .default("evolution"),
+  conexao: text("conexao", { enum: ["evolution", "meta"] }).notNull().default("evolution"),
   /** Phone Number ID do número na Meta (é por ele que as mensagens chegam e saem). */
   metaPhoneNumberId: text("meta_phone_number_id").unique(),
   /** Conta do WhatsApp (WABA) do cliente; vazio = a conta padrão da SYN. */
@@ -168,9 +164,7 @@ export const clinicaIa = pgTable("clinica_ia", {
    * Como a clínica responde no WhatsApp: "desligado" (só grava e mostra), "teste" (manda
    * `mensagem_teste`, sem IA e sem custo) ou "ia" (prompt + modelo). `ligada` = (modo "ia").
    */
-  modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] })
-    .notNull()
-    .default("desligado"),
+  modoResposta: text("modo_resposta", { enum: ["desligado", "teste", "ia"] }).notNull().default("desligado"),
   /** Quantos segundos a IA espera depois da última mensagem do contato para responder (junta as seguidas). */
   esperaSegundos: integer("espera_segundos").notNull().default(5),
   /**
@@ -179,9 +173,7 @@ export const clinicaIa = pgTable("clinica_ia", {
    */
   /** A IA ouve áudio (02/12/2026): transcreve e responde. Só nos planos PRO e ELITE (src/lib/audio-ia.ts). */
   audioLigado: boolean("audio_ligado").notNull().default(false),
-  ritmoModo: text("ritmo_modo", { enum: ["padrao", "realista"] })
-    .notNull()
-    .default("padrao"),
+  ritmoModo: text("ritmo_modo", { enum: ["padrao", "realista"] }).notNull().default("padrao"),
   ritmo: jsonb("ritmo").notNull().default({}),
   /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
   numerosIa: text("numeros_ia").array().notNull().default([]),
@@ -211,21 +203,13 @@ export const clinicaIa = pgTable("clinica_ia", {
   comportamentoIds: text("comportamento_ids").array(),
   mensagemTeste: text("mensagem_teste")
     .notNull()
-    .default(
-      "Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem.",
-    ),
+    .default("Olá! Esta é uma resposta de teste da SYN. Recebemos sua mensagem."),
   /** Modo teste: se tiver números, SÓ eles são processados (o resto nem é gravado). Só dígitos, com 55. */
   numerosTeste: text("numeros_teste").array().notNull().default([]),
   /** Gasto exato do mês em milionésimos de dólar (uma resposta do Haiku custa ~300). O em centavos acompanha. */
-  gastoMesMicrodolares: bigint("gasto_mes_microdolares", { mode: "number" })
-    .notNull()
-    .default(0),
+  gastoMesMicrodolares: bigint("gasto_mes_microdolares", { mode: "number" }).notNull().default(0),
   /** Sobra em milionésimos de real que ainda não virou 1 centavo no financeiro (custos_ia). */
-  custoPendenteMicroreais: bigint("custo_pendente_microreais", {
-    mode: "number",
-  })
-    .notNull()
-    .default(0),
+  custoPendenteMicroreais: bigint("custo_pendente_microreais", { mode: "number" }).notNull().default(0),
   /** Quem mexeu por último no rascunho do prompt e quando (rascunho salvo sozinho, ao vivo). */
   promptRascunhoPor: uuid("prompt_rascunho_por"),
   promptRascunhoEm: timestamp("prompt_rascunho_em", { withTimezone: true }),
@@ -240,9 +224,7 @@ export const promptVersoes = pgTable(
       .notNull()
       .references(() => clinicas.id, { onDelete: "cascade" }),
     texto: text("texto").notNull(),
-    publicadoPor: uuid("publicado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    publicadoPor: uuid("publicado_por").references(() => admins.id, { onDelete: "set null" }),
     publicadoEm: quando("publicado_em"),
   },
   (t) => [index("prompt_versoes_clinica_idx").on(t.clinicaId, t.publicadoEm)],
@@ -268,25 +250,13 @@ export const clinicaRegras = pgTable("clinica_regras", {
   pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
   mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
   /** Responder fora do horário (25/11/2026): ligado = a IA responde mesmo fora dos horários acima. */
-  responderForaHorario: boolean("responder_fora_horario")
-    .notNull()
-    .default(false),
+  responderForaHorario: boolean("responder_fora_horario").notNull().default(false),
 });
 
 /** Um serviço que se agenda (03/12/2026): nome, quanto tempo ocupa na agenda, preço e observação. */
-export type ServicoAgenda = {
-  nome: string;
-  duracaoMin: number;
-  preco: string;
-  observacao: string;
-};
+export type ServicoAgenda = { nome: string; duracaoMin: number; preco: string; observacao: string };
 /** Quem atende (03/12/2026): nome, o que faz, em que dias/horários e observação. */
-export type ProfissionalAgenda = {
-  nome: string;
-  funcao: string;
-  quando: string;
-  observacao: string;
-};
+export type ProfissionalAgenda = { nome: string; funcao: string; quando: string; observacao: string };
 /** Dias sem atendimento (feriado, férias, reforma…): de/até em "AAAA-MM-DD". */
 export type BloqueioAgenda = { de: string; ate: string; motivo: string };
 /** Os combinados da agenda que a IA explica (texto livre de cada um; vazio = a IA não fala disso). */
@@ -310,10 +280,7 @@ export type CombinadosAgenda = {
 export const clinicaAgenda = pgTable("clinica_agenda", {
   clinicaId: refClinica(),
   servicos: jsonb("servicos").$type<ServicoAgenda[]>().notNull().default([]),
-  profissionais: jsonb("profissionais")
-    .$type<ProfissionalAgenda[]>()
-    .notNull()
-    .default([]),
+  profissionais: jsonb("profissionais").$type<ProfissionalAgenda[]>().notNull().default([]),
   /** Só oferece horários a partir de agora + isto (minutos). */
   antecedenciaMin: integer("antecedencia_min").notNull().default(60),
   /** Quantos dias para a frente a IA oferece horários. */
@@ -323,17 +290,12 @@ export const clinicaAgenda = pgTable("clinica_agenda", {
   bloqueios: jsonb("bloqueios").$type<BloqueioAgenda[]>().notNull().default([]),
   /** O que a IA pede à pessoa antes de confirmar (ids de PEDIR_AO_AGENDAR em src/lib/agenda-config.ts). */
   pedir: text("pedir").array().notNull().default(["nome"]),
-  combinados: jsonb("combinados")
-    .$type<CombinadosAgenda>()
-    .notNull()
-    .default({}),
+  combinados: jsonb("combinados").$type<CombinadosAgenda>().notNull().default({}),
   /** Lembrete no WhatsApp antes do horário marcado pela IA (03/12/2026): quantas horas antes. 0 = sem lembrete. */
   lembreteHoras: integer("lembrete_horas").notNull().default(24),
   /** Texto do lembrete ("" = o padrão). Pode usar {nome}, {servico}, {quando} e {empresa}. */
   lembreteTexto: text("lembrete_texto").notNull().default(""),
-  atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
+  atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ── Atendimento (o n8n grava aqui) ─────────────────────────────────────
@@ -346,12 +308,8 @@ const fkClinica = () =>
  * Dono de contatos, conversas e mensagens: uma clínica OU um recurso do Controle (ex.: o grupo
  * "SYN | Teste IA"). Exatamente um dos dois é preenchido (trava `*_um_dono`).
  */
-const donoClinica = () =>
-  uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" });
-const donoRecurso = () =>
-  uuid("recurso_id").references(() => recursosControle.id, {
-    onDelete: "cascade",
-  });
+const donoClinica = () => uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" });
+const donoRecurso = () => uuid("recurso_id").references(() => recursosControle.id, { onDelete: "cascade" });
 const umDono = (nome: string, t: { clinicaId: unknown; recursoId: unknown }) =>
   check(nome, sql`num_nonnulls(${t.clinicaId}, ${t.recursoId}) = 1`);
 
@@ -406,9 +364,7 @@ export const conversas = pgTable(
     // histórico de um contato (03/12/2026): todas as conversas dele
     index("conversas_contato_idx").on(t.contatoId),
     // no máximo UMA conversa aberta por contato (o n8n usa isso para não abrir duas)
-    uniqueIndex("conversas_uma_aberta")
-      .on(t.contatoId)
-      .where(sql`status = 'aberta'`),
+    uniqueIndex("conversas_uma_aberta").on(t.contatoId).where(sql`status = 'aberta'`),
     umDono("conversas_um_dono", t),
   ],
 );
@@ -428,9 +384,7 @@ export const mensagens = pgTable(
     /** id da mensagem no WhatsApp (key.id): único, para o n8n nunca gravar a mesma duas vezes. */
     whatsappId: text("whatsapp_id").unique(),
     /** API oficial (03/12/2026): enviada → entregue → lida, ou falhou (com o motivo). */
-    statusEntrega: text("status_entrega", {
-      enum: ["sent", "delivered", "read", "failed"],
-    }),
+    statusEntrega: text("status_entrega", { enum: ["sent", "delivered", "read", "failed"] }),
     statusErro: text("status_erro"),
     /** API oficial (03/12/2026, etapa 6): o modelo (template) usado, quando a mensagem saiu como modelo. */
     modelo: text("modelo"),
@@ -471,29 +425,19 @@ export const enviosIa = pgTable(
     texto: text("texto").notNull(),
     iniciarEm: timestamp("iniciar_em", { withTimezone: true }).notNull(),
     digitarMs: integer("digitar_ms").notNull(),
-    status: text("status", {
-      enum: ["pendente", "enviando", "enviada", "cancelada", "erro"],
-    })
-      .notNull()
-      .default("pendente"),
+    status: text("status", { enum: ["pendente", "enviando", "enviada", "cancelada", "erro"] }).notNull().default("pendente"),
     /**
      * API oficial (etapa 5): se cair fora das 24 h, sai como este modelo aprovado
      * (ex.: { tipo: "lembrete", variaveis: ["Maria", "Limpeza", "sáb 05/12 às 09:00", "Clínica"] }).
      */
-    modelo: jsonb("modelo").$type<{
-      tipo: "lembrete" | "followup";
-      variaveis: string[];
-    }>(),
+    modelo: jsonb("modelo").$type<{ tipo: "lembrete" | "followup"; variaveis: string[] }>(),
     motivo: text("motivo"),
     enviadaEm: timestamp("enviada_em", { withTimezone: true }),
     tentativas: integer("tentativas").notNull().default(0),
     criadoEm: quando("criado_em"),
   },
-  (t) => [
-    index("envios_ia_fila_idx").on(t.status, t.iniciarEm),
-    index("envios_ia_conversa_idx").on(t.conversaId, t.ordem),
-  ],
-);
+  (t) => [index("envios_ia_fila_idx").on(t.status, t.iniciarEm), index("envios_ia_conversa_idx").on(t.conversaId, t.ordem)],
+)
 
 export const respostasIa = pgTable(
   "respostas_ia",
@@ -503,28 +447,19 @@ export const respostasIa = pgTable(
       .notNull()
       .unique()
       .references(() => mensagens.id, { onDelete: "cascade" }),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "cascade",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
     conversaId: uuid("conversa_id"),
     /** respondida · pulada (com motivo) · agrupada (respondida junto com a seguinte) · erro · processando */
-    status: text("status", {
-      enum: ["processando", "respondida", "pulada", "agrupada", "erro"],
-    }).notNull(),
+    status: text("status", { enum: ["processando", "respondida", "pulada", "agrupada", "erro"] }).notNull(),
     motivo: text("motivo"),
     resposta: text("resposta"),
     modelo: text("modelo"),
-    custoMicrodolares: bigint("custo_microdolares", { mode: "number" })
-      .notNull()
-      .default(0),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
     /** Tokens lidos e escritos pela IA nesta resposta (24/11/2026). */
     tokensEntrada: integer("tokens_entrada").notNull().default(0),
     tokensSaida: integer("tokens_saida").notNull().default(0),
     /** A mensagem que a IA mandou (para mostrar os tokens embaixo dela em Conversas). */
-    respostaMensagemId: uuid("resposta_mensagem_id").references(
-      () => mensagens.id,
-      { onDelete: "set null" },
-    ),
+    respostaMensagemId: uuid("resposta_mensagem_id").references(() => mensagens.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
@@ -538,30 +473,20 @@ export const followupsIa = pgTable(
     conversaId: uuid("conversa_id")
       .notNull()
       .references(() => conversas.id, { onDelete: "cascade" }),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "cascade",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
     /** processando · enviado · pulado (com motivo) · erro */
-    status: text("status", {
-      enum: ["processando", "enviado", "pulado", "erro"],
-    }).notNull(),
+    status: text("status", { enum: ["processando", "enviado", "pulado", "erro"] }).notNull(),
     motivo: text("motivo"),
     texto: text("texto"),
     /** A mensagem que a IA mandou. */
-    mensagemId: uuid("mensagem_id").references(() => mensagens.id, {
-      onDelete: "set null",
-    }),
-    custoMicrodolares: bigint("custo_microdolares", { mode: "number" })
-      .notNull()
-      .default(0),
+    mensagemId: uuid("mensagem_id").references(() => mensagens.id, { onDelete: "set null" }),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
     criadoEm: quando("criado_em"),
   },
   (t) => [
     index("followups_ia_conversa_idx").on(t.conversaId, t.criadoEm),
     // trava: no máximo um follow-up sendo escrito por conversa
-    uniqueIndex("followups_ia_um_processando")
-      .on(t.conversaId)
-      .where(sql`status = 'processando'`),
+    uniqueIndex("followups_ia_um_processando").on(t.conversaId).where(sql`status = 'processando'`),
   ],
 );
 
@@ -583,9 +508,7 @@ export const baseConhecimento = pgTable(
     arquivoBytes: integer("arquivo_bytes"),
     texto: text("texto").notNull(),
     ativo: boolean("ativo").notNull().default(true),
-    criadoPor: uuid("criado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
@@ -620,9 +543,7 @@ export const auditoria = pgTable(
   "auditoria",
   {
     id: id(),
-    adminId: uuid("admin_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
     acao: text("acao").notNull(),
     alvo: text("alvo"),
     antes: jsonb("antes"),
@@ -665,11 +586,7 @@ export const opcoes = pgTable(
   (t) => [unique("opcoes_lista_valor").on(t.lista, t.valor)],
 );
 
-export const CATEGORIAS_RECEITA = [
-  "mensalidade",
-  "implantacao",
-  "outra_receita",
-] as const;
+export const CATEGORIAS_RECEITA = ["mensalidade", "implantacao", "outra_receita"] as const;
 export const CATEGORIAS_DESPESA = [
   "servidor",
   "ia",
@@ -695,9 +612,7 @@ export const lancamentos = pgTable(
     valorCentavos: integer("valor_centavos").notNull(),
     /** Dia de competência (yyyy-mm-dd). */
     data: date("data").notNull(),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "set null",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
     automatico: boolean("automatico").notNull().default(false),
     /** Para não gerar a mesma mensalidade duas vezes (ex.: "mensalidade:<clinica>:2026-11"). */
     chaveAutomatica: text("chave_automatica").unique(),
@@ -709,9 +624,7 @@ export const lancamentos = pgTable(
     diaVencimento: integer("dia_vencimento"),
     /** Mensalidade: dia em que a clínica pagou (vazio = ainda não pagou). */
     pagoEm: date("pago_em"),
-    criadoPor: uuid("criado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("lancamentos_data_idx").on(t.data)],
@@ -723,9 +636,7 @@ export const integracoes = pgTable("integracoes", {
   nome: text("nome").primaryKey(),
   valorCifrado: text("valor_cifrado").notNull(),
   atualizadoEm: quando("atualizado_em"),
-  atualizadoPor: uuid("atualizado_por").references(() => admins.id, {
-    onDelete: "set null",
-  }),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
 });
 
 // ── CRM (clientes e possíveis clientes da SYN) ─────────────────────────
@@ -743,30 +654,11 @@ export const ETAPAS_CRM = [
 ] as const;
 /** Por onde o lead chegou / é trabalhado. */
 /** Origem do lead (texto livre no banco; a lista só vale no painel). Google e Marketing desde 25/11/2026. */
-export const CANAIS_CRM = [
-  "instagram",
-  "linkedin",
-  "whatsapp",
-  "google",
-  "marketing",
-  "cold_call",
-  "cold_email",
-  "indicacao",
-  "outro",
-] as const;
+export const CANAIS_CRM = ["instagram", "linkedin", "whatsapp", "google", "marketing", "cold_call", "cold_email", "indicacao", "outro"] as const;
 export const TEMPERATURAS_CRM = ["frio", "morno", "quente"] as const;
 /** Tipo de interação (também é o "canal" dos passos de cadência e dos modelos de mensagem). */
 /** O que foi feito com o lead. "visita" (presencial) desde 25/11/2026. */
-export const TIPOS_INTERACAO = [
-  "dm_instagram",
-  "msg_linkedin",
-  "whatsapp",
-  "ligacao",
-  "email",
-  "visita",
-  "reuniao",
-  "nota",
-] as const;
+export const TIPOS_INTERACAO = ["dm_instagram", "msg_linkedin", "whatsapp", "ligacao", "email", "visita", "reuniao", "nota"] as const;
 /** Como foi o contato (texto livre no banco; a lista só vale no painel). Os 5 últimos desde 25/11/2026. */
 export const RESULTADOS_INTERACAO = [
   "sem_resposta",
@@ -783,18 +675,8 @@ export const RESULTADOS_INTERACAO = [
   "numero_invalido",
 ] as const;
 /** Resultados que contam como "o lead respondeu" (pausam a cadência e entram na taxa de resposta). */
-export const RESULTADOS_RESPOSTA = [
-  "respondeu",
-  "interessado",
-  "agendou",
-  "pediu_retorno",
-] as const;
-export const TIPOS_TAREFA = [
-  "followup",
-  "ligacao",
-  "reuniao",
-  "tarefa",
-] as const;
+export const RESULTADOS_RESPOSTA = ["respondeu", "interessado", "agendou", "pediu_retorno"] as const;
+export const TIPOS_TAREFA = ["followup", "ligacao", "reuniao", "tarefa"] as const;
 
 export const crmContatos = pgTable(
   "crm_contatos",
@@ -812,9 +694,7 @@ export const crmContatos = pgTable(
     proximoContato: date("proximo_contato"),
     observacoes: text("observacoes"),
     /** Preenchido quando o contato vira clínica cliente. */
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "set null",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
     // ── prospecção (migration 0014) ── `responsavel` = nome do contato; `nicho` = segmento
     cargo: text("cargo"),
     instagram: text("instagram"),
@@ -822,28 +702,22 @@ export const crmContatos = pgTable(
     whatsapp: text("whatsapp"),
     site: text("site"),
     canalOrigem: text("canal_origem", { enum: CANAIS_CRM }),
-    temperatura: text("temperatura", { enum: TEMPERATURAS_CRM })
-      .notNull()
-      .default("frio"),
+    temperatura: text("temperatura", { enum: TEMPERATURAS_CRM }).notNull().default("frio"),
     tags: text("tags").array().notNull().default([]),
     /** Quem da SYN cuida do lead (um acesso do painel). */
-    responsavelId: uuid("responsavel_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    responsavelId: uuid("responsavel_id").references(() => admins.id, { onDelete: "set null" }),
     /** Próximo passo marcado (data e hora). Lead ativo sem isto = alerta. */
     proximoFollowupEm: timestamp("proximo_followup_em", { withTimezone: true }),
     ultimoContatoEm: timestamp("ultimo_contato_em", { withTimezone: true }),
     motivoPerda: text("motivo_perda"),
-    criadoPor: uuid("criado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    /** Prospecção com IA (03/12/2026): o bairro e o porquê de ser um bom lead (vem da IA ou de quem cadastrou). */
+    bairro: text("bairro"),
+    porque: text("porque"),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
-  (t) => [
-    index("crm_etapa_idx").on(t.etapa),
-    index("crm_followup_idx").on(t.proximoFollowupEm),
-  ],
+  (t) => [index("crm_etapa_idx").on(t.etapa), index("crm_followup_idx").on(t.proximoFollowupEm)],
 );
 
 export const crmNotas = pgTable(
@@ -853,9 +727,7 @@ export const crmNotas = pgTable(
     contatoId: uuid("contato_id")
       .notNull()
       .references(() => crmContatos.id, { onDelete: "cascade" }),
-    adminId: uuid("admin_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
     texto: text("texto").notNull(),
     criadoEm: quando("criado_em"),
   },
@@ -871,20 +743,13 @@ export const crmInteracoes = pgTable(
       .notNull()
       .references(() => crmContatos.id, { onDelete: "cascade" }),
     tipo: text("tipo", { enum: TIPOS_INTERACAO }).notNull(),
-    direcao: text("direcao", { enum: ["enviada", "recebida"] })
-      .notNull()
-      .default("enviada"),
+    direcao: text("direcao", { enum: ["enviada", "recebida"] }).notNull().default("enviada"),
     resultado: text("resultado", { enum: RESULTADOS_INTERACAO }),
     conteudo: text("conteudo"),
     data: quando("data"),
-    usuarioId: uuid("usuario_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    usuarioId: uuid("usuario_id").references(() => admins.id, { onDelete: "set null" }),
   },
-  (t) => [
-    index("crm_interacoes_contato_idx").on(t.contatoId, t.data),
-    index("crm_interacoes_data_idx").on(t.data),
-  ],
+  (t) => [index("crm_interacoes_contato_idx").on(t.contatoId, t.data), index("crm_interacoes_data_idx").on(t.data)],
 );
 
 /** Follow-ups, ligações, reuniões e tarefas (com ou sem lead). Agenda e aba Hoje. */
@@ -892,9 +757,7 @@ export const crmTarefas = pgTable(
   "crm_tarefas",
   {
     id: id(),
-    contatoId: uuid("contato_id").references(() => crmContatos.id, {
-      onDelete: "cascade",
-    }),
+    contatoId: uuid("contato_id").references(() => crmContatos.id, { onDelete: "cascade" }),
     tipo: text("tipo", { enum: TIPOS_TAREFA }).notNull(),
     titulo: text("titulo").notNull(),
     inicio: timestamp("inicio", { withTimezone: true }).notNull(),
@@ -904,9 +767,7 @@ export const crmTarefas = pgTable(
     concluidaEm: timestamp("concluida_em", { withTimezone: true }),
     /** Reunião sem hora marcada (03/12/2026): vale o dia; o horário guardado é só meio-dia. */
     semHorario: boolean("sem_horario").notNull().default(false),
-    usuarioId: uuid("usuario_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    usuarioId: uuid("usuario_id").references(() => admins.id, { onDelete: "set null" }),
     /** Marca de origem para não duplicar (ex.: "cadencia:<lead_cadencia>:<passo>"). */
     chave: text("chave").unique(),
     /** Id do evento no Google Agenda, quando a integração existir. */
@@ -915,18 +776,11 @@ export const crmTarefas = pgTable(
     googleSincronizado: text("google_sincronizado"),
     criadoEm: quando("criado_em"),
   },
-  (t) => [
-    index("crm_tarefas_inicio_idx").on(t.inicio),
-    index("crm_tarefas_contato_idx").on(t.contatoId),
-  ],
+  (t) => [index("crm_tarefas_inicio_idx").on(t.inicio), index("crm_tarefas_contato_idx").on(t.contatoId)],
 );
 
 /** Passo de uma cadência: no dia N depois de começar, fazer X pelo canal Y. */
-export type PassoCadencia = {
-  dia: number;
-  canal: (typeof TIPOS_INTERACAO)[number];
-  texto: string;
-};
+export type PassoCadencia = { dia: number; canal: (typeof TIPOS_INTERACAO)[number]; texto: string };
 
 export const crmCadencias = pgTable("crm_cadencias", {
   id: id(),
@@ -974,9 +828,7 @@ export const usuariosCliente = pgTable(
     falhasLogin: integer("falhas_login").notNull().default(0),
     bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
     ultimoLoginEm: timestamp("ultimo_login_em", { withTimezone: true }),
-    criadoPor: uuid("criado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("usuarios_cliente_clinica_idx").on(t.clinicaId)],
@@ -1006,28 +858,21 @@ export const adminsPainelCliente = pgTable("admins_painel_cliente", {
   falhasLogin: integer("falhas_login").notNull().default(0),
   bloqueadoAte: timestamp("bloqueado_ate", { withTimezone: true }),
   ultimoLoginEm: timestamp("ultimo_login_em", { withTimezone: true }),
-  criadoPor: uuid("criado_por").references(() => admins.id, {
-    onDelete: "set null",
-  }),
+  criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
   criadoEm: quando("criado_em"),
 });
 
 /** Sessões desses administradores; `clinica_id` = o cliente que ele escolheu ver (vazio = ainda vai escolher). */
-export const sessoesAdminPainelCliente = pgTable(
-  "sessoes_admin_painel_cliente",
-  {
-    id: id(),
-    adminPainelId: uuid("admin_painel_id")
-      .notNull()
-      .references(() => adminsPainelCliente.id, { onDelete: "cascade" }),
-    tokenHash: text("token_hash").notNull().unique(),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "set null",
-    }),
-    criadaEm: quando("criada_em"),
-    ultimoUso: quando("ultimo_uso"),
-  },
-);
+export const sessoesAdminPainelCliente = pgTable("sessoes_admin_painel_cliente", {
+  id: id(),
+  adminPainelId: uuid("admin_painel_id")
+    .notNull()
+    .references(() => adminsPainelCliente.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
+  criadaEm: quando("criada_em"),
+  ultimoUso: quando("ultimo_uso"),
+});
 
 // ── Google (25/11/2026) ──
 /**
@@ -1048,28 +893,14 @@ export const googleContas = pgTable("google_contas", {
 
 // ── Metas da Operação (25/11/2026) ──
 export const PERIODOS_META = ["dia", "semana", "mes"] as const;
-export const TIPOS_META = [
-  "contatos",
-  "ligacoes",
-  "atendidas",
-  "whatsapp",
-  "dm",
-  "emails",
-  "visitas",
-  "respostas",
-  "reunioes",
-  "leads_novos",
-  "fechados",
-] as const;
+export const TIPOS_META = ["contatos", "ligacoes", "atendidas", "whatsapp", "dm", "emails", "visitas", "respostas", "reunioes", "leads_novos", "fechados"] as const;
 
 /** Meta: quem (pessoa_id vazio = a equipe toda), período, o quê e quanto. O andamento é contado na hora. */
 export const crmMetas = pgTable(
   "crm_metas",
   {
     id: id(),
-    pessoaId: uuid("pessoa_id").references(() => admins.id, {
-      onDelete: "cascade",
-    }),
+    pessoaId: uuid("pessoa_id").references(() => admins.id, { onDelete: "cascade" }),
     periodo: text("periodo", { enum: PERIODOS_META }).notNull(),
     tipo: text("tipo", { enum: TIPOS_META }).notNull(),
     alvo: integer("alvo").notNull(),
@@ -1101,19 +932,12 @@ export const preferencias = pgTable("preferencias", {
   chave: text("chave").primaryKey(),
   valor: jsonb("valor").notNull(),
   atualizadoEm: quando("atualizado_em"),
-  atualizadoPor: uuid("atualizado_por").references(() => admins.id, {
-    onDelete: "set null",
-  }),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
 });
 
 // ── Controle e orquestração (plano docs/specs/2026-11-18-controle-e-orquestracao.md) ──
 
-export const TIPOS_RECURSO = [
-  "grupo_whatsapp",
-  "grupo_telegram",
-  "instancia",
-  "automacao",
-] as const;
+export const TIPOS_RECURSO = ["grupo_whatsapp", "grupo_telegram", "instancia", "automacao"] as const;
 
 /**
  * Recursos internos da SYN que moram no Controle (o Controle em si não é linha de tabela:
@@ -1132,10 +956,7 @@ export const recursosControle = pgTable("recursos_controle", {
   recursoInstanciaId: uuid("recurso_instancia_id"),
   /** Grupo do Telegram ligado (tipo "grupo_telegram" ou qualquer recurso que avise no Telegram). */
   telegramChatId: text("telegram_chat_id"),
-  config: jsonb("config")
-    .$type<Record<string, unknown>>()
-    .notNull()
-    .default({}),
+  config: jsonb("config").$type<Record<string, unknown>>().notNull().default({}),
   /** A IA responde nas conversas deste recurso? (começa desligada) */
   iaLigada: boolean("ia_ligada").notNull().default(false),
   n8nPastaId: text("n8n_pasta_id"),
@@ -1146,13 +967,7 @@ export const recursosControle = pgTable("recursos_controle", {
 });
 
 export const OPERACOES_PROVISAO = ["criar", "sincronizar", "excluir"] as const;
-export const STATUS_ETAPA = [
-  "pendente",
-  "fazendo",
-  "ok",
-  "erro",
-  "pulada",
-] as const;
+export const STATUS_ETAPA = ["pendente", "fazendo", "ok", "erro", "pulada"] as const;
 
 /**
  * Situação de cada etapa de montagem (criar/sincronizar/excluir) de uma clínica ou recurso.
@@ -1168,20 +983,13 @@ export const etapasProvisao = pgTable(
     operacao: text("operacao", { enum: OPERACOES_PROVISAO }).notNull(),
     etapa: text("etapa").notNull(),
     ordem: integer("ordem").notNull(),
-    status: text("status", { enum: STATUS_ETAPA })
-      .notNull()
-      .default("pendente"),
+    status: text("status", { enum: STATUS_ETAPA }).notNull().default("pendente"),
     detalhe: text("detalhe"),
     tentativas: integer("tentativas").notNull().default(0),
     atualizadoEm: quando("atualizado_em"),
   },
   (t) => [
-    unique("etapas_provisao_unica").on(
-      t.alvoTipo,
-      t.alvoId,
-      t.operacao,
-      t.etapa,
-    ),
+    unique("etapas_provisao_unica").on(t.alvoTipo, t.alvoId, t.operacao, t.etapa),
     index("etapas_provisao_alvo_idx").on(t.alvoTipo, t.alvoId),
   ],
 );
@@ -1196,18 +1004,14 @@ export const modeloPadrao = pgTable("modelo_padrao", {
   pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
   mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
   atualizadoEm: quando("atualizado_em"),
-  atualizadoPor: uuid("atualizado_por").references(() => admins.id, {
-    onDelete: "set null",
-  }),
+  atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),
 });
 
 /** Grupos do Telegram onde o bot foi adicionado (o n8n grava; o painel vincula). */
 export const telegramGrupos = pgTable("telegram_grupos", {
   chatId: text("chat_id").primaryKey(),
   titulo: text("titulo").notNull().default(""),
-  situacao: text("situacao", { enum: ["membro", "admin", "saiu"] })
-    .notNull()
-    .default("membro"),
+  situacao: text("situacao", { enum: ["membro", "admin", "saiu"] }).notNull().default("membro"),
   vinculadoTipo: text("vinculado_tipo", { enum: ["clinica", "recurso"] }),
   vinculadoId: uuid("vinculado_id"),
   vistoEm: quando("visto_em"),
@@ -1219,13 +1023,7 @@ export const telegramGrupos = pgTable("telegram_grupos", {
  * Cada clínica só vê os seus (clinica_id + contato da mesma clínica, conferido no código).
  */
 /** Etapas com que toda clínica começa (ela pode renomear, criar e apagar: crm_cliente_etapas). */
-export const ETAPAS_CRM_CLIENTE = [
-  "novo",
-  "conversando",
-  "agendado",
-  "cliente",
-  "perdido",
-] as const;
+export const ETAPAS_CRM_CLIENTE = ["novo", "conversando", "agendado", "cliente", "perdido"] as const;
 export const crmCliente = pgTable(
   "crm_cliente",
   {
@@ -1268,9 +1066,7 @@ export const crmClienteEtapas = pgTable(
       .references(() => clinicas.id, { onDelete: "cascade" }),
     chave: text("chave").notNull(),
     nome: text("nome").notNull(),
-    tipo: text("tipo", { enum: ["aberta", "ganho", "perdido"] })
-      .notNull()
-      .default("aberta"),
+    tipo: text("tipo", { enum: ["aberta", "ganho", "perdido"] }).notNull().default("aberta"),
     ordem: integer("ordem").notNull().default(0),
   },
   (t) => [unique("crm_cliente_etapas_unica").on(t.clinicaId, t.chave)],
@@ -1287,22 +1083,14 @@ export const crmClienteAtividades = pgTable(
     contatoId: uuid("contato_id")
       .notNull()
       .references(() => contatos.id, { onDelete: "cascade" }),
-    tipo: text("tipo", {
-      enum: ["nota", "tarefa", "etapa", "sistema"],
-    }).notNull(),
+    tipo: text("tipo", { enum: ["nota", "tarefa", "etapa", "sistema"] }).notNull(),
     texto: text("texto").notNull(),
     venceEm: date("vence_em"),
     feitaEm: timestamp("feita_em", { withTimezone: true }),
     autor: text("autor").notNull().default(""),
     criadoEm: quando("criado_em"),
   },
-  (t) => [
-    index("crm_cliente_atividades_idx").on(
-      t.clinicaId,
-      t.contatoId,
-      t.criadoEm,
-    ),
-  ],
+  (t) => [index("crm_cliente_atividades_idx").on(t.clinicaId, t.contatoId, t.criadoEm)],
 );
 
 /**
@@ -1316,26 +1104,17 @@ export const avisosGrupo = pgTable(
     recursoId: uuid("recurso_id")
       .notNull()
       .references(() => recursosControle.id, { onDelete: "cascade" }),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "cascade",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "cascade" }),
     tipo: text("tipo").notNull(),
     chave: text("chave").notNull(),
     texto: text("texto").notNull().default(""),
-    status: text("status", {
-      enum: ["enviando", "enviado", "silenciado", "erro"],
-    })
-      .notNull()
-      .default("enviando"),
+    status: text("status", { enum: ["enviando", "enviado", "silenciado", "erro"] }).notNull().default("enviando"),
     /** Por onde o texto passou: fluxo do n8n ou direto pelo painel. */
     via: text("via"),
     detalhe: text("detalhe"),
     criadoEm: quando("criado_em"),
   },
-  (t) => [
-    unique("avisos_grupo_unico").on(t.recursoId, t.chave),
-    index("avisos_grupo_recurso_idx").on(t.recursoId, t.criadoEm),
-  ],
+  (t) => [unique("avisos_grupo_unico").on(t.recursoId, t.chave), index("avisos_grupo_recurso_idx").on(t.recursoId, t.criadoEm)],
 );
 
 // ── Contratos (03/12/2026): tudo o que é texto do contrato e arquivo fica CIFRADO (AES-256-GCM) ──
@@ -1349,46 +1128,30 @@ export const contratoModelos = pgTable("contrato_modelos", {
   conteudoCifrado: text("conteudo_cifrado").notNull(),
   versao: integer("versao").notNull().default(1),
   ativo: boolean("ativo").notNull().default(true),
-  criadoPor: uuid("criado_por").references(() => admins.id, {
-    onDelete: "set null",
-  }),
+  criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
   criadoEm: quando("criado_em"),
   atualizadoEm: quando("atualizado_em"),
 });
 
-export const STATUS_CONTRATO = [
-  "rascunho",
-  "aguardando_cliente",
-  "preenchido",
-  "assinado",
-  "cancelado",
-] as const;
+export const STATUS_CONTRATO = ["rascunho", "aguardando_cliente", "preenchido", "assinado", "cancelado"] as const;
 
 /** O contrato de um cliente: os campos da SYN, os dados do cliente e o texto final, todos cifrados. */
 export const contratos = pgTable(
   "contratos",
   {
     id: id(),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "set null",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
     /** Nome do cliente no momento do contrato (fica mesmo se o cliente for apagado). */
     clienteNome: text("cliente_nome").notNull(),
     numero: text("numero").notNull().unique(),
-    modeloId: uuid("modelo_id").references(() => contratoModelos.id, {
-      onDelete: "set null",
-    }),
-    status: text("status", { enum: STATUS_CONTRATO })
-      .notNull()
-      .default("rascunho"),
+    modeloId: uuid("modelo_id").references(() => contratoModelos.id, { onDelete: "set null" }),
+    status: text("status", { enum: STATUS_CONTRATO }).notNull().default("rascunho"),
     /** Texto do modelo copiado ao criar (cifrado): mudar o modelo depois não muda este contrato. */
     modeloCifrado: text("modelo_cifrado").notNull(),
     camposSynCifrado: text("campos_syn_cifrado").notNull(),
     camposClienteCifrado: text("campos_cliente_cifrado"),
     textoFinalCifrado: text("texto_final_cifrado"),
-    criadoPor: uuid("criado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     liberadoEm: timestamp("liberado_em", { withTimezone: true }),
     preenchidoEm: timestamp("preenchido_em", { withTimezone: true }),
@@ -1420,21 +1183,12 @@ export const contratoArquivos = pgTable("contrato_arquivos", {
  * resumo) vira uma linha que NUNCA é apagada, nem quando a conversa é apagada. Todas as telas de
  * gasto leem daqui. Valores em milionésimos de dólar (o que a Anthropic/OpenAI cobram).
  */
-export const TIPOS_GASTO_IA = [
-  "resposta",
-  "followup",
-  "audio",
-  "simulador",
-  "resumo",
-  "outro",
-] as const;
+export const TIPOS_GASTO_IA = ["resposta", "followup", "audio", "simulador", "resumo", "outro"] as const;
 export const gastosIa = pgTable(
   "gastos_ia",
   {
     id: id(),
-    clinicaId: uuid("clinica_id").references(() => clinicas.id, {
-      onDelete: "set null",
-    }),
+    clinicaId: uuid("clinica_id").references(() => clinicas.id, { onDelete: "set null" }),
     /** Só referência (sem ligação): a conversa pode ser apagada e o gasto fica. */
     conversaId: uuid("conversa_id"),
     contatoId: uuid("contato_id"),
@@ -1442,15 +1196,10 @@ export const gastosIa = pgTable(
     modelo: text("modelo"),
     tokensEntrada: integer("tokens_entrada").notNull().default(0),
     tokensSaida: integer("tokens_saida").notNull().default(0),
-    custoMicrodolares: bigint("custo_microdolares", { mode: "number" })
-      .notNull()
-      .default(0),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
     criadoEm: quando("criado_em"),
   },
-  (t) => [
-    index("gastos_ia_clinica_idx").on(t.clinicaId, t.criadoEm),
-    index("gastos_ia_contato_idx").on(t.contatoId),
-  ],
+  (t) => [index("gastos_ia_clinica_idx").on(t.clinicaId, t.criadoEm), index("gastos_ia_contato_idx").on(t.contatoId)],
 );
 
 /**
@@ -1465,13 +1214,9 @@ export const testesIaRodadas = pgTable(
     clinicaId: uuid("clinica_id")
       .notNull()
       .references(() => clinicas.id, { onDelete: "cascade" }),
-    adminId: uuid("admin_id").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    adminId: uuid("admin_id").references(() => admins.id, { onDelete: "set null" }),
     modelo: text("modelo").notNull().default(""),
-    custoMicrodolares: bigint("custo_microdolares", { mode: "number" })
-      .notNull()
-      .default(0),
+    custoMicrodolares: bigint("custo_microdolares", { mode: "number" }).notNull().default(0),
     criadoEm: quando("criado_em"),
   },
   (t) => [index("testes_ia_rodadas_clinica_idx").on(t.clinicaId, t.criadoEm)],
@@ -1494,9 +1239,7 @@ export const testesIaItens = pgTable(
     erro: text("erro"),
     avaliacao: text("avaliacao", { enum: ["aprovada", "reprovada"] }),
     nota: text("nota").notNull().default(""),
-    avaliadoPor: uuid("avaliado_por").references(() => admins.id, {
-      onDelete: "set null",
-    }),
+    avaliadoPor: uuid("avaliado_por").references(() => admins.id, { onDelete: "set null" }),
     avaliadoEm: timestamp("avaliado_em", { withTimezone: true }),
   },
   (t) => [index("testes_ia_itens_rodada_idx").on(t.rodadaId, t.ordem)],
@@ -1520,8 +1263,5 @@ export const metaGastos = pgTable(
     moeda: text("moeda").notNull().default("USD"),
     atualizadoEm: quando("atualizado_em"),
   },
-  (t) => [
-    unique().on(t.dia, t.telefone, t.categoria, t.tipo),
-    index("meta_gastos_dia_idx").on(t.dia),
-  ],
+  (t) => [unique().on(t.dia, t.telefone, t.categoria, t.tipo), index("meta_gastos_dia_idx").on(t.dia)],
 );

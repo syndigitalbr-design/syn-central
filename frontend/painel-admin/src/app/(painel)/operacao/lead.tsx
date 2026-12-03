@@ -109,6 +109,9 @@ type Lead = {
   empresa: string;
   responsavel: string | null;
   cidade: string | null;
+  bairro?: string | null;
+  nicho?: string | null;
+  porque?: string | null;
   etapa: Etapa;
   telefone: string | null;
   whatsapp: string | null;
@@ -145,8 +148,9 @@ export function GavetaLead({
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-titulo text-xl font-extrabold">{lead.empresa}</h2>
             <p className="text-sm text-tinta-suave">
-              {[lead.responsavel, lead.cidade].filter(Boolean).join(", ") || "Sem contato definido"}
+              {[lead.responsavel, lead.nicho, [lead.cidade, lead.bairro].filter(Boolean).join(" · ")].filter(Boolean).join(", ") || "Sem contato definido"}
             </p>
+            {lead.porque && <p className="mt-1 text-sm">💡 {lead.porque}</p>}
             <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-acao/25 px-2 font-bold">{NOMES_ETAPA[lead.etapa]}</span>
               <span className="rounded-full bg-superficie-2 px-2 font-bold">{NOMES_TEMPERATURA[lead.temperatura]}</span>
