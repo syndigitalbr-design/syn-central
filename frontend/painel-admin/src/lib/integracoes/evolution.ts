@@ -2,7 +2,8 @@ import { chamarServico } from "./http";
 
 export { IntegracaoIndisponivel } from "./http";
 
-export type StatusEvolution = "conectado" | "desconectado" | "conectando" | "inexistente";
+export type StatusEvolution =
+  "conectado" | "desconectado" | "conectando" | "inexistente";
 
 type Config = {
   url: string;
@@ -23,7 +24,12 @@ export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
   const nome = (n: string) => encodeURIComponent(n);
 
-  async function chamar(metodo: string, caminho: string, corpo?: unknown, timeoutMs?: number) {
+  async function chamar(
+    metodo: string,
+    caminho: string,
+    corpo?: unknown,
+    timeoutMs?: number,
+  ) {
     const r = await chamarServico("Evolution", `${base}${caminho}`, {
       metodo,
       cabecalhos: { apikey: cfg.apiKey },
@@ -32,7 +38,9 @@ export function criarEvolution(cfg: Config) {
       timeoutMs: timeoutMs ?? cfg.timeoutMs,
     });
     if (r.status === 401 || r.status === 403) {
-      throw new Error("A Evolution recusou a chave. Confira EVOLUTION_API_KEY no servidor.");
+      throw new Error(
+        "A Evolution recusou a chave. Confira EVOLUTION_API_KEY no servidor.",
+      );
     }
     return r;
   }
@@ -71,9 +79,13 @@ export function criarEvolution(cfg: Config) {
     },
 
     async status(instancia: string): Promise<StatusEvolution> {
-      const { status, dados } = await chamar("GET", `/instance/connectionState/${nome(instancia)}`);
+      const { status, dados } = await chamar(
+        "GET",
+        `/instance/connectionState/${nome(instancia)}`,
+      );
       if (status === 404) return "inexistente";
-      const estado = (dados.instance as { state?: string } | undefined)?.state ?? "";
+      const estado =
+        (dados.instance as { state?: string } | undefined)?.state ?? "";
       return ESTADOS[estado] ?? "desconectado";
     },
 
@@ -81,27 +93,50 @@ export function criarEvolution(cfg: Config) {
      * Imagem do QR Code para escanear (ou null se já está conectado). Com o número, a Evolution
      * também devolve o CÓDIGO de 8 letras para "Conectar com número de telefone" no celular.
      */
-    async qrCode(instancia: string, numero?: string): Promise<{ base64: string; codigo: string | null } | null> {
+    async qrCode(
+      instancia: string,
+      numero?: string,
+    ): Promise<{ base64: string; codigo: string | null } | null> {
       const consulta = numero ? `?number=${encodeURIComponent(numero)}` : "";
-      const { status, dados } = await chamar("GET", `/instance/connect/${nome(instancia)}${consulta}`);
-      if (status === 404) throw new Error("Essa instância não existe mais na Evolution.");
+      const { status, dados } = await chamar(
+        "GET",
+        `/instance/connect/${nome(instancia)}${consulta}`,
+      );
+      if (status === 404)
+        throw new Error("Essa instância não existe mais na Evolution.");
       if (typeof dados.base64 !== "string") return null;
-      const codigo = typeof dados.pairingCode === "string" && dados.pairingCode ? dados.pairingCode : null;
+      const codigo =
+        typeof dados.pairingCode === "string" && dados.pairingCode
+          ? dados.pairingCode
+          : null;
       return { base64: dados.base64, codigo };
     },
 
     /** O WhatsApp conhece este número? (usa uma instância já conectada para perguntar) */
-    async numeroTemWhatsapp(instancia: string, numero: string): Promise<boolean> {
-      const { status, dados } = await chamar("POST", `/chat/whatsappNumbers/${nome(instancia)}`, { numbers: [numero] });
-      if (status >= 400) throw new Error(`A Evolution não conseguiu conferir o número (erro ${status}).`);
-      const lista = (Array.isArray(dados) ? dados : []) as { exists?: unknown }[];
+    async numeroTemWhatsapp(
+      instancia: string,
+      numero: string,
+    ): Promise<boolean> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/chat/whatsappNumbers/${nome(instancia)}`,
+        { numbers: [numero] },
+      );
+      if (status >= 400)
+        throw new Error(
+          `A Evolution não conseguiu conferir o número (erro ${status}).`,
+        );
+      const lista = (Array.isArray(dados) ? dados : []) as {
+        exists?: unknown;
+      }[];
       return lista.some((x) => x.exists === true);
     },
 
     /** Confere endereço e chave: devolve quantas conexões (instâncias) existem. */
     async testar(): Promise<number> {
       const { status, dados } = await chamar("GET", "/instance/fetchInstances");
-      if (status >= 400) throw new Error(`A Evolution respondeu erro ${status}.`);
+      if (status >= 400)
+        throw new Error(`A Evolution respondeu erro ${status}.`);
       return Array.isArray(dados) ? dados.length : 0;
     },
 
@@ -110,19 +145,31 @@ export function criarEvolution(cfg: Config) {
      * Aceita os dois formatos que a Evolution já usou na resposta.
      */
     async perfil(instancia: string): Promise<PerfilWhatsapp | null> {
-      const { status, dados } = await chamar("GET", `/instance/fetchInstances?instanceName=${nome(instancia)}`);
+      const { status, dados } = await chamar(
+        "GET",
+        `/instance/fetchInstances?instanceName=${nome(instancia)}`,
+      );
       if (status === 404) return null;
-      const lista = (Array.isArray(dados) ? dados : [dados]) as Record<string, unknown>[];
+      const lista = (Array.isArray(dados) ? dados : [dados]) as Record<
+        string,
+        unknown
+      >[];
       const bruto = lista
-        .map((x) => ((x.instance as Record<string, unknown> | undefined) ?? x))
+        .map((x) => (x.instance as Record<string, unknown> | undefined) ?? x)
         .find((x) => (x.instanceName ?? x.name) === instancia);
       if (!bruto) return null;
-      const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+      const texto = (v: unknown) =>
+        typeof v === "string" && v.trim() ? v : null;
       const dono = texto(bruto.ownerJid) ?? texto(bruto.owner);
-      let fotoUrl = texto(bruto.profilePicUrl) ?? texto(bruto.profilePictureUrl);
+      let fotoUrl =
+        texto(bruto.profilePicUrl) ?? texto(bruto.profilePictureUrl);
       // alguns servidores não mandam a foto aqui: pergunta direto pelo número
       if (!fotoUrl && dono) {
-        const r = await chamar("POST", `/chat/fetchProfilePictureUrl/${nome(instancia)}`, { number: dono.split("@")[0] });
+        const r = await chamar(
+          "POST",
+          `/chat/fetchProfilePictureUrl/${nome(instancia)}`,
+          { number: dono.split("@")[0] },
+        );
         if (r.status < 400) fotoUrl = texto(r.dados.profilePictureUrl);
       }
       return {
@@ -133,18 +180,33 @@ export function criarEvolution(cfg: Config) {
     },
 
     /** Cria um grupo no WhatsApp pelo número desta instância. Devolve o id do grupo (…@g.us). */
-    async criarGrupo(instancia: string, nomeGrupo: string, participantes: string[], descricao?: string): Promise<string> {
-      const { status, dados } = await chamar("POST", `/group/create/${nome(instancia)}`, {
-        subject: nomeGrupo,
-        participants: participantes,
-        ...(descricao ? { description: descricao } : {}),
-      });
+    async criarGrupo(
+      instancia: string,
+      nomeGrupo: string,
+      participantes: string[],
+      descricao?: string,
+    ): Promise<string> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/group/create/${nome(instancia)}`,
+        {
+          subject: nomeGrupo,
+          participants: participantes,
+          ...(descricao ? { description: descricao } : {}),
+        },
+      );
       if (status >= 400) {
         console.error("[evolution] criar grupo", status, motivoDe(dados));
-        throw new Error("O WhatsApp não criou o grupo. Confira se os números estão certos, com DDD, e se essas pessoas têm o número que cria o grupo salvo nos contatos delas (a privacidade do WhatsApp pode não deixar adicionar quem não tem).");
+        throw new Error(
+          "O WhatsApp não criou o grupo. Confira se os números estão certos, com DDD, e se essas pessoas têm o número que cria o grupo salvo nos contatos delas (a privacidade do WhatsApp pode não deixar adicionar quem não tem).",
+        );
       }
-      const id = (dados.id ?? (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
-      if (typeof id !== "string" || !id.endsWith("@g.us")) throw new Error("O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.");
+      const id = (dados.id ??
+        (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
+      if (typeof id !== "string" || !id.endsWith("@g.us"))
+        throw new Error(
+          "O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.",
+        );
       return id;
     },
 
@@ -155,12 +217,31 @@ export function criarEvolution(cfg: Config) {
       mensagem?: Record<string, unknown>,
     ): Promise<{ base64: string; mimetype: string } | null> {
       // 03/12/2026: tenta só com a chave e, se não vier, com a mensagem inteira (versões da Evolution diferem)
-      const tentativas = [{ message: { key: chave }, convertToMp4: false }, ...(mensagem ? [{ message: { key: chave, message: mensagem }, convertToMp4: false }] : [])];
+      const tentativas = [
+        { message: { key: chave }, convertToMp4: false },
+        ...(mensagem
+          ? [
+              {
+                message: { key: chave, message: mensagem },
+                convertToMp4: false,
+              },
+            ]
+          : []),
+      ];
       let ultimo = "";
       for (const corpo of tentativas) {
-        const { status, dados } = await chamar("POST", `/chat/getBase64FromMediaMessage/${nome(instancia)}`, corpo, 30_000);
+        const { status, dados } = await chamar(
+          "POST",
+          `/chat/getBase64FromMediaMessage/${nome(instancia)}`,
+          corpo,
+          30_000,
+        );
         if (status < 400 && typeof dados.base64 === "string" && dados.base64) {
-          return { base64: dados.base64, mimetype: typeof dados.mimetype === "string" ? dados.mimetype : "audio/ogg" };
+          return {
+            base64: dados.base64,
+            mimetype:
+              typeof dados.mimetype === "string" ? dados.mimetype : "audio/ogg",
+          };
         }
         ultimo = `erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}`;
       }
@@ -168,19 +249,41 @@ export function criarEvolution(cfg: Config) {
     },
 
     /** Grupos de que este número participa (para ligar um grupo que já existe). */
-    async listarGrupos(instancia: string): Promise<{ id: string; nome: string; membros: number | null }[]> {
-      const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`);
-      if (status >= 400) throw new Error(`O WhatsApp não listou os grupos (erro ${status}).`);
-      const lista = (Array.isArray(dados) ? dados : []) as Record<string, unknown>[];
+    async listarGrupos(
+      instancia: string,
+    ): Promise<{ id: string; nome: string; membros: number | null }[]> {
+      const { status, dados } = await chamar(
+        "GET",
+        `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`,
+      );
+      if (status >= 400)
+        throw new Error(`O WhatsApp não listou os grupos (erro ${status}).`);
+      const lista = (Array.isArray(dados) ? dados : []) as Record<
+        string,
+        unknown
+      >[];
       return lista
-        .filter((g) => typeof g.id === "string" && (g.id as string).endsWith("@g.us"))
-        .map((g) => ({ id: g.id as string, nome: typeof g.subject === "string" ? g.subject : "(sem nome)", membros: typeof g.size === "number" ? g.size : null }))
+        .filter(
+          (g) => typeof g.id === "string" && (g.id as string).endsWith("@g.us"),
+        )
+        .map((g) => ({
+          id: g.id as string,
+          nome: typeof g.subject === "string" ? g.subject : "(sem nome)",
+          membros: typeof g.size === "number" ? g.size : null,
+        }))
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     },
 
     /** Endereço da foto de perfil de um contato (null = sem foto ou escondida pela privacidade). */
-    async fotoDoContato(instancia: string, numero: string): Promise<string | null> {
-      const { status, dados } = await chamar("POST", `/chat/fetchProfilePictureUrl/${nome(instancia)}`, { number: numero });
+    async fotoDoContato(
+      instancia: string,
+      numero: string,
+    ): Promise<string | null> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/chat/fetchProfilePictureUrl/${nome(instancia)}`,
+        { number: numero },
+      );
       if (status >= 400) return null;
       const url = dados.profilePictureUrl;
       return typeof url === "string" && url.startsWith("https://") ? url : null;
@@ -191,13 +294,22 @@ export function criarEvolution(cfg: Config) {
      * no celular). Devolve o que ela respondeu, SEM esconder erro: 400 "not connected" quer dizer
      * que a sessão dela caiu por dentro e o logout NÃO chegou ao celular (bug de 23/11/2026).
      */
-    async logout(instancia: string): Promise<{ ok: boolean; status: number; motivo: string }> {
+    async logout(
+      instancia: string,
+    ): Promise<{ ok: boolean; status: number; motivo: string }> {
       try {
-        const { status, dados } = await chamar("DELETE", `/instance/logout/${nome(instancia)}`);
+        const { status, dados } = await chamar(
+          "DELETE",
+          `/instance/logout/${nome(instancia)}`,
+        );
         return { ok: status < 300, status, motivo: motivoDe(dados) };
       } catch (e) {
         // 5xx / sem conexão: devolve como falha, com a frase segura
-        return { ok: false, status: 0, motivo: e instanceof Error ? e.message : "sem resposta" };
+        return {
+          ok: false,
+          status: 0,
+          motivo: e instanceof Error ? e.message : "sem resposta",
+        };
       }
     },
 
@@ -205,17 +317,63 @@ export function criarEvolution(cfg: Config) {
      * Manda texto no WhatsApp. `atrasoMs` mostra "digitando…" para o contato antes de mandar
      * (regra de segurança contra bloqueio: nunca responder instantâneo). Devolve o id da mensagem.
      */
-    async enviarTexto(instancia: string, numero: string, texto: string, atrasoMs = 1500): Promise<string | null> {
+    /** Manda foto, áudio, vídeo ou documento por um link (03/12/2026, porta única de envio). */
+    async enviarMidia(
+      instancia: string,
+      numero: string,
+      m: {
+        tipo: "image" | "audio" | "document" | "video";
+        url: string;
+        legenda?: string;
+        nomeArquivo?: string;
+      },
+    ): Promise<string | null> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/message/sendMedia/${nome(instancia)}`,
+        {
+          number: numero,
+          mediatype: m.tipo,
+          media: m.url,
+          ...(m.legenda ? { caption: m.legenda } : {}),
+          ...(m.nomeArquivo ? { fileName: m.nomeArquivo } : {}),
+        },
+        30_000,
+      );
+      if (status >= 400)
+        throw new Error(
+          `A Evolution não mandou o arquivo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
+        );
+      const key = dados.key as { id?: unknown } | undefined;
+      return typeof key?.id === "string" ? key.id : null;
+    },
+
+    async enviarTexto(
+      instancia: string,
+      numero: string,
+      texto: string,
+      atrasoMs = 1500,
+    ): Promise<string | null> {
       // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
-      const { status, dados } = await chamar("POST", `/message/sendText/${nome(instancia)}`, { number: numero, text: texto, delay: atrasoMs }, atrasoMs + 15_000);
-      if (status >= 400) throw new Error(`A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+      const { status, dados } = await chamar(
+        "POST",
+        `/message/sendText/${nome(instancia)}`,
+        { number: numero, text: texto, delay: atrasoMs },
+        atrasoMs + 15_000,
+      );
+      if (status >= 400)
+        throw new Error(
+          `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
+        );
       const key = dados.key as { id?: unknown } | undefined;
       return typeof key?.id === "string" ? key.id : null;
     },
 
     /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */
     async reabrir(instancia: string): Promise<void> {
-      await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(() => undefined);
+      await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(
+        () => undefined,
+      );
     },
 
     /**
@@ -224,8 +382,15 @@ export function criarEvolution(cfg: Config) {
      */
     async reiniciar(instancia: string): Promise<boolean> {
       try {
-        let { status } = await chamar("POST", `/instance/restart/${nome(instancia)}`);
-        if (status === 404 || status === 405) ({ status } = await chamar("PUT", `/instance/restart/${nome(instancia)}`));
+        let { status } = await chamar(
+          "POST",
+          `/instance/restart/${nome(instancia)}`,
+        );
+        if (status === 404 || status === 405)
+          ({ status } = await chamar(
+            "PUT",
+            `/instance/restart/${nome(instancia)}`,
+          ));
         return status < 300;
       } catch {
         return false;
@@ -234,12 +399,17 @@ export function criarEvolution(cfg: Config) {
 
     /** Fecha a conexão sem se importar com o resultado (usado antes de gerar um QR novo). */
     async desconectar(instancia: string): Promise<void> {
-      await chamar("DELETE", `/instance/logout/${nome(instancia)}`).catch(() => undefined);
+      await chamar("DELETE", `/instance/logout/${nome(instancia)}`).catch(
+        () => undefined,
+      );
     },
 
     /** Para onde a instância manda as mensagens (null = sem webhook ou instância inexistente). */
     async webhook(instancia: string): Promise<WebhookEvolution | null> {
-      const { status, dados } = await chamar("GET", `/webhook/find/${nome(instancia)}`);
+      const { status, dados } = await chamar(
+        "GET",
+        `/webhook/find/${nome(instancia)}`,
+      );
       if (status >= 400 || !dados || typeof dados.url !== "string") return null;
       return {
         ativo: dados.enabled === true,
@@ -250,18 +420,36 @@ export function criarEvolution(cfg: Config) {
 
     /** Aponta o webhook da instância para o motor do n8n, só com MESSAGES_UPSERT. */
     async definirWebhook(instancia: string, url: string): Promise<void> {
-      const { status } = await chamar("POST", `/webhook/set/${nome(instancia)}`, {
-        webhook: { enabled: true, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] },
-      });
-      if (status === 404) throw new Error("A instância não existe na Evolution.");
-      if (status >= 400) throw new Error(`A Evolution recusou o webhook (erro ${status}).`);
+      const { status } = await chamar(
+        "POST",
+        `/webhook/set/${nome(instancia)}`,
+        {
+          webhook: {
+            enabled: true,
+            url,
+            byEvents: false,
+            base64: false,
+            events: ["MESSAGES_UPSERT"],
+          },
+        },
+      );
+      if (status === 404)
+        throw new Error("A instância não existe na Evolution.");
+      if (status >= 400)
+        throw new Error(`A Evolution recusou o webhook (erro ${status}).`);
     },
 
     /** Apaga a instância. false = ela já não existia (conta como feito). */
     async apagar(instancia: string): Promise<boolean> {
-      const { status } = await chamar("DELETE", `/instance/delete/${nome(instancia)}`);
+      const { status } = await chamar(
+        "DELETE",
+        `/instance/delete/${nome(instancia)}`,
+      );
       if (status === 404) return false;
-      if (status >= 400) throw new Error(`A Evolution recusou apagar a instância (erro ${status}).`);
+      if (status >= 400)
+        throw new Error(
+          `A Evolution recusou apagar a instância (erro ${status}).`,
+        );
       return true;
     },
   };
@@ -271,17 +459,29 @@ export function criarEvolution(cfg: Config) {
 function motivoDe(dados: Record<string, unknown>): string {
   const r = dados.response as { message?: unknown } | undefined;
   const m = r?.message ?? dados.message ?? dados.error;
-  const texto = Array.isArray(m) ? m.map(String).join("; ") : typeof m === "string" ? m : "";
+  const texto = Array.isArray(m)
+    ? m.map(String).join("; ")
+    : typeof m === "string"
+      ? m
+      : "";
   return texto.slice(0, 200);
 }
 
-export type WebhookEvolution = { ativo: boolean; url: string; eventos: string[] };
+export type WebhookEvolution = {
+  ativo: boolean;
+  url: string;
+  eventos: string[];
+};
 
 /** O webhook já manda as mensagens para o motor? */
 export const webhookNoMotor = (w: WebhookEvolution | null, motor: string) =>
   !!w && w.ativo && w.url === motor && w.eventos.includes("MESSAGES_UPSERT");
 
-export type PerfilWhatsapp = { nome: string | null; numero: string | null; fotoUrl: string | null };
+export type PerfilWhatsapp = {
+  nome: string | null;
+  numero: string | null;
+  fotoUrl: string | null;
+};
 
 export type Evolution = ReturnType<typeof criarEvolution>;
 
@@ -297,7 +497,9 @@ export async function evolution(): Promise<Evolution> {
     destinoDoWebhook(banco),
   ]);
   if (!url || !apiKey) {
-    throw new Error("A Evolution ainda não foi configurada. Cadastre o endereço e a chave em Configurações → APIs.");
+    throw new Error(
+      "A Evolution ainda não foi configurada. Cadastre o endereço e a chave em Configurações → APIs.",
+    );
   }
   return criarEvolution({ url, apiKey, webhookUrl: webhookUrl || undefined });
 }

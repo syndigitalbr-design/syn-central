@@ -160,14 +160,23 @@ async function enviarParte(
   }
   try {
     anotarEnvioDaIa(parte.conversaId, parte.texto); // a cópia que o WhatsApp devolve não é "humano assumiu"
-    const idWhats = await (
-      await deps.evo()
-    ).enviarTexto(
-      l.w.instancia!,
-      l.contato.telefone,
-      parte.texto,
-      parte.digitarMs,
-    );
+    // porta única (03/12/2026): Evolution ou API oficial da Meta, conforme o cliente
+    const { provedorDoCliente } = await import("./whatsapp/provedor");
+    const porta = await provedorDoCliente(db, l.w, deps.evo);
+    // na Meta, o "digitando…" precisa do id da mensagem do contato que está sendo respondida
+    const respondendo =
+      porta.tipo === "meta" && parte.mensagemId
+        ? ((
+            await db
+              .select({ w: mensagens.whatsappId })
+              .from(mensagens)
+              .where(eq(mensagens.id, parte.mensagemId))
+          )[0]?.w ?? null)
+        : null;
+    const idWhats = await porta.enviarTexto(l.contato.telefone, parte.texto, {
+      digitarMs: parte.digitarMs,
+      respondendo,
+    });
     // se a cópia do webhook chegou antes, só corrige a origem para "ia"
     const [m] = await db
       .insert(mensagens)

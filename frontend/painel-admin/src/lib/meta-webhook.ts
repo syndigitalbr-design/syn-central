@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { preferencias } from "@/db/schema";
-import { assinaturaValida, configMeta } from "./integracoes/meta";
+import {
+  assinaturaValida,
+  configMeta,
+  criarMeta,
+  novoVerifyToken,
+} from "./integracoes/meta";
 
 /**
  * WEBHOOK DA META (03/12/2026, etapa 2 da API oficial do WhatsApp).
@@ -179,4 +184,60 @@ export function problemaRecente(s: SituacaoWebhookMeta, agora: Date) {
     s.verificadoEm ? new Date(s.verificadoEm).getTime() : 0,
   );
   return em > bom ? s.ultimoErro.motivo : null;
+}
+
+/**
+ * "Ligar tudo automaticamente" (03/12/2026, pedido do Matheus: "nunca abrir a Meta"):
+ * 1. cria o verify token se ainda não houver;
+ * 2. liga o webhook do app (endereço + verify token + campo "messages") pela API;
+ * 3. liga o app na conta do WhatsApp (subscribed_apps).
+ * Precisa só do App Secret e do token permanente salvos em Configurações → APIs.
+ */
+export async function ligarTudoNaMeta(
+  db: Db,
+  adminId: string | null,
+  criar: typeof criarMeta = criarMeta,
+) {
+  const { salvarChave } = await import("./integracoes/chaves");
+  const { registrarAuditoria } = await import("./auditoria");
+  let c = await configMeta(db);
+  if (!c.appSecret)
+    throw new Error("Salve antes o App Secret (chave secreta do app), acima.");
+  if (!c.token)
+    throw new Error("Salve antes o token permanente da Meta, acima.");
+  let tokenNovo: string | null = null;
+  if (!c.verifyToken) {
+    tokenNovo = novoVerifyToken();
+    await salvarChave(db, adminId, "META_VERIFY_TOKEN", tokenNovo);
+    c = await configMeta(db);
+  }
+  const meta = criar({
+    token: c.token!,
+    appSecret: c.appSecret,
+    versao: c.versao,
+  });
+  try {
+    await meta.ligarWebhookDoApp(
+      c.appId,
+      c.appSecret!,
+      ENDERECO_WEBHOOK_META,
+      c.verifyToken!,
+    );
+    await meta.assinarApp(c.wabaId);
+    await registrarAuditoria(db, {
+      adminId,
+      acao: "meta.ligar_tudo",
+      alvo: c.wabaId,
+      sucesso: true,
+    });
+  } catch (e) {
+    await registrarAuditoria(db, {
+      adminId,
+      acao: "meta.ligar_tudo",
+      alvo: c.wabaId,
+      sucesso: false,
+    });
+    throw e;
+  }
+  return { wabaId: c.wabaId, tokenNovo };
 }

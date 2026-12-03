@@ -145,6 +145,49 @@ export function criarMeta(cfg: ConfigMeta) {
       );
       return r.data ?? [];
     },
+    /** Manda uma mensagem pelo número (texto, mídia, modelo…). Devolve o id da mensagem (wamid). */
+    async enviar(phoneNumberId: string, corpo: Record<string, unknown>) {
+      const r = await chamar<{ messages?: { id?: string }[] }>(
+        "POST",
+        `${phoneNumberId}/messages`,
+        { messaging_product: "whatsapp", ...corpo },
+      );
+      return r.messages?.[0]?.id ?? null;
+    },
+    /** Marca a mensagem recebida como lida e, com `digitando`, mostra "digitando…" (até ~25 s ou até responder). */
+    async lida(phoneNumberId: string, mensagemId: string, digitando = false) {
+      await chamar("POST", `${phoneNumberId}/messages`, {
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: mensagemId,
+        ...(digitando ? { typing_indicator: { type: "text" } } : {}),
+      });
+    },
+    /**
+     * Liga o webhook do app SEM abrir a Meta (03/12/2026): endereço, verify token e o campo
+     * "messages". Usa o token do próprio app ("id|segredo").
+     */
+    async ligarWebhookDoApp(
+      appId: string,
+      appSecret: string,
+      endereco: string,
+      verifyToken: string,
+    ) {
+      const q = new URLSearchParams({
+        object: "whatsapp_business_account",
+        callback_url: endereco,
+        verify_token: verifyToken,
+        fields: "messages",
+        include_values: "true",
+        access_token: `${appId}|${appSecret}`,
+      });
+      return chamar<{ success?: boolean }>(
+        "POST",
+        `${appId}/subscriptions?${q}`,
+        undefined,
+        false,
+      );
+    },
     /** Liga o app SYN IA na conta (WABA): sem isto a Meta não manda as mensagens para o webhook. */
     async assinarApp(wabaId: string) {
       return chamar<{ success?: boolean }>("POST", `${wabaId}/subscribed_apps`);

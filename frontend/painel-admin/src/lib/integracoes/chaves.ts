@@ -82,7 +82,7 @@ export const CHAVES = [
     exemplo: "Clique em Gerar",
     onde: "https://developers.facebook.com/apps/1454851399613175/whatsapp-business/wa-settings/",
     passo:
-      "Clique em “Gerar um novo” aqui embaixo, copie o código que aparece e cole o mesmo no app da Meta: Casos de uso → WhatsApp → Configuração → Webhooks → Verificar token.",
+      "Não precisa mexer: o botão “Ligar tudo automaticamente” (no quadro Webhook, abaixo) cria e usa sozinho. Para trocar, use “Gerar um novo” e clique em Ligar tudo de novo.",
   },
   {
     nome: "META_GRAPH_VERSAO",

@@ -222,7 +222,7 @@ export async function acaoGerarVerifyToken(
   await verificarGrupo(banco, "WhatsApp oficial (Meta)");
   revalidatePath("/configuracoes");
   return {
-    ok: `Novo verify token: ${token} — copie agora e cole no app da Meta (Webhooks → Verificar token). Depois ele só aparece com o final.`,
+    ok: `Novo verify token: ${token} — agora clique em “Ligar tudo automaticamente” (no quadro Webhook) para a Meta passar a usar este. Depois ele só aparece com o final.`,
   };
 }
 
@@ -526,44 +526,20 @@ export async function acaoPaletasProntas(
 }
 
 /** WhatsApp oficial (Meta, etapa 2): liga o app SYN IA na conta do WhatsApp (subscribed_apps). */
+/** WhatsApp oficial (Meta): liga o webhook do app e a conta, tudo pela API (sem abrir a Meta). */
 export async function acaoAssinarContaMeta(
   _: Resultado,
   _f: FormData,
 ): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const { configMeta, criarMeta } = await import("@/lib/integracoes/meta");
-  const { registrarAuditoria } = await import("@/lib/auditoria");
-  const banco = await db();
-  const c = await configMeta(banco);
-  if (!c.token)
-    return { erro: "Salve antes o token permanente da Meta (acima)." };
+  const { ligarTudoNaMeta } = await import("@/lib/meta-webhook");
   try {
-    const meta = criarMeta({
-      token: c.token,
-      appSecret: c.appSecret,
-      versao: c.versao,
-    });
-    await meta.assinarApp(c.wabaId);
-    const apps = await meta.appsAssinados(c.wabaId);
-    await registrarAuditoria(banco, {
-      adminId: admin.id,
-      acao: "meta.assinar_conta",
-      alvo: c.wabaId,
-      sucesso: true,
-    });
+    const r = await ligarTudoNaMeta(await db(), admin.id);
     revalidatePath("/configuracoes");
     return {
-      ok: `Pronto: a conta ${c.wabaId} manda as mensagens para o app. Apps ligados: ${apps.map((a) => a.name ?? a.id).join(", ") || "—"}.`,
+      ok: `Pronto! O webhook do app e a conta ${r.wabaId} estão ligados: as mensagens já vêm para o painel.${r.tokenNovo ? " (Criei o verify token também; não precisa colar em lugar nenhum.)" : ""}`,
     };
   } catch (e) {
-    await registrarAuditoria(banco, {
-      adminId: admin.id,
-      acao: "meta.assinar_conta",
-      alvo: c.wabaId,
-      sucesso: false,
-    });
-    return {
-      erro: e instanceof Error ? e.message : "Não deu para ligar a conta.",
-    };
+    return { erro: e instanceof Error ? e.message : "Não deu para ligar." };
   }
 }

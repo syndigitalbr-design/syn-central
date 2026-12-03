@@ -13,6 +13,27 @@ tipo de conexão, e a troca é feita cliente por cliente.
 3. **Fora da janela de 24h, sem um modelo aprovado escolhido,** o painel não manda nada e avisa em
    "Precisa de você".
 
+## Objetivo combinado com o Matheus (03/12/2026)
+
+**Ninguém precisa abrir a Meta.** Vale para a SYN e para os clientes.
+- O que a API da Meta permite, o painel faz sozinho.
+- O que só a Meta faz vira um **assistente passo a passo** dentro do painel: "abrir este link → copiar
+  isto → colar aqui → confirmar → pronto". Hoje isso é: forma de pagamento, verificação da empresa,
+  token permanente e App Secret, publicar o app. Tudo uma vez só, pela SYN.
+- **Clientes:** o caminho A é o número do cliente dentro da conta (WABA) da SYN. Ele cadastra o número
+  e digita o código do SMS **no painel**, nunca na Meta. Depois vem o caminho B, o cadastro embutido
+  (Embedded Signup), quando a SYN for "Tech Provider" verificada.
+- **Escolha por cliente:** Evolution ou API oficial. Cada cliente na API oficial tem um **menu de
+  configurações** próprio na aba WhatsApp.
+- **Sem risco de ban:** a API oficial é o caminho aprovado pela Meta. O painel respeita o limite de
+  mensagens do número (tier), só manda modelo aprovado fora das 24 h e mostra a qualidade do número
+  com aviso antes de cair.
+- **Números e gastos:**
+  - **Aba WhatsApp do cliente:** conversas, média por dia, gasto, média de gasto no mês, o dia que mais
+    gastou, modelos enviados, qualidade e limite.
+  - **Dashboard → WhatsApp oficial (SYN):** gasto total, conversas que ainda restam no limite, quais
+    clientes gastaram mais.
+
 ## Dados que não são segredo (padrão no código: `src/lib/integracoes/meta.ts`)
 
 | Item | Valor |
@@ -41,11 +62,12 @@ Cada pedido à Meta leva `appsecret_proof`, que é o HMAC do token com o App Sec
 |---|---|---|
 | 1 | Chaves em Configurações → APIs (salvar, verificar, remover, gerar verify token) | ✅ 03/12/2026 |
 | 2 | Webhook `https://admin.syngroup.online/api/webhooks/meta` (verificação + assinatura) | ✅ 03/12/2026 |
-| 3 | "Porta" única de envio (Evolution e Meta): texto, digitando, lida, mídia, modelo | a fazer |
-| 4 | Tipo de conexão por cliente, aba WhatsApp, Montagem, entrada das mensagens, status | a fazer |
-| 5 | Janela de 24h e modelos (follow-up, retomada, lembrete) | a fazer |
-| 6 | Controle → Recursos: números e modelos da Meta | a fazer |
-| 7 | Teste com o número de teste da Meta | a fazer |
+| 3 | "Porta" única de envio (Evolution e Meta): texto, digitando, lida, mídia, modelo. **+ o painel liga o webhook sozinho** (app e conta), sem colar nada na Meta | ✅ 03/12/2026 |
+| 4 | Por cliente: escolher Evolution ou Meta, **menu de configurações** do cliente na aba WhatsApp, **cadastrar e ativar o número pelo painel** (código do SMS digitado no painel), **perfil da empresa** (foto, descrição…), Montagem, entrada das mensagens nas Conversas, status (enviada, entregue, lida) | a fazer |
+| 5 | Janela de 24 h e **modelos** (criar, editar, acompanhar a aprovação; follow-up, retomada, lembrete) | a fazer |
+| 6 | **Números e gastos:** aba WhatsApp do cliente (conversas, média por dia, gasto, média no mês, dia de maior gasto…) e **Dashboard → WhatsApp oficial** da SYN (gasto total, conversas restantes, quem mais gastou). Controle → Recursos: números e modelos | a fazer |
+| 7 | **Assistente "sem abrir a Meta"** (admin e painel do cliente): passo a passo de link → copiar → colar → confirmar para o que só a Meta faz (pagamento, verificação, token) | a fazer |
+| 8 | Teste com o número de teste da Meta (+1 555 159 4932) | a fazer |
 
 ### Etapa 1: como verificar
 O "Verificar de novo" do grupo confere três coisas:
@@ -72,9 +94,27 @@ O "Verificar de novo" do grupo confere três coisas:
 - **Cloudflare Access:** se for ligado no admin, **liberar o caminho `/api/webhooks/meta`** (bypass).
   Senão, a Meta é bloqueada.
 
+### Etapa 3: a porta única de envio
+- `src/lib/whatsapp/provedor.ts` cuida de texto (com "digitando…" antes), marcar como lida, mídia e
+  modelo, com uma implementação para cada lado:
+  - `provedorEvolution`: o "digitando" vai junto com o envio;
+  - `provedorMeta`: o "digitando" usa o id da mensagem do contato e é reenviado a cada 20 s, porque a
+    Meta mantém por ~25 s.
+- `provedorDoCliente` escolhe o lado: Meta se o cliente estiver na API oficial com o número
+  cadastrado, senão Evolution.
+- A IA (as partes do carteiro) e o follow-up já mandam por essa porta. Os lembretes da agenda saem
+  pelo carteiro, então também passam por ela.
+- Os avisos nos grupos e o número da SYN continuam direto na Evolution (decisão 2).
+- **"Ligar tudo automaticamente"** (Configurações → APIs → quadro Webhook): faz tudo sozinho, sem
+  ninguém abrir a Meta:
+  1. cria o verify token se faltar;
+  2. configura o webhook do app (`POST /{app_id}/subscriptions`: endereço, verify token, campo
+     `messages`);
+  3. liga a conta (`POST /{waba}/subscribed_apps`).
+
 ## O que os sócios fazem na Meta (não é código)
 - Gerar o token permanente (usuário do sistema) e colar no painel.
 - Copiar o App Secret e colar no painel.
-- Colar a URL do webhook e o verify token no app SYN IA e assinar o campo `messages` (etapa 2).
+- ~~Colar a URL do webhook e o verify token na Meta~~: desde a etapa 3 o botão "Ligar tudo automaticamente" faz isso.
 - Adicionar os celulares dos sócios como destinatários de teste.
 - Forma de pagamento no WhatsApp Manager, verificação da empresa e publicação do app.

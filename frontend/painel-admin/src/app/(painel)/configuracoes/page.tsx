@@ -264,11 +264,10 @@ function QuadroWebhookMeta({
     <div className="mt-4 space-y-2 rounded-xl border-2 border-dashed border-linha p-3 text-sm">
       <p className="font-bold">Webhook (onde a Meta entrega as mensagens)</p>
       <p className="text-xs text-tinta-suave">
-        No app SYN IA da Meta: Casos de uso → WhatsApp → Configuração →
-        Webhooks. Cole este endereço em “URL de callback”, o verify token
-        (acima) em “Verificar token”, clique em Verificar e salvar e assine o
-        campo <b>messages</b>. Depois clique em “Ligar a conta no app”, aqui
-        embaixo.
+        Com o App Secret e o token salvos acima, clique em{" "}
+        <b>“Ligar tudo automaticamente”</b>: o painel configura o webhook do app
+        (este endereço, o verify token e as mensagens) e liga a conta do
+        WhatsApp. Não precisa abrir a Meta.
       </p>
       <p className="rounded-lg bg-superficie-2 px-3 py-1.5 font-mono text-xs break-all select-all">
         {ENDERECO_WEBHOOK_META}
@@ -292,7 +291,7 @@ function QuadroWebhookMeta({
       </ul>
       <Formulario
         acao={acaoAssinarContaMeta}
-        textoBotao="Ligar a conta no app"
+        textoBotao="Ligar tudo automaticamente"
         textoEnviando="Ligando…"
         variante="secundario"
         className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs [&>p]:mt-1 [&>p]:text-xs"
