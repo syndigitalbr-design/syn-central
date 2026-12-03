@@ -19,10 +19,12 @@ import {
   PEDIR_AO_AGENDAR,
   progressoAgenda,
 } from "@/lib/agenda-config";
-import { contaGoogle } from "@/lib/integracoes/google";
+import { conexaoCliente, contaGoogle, donoCliente, listarAgendas } from "@/lib/integracoes/google";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import {
   acaoDefinirAgenda,
+  acaoDesconectarGoogleCliente,
+  acaoEscolherAgendaCliente,
   acaoSalvarAgendaGoogle,
   acaoSalvarBaseAgenda,
 } from "./acoes";
@@ -53,11 +55,20 @@ export default async function AbaAgenda({
   const ligada = c.ia.agendaLigada;
   const Icone = ligada ? CalendarCheck : CalendarX;
   const banco = await db();
-  const [syn, previa, config] = await Promise.all([
+  const [syn, previa, config, google] = await Promise.all([
     contaGoogle(banco, "syn"),
     previaAgenda(banco, id),
     lerConfigAgenda(banco, id),
+    conexaoCliente(banco, id),
   ]);
+  // agendas da conta do cliente, para escolher (só com a conexão ativa)
+  const agendas =
+    google?.status === "conectado"
+      ? await listarAgendas(banco, donoCliente(id)).then(
+          (lista) => ({ ok: true as const, lista }),
+          (e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Não deu para listar as agendas." }),
+        )
+      : null;
   const horarios = c.regras?.horarios ?? {};
   const temHorario = Object.values(horarios).some((f) => (f ?? []).length > 0);
   const progresso = progressoAgenda(config, {
@@ -157,9 +168,71 @@ export default async function AbaAgenda({
       <div id="google" className="scroll-mt-24">
         <Painel
           titulo="2. Agenda do Google (agenda real)"
-          faixa={c.ia.agendaCalendario ? "verde" : "amarelo"}
+          faixa={google?.status === "conectado" || c.ia.agendaCalendario ? "verde" : "amarelo"}
           descricao="A cada resposta, o sistema lê esta agenda, calcula os horários livres (horário de atendimento, regras e dias fechados abaixo) e entrega só esses à IA. Quando a pessoa confirma, o horário vira evento nesta agenda, com a duração do serviço."
         >
+          <div className="mb-4 rounded-xl border border-linha bg-superficie-2 p-3 text-sm">
+            <p className="font-bold">Google Agenda do próprio cliente</p>
+            {!google ? (
+              <p className="mt-1 text-tinta-suave">
+                O cliente ainda não conectou o Google dele. Ele conecta em{" "}
+                <b>clientes.syngroup.online → Configurações → WhatsApp e canais</b>{" "}
+                (um clique: entra na conta Google e clica em Permitir). Enquanto isso, dá para usar
+                uma agenda compartilhada com o Google da SYN, logo abaixo.
+              </p>
+            ) : google.status === "revogado" ? (
+              <p className="mt-1 rounded-lg border border-atencao/40 bg-atencao/10 p-2 text-tinta">
+                O cliente cancelou a permissão no Google ({google.email}). A IA não confirma
+                horários até ele conectar de novo no painel dele (Configurações → WhatsApp e canais).
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 text-tinta-suave">
+                  Conectado como <b className="text-tinta">{google.email}</b> desde{" "}
+                  {google.conectadoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. A IA lê
+                  e marca os horários nesta conta.
+                </p>
+                {agendas?.ok ? (
+                  <Formulario
+                    acao={acaoEscolherAgendaCliente.bind(null, id)}
+                    textoBotao="Usar esta agenda"
+                    className="mt-3 flex flex-wrap items-end gap-3"
+                  >
+                    <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-sm">
+                      <span className="font-medium">Agenda usada pela IA</span>
+                      <select
+                        name="calendario"
+                        defaultValue={agendas.lista.find((a) => a.principal && google.calendario === "primary")?.id ?? google.calendario}
+                        className="rounded-lg border border-linha bg-papel px-2.5 py-2 text-sm"
+                      >
+                        {!agendas.lista.some((a) => a.id === google.calendario || (a.principal && google.calendario === "primary")) && (
+                          <option value={google.calendario}>{google.calendario}</option>
+                        )}
+                        {agendas.lista.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.nome}
+                            {a.principal ? " (principal)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </Formulario>
+                ) : (
+                  agendas && <p className="mt-2 text-falha">{agendas.erro}</p>
+                )}
+                <div className="mt-3">
+                  <Formulario
+                    acao={acaoDesconectarGoogleCliente.bind(null, id)}
+                    textoBotao="Desconectar o Google do cliente"
+                    variante="secundario"
+                    className=""
+                    confirmar={`Desconectar o Google Agenda de ${c.nome}? A IA para de marcar na agenda dele até ele conectar de novo.`}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          {google?.status !== "conectado" && (
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm">
             <li>
               No Google Agenda da clínica:{" "}
@@ -183,18 +256,24 @@ export default async function AbaAgenda({
               serviços.
             </li>
           </ol>
+          )}
           <Formulario
             acao={acaoSalvarAgendaGoogle.bind(null, id)}
-            textoBotao="Salvar agenda"
+            textoBotao={google?.status === "conectado" ? "Salvar duração" : "Salvar agenda"}
             className="flex flex-wrap items-end gap-3"
           >
-            <Campo
-              rotulo="ID da agenda"
-              name="calendario"
-              defaultValue={c.ia.agendaCalendario}
-              placeholder="ex.: abc123@group.calendar.google.com"
-              className="min-w-0 flex-1 basis-72"
-            />
+            {google?.status === "conectado" ? (
+              // com o Google do cliente conectado, o ID colado fica guardado (volta a valer se desconectar)
+              <input type="hidden" name="calendario" value={c.ia.agendaCalendario} />
+            ) : (
+              <Campo
+                rotulo="ID da agenda (compartilhada com o Google da SYN)"
+                name="calendario"
+                defaultValue={c.ia.agendaCalendario}
+                placeholder="ex.: abc123@group.calendar.google.com"
+                className="min-w-0 flex-1 basis-72"
+              />
+            )}
             <Campo
               rotulo="Duração padrão (min)"
               name="duracao"

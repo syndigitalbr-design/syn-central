@@ -343,7 +343,14 @@ export async function desconectarCliente(db: Db, clinicaId: string, adminId: str
   const dono = donoCliente(clinicaId);
   const [c] = await db.select().from(googleContas).where(eq(googleContas.dono, dono));
   if (!c) return;
-  await postarForm(REVOGAR, { token: decifrar(c.refreshTokenCifrado) }).catch(() => null);
+  // cancela no Google se der; token ilegível ou Google fora do ar não impedem apagar daqui
+  let token: string | null = null;
+  try {
+    token = decifrar(c.refreshTokenCifrado);
+  } catch {
+    token = null;
+  }
+  if (token) await postarForm(REVOGAR, { token }).catch(() => null);
   await db.delete(googleContas).where(eq(googleContas.dono, dono));
   tokens.delete(dono);
   await registrarAuditoria(db, {

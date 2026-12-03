@@ -206,6 +206,14 @@ describe("Google Agenda do próprio cliente (03/12/2026)", () => {
     expect(await linha()).toBeUndefined();
   });
 
+  it("cliente: desconectar funciona mesmo com o token guardado ilegível", async () => {
+    googleFalso({ escopoCliente: true });
+    await db.insert(googleContas).values({ dono: donoCliente(clinica), email: "b@gmail.com", refreshTokenCifrado: "estragado" });
+    await desconectarCliente(db, clinica, null);
+    expect(await linha()).toBeUndefined();
+    expect(pedidos.some((p) => p.url.includes("/revoke"))).toBe(false);
+  });
+
   it("cliente: eventos e leitura vão para a agenda escolhida, na conta do cliente", async () => {
     googleFalso({ escopoCliente: true });
     await conectarCliente(db, clinica, "codigo", BASE);

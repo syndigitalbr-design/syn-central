@@ -73,3 +73,29 @@ export async function acaoSalvarBaseAgenda(
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
+
+/** Qual agenda da conta Google do cliente a IA usa (03/12/2026). */
+export async function acaoEscolherAgendaCliente(id: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { escolherAgendaCliente } = await import("@/lib/integracoes/google");
+  const { esquecerAgenda } = await import("@/lib/agenda-ia");
+  const r = await tentar("Agenda escolhida. A IA já usa essa agenda na próxima resposta.", async () => {
+    await escolherAgendaCliente(await db(), admin.id, id, String(f.get("calendario") ?? ""));
+    esquecerAgenda(id);
+  });
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
+}
+
+/** Desconecta o Google Agenda do cliente (ele pode conectar de novo no painel dele). */
+export async function acaoDesconectarGoogleCliente(id: string, _: Resultado): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { desconectarCliente } = await import("@/lib/integracoes/google");
+  const { esquecerAgenda } = await import("@/lib/agenda-ia");
+  const r = await tentar("Google Agenda do cliente desconectado.", async () => {
+    await desconectarCliente(await db(), id, admin.id);
+    esquecerAgenda(id);
+  });
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
+}
