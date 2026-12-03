@@ -9,7 +9,7 @@ import { basePublica } from "../../../google/base";
 /**
  * Volta do Google no painel do cliente (endereço cadastrado no Google Cloud:
  * https://clientes.syngroup.online/api/portal/google/retorno). Grava o Google Agenda na clínica de
- * quem está logado e volta para Configurações → WhatsApp e canais.
+ * quem está logado e volta para a Agenda do painel (03/12/2026).
  */
 export async function GET(req: NextRequest) {
   const base = basePublica(req);
@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
   const jar = await cookies();
   const esperado = jar.get(COOKIE_ESTADO_CLIENTE)?.value;
   jar.delete({ name: COOKIE_ESTADO_CLIENTE, path: CAMINHO_COOKIE_ESTADO });
-  const voltar = `${base}/configuracoes?aba=integracoes`;
-  const erro = (motivo: string) => NextResponse.redirect(`${voltar}&google=erro&motivo=${encodeURIComponent(motivo)}`);
+  const voltar = `${base}/agenda`;
+  const erro = (motivo: string) => NextResponse.redirect(`${voltar}?google=erro&motivo=${encodeURIComponent(motivo)}`);
 
   if (q.get("error")) return erro(q.get("error") === "access_denied" ? "Você cancelou a conexão no Google." : `O Google respondeu: ${q.get("error")}.`);
   const problema = conferirEstadoCliente(esperado, q.get("state"), cliente.clinicaId);
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (!codigo) return erro("O Google não mandou o código. Tente de novo.");
   try {
     await conectarCliente(await db(), cliente.clinicaId, codigo, base);
-    return NextResponse.redirect(`${voltar}&google=ok`);
+    return NextResponse.redirect(`${voltar}?google=ok`);
   } catch (e) {
     return erro(e instanceof ErroGoogle ? e.message : "Não deu para conectar o Google Agenda.");
   }

@@ -24,6 +24,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(url);
   } catch (e) {
     const motivo = e instanceof ErroGoogle ? e.message : "Não deu para começar a conexão com o Google.";
-    return NextResponse.redirect(`${base}/configuracoes?aba=integracoes&google=erro&motivo=${encodeURIComponent(motivo)}`);
+    return NextResponse.redirect(`${base}/agenda?google=erro&motivo=${encodeURIComponent(motivo)}`);
   }
 }
