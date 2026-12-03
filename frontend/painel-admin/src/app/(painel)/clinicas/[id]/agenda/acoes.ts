@@ -37,6 +37,7 @@ export async function acaoSalvarAgendaGoogle(
       salvarAgendaGoogle(await db(), admin.id, id, {
         calendario: String(f.get("calendario") ?? ""),
         duracaoMin: Number(f.get("duracao")),
+        fuso: f.get("fuso") ? String(f.get("fuso")) : undefined,
       }),
   );
   revalidatePath(`/clinicas/${id}`, "layout");

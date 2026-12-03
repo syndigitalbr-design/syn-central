@@ -64,9 +64,10 @@ export type CriarEvento = (
   db: Db,
   conta: ContaAgenda,
   e: { titulo: string; inicio: Date; fim: Date; descricao: string },
+  fuso?: string,
 ) => Promise<string>;
-const criarEventoGoogle: CriarEvento = async (db, conta, e) =>
-  (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e);
+const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
+  (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
@@ -561,6 +562,7 @@ async function atenderConversa(
         await import("./agenda-contato");
       const bloco = blocoHorariosDoContato(
         await horariosDoContato(db, l.c.id, l.contato.id, agora),
+        l.ia.agendaFuso,
       );
       if (bloco)
         sistema = [
@@ -664,6 +666,7 @@ async function atenderConversa(
         equipe,
         agenda: {
           conta: l.ia.agendaLigada ? await contaAgendaDoCliente(db, l.c.id) : null,
+          fuso: l.ia.agendaFuso,
           duracaoMin: l.ia.agendaDuracaoMin,
           contato: l.contato.nome ?? l.contato.telefone,
           telefone: l.contato.telefone,
@@ -700,6 +703,8 @@ async function registrarSinais(
     agenda?: {
       /** Onde marcar no Google (null = sem agenda real). */
       conta: ContaAgenda | null;
+      /** Fuso do cliente (padrão Brasília). */
+      fuso?: string;
       duracaoMin: number;
       contato: string;
       telefone: string;
@@ -720,6 +725,7 @@ async function registrarSinais(
         contatoId: p.contatoId,
         conversaId: p.conversaId,
         conta: p.agenda.conta,
+        fuso: p.agenda.fuso,
         duracaoPadrao: p.agenda.duracaoMin,
         nome: p.agenda.contato,
         empresa: p.agenda.empresa ?? "",
@@ -737,12 +743,12 @@ async function registrarSinais(
     }
     if (p.agendamento) {
       // agenda real: data no formato combinado vira evento na agenda do cliente (02/12/2026)
-      const inicio = lerInicio(p.agendamento.quando);
+      const inicio = lerInicio(p.agendamento.quando, p.agenda?.fuso);
       const dados: Record<string, unknown> = {
         ...p.agendamento,
         origem: "ia",
         ...(inicio
-          ? { quando: quandoLegivel(inicio), inicio: inicio.toISOString() }
+          ? { quando: quandoLegivel(inicio, p.agenda?.fuso), inicio: inicio.toISOString() }
           : {}),
       };
       if (inicio && p.agenda?.conta) {
@@ -765,6 +771,7 @@ async function registrarSinais(
               ),
               descricao: `Marcado pela IA da SYN pelo WhatsApp.\nContato: ${p.agenda.contato}\nTelefone: ${p.agenda.telefone}`,
             },
+            p.agenda.fuso,
           );
           esquecerAgenda(p.clinicaId);
         } catch (e) {

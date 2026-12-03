@@ -10,7 +10,7 @@ import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
 import { PROMPTS_V2 } from "./comportamento-prompts-v2";
 import { slug } from "./comportamento-catalogo";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
-import { blocoAgendaLivre, blocoAgora, FUSO_MS } from "./agenda-ia";
+import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
 import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
 
 /**
@@ -341,16 +341,16 @@ export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
  */
 export async function montarSistema(db: Db, clinicaId: string, prompt: string, agora?: Date): Promise<string | string[]> {
   const [ia] = await db
-    .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds })
+    .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds, fuso: clinicaIa.agendaFuso })
     .from(clinicaIa)
     .where(eq(clinicaIa.clinicaId, clinicaId));
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - FUSO_MS).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
-  return [...fixo, blocoAgora(agora), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
+  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
 }
 
 /** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */

@@ -9,7 +9,7 @@ import {
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
-import { previaAgenda } from "@/lib/agenda-ia";
+import { FUSOS_BR, previaAgenda } from "@/lib/agenda-ia";
 import {
   COMBINADOS,
   fichaParaCliente,
@@ -199,7 +199,7 @@ export default async function AbaAgenda({
                     className="mt-3 flex flex-wrap items-end gap-3"
                   >
                     <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-sm">
-                      <span className="font-medium">Agenda usada pela IA</span>
+                      <span className="block text-sm font-bold">Agenda usada pela IA</span>
                       <select
                         name="calendario"
                         defaultValue={agendas.lista.find((a) => a.principal && google.calendario === "primary")?.id ?? google.calendario}
@@ -259,7 +259,7 @@ export default async function AbaAgenda({
           )}
           <Formulario
             acao={acaoSalvarAgendaGoogle.bind(null, id)}
-            textoBotao={google?.status === "conectado" ? "Salvar duração" : "Salvar agenda"}
+            textoBotao={google?.status === "conectado" ? "Salvar duração e fuso" : "Salvar agenda"}
             className="flex flex-wrap items-end gap-3"
           >
             {google?.status === "conectado" ? (
@@ -283,6 +283,20 @@ export default async function AbaAgenda({
               defaultValue={c.ia.agendaDuracaoMin}
               className="w-44"
             />
+            <label className="flex min-w-0 basis-72 flex-col gap-1 text-sm">
+              <span className="block text-sm font-bold">Fuso horário</span>
+              <select
+                name="fuso"
+                defaultValue={c.ia.agendaFuso}
+                className="rounded-lg border border-linha bg-papel px-2.5 py-2 text-sm"
+              >
+                {Object.entries(FUSOS_BR).map(([k, f]) => (
+                  <option key={k} value={k}>
+                    {f.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
           </Formulario>
           <div
             className={`mt-4 rounded-xl border-2 p-3 text-sm ${previa.ok ? "border-ok bg-ok/10" : "border-linha bg-superficie-2"}`}

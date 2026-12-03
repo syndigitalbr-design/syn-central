@@ -143,7 +143,7 @@ describe("agenda real (02/12/2026)", () => {
       titulo: "Limpeza — Maria",
       inicio: new Date("2026-12-03T12:00:00Z"),
       fim: new Date("2026-12-03T12:45:00Z"),
-    }));
+    }), "America/Sao_Paulo");
     const [ev] = await db.select().from(eventos);
     expect(ev.dados).toMatchObject({ quando: "qui 03/12 às 09:00", googleEvento: "EVT-1", servico: "Limpeza" });
   });
