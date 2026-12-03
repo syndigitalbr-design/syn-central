@@ -45,6 +45,7 @@
 | Painel: tecnologias, versões, pastas, comandos | [painel-admin/estrutura.md](painel-admin/estrutura.md) |
 | Painel: todas as telas e o que cada botão faz | [painel-admin/telas.md](painel-admin/telas.md) |
 | Painel: rotas de API e ações dos formulários | [painel-admin/rotas-api.md](painel-admin/rotas-api.md) |
+| **WhatsApp oficial (Meta Cloud API)**: decisões, etapas, onde ficam os segredos | [painel-admin/whatsapp-oficial.md](painel-admin/whatsapp-oficial.md) |
 | Painel: login, sessão, dono, acessos, criptografia | [painel-admin/seguranca.md](painel-admin/seguranca.md) |
 | Painel: integrações (Evolution, Telegram, IA, n8n, Easypanel) | [painel-admin/integracoes.md](painel-admin/integracoes.md) |
 | Banco `syn_central`: tabelas, campos, índices, migrations | [painel-admin/banco.md](painel-admin/banco.md) |

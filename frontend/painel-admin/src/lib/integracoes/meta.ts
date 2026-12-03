@@ -1,0 +1,188 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Db } from "@/db";
+import { lerChave } from "./chaves";
+import { IntegracaoIndisponivel } from "./http";
+
+/**
+ * WHATSAPP OFICIAL (Meta Cloud API) — conversa com a Graph API da Meta (03/12/2026, etapa 1 do
+ * briefing da API oficial). Os segredos (App Secret, token permanente, verify token) vêm SEMPRE de
+ * Configurações → APIs (cifrados no banco); nunca do código, do git nem de log.
+ *
+ * Cada chamada com token vai com `appsecret_proof` (HMAC do token com o App Secret), que a Meta usa
+ * para provar que o pedido saiu do nosso servidor.
+ */
+
+/** Dados que NÃO são segredo (app SYN IA). Valem quando o campo de Configurações → APIs está vazio. */
+export const META_PADRAO = {
+  appId: "1454851399613175",
+  wabaId: "1416100513932277",
+  versao: "v25.0",
+} as const;
+
+export class ErroMeta extends Error {
+  constructor(
+    mensagem: string,
+    public status: number,
+    public codigo?: number,
+  ) {
+    super(mensagem);
+    this.name = "ErroMeta";
+  }
+}
+
+export type ConfigMeta = {
+  token: string;
+  appSecret?: string;
+  versao?: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+};
+
+/** HMAC-SHA256 do token com o App Secret, em hex (appsecret_proof da Meta). */
+export const provaDoSegredo = (token: string, appSecret: string) =>
+  createHmac("sha256", appSecret).update(token).digest("hex");
+
+/** Confere a assinatura X-Hub-Signature-256 ("sha256=…") de um webhook com o corpo CRU. */
+export function assinaturaValida(
+  corpoCru: string | Buffer,
+  assinatura: string | null,
+  appSecret: string,
+) {
+  if (!assinatura?.startsWith("sha256=")) return false;
+  const esperada = Buffer.from(
+    createHmac("sha256", appSecret).update(corpoCru).digest("hex"),
+  );
+  const recebida = Buffer.from(assinatura.slice(7));
+  return (
+    esperada.length === recebida.length && timingSafeEqual(esperada, recebida)
+  );
+}
+
+/** Um verify token novo, forte (o painel gera; os sócios colam o mesmo no app da Meta). */
+export const novoVerifyToken = () => `syn_${randomBytes(24).toString("hex")}`;
+
+export function criarMeta(cfg: ConfigMeta) {
+  const versao = cfg.versao?.trim() || META_PADRAO.versao;
+  const base = `https://graph.facebook.com/${versao}`;
+
+  async function chamar<T>(
+    metodo: string,
+    caminho: string,
+    corpo?: unknown,
+    comToken = true,
+  ): Promise<T> {
+    const url = new URL(`${base}/${caminho.replace(/^\/+/, "")}`);
+    if (comToken && cfg.appSecret)
+      url.searchParams.set(
+        "appsecret_proof",
+        provaDoSegredo(cfg.token, cfg.appSecret),
+      );
+    let r: Response;
+    try {
+      r = await (cfg.fetch ?? fetch)(url, {
+        method: metodo,
+        headers: {
+          ...(comToken ? { authorization: `Bearer ${cfg.token}` } : {}),
+          ...(corpo ? { "content-type": "application/json" } : {}),
+        },
+        body: corpo ? JSON.stringify(corpo) : undefined,
+        signal: AbortSignal.timeout(cfg.timeoutMs ?? 10_000),
+        cache: "no-store",
+      });
+    } catch (e) {
+      throw new IntegracaoIndisponivel(
+        "Meta",
+        e instanceof Error && e.name === "TimeoutError"
+          ? "demorou demais"
+          : "sem conexão",
+      );
+    }
+    if (r.status >= 500)
+      throw new IntegracaoIndisponivel("Meta", `erro ${r.status}`);
+    const j = (await r.json().catch(() => ({}))) as T & {
+      error?: { message?: string; code?: number };
+    };
+    if (!r.ok || j.error)
+      throw new ErroMeta(
+        traduzir(j.error?.message, j.error?.code, r.status),
+        r.status,
+        j.error?.code,
+      );
+    return j;
+  }
+
+  return {
+    versao,
+    /** Confere App ID + App Secret com o token do próprio app ("id|segredo"). */
+    async app(appId: string, appSecret: string) {
+      const url = `${appId}?fields=id,name&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`;
+      return chamar<{ id: string; name?: string }>(
+        "GET",
+        url,
+        undefined,
+        false,
+      );
+    },
+    /** A conta do WhatsApp Business (WABA): nome e se o token enxerga ela. */
+    async conta(wabaId: string) {
+      return chamar<{ id: string; name?: string }>(
+        "GET",
+        `${wabaId}?fields=id,name`,
+      );
+    },
+    /** Números da conta: número exibido, nome verificado, qualidade. */
+    async numeros(wabaId: string) {
+      const r = await chamar<{
+        data?: {
+          id: string;
+          display_phone_number?: string;
+          verified_name?: string;
+          quality_rating?: string;
+        }[];
+      }>(
+        "GET",
+        `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,quality_rating`,
+      );
+      return r.data ?? [];
+    },
+  };
+}
+export type Meta = ReturnType<typeof criarMeta>;
+
+/** Erro da Meta em português (os mais comuns). */
+function traduzir(
+  msg: string | undefined,
+  codigo: number | undefined,
+  status: number,
+) {
+  if (codigo === 190)
+    return "Token da Meta inválido ou vencido. Gere um token permanente (usuário do sistema) e salve de novo.";
+  if (codigo === 100 && /appsecret_proof/i.test(msg ?? ""))
+    return "O App Secret não combina com o token. Confira a chave secreta do app.";
+  if (codigo === 100)
+    return `A Meta não achou isso (confira o ID): ${msg ?? "erro 100"}.`;
+  if (codigo === 10 || codigo === 200 || status === 403)
+    return "O token não tem permissão. Gere de novo com whatsapp_business_messaging e whatsapp_business_management.";
+  return `Meta: ${msg ?? `erro ${status}`}`;
+}
+
+/** Tudo o que o painel precisa da Meta, lido de Configurações → APIs (com os padrões que não são segredo). */
+export async function configMeta(db: Db) {
+  const [appId, appSecret, token, wabaId, verifyToken, versao] =
+    await Promise.all([
+      lerChave(db, "META_APP_ID"),
+      lerChave(db, "META_APP_SECRET"),
+      lerChave(db, "META_TOKEN"),
+      lerChave(db, "META_WABA_ID"),
+      lerChave(db, "META_VERIFY_TOKEN"),
+      lerChave(db, "META_GRAPH_VERSAO"),
+    ]);
+  return {
+    appId: appId || META_PADRAO.appId,
+    appSecret,
+    token,
+    wabaId: wabaId || META_PADRAO.wabaId,
+    verifyToken,
+    versao: versao || META_PADRAO.versao,
+  };
+}
