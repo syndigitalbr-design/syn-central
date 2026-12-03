@@ -45,6 +45,31 @@ export default function Privacidade() {
           reunião.
         </li>
       </ul>
+      <h3>Google Agenda das empresas clientes</h3>
+      <p>
+        Quando uma empresa cliente conecta o próprio Google Agenda no painel do cliente (para a atendente com IA marcar
+        horários), a SYN Central acessa apenas:
+      </p>
+      <ul>
+        <li>
+          <b>Nome e e-mail da conta</b> (openid, email, profile): para mostrar qual conta está conectada.
+        </li>
+        <li>
+          <b>Lista de agendas</b> (calendar.calendarlist.readonly): para a equipe da SYN escolher, com a empresa, em qual
+          agenda os horários serão marcados.
+        </li>
+        <li>
+          <b>Eventos da agenda escolhida</b> (calendar.events): para ver quais horários estão ocupados e criar, remarcar
+          ou cancelar os atendimentos combinados pela atendente com IA no WhatsApp da empresa.
+        </li>
+      </ul>
+      <p>
+        Dos eventos, o painel usa só o início e o fim para calcular os horários livres; títulos e descrições de eventos que
+        não foram criados pela SYN não são guardados. Os horários livres calculados são enviados ao serviço de IA que
+        responde no WhatsApp da empresa, só para oferecer esses horários aos clientes dela, e não são usados para treinar
+        modelos. A empresa pode desconectar a qualquer momento no painel do cliente (Configurações → WhatsApp e canais →
+        Desconectar) ou em myaccount.google.com/permissions.
+      </p>
       <p>
         O painel não lê e-mails, contatos, arquivos do Drive nem outros dados da conta Google. A permissão fica guardada
         de forma cifrada no banco de dados do painel e pode ser cancelada a qualquer momento no próprio painel

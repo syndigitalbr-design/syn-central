@@ -14,6 +14,9 @@ Criar o site/painel onde as empresas e nós administramos o sistema.
 - Estrutura do banco (é do /banco)
 
 ## Estado atual (03/12/2026)
+- **Google Agenda do próprio cliente:** botão "Conectar Google Agenda" no painel do cliente
+  (Configurações → WhatsApp e canais); no admin, aba Agenda mostra a conexão, escolhe a agenda, o fuso e
+  desconecta. Detalhes em [painel-admin/google-agenda-cliente.md](../painel-admin/google-agenda-cliente.md).
 Painel admin, painel do cliente e site **no ar** e atualizados a cada envio ao GitHub. O que mudou
 na madrugada de 02 para 03/12 (detalhes em [CHANGELOG.md](../CHANGELOG.md), dia 03/12/2026):
 - Contratos (aba própria, cifrados, cliente preenche e devolve assinado), livro de gastos da IA

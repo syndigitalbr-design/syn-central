@@ -2,7 +2,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { conversas, enviosIa, eventos } from "@/db/schema";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
-import { esquecerAgenda, lerInicio, quandoLegivel } from "./agenda-ia";
+import { esquecerAgenda, fusoDoCliente, lerInicio, quandoLegivel } from "./agenda-ia";
+import type { ContaAgenda } from "./integracoes/google";
 
 /**
  * HORÁRIOS DE CADA CONTATO (03/12/2026, pendência do Matheus: "a IA remarcar/cancelar o horário que
@@ -78,13 +79,13 @@ export async function horariosDoContato(
 }
 
 /** O que a IA recebe sobre os horários do contato ("" = nenhum). */
-export function blocoHorariosDoContato(lista: HorarioDoContato[]) {
+export function blocoHorariosDoContato(lista: HorarioDoContato[], fuso?: string) {
   if (!lista.length) return "";
   return [
-    "Horários que esta pessoa JÁ TEM marcados (horário de Brasília):",
+    "Horários que esta pessoa JÁ TEM marcados (no horário local do cliente):",
     ...lista.map(
       (h) =>
-        `- ${quandoLegivel(h.inicio)}${h.servico ? ` · ${h.servico}` : ""}`,
+        `- ${quandoLegivel(h.inicio, fuso)}${h.servico ? ` · ${h.servico}` : ""}`,
     ),
     "Se ela quiser mudar ou desmarcar, use as marcas REMARCADO ou CANCELADO (veja o registro interno de horário).",
   ].join("\n");
@@ -97,6 +98,7 @@ const LEMBRETE_PADRAO =
 export function textoDoLembrete(
   modelo: string,
   d: { nome: string; servico: string; inicio: Date; empresa: string },
+  fuso?: string,
 ) {
   const primeiro = d.nome.trim().split(/\s+/)[0] ?? "";
   const nomeBom = /^\+?\d[\d\s()-]*$/.test(primeiro) ? "" : primeiro;
@@ -106,7 +108,7 @@ export function textoDoLembrete(
       "{servico}",
       modelo.trim() ? d.servico : d.servico ? ` de ${d.servico}` : "",
     )
-    .replaceAll("{quando}", quandoLegivel(d.inicio))
+    .replaceAll("{quando}", quandoLegivel(d.inicio, fuso))
     .replaceAll("{empresa}", d.empresa);
   return t
     .replace(/Oi, !/g, "Oi!")
@@ -129,6 +131,7 @@ export async function agendarLembrete(
 ) {
   const cfg = await lerConfigAgenda(db, p.clinicaId);
   if (!cfg.lembreteHoras) return null;
+  const fuso = await fusoDoCliente(db, p.clinicaId);
   const quando = new Date(p.inicio.getTime() - cfg.lembreteHoras * 3600_000);
   // marcado em cima da hora: o lembrete não faz sentido (a pessoa acabou de combinar)
   if (quando.getTime() < p.agora.getTime() + 30 * 60_000) return null;
@@ -144,7 +147,7 @@ export async function agendarLembrete(
         servico: p.servico,
         inicio: p.inicio,
         empresa: p.empresa,
-      }),
+      }, fuso),
       iniciarEm: quando,
       digitarMs: 2_500,
       // API oficial (etapa 5): fora das 24 h sai como o modelo aprovado de lembrete
@@ -153,7 +156,7 @@ export async function agendarLembrete(
         variaveis: [
           p.nome.trim().split(/\s+/)[0] || "tudo bem",
           p.servico || "atendimento",
-          quandoLegivel(p.inicio),
+          quandoLegivel(p.inicio, fuso),
           p.empresa || "nossa empresa",
         ],
       },
@@ -180,25 +183,29 @@ export async function cancelarLembrete(
 export type GoogleAgenda = {
   mover: (
     db: Db,
-    calendario: string,
+    conta: ContaAgenda,
     eventoId: string,
     e: { inicio: Date; fim: Date },
+    fuso?: string,
   ) => Promise<void>;
-  apagar: (db: Db, calendario: string, eventoId: string) => Promise<void>;
+  apagar: (db: Db, conta: ContaAgenda, eventoId: string) => Promise<void>;
 };
 export const googleAgendaPadrao: GoogleAgenda = {
-  mover: async (db, cal, id, e) =>
-    (await import("./integracoes/google")).moverEventoNaAgenda(db, cal, id, e),
-  apagar: async (db, cal, id) =>
-    (await import("./integracoes/google")).apagarEventoNaAgenda(db, cal, id),
+  mover: async (db, conta, id, e, fuso) =>
+    (await import("./integracoes/google")).moverEventoNaAgenda(db, conta, id, e, fuso),
+  apagar: async (db, conta, id) =>
+    (await import("./integracoes/google")).apagarEventoNaAgenda(db, conta, id),
 };
 
 type Contexto = {
   clinicaId: string;
   contatoId: string;
   conversaId: string;
-  calendario: string;
+  /** Onde o horário está no Google (null = sem agenda real). */
+  conta: ContaAgenda | null;
   duracaoPadrao: number;
+  /** Fuso do cliente (padrão Brasília). */
+  fuso?: string;
   nome: string;
   empresa: string;
   agora: Date;
@@ -211,7 +218,7 @@ export async function remarcarHorario(
   novo: { quando: string; servico: string },
   google: GoogleAgenda = googleAgendaPadrao,
 ) {
-  const inicio = lerInicio(novo.quando);
+  const inicio = lerInicio(novo.quando, c.fuso);
   if (!inicio) return { ok: false as const, motivo: "data inválida" };
   const [atual] = await horariosDoContato(
     db,
@@ -231,9 +238,9 @@ export async function remarcarHorario(
       duracaoDoServico(servico, cfg.servicos, c.duracaoPadrao) * 60_000,
   );
   let erroGoogle: string | undefined;
-  if (atual.googleEvento && c.calendario) {
+  if (atual.googleEvento && c.conta) {
     try {
-      await google.mover(db, c.calendario, atual.googleEvento, { inicio, fim });
+      await google.mover(db, c.conta, atual.googleEvento, { inicio, fim }, c.fuso);
       esquecerAgenda(c.clinicaId);
     } catch (e) {
       erroGoogle = (e instanceof Error ? e.message : "erro").slice(0, 200);
@@ -261,7 +268,7 @@ export async function remarcarHorario(
         ...antes,
         servico,
         inicio: inicio.toISOString(),
-        quando: quandoLegivel(inicio),
+        quando: quandoLegivel(inicio, c.fuso),
         lembreteId,
         remarcadoDe: antes.inicio,
         remarcadoEm: c.agora.toISOString(),
@@ -291,9 +298,9 @@ export async function cancelarHorario(
       motivo: "o contato não tinha horário marcado",
     };
   let erroGoogle: string | undefined;
-  if (atual.googleEvento && c.calendario) {
+  if (atual.googleEvento && c.conta) {
     try {
-      await google.apagar(db, c.calendario, atual.googleEvento);
+      await google.apagar(db, c.conta, atual.googleEvento);
       esquecerAgenda(c.clinicaId);
     } catch (e) {
       erroGoogle = (e instanceof Error ? e.message : "erro").slice(0, 200);

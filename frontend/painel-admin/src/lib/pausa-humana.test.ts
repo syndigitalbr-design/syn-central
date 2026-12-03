@@ -139,11 +139,11 @@ describe("agenda real (02/12/2026)", () => {
     await receberEvento(db, msg(MARIA, "Pode ser quinta às 9h"), enviar);
     expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
     expect((ia.enviarTexto.mock.calls[0] as unknown[])[2]).toBe("Combinado!");
-    expect(ia.d.criarEvento).toHaveBeenCalledWith(db, "agenda-bella@group.calendar.google.com", expect.objectContaining({
+    expect(ia.d.criarEvento).toHaveBeenCalledWith(db, { dono: "syn", calendario: "agenda-bella@group.calendar.google.com" }, expect.objectContaining({
       titulo: "Limpeza — Maria",
       inicio: new Date("2026-12-03T12:00:00Z"),
       fim: new Date("2026-12-03T12:45:00Z"),
-    }));
+    }), "America/Sao_Paulo");
     const [ev] = await db.select().from(eventos);
     expect(ev.dados).toMatchObject({ quando: "qui 03/12 às 09:00", googleEvento: "EVT-1", servico: "Limpeza" });
   });

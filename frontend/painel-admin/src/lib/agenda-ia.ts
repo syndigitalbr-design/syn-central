@@ -4,6 +4,8 @@ import { clinicaIa, clinicaRegras, type BloqueioAgenda, type Horarios } from "@/
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
+import { contaAgendaDoCliente } from "./agenda-conta";
+import type { ContaAgenda } from "./integracoes/google";
 
 /**
  * AGENDA REAL PARA A IA (02/12/2026). O sistema consulta a agenda do Google do cliente, calcula os
@@ -12,6 +14,25 @@ import { registrarAuditoria } from "./auditoria";
  * evento na mesma agenda (ia-atendente → registrarSinais).
  */
 export const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3 (sem horário de verão)
+
+/**
+ * Fusos do Brasil (03/12/2026). O Brasil não tem horário de verão desde 2019, então cada fuso é um
+ * deslocamento fixo. Fuso desconhecido = Brasília.
+ */
+export const FUSO_PADRAO = "America/Sao_Paulo";
+export const FUSOS_BR: Record<string, { nome: string; horas: number }> = {
+  "America/Noronha": { nome: "Fernando de Noronha (UTC−2)", horas: -2 },
+  "America/Sao_Paulo": { nome: "Brasília (UTC−3) — maioria dos estados", horas: -3 },
+  "America/Manaus": { nome: "Amazonas, Roraima, Rondônia, Mato Grosso, Mato Grosso do Sul (UTC−4)", horas: -4 },
+  "America/Rio_Branco": { nome: "Acre e oeste do Amazonas (UTC−5)", horas: -5 },
+};
+export const fusoMs = (fuso?: string) => -(FUSOS_BR[fuso ?? ""] ?? FUSOS_BR[FUSO_PADRAO]).horas * 3600_000;
+export const fusoValido = (fuso?: string) => (fuso && FUSOS_BR[fuso] ? fuso : FUSO_PADRAO);
+/** O fuso da agenda deste cliente (aba Agenda do admin). */
+export async function fusoDoCliente(db: Db, clinicaId: string): Promise<string> {
+  const [r] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  return fusoValido(r?.fuso);
+}
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
 const NOMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 /** Sem horário de atendimento cadastrado: segunda a sexta, das 8h às 18h. */
@@ -20,7 +41,7 @@ const HORARIO_PADRAO: Partial<Horarios> = { seg: [["08:00", "18:00"]], ter: [["0
 export type Intervalo = { inicio: Date; fim: Date };
 
 const dois = (n: number) => String(n).padStart(2, "0");
-const local = (d: Date) => new Date(d.getTime() - FUSO_MS);
+const local = (d: Date, fuso?: string) => new Date(d.getTime() - fusoMs(fuso));
 const minutos = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + (m || 0);
@@ -28,9 +49,10 @@ const minutos = (hhmm: string) => {
 
 /** "Data e hora agora": a IA entende hoje, amanhã e os dias da semana. */
 export const ROTULO_AGORA = "Data e hora agora:";
-export function blocoAgora(agora: Date) {
-  const l = local(agora);
-  return `${ROTULO_AGORA} ${NOMES[l.getUTCDay()]}, ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)}/${l.getUTCFullYear()}, ${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())} (horário de Brasília). Use isto para entender "hoje", "amanhã" e os dias da semana.`;
+export function blocoAgora(agora: Date, fuso?: string) {
+  const l = local(agora, fuso);
+  const onde = fusoValido(fuso) === FUSO_PADRAO ? "horário de Brasília" : `horário local: ${FUSOS_BR[fusoValido(fuso)].nome}`;
+  return `${ROTULO_AGORA} ${NOMES[l.getUTCDay()]}, ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)}/${l.getUTCFullYear()}, ${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())} (${onde}). Use isto para entender "hoje", "amanhã" e os dias da semana.`;
 }
 
 /** Horários livres (início de cada atendimento) nos próximos dias, dentro do horário de atendimento. */
@@ -45,17 +67,20 @@ export function horariosLivres(p: {
   intervaloMin?: number;
   /** Dias fechados (feriado, férias…). */
   bloqueios?: BloqueioAgenda[];
+  /** Fuso do cliente (padrão Brasília). */
+  fuso?: string;
 }): Date[] {
+  const FUSO = fusoMs(p.fuso);
   const temHorario = Object.values(p.horarios).some((f) => (f ?? []).length > 0);
   const horarios = temHorario ? p.horarios : HORARIO_PADRAO;
   const dur = Math.max(5, p.duracaoMin) * 60_000;
   const folga = Math.max(0, p.intervaloMin ?? 0) * 60_000;
   const minimo = p.agora.getTime() + (p.antecedenciaMin ?? 60) * 60_000;
-  const hoje = local(p.agora);
+  const hoje = local(p.agora, p.fuso);
   const livres: Date[] = [];
   for (let d = 0; d < (p.dias ?? 7); d++) {
-    const meiaNoite = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + d) + FUSO_MS;
-    const dataDia = new Date(meiaNoite - FUSO_MS);
+    const meiaNoite = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + d) + FUSO;
+    const dataDia = new Date(meiaNoite - FUSO);
     const dia = DIAS[dataDia.getUTCDay()];
     if (p.bloqueios?.length && diaFechado(`${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`, p.bloqueios)) continue;
     for (const [abre, fecha] of horarios[dia] ?? []) {
@@ -71,10 +96,10 @@ export function horariosLivres(p: {
 }
 
 /** Texto para a IA: os horários livres por dia (no máximo 8 por dia). */
-export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes: string; duracaoMin: number; livres: Date[] }[] = []) {
+export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes: string; duracaoMin: number; livres: Date[] }[] = [], fuso?: string) {
   const porDia = new Map<string, string[]>();
   for (const h of livres) {
-    const l = local(h);
+    const l = local(h, fuso);
     const dia = `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
     const lista = porDia.get(dia) ?? [];
     if (lista.length < 8) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
@@ -85,7 +110,7 @@ export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes:
   const extras = outras.flatMap((o) => {
     const dias = new Map<string, string[]>();
     for (const h of o.livres) {
-      const l = local(h);
+      const l = local(h, fuso);
       const dia = `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
       const lista = dias.get(dia) ?? [];
       if (lista.length < 6) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
@@ -105,35 +130,37 @@ export const AGENDA_FORA =
   "Agenda consultada agora no sistema: não foi possível ler a agenda neste momento. Não confirme nenhum horário: anote o dia e o período que a pessoa prefere e diga que a equipe vai confirmar.";
 
 /** Quem lê a agenda do Google (trocável nos testes). */
-export type LerAgenda = (db: Db, calendario: string, de: Date, ate: Date) => Promise<Intervalo[]>;
+export type LerAgenda = (db: Db, conta: ContaAgenda, de: Date, ate: Date) => Promise<Intervalo[]>;
 
 const cache = new Map<string, { em: number; ocupados: Intervalo[] }>();
 const CACHE_MS = 60_000;
 /** Depois de criar um evento, a próxima resposta lê a agenda de novo. */
 export const esquecerAgenda = (clinicaId: string) => cache.delete(clinicaId);
 
-async function lerAgendaGoogle(db: Db, calendario: string, de: Date, ate: Date) {
+async function lerAgendaGoogle(db: Db, conta: ContaAgenda, de: Date, ate: Date) {
   const { ocupadosDaAgenda } = await import("./integracoes/google");
-  return ocupadosDaAgenda(db, calendario, de, ate);
+  return ocupadosDaAgenda(db, conta, de, ate);
 }
 
 /** O que a IA deste cliente recebe da agenda agora ("" = sem agenda real configurada). */
 export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, ler: LerAgenda = lerAgendaGoogle): Promise<string> {
   const [ia] = await db
-    .select({ ligada: clinicaIa.agendaLigada, calendario: clinicaIa.agendaCalendario, duracao: clinicaIa.agendaDuracaoMin })
+    .select({ ligada: clinicaIa.agendaLigada, duracao: clinicaIa.agendaDuracaoMin, fuso: clinicaIa.agendaFuso })
     .from(clinicaIa)
     .where(eq(clinicaIa.clinicaId, clinicaId));
-  if (!ia?.ligada || !ia.calendario.trim()) return "";
+  if (!ia?.ligada) return "";
+  const conta = await contaAgendaDoCliente(db, clinicaId);
+  if (!conta) return "";
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   const cfg = await lerConfigAgenda(db, clinicaId);
   try {
     const guardado = cache.get(clinicaId);
     let ocupados = guardado && agora.getTime() - guardado.em < CACHE_MS ? guardado.ocupados : null;
     if (!ocupados) {
-      ocupados = await ler(db, ia.calendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+      ocupados = await ler(db, conta, agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
       cache.set(clinicaId, { em: agora.getTime(), ocupados });
     }
-    return livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.duracao, cfg);
+    return livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.duracao, cfg, ia.fuso);
   } catch (e) {
     console.error("[agenda da IA]", e instanceof Error ? e.message : e);
     return AGENDA_FORA;
@@ -144,48 +171,53 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
  * Horários livres com a base da agenda (03/12/2026): antecedência, dias à frente, folga, dias
  * fechados e, para serviços com outra duração (até 3 durações diferentes), uma lista própria.
  */
-export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horarios>, agora: Date, duracaoMin: number, cfg: ConfigAgenda) {
-  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios };
+export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horarios>, agora: Date, duracaoMin: number, cfg: ConfigAgenda, fuso?: string) {
+  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso };
   const porDuracao = new Map<number, string[]>();
   for (const s of cfg.servicos) if (s.duracaoMin !== duracaoMin) porDuracao.set(s.duracaoMin, [...(porDuracao.get(s.duracaoMin) ?? []), s.nome]);
   const outras = [...porDuracao].slice(0, 3).map(([d, nomes]) => ({ nomes: nomes.join(", "), duracaoMin: d, livres: horariosLivres({ ...base, duracaoMin: d }) }));
-  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras);
+  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras, fuso);
 }
 
-/** "2026-12-03 09:00" (horário de Brasília) → Date. null se não for uma data válida. */
-export function lerInicio(texto: string): Date | null {
+/** "2026-12-03 09:00" (horário do cliente; padrão Brasília) → Date. null se não for uma data válida. */
+export function lerInicio(texto: string, fuso?: string): Date | null {
   const m = texto.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/);
   if (!m) return null;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + FUSO_MS);
-  return Number.isNaN(d.getTime()) || local(d).getUTCDate() !== +m[3] ? null : d;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + fusoMs(fuso));
+  return Number.isNaN(d.getTime()) || local(d, fuso).getUTCDate() !== +m[3] ? null : d;
 }
 
-/** Para os avisos: "qui 03/12 às 09:00". */
-export function quandoLegivel(d: Date) {
-  const l = local(d);
+/** Para os avisos: "qui 03/12 às 09:00" (no horário do cliente). */
+export function quandoLegivel(d: Date, fuso?: string) {
+  const l = local(d, fuso);
   return `${NOMES[l.getUTCDay()].slice(0, 3)} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} às ${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`;
 }
 
 /** Salva qual agenda do Google o cliente usa e quanto dura um atendimento. */
-export async function salvarAgendaGoogle(db: Db, adminId: string | null, clinicaId: string, d: { calendario: string; duracaoMin: number }) {
+export async function salvarAgendaGoogle(db: Db, adminId: string | null, clinicaId: string, d: { calendario: string; duracaoMin: number; fuso?: string }) {
   const calendario = d.calendario.trim();
   if (calendario.length > 300 || /\s/.test(calendario)) throw new Error("O ID da agenda não pode ter espaços. Copie em Google Agenda → Configurações da agenda → Integrar agenda.");
   if (!Number.isInteger(d.duracaoMin) || d.duracaoMin < 10 || d.duracaoMin > 480) throw new Error("A duração vai de 10 a 480 minutos.");
-  await db.update(clinicaIa).set({ agendaCalendario: calendario, agendaDuracaoMin: d.duracaoMin }).where(eq(clinicaIa.clinicaId, clinicaId));
+  if (d.fuso !== undefined && !FUSOS_BR[d.fuso]) throw new Error("Fuso horário inválido.");
+  await db
+    .update(clinicaIa)
+    .set({ agendaCalendario: calendario, agendaDuracaoMin: d.duracaoMin, ...(d.fuso ? { agendaFuso: d.fuso } : {}) })
+    .where(eq(clinicaIa.clinicaId, clinicaId));
   esquecerAgenda(clinicaId);
-  await registrarAuditoria(db, { adminId, acao: "ia.agenda.google", alvo: clinicaId, depois: { calendario, duracaoMin: d.duracaoMin }, sucesso: true });
+  await registrarAuditoria(db, { adminId, acao: "ia.agenda.google", alvo: clinicaId, depois: { calendario, duracaoMin: d.duracaoMin, fuso: d.fuso }, sucesso: true });
   avisarTelaMudou();
 }
 
 /** Para a tela: os próximos horários livres de verdade, ou o motivo de não conseguir ler. */
 export async function previaAgenda(db: Db, clinicaId: string, agora = new Date()): Promise<{ ok: true; texto: string } | { ok: false; erro: string }> {
   const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  if (!ia?.agendaCalendario.trim()) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
+  const conta = await contaAgendaDoCliente(db, clinicaId);
+  if (!ia || !conta) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   try {
     const cfg = await lerConfigAgenda(db, clinicaId);
-    const ocupados = await lerAgendaGoogle(db, ia.agendaCalendario.trim(), agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
-    return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.agendaDuracaoMin, cfg).split("\n").slice(1, -1).join("\n") };
+    const ocupados = await lerAgendaGoogle(db, conta, agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+    return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, agora, ia.agendaDuracaoMin, cfg, ia.agendaFuso).split("\n").slice(1, -1).join("\n") };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Não consegui ler a agenda." };
   }
