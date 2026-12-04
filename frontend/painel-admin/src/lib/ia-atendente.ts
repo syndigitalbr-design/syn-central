@@ -63,7 +63,7 @@ import type { ContaAgenda } from "./integracoes/google";
 export type CriarEvento = (
   db: Db,
   conta: ContaAgenda,
-  e: { titulo: string; inicio: Date; fim: Date; descricao: string },
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] },
   fuso?: string,
 ) => Promise<string>;
 const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
@@ -71,7 +71,7 @@ const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
 import { humanoAssumiu } from "./pausa-humana";
 import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
-import { montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
+import { conversarIa, montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
 
 /**
  * ATENDENTE DE IA DO PAINEL (23/11/2026): é quem responde no WhatsApp quando o cliente está no
@@ -103,6 +103,8 @@ export type DepsAtendente = {
   criarEvento?: CriarEvento;
   /** Remarca e apaga o horário na agenda do cliente (padrão: Google; nos testes, de mentira). */
   googleAgenda?: GoogleAgenda;
+  /** Lê os horários ocupados na agenda (padrão: Google; nos testes, de mentira). */
+  lerAgenda?: import("./agenda-ia").LerAgenda;
   /**
    * Produção: o carteiro roda no próprio relógio (ia-atendente-loop) e a rodada só agenda. Sem isto
    * (testes), a rodada já manda as partes vencidas e espera terminar.
@@ -614,11 +616,24 @@ async function atenderConversa(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
-    const r = await deps
-      .claude(chave)
-      .beta.messages.create(
-        montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto),
-      );
+    // agenda real (04/12/2026): a IA marca de verdade pelas ferramentas e só confirma depois
+    const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
+    const ferramentas = await ferramentasDaAgenda(db, l.c.id, {
+      contatoId: l.contato.id,
+      conversaId: ultima.conversaId,
+      nome: l.contato.nome ?? l.contato.telefone,
+      telefone: l.contato.telefone,
+      agora,
+      criar: deps.criarEvento,
+      google: deps.googleAgenda,
+      ler: deps.lerAgenda,
+    });
+    const conversa = await conversarIa(
+      deps.claude(chave),
+      montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto),
+      ferramentas,
+    );
+    const r = conversa.r;
     if (r.stop_reason === "refusal")
       return pular(
         "a IA se recusou a responder (filtro de segurança da Anthropic)",
@@ -630,10 +645,7 @@ async function atenderConversa(
       remarcado,
       cancelado,
       equipe,
-    } = extrairSinais(
-      r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
-      true,
-    );
+    } = extrairSinais(conversa.texto, true);
     const cfg = lerRitmo(l.ia.ritmo);
     const partes = realista
       ? dividirResposta(comPartes, cfg.maxPartes)
@@ -672,14 +684,20 @@ async function atenderConversa(
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     // custo com o cache (03/12/2026): o que a IA leu do cache também é pago (mais barato) e conta
+    // com ferramentas, a resposta pode ter várias idas e voltas: soma todas
     const micro = Math.round(
-      (custoDoUso(l.ia.modelo, r.usage) ?? 0) * 1_000_000,
+      conversa.respostas.reduce(
+        (t, x) => t + (custoDoUso(l.ia.modelo, x.usage) ?? 0),
+        0,
+      ) * 1_000_000,
     );
+    const entrada = conversa.respostas.reduce((t, x) => t + tokensLidos(x.usage), 0);
+    const saida = conversa.respostas.reduce((t, x) => t + tokensEscritos(x.usage), 0);
     await contarCusto(db, l.c.id, micro, {
       tipo: "resposta",
       modelo: r.model,
-      entrada: tokensLidos(r.usage),
-      saida: tokensEscritos(r.usage),
+      entrada,
+      saida,
       conversaId: ultima.conversaId,
       contatoId: l.contato.id,
     });
@@ -688,8 +706,8 @@ async function atenderConversa(
       resposta: texto,
       modelo: r.model,
       custo: micro,
-      entrada: tokensLidos(r.usage),
-      saida: tokensEscritos(r.usage),
+      entrada,
+      saida,
     });
     await registrarSinais(
       db,
@@ -697,9 +715,10 @@ async function atenderConversa(
         clinicaId: l.c.id,
         conversaId: ultima.conversaId,
         contatoId: l.contato.id,
-        agendamento,
-        remarcado,
-        cancelado,
+        // com as ferramentas, marcar/remarcar/cancelar já aconteceu de verdade: a marca antiga é ignorada
+        agendamento: ferramentas ? null : agendamento,
+        remarcado: ferramentas ? null : remarcado,
+        cancelado: ferramentas ? null : cancelado,
         equipe,
         agenda: {
           conta: l.ia.agendaLigada ? await contaAgendaDoCliente(db, l.c.id) : null,

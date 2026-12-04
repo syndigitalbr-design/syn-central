@@ -11,6 +11,7 @@ import {
   tokensLidos,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
+import { AVISO_CONFIRMOU_SEM_MARCAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
 
 /**
  * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
@@ -126,6 +127,47 @@ export function montarPedidoIa(
   };
 }
 
+export type Ferramentas = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta> };
+type Resposta = Anthropic.Beta.Messages.BetaMessage;
+export const textoDa = (r: Resposta) => r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+
+/**
+ * Conversa com a IA deixando ela usar as ferramentas (04/12/2026: marcar de verdade na agenda). A IA pede
+ * uma ferramenta → o painel executa → devolve o resultado → ela continua, até escrever a resposta final.
+ * Rede de segurança: se ela disser "marcado" sem nenhuma ferramenta ter marcado, volta UMA vez com um
+ * aviso para ela marcar de verdade ou reescrever. Sem ferramentas, é um pedido só (igual a antes).
+ */
+export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof montarPedidoIa>, ferramentas: Ferramentas | null, maxVoltas = 5) {
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [...pedido.messages];
+  const respostas: Resposta[] = [];
+  const acoes: ResultadoFerramenta[] = [];
+  let corrigiu = false;
+  for (let volta = 0; ; volta++) {
+    const r = (await cliente.beta.messages.create({ ...pedido, ...(ferramentas ? { tools: ferramentas.lista } : {}), messages })) as Resposta;
+    respostas.push(r);
+    const podeVoltar = !!ferramentas && volta < maxVoltas;
+    if (r.stop_reason === "tool_use" && podeVoltar) {
+      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
+      const resultados: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
+      for (const b of r.content) {
+        if (b.type !== "tool_use") continue;
+        const x = await ferramentas!.executar(b.name, (b.input ?? {}) as Record<string, unknown>);
+        acoes.push(x);
+        resultados.push({ type: "tool_result", tool_use_id: b.id, content: x.texto, is_error: !x.ok });
+      }
+      messages.push({ role: "user", content: resultados });
+      continue;
+    }
+    const texto = textoDa(r);
+    if (podeVoltar && !corrigiu && r.stop_reason !== "refusal" && confirmouSemMarcar(texto, acoes)) {
+      corrigiu = true;
+      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: AVISO_CONFIRMOU_SEM_MARCAR });
+      continue;
+    }
+    return { r, respostas, acoes, texto };
+  }
+}
+
 /** Faz a simulação. Nunca lança: erro vira mensagem em português para mostrar na conversa. */
 export async function simular(
   db: Db,
@@ -169,15 +211,18 @@ export async function simular(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
-    const r = await criar(chave).beta.messages.create(
-      montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem),
-    );
+    // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
+    const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
+    const ferramentas = await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() });
+    const conversa = await conversarIa(criar(chave), montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem), ferramentas);
+    const r = conversa.r;
     // o gasto do teste também é gasto de verdade: vai para o livro (03/12/2026)
     const { contarCusto } = await import("./ia-atendente");
     // tokens lidos = prompt + comportamento + base + histórico + mensagem, inclusive o que veio do cache
-    const usoE = tokensLidos(r.usage);
-    const usoS = tokensEscritos(r.usage);
-    const custo = custoDoUso(ia.modelo, r.usage);
+    const usoE = conversa.respostas.reduce((t, x) => t + tokensLidos(x.usage), 0);
+    const usoS = conversa.respostas.reduce((t, x) => t + tokensEscritos(x.usage), 0);
+    const custos = conversa.respostas.map((x) => custoDoUso(ia.modelo, x.usage));
+    const custo = custos.some((c) => c === null) ? null : custos.reduce<number>((t, c) => t + (c ?? 0), 0);
     await contarCusto(db, clinicaId, Math.round((custo ?? 0) * 1_000_000), {
       tipo: "simulador",
       modelo: r.model,
@@ -191,10 +236,7 @@ export async function simular(
       };
     }
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
-    const bruto = extrairSinais(
-      r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
-      true,
-    ).texto;
+    const bruto = extrairSinais(conversa.texto, true).texto;
     const partes = realista
       ? dividirResposta(bruto, lerRitmo(ia.ritmo).maxPartes)
       : [

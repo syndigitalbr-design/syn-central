@@ -129,7 +129,7 @@ describe("bugs de 01/12/2026", () => {
 });
 
 describe("agenda real (02/12/2026)", () => {
-  it("a pessoa confirma o horário → o evento é criado na agenda do cliente e o aviso fica legível", async () => {
+  it("agenda real (04/12/2026): a marca escondida antiga não cria evento; quem marca é a ferramenta (agenda-ferramentas.test.ts)", async () => {
     await db.update(clinicaIa).set({ agendaLigada: true, agendaCalendario: "agenda-bella@group.calendar.google.com", agendaDuracaoMin: 45 }).where(eq(clinicaIa.clinicaId, clinica));
     const ia = atendente();
     ia.d.criarEvento = vi.fn(async () => "EVT-1");
@@ -139,12 +139,7 @@ describe("agenda real (02/12/2026)", () => {
     await receberEvento(db, msg(MARIA, "Pode ser quinta às 9h"), enviar);
     expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
     expect((ia.enviarTexto.mock.calls[0] as unknown[])[2]).toBe("Combinado!");
-    expect(ia.d.criarEvento).toHaveBeenCalledWith(db, { dono: "syn", calendario: "agenda-bella@group.calendar.google.com" }, expect.objectContaining({
-      titulo: "Limpeza — Maria",
-      inicio: new Date("2026-12-03T12:00:00Z"),
-      fim: new Date("2026-12-03T12:45:00Z"),
-    }), "America/Sao_Paulo");
-    const [ev] = await db.select().from(eventos);
-    expect(ev.dados).toMatchObject({ quando: "qui 03/12 às 09:00", googleEvento: "EVT-1", servico: "Limpeza" });
+    expect(ia.d.criarEvento).not.toHaveBeenCalled();
+    expect((await db.select().from(eventos)).filter((e) => e.tipo === "agendamento")).toEqual([]);
   });
 });

@@ -124,6 +124,27 @@ describe("atendente de IA no WhatsApp", () => {
     expect((await status()).filter((s) => s[0] === "pulada").map((s) => s[1])).toEqual([expect.stringMatching(/Mandei o recado/), expect.stringMatching(/recado já foi/)]);
   });
 
+  it("Google conectado: a IA marca pela ferramenta e só o texto final (depois de marcar) vai ao contato", async () => {
+    const { googleContas } = await import("@/db/schema");
+    await db.insert(googleContas).values({ dono: `clinica:${clinica}`, email: "bella@gmail.com", refreshTokenCifrado: "x" });
+    const f = deps();
+    const uso = { input_tokens: 1000, output_tokens: 100 };
+    f.create
+      .mockResolvedValueOnce({ model: "claude-haiku-5-5", stop_reason: "tool_use", usage: uso, content: [{ type: "tool_use", id: "t1", name: "marcar_horario", input: { inicio: "2026-11-24 10:00", servico: "Limpeza", nome: "Maria Lima", email: "maria@x.com" } }] } as never)
+      .mockResolvedValueOnce({ model: "claude-haiku-5-5", stop_reason: "end_turn", usage: uso, content: [{ type: "text", text: "Marcado! Terça 24/11 às 10:00, Limpeza. O convite foi para o seu e-mail." }] } as never);
+    const criarEvento = vi.fn(async () => "g-1");
+    f.d.criarEvento = criarEvento;
+    f.d.lerAgenda = async () => [];
+    await chegou("Terça 10h, Maria Lima, maria@x.com");
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+    expect(criarEvento).toHaveBeenCalledTimes(1);
+    expect(f.enviarTexto.mock.calls.map((c) => c[2])).toEqual(["Marcado! Terça 24/11 às 10:00, Limpeza. O convite foi para o seu e-mail."]);
+    expect((await db.select().from(eventos)).filter((e) => e.tipo === "agendamento")).toHaveLength(1);
+    // as duas idas à IA entram no gasto
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinica));
+    expect(ia.gastoMesMicrodolares).toBe(300);
+  });
+
   it("modo Desligado: nem olha", async () => {
     const f = deps();
     await db.update(clinicaIa).set({ modoResposta: "desligado" }).where(eq(clinicaIa.clinicaId, clinica));

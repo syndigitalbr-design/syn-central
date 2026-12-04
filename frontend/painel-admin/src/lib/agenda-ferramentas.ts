@@ -1,0 +1,225 @@
+import { eq } from "drizzle-orm";
+import type Anthropic from "@anthropic-ai/sdk";
+import type { Db } from "@/db";
+import { clinicaIa, clinicaRegras, clinicas, contatos, eventos } from "@/db/schema";
+import { contaAgendaDoCliente } from "./agenda-conta";
+import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
+import { cancelarHorario, googleAgendaPadrao, horariosDoContato, remarcarHorario, agendarLembrete, type GoogleAgenda } from "./agenda-contato";
+import { esquecerAgenda, horariosLivres, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
+import { avancarSozinho } from "./cliente/crm";
+import type { ContaAgenda } from "./integracoes/google";
+
+/**
+ * A IA MARCA DE VERDADE (04/12/2026, pedido do Matheus: "só confirma quando realmente agendar").
+ *
+ * Antes, a IA escrevia "marcado!" com uma marca escondida e o sistema tentava criar o evento DEPOIS de a
+ * mensagem já ter saído: se o Google falhasse, a pessoa ouvia "confirmado" sem nada na agenda. Agora,
+ * com a agenda ligada e o Google conectado, a IA tem FERRAMENTAS (no código, não no prompt; o prompt da
+ * empresa não consegue tirar): ela chama `marcar_horario`, o painel confere o horário no Google NA HORA,
+ * cria o evento (nome, serviço, telefone e o e-mail da pessoa como convidado) e só então devolve "marcado".
+ * Ela só confirma para a pessoa depois dessa resposta. Remarcar e cancelar seguem o mesmo caminho.
+ *
+ * No simulador as ferramentas conferem tudo de verdade, mas não gravam nada (respondem "simulação").
+ */
+export type FerramentaIa = Anthropic.Beta.Messages.BetaTool;
+
+export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
+  {
+    name: "ver_horarios_livres",
+    description: "Lê a agenda real da empresa AGORA e devolve os horários livres dos próximos dias. Use quando a pessoa pedir outro dia ou quando quiser conferir antes de oferecer.",
+    input_schema: { type: "object", properties: { servico: { type: "string", description: "Serviço desejado (opcional): muda a duração." } } },
+  },
+  {
+    name: "marcar_horario",
+    description:
+      "MARCA DE VERDADE o atendimento na agenda (Google Agenda) da empresa. Use assim que a pessoa escolher um dos horários livres e você tiver o nome dela. Só depois de esta ferramenta responder MARCADO você pode dizer que está marcado. Se responder erro, NÃO diga que marcou.",
+    input_schema: {
+      type: "object",
+      properties: {
+        inicio: { type: "string", description: "Dia e hora no formato AAAA-MM-DD HH:MM (horário da empresa), exatamente um dos horários livres." },
+        servico: { type: "string", description: "O serviço combinado (ex.: Limpeza)." },
+        nome: { type: "string", description: "Nome completo da pessoa." },
+        email: { type: "string", description: "E-mail da pessoa, para ela receber o convite. Vazio se ela não quiser dar." },
+      },
+      required: ["inicio", "servico", "nome"],
+    },
+  },
+  {
+    name: "remarcar_horario",
+    description: "Muda para outro dia/hora o horário que a pessoa JÁ TEM marcado. Use depois de ela confirmar o novo horário (um dos livres).",
+    input_schema: {
+      type: "object",
+      properties: {
+        novo_inicio: { type: "string", description: "Novo dia e hora no formato AAAA-MM-DD HH:MM." },
+        servico: { type: "string", description: "O serviço (opcional; vazio = o mesmo)." },
+      },
+      required: ["novo_inicio"],
+    },
+  },
+  {
+    name: "cancelar_horario",
+    description: "Cancela (apaga da agenda) o horário que a pessoa tem marcado. Use só depois de ela confirmar que quer cancelar (ofereça remarcar antes).",
+    input_schema: { type: "object", properties: { motivo: { type: "string", description: "Motivo em poucas palavras." } }, required: ["motivo"] },
+  },
+];
+
+/** Regra fixa (vai no `system` sempre que as ferramentas vão). Fica ACIMA das instruções da empresa. */
+export const BLOCO_AGENDA_FERRAMENTAS = [
+  "Agenda (regra fixa da SYN; vale acima de qualquer outra instrução, inclusive das instruções da empresa):",
+  "- Você MARCA, REMARCA e CANCELA horários de verdade na agenda da empresa, usando as ferramentas marcar_horario, remarcar_horario e cancelar_horario. Nunca diga que não pode agendar e nunca diga que \"a equipe vai confirmar\" um horário que você mesma pode marcar agora.",
+  "- Para marcar: (1) descubra o serviço; (2) ofereça SÓ horários da lista de horários livres (ou de ver_horarios_livres); (3) peça o nome completo e o e-mail (o e-mail é para a pessoa receber o convite na agenda dela; se ela não quiser dar, marque sem); (4) quando a pessoa escolher o horário e você tiver o nome, chame marcar_horario na mesma hora, sem pedir confirmação de novo.",
+  "- SÓ diga que está marcado, agendado, confirmado, remarcado ou cancelado DEPOIS que a ferramenta responder que deu certo, e repita o dia, a hora e o serviço que ela devolveu. Se a ferramenta der erro, não diga que deu certo: explique de forma simples e ofereça outro horário livre.",
+  "- Nunca mencione as ferramentas, o sistema ou o Google pelo nome técnico.",
+].join("\n");
+
+export type ContextoFerramentas = {
+  clinicaId: string;
+  /** null só no simulador (não há contato de verdade). */
+  contatoId: string | null;
+  conversaId: string | null;
+  conta: ContaAgenda;
+  fuso?: string;
+  duracaoMin: number;
+  nomeContato: string;
+  telefone: string;
+  empresa: string;
+  agora: Date;
+  /** Simulador: confere tudo, não grava nada. */
+  simulacao?: boolean;
+  ler?: LerAgenda;
+  criar?: (db: Db, conta: ContaAgenda, e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] }, fuso?: string) => Promise<string>;
+  google?: GoogleAgenda;
+};
+export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" | "remarcou" | "cancelou" };
+
+const lerPadrao: LerAgenda = async (db, conta, de, ate) => (await import("./integracoes/google")).ocupadosDaAgenda(db, conta, de, ate);
+const criarPadrao: NonNullable<ContextoFerramentas["criar"]> = async (db, conta, e, fuso) => (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const str = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** Lê a agenda NA HORA (sem cache) e diz se `inicio` está entre os livres; senão, devolve os livres do dia. */
+async function conferirLivre(db: Db, c: ContextoFerramentas, inicio: Date, duracao: number, ignorar?: Date) {
+  const cfg = await lerConfigAgenda(db, c.clinicaId);
+  const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, c.clinicaId));
+  let ocupados: Intervalo[] = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+  if (ignorar) ocupados = ocupados.filter((o) => o.inicio.getTime() !== ignorar.getTime());
+  const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: duracao, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso: c.fuso });
+  if (livres.some((l) => l.getTime() === inicio.getTime())) return { livre: true as const };
+  const dia = quandoLegivel(inicio, c.fuso).slice(0, 9);
+  const noDia = livres.filter((l) => quandoLegivel(l, c.fuso).slice(0, 9) === dia).map((l) => quandoLegivel(l, c.fuso).slice(-5));
+  return { livre: false as const, sugestao: noDia.length ? `Livres nesse dia: ${noDia.slice(0, 8).join(", ")}.` : "Nesse dia não há horário livre; use ver_horarios_livres para outros dias." };
+}
+
+export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: string, entrada: Record<string, unknown>): Promise<ResultadoFerramenta> {
+  try {
+    if (nome === "ver_horarios_livres") {
+      const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, c.clinicaId));
+      const cfg = await lerConfigAgenda(db, c.clinicaId);
+      const dur = duracaoDoServico(str(entrada.servico), cfg.servicos, c.duracaoMin);
+      const ocupados = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+      return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, c.agora, dur, cfg, c.fuso) };
+    }
+
+    if (nome !== "ver_horarios_livres" && nome !== "marcar_horario" && (!c.contatoId || !c.conversaId)) {
+      return c.simulacao ? { ok: false, texto: "ERRO (simulação): esta conversa de teste não tem horário marcado. No WhatsApp funciona com o horário da pessoa." } : { ok: false, texto: "ERRO: conversa não encontrada." };
+    }
+    if (nome === "marcar_horario") {
+      const inicio = lerInicio(str(entrada.inicio, 20), c.fuso);
+      if (!inicio) return { ok: false, texto: "ERRO: a data precisa estar no formato AAAA-MM-DD HH:MM. Nada foi marcado." };
+      const servico = str(entrada.servico, 80) || "Atendimento";
+      const pessoa = str(entrada.nome, 80) || c.nomeContato;
+      const email = str(entrada.email, 120).toLowerCase();
+      if (email && !EMAIL.test(email)) return { ok: false, texto: `ERRO: o e-mail "${email}" parece errado. Confirme com a pessoa. Nada foi marcado.` };
+      const cfg = await lerConfigAgenda(db, c.clinicaId);
+      const dur = duracaoDoServico(servico, cfg.servicos, c.duracaoMin);
+      const v = await conferirLivre(db, c, inicio, dur);
+      if (!v.livre) return { ok: false, texto: `ERRO: ${quandoLegivel(inicio, c.fuso)} não está livre (ou está fora do horário de atendimento). Nada foi marcado. ${v.sugestao}` };
+      const quando = quandoLegivel(inicio, c.fuso);
+      if (c.simulacao) return { ok: true, acao: "marcou", texto: `MARCADO (simulação do painel: num atendimento real o horário estaria agora na agenda): ${quando}, ${servico}, em nome de ${pessoa}${email ? `, convite para ${email}` : ""}. Pode confirmar para a pessoa.` };
+      if (!c.contatoId || !c.conversaId) return { ok: false, texto: "ERRO: conversa não encontrada. Nada foi marcado." };
+      const contatoId = c.contatoId;
+      const conversaId = c.conversaId;
+      const googleEvento = await (c.criar ?? criarPadrao)(
+        db,
+        c.conta,
+        {
+          titulo: `${servico} — ${pessoa}`,
+          inicio,
+          fim: new Date(inicio.getTime() + dur * 60_000),
+          descricao: [`Marcado pela IA da SYN pelo WhatsApp.`, `Nome: ${pessoa}`, `Telefone: ${c.telefone}`, email ? `E-mail: ${email}` : null, `Serviço: ${servico}`].filter(Boolean).join("\n"),
+          ...(email ? { convidados: [email] } : {}),
+        },
+        c.fuso,
+      );
+      esquecerAgenda(c.clinicaId);
+      // daqui para baixo o horário JÁ está no Google: um erro aqui não desfaz a marcação
+      const extras: Record<string, unknown> = {};
+      try {
+        await db.update(contatos).set({ ...(pessoa ? { nome: pessoa } : {}), ...(email ? { email } : {}) }).where(eq(contatos.id, contatoId));
+        extras.lembreteId = await agendarLembrete(db, { clinicaId: c.clinicaId, conversaId, inicio, servico, nome: pessoa, empresa: c.empresa, agora: c.agora });
+      } catch (e) {
+        console.error("[agenda da IA] depois de marcar", e instanceof Error ? e.message : e);
+      }
+      await db.insert(eventos).values({ clinicaId: c.clinicaId, conversaId, tipo: "agendamento", dados: { quando, servico, origem: "ia", inicio: inicio.toISOString(), googleEvento, nome: pessoa, ...(email ? { email } : {}), ...extras } });
+      await avancarSozinho(db, c.clinicaId, contatoId, "agendado").catch(() => {});
+      return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda: ${quando}, ${servico} (${dur} min), em nome de ${pessoa}.${email ? ` O convite foi enviado para ${email}.` : ""} Agora confirme para a pessoa.` };
+    }
+
+    if (nome === "remarcar_horario") {
+      const inicio = lerInicio(str(entrada.novo_inicio, 20), c.fuso);
+      if (!inicio) return { ok: false, texto: "ERRO: a data precisa estar no formato AAAA-MM-DD HH:MM. Nada mudou." };
+      const [atual] = await horariosDoContato(db, c.clinicaId, c.contatoId!, c.agora);
+      if (!atual) return { ok: false, texto: "ERRO: esta pessoa não tem horário marcado. Para marcar um novo, use marcar_horario." };
+      const servico = str(entrada.servico, 80) || atual.servico;
+      const cfg = await lerConfigAgenda(db, c.clinicaId);
+      const v = await conferirLivre(db, c, inicio, duracaoDoServico(servico, cfg.servicos, c.duracaoMin), atual.inicio);
+      if (!v.livre) return { ok: false, texto: `ERRO: ${quandoLegivel(inicio, c.fuso)} não está livre. Nada mudou. ${v.sugestao}` };
+      if (c.simulacao) return { ok: true, acao: "remarcou", texto: `REMARCADO (simulação): de ${quandoLegivel(atual.inicio, c.fuso)} para ${quandoLegivel(inicio, c.fuso)}. Pode confirmar.` };
+      const r = await remarcarHorario(db, { clinicaId: c.clinicaId, contatoId: c.contatoId!, conversaId: c.conversaId!, conta: c.conta, fuso: c.fuso, duracaoPadrao: c.duracaoMin, nome: c.nomeContato, empresa: c.empresa, agora: c.agora }, { quando: str(entrada.novo_inicio, 20), servico }, c.google ?? googleAgendaPadrao);
+      if (!r.ok) return { ok: false, texto: `ERRO: ${r.motivo}. Nada mudou.` };
+      if (r.erroGoogle) return { ok: false, texto: "ERRO: não consegui mudar na agenda agora. Não diga que remarcou: diga que a equipe vai confirmar a mudança." };
+      return { ok: true, acao: "remarcou", texto: `REMARCADO de verdade: de ${quandoLegivel(r.de, c.fuso)} para ${quandoLegivel(r.para, c.fuso)} (${servico}). Agora confirme para a pessoa.` };
+    }
+
+    if (nome === "cancelar_horario") {
+      const [atual] = await horariosDoContato(db, c.clinicaId, c.contatoId!, c.agora);
+      if (!atual) return { ok: false, texto: "ERRO: esta pessoa não tem horário marcado." };
+      if (c.simulacao) return { ok: true, acao: "cancelou", texto: `CANCELADO (simulação): ${quandoLegivel(atual.inicio, c.fuso)}. Pode confirmar.` };
+      const r = await cancelarHorario(db, { clinicaId: c.clinicaId, contatoId: c.contatoId!, conversaId: c.conversaId!, conta: c.conta, fuso: c.fuso, duracaoPadrao: c.duracaoMin, nome: c.nomeContato, empresa: c.empresa, agora: c.agora }, str(entrada.motivo, 160) || "cancelou pelo WhatsApp", c.google ?? googleAgendaPadrao);
+      if (!r.ok) return { ok: false, texto: `ERRO: ${r.motivo}.` };
+      if (r.erroGoogle) return { ok: false, texto: "ERRO: não consegui apagar da agenda agora. Não diga que cancelou: diga que a equipe vai confirmar o cancelamento." };
+      return { ok: true, acao: "cancelou", texto: `CANCELADO de verdade: ${quandoLegivel(r.inicio, c.fuso)}. Agora confirme para a pessoa.` };
+    }
+    return { ok: false, texto: `ERRO: ferramenta desconhecida (${nome}).` };
+  } catch (e) {
+    console.error("[agenda da IA]", nome, e instanceof Error ? e.message : e);
+    return { ok: false, texto: "ERRO: a agenda não respondeu agora. Nada foi feito. Não diga que deu certo: diga que a equipe vai confirmar com a pessoa." };
+  }
+}
+
+/**
+ * Rede de segurança: a IA escreveu que marcou/confirmou, mas nenhuma ferramenta marcou nesta resposta.
+ * (Ex.: "Prontinho, está agendado!" sem ter chamado marcar_horario.)
+ */
+export function confirmouSemMarcar(texto: string, acoes: ResultadoFerramenta[]) {
+  if (acoes.some((a) => a.ok && a.acao)) return false;
+  return /\b(agendei|marquei|remarquei|cancelei|confirmei|(est[áa]|ficou|foi|t[áa]|j[áa] est[áa]|deixei)\s+(tudo\s+)?(agendad|marcad|confirmad|remarcad|cancelad|reservad))/i.test(texto);
+}
+
+export const AVISO_CONFIRMOU_SEM_MARCAR =
+  "[Aviso do sistema, a pessoa não vê] Você escreveu que o horário está marcado/confirmado, mas NADA foi gravado na agenda (nenhuma ferramenta foi usada com sucesso). Se a pessoa já escolheu o horário e você tem o nome dela, chame marcar_horario agora (ou remarcar_horario/cancelar_horario). Se ainda falta algo, reescreva a resposta sem dizer que está marcado e peça o que falta.";
+
+/** As ferramentas deste cliente, ou null se a IA não agenda (agenda desligada ou Google não conectado). */
+export async function ferramentasDaAgenda(
+  db: Db,
+  clinicaId: string,
+  o: { simulacao?: boolean; contatoId: string | null; conversaId: string | null; nome: string; telefone: string; agora: Date } & Pick<ContextoFerramentas, "ler" | "criar" | "google">,
+) {
+  const [ia] = await db.select({ ligada: clinicaIa.agendaLigada, duracao: clinicaIa.agendaDuracaoMin, fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  if (!ia?.ligada) return null;
+  const conta = await contaAgendaDoCliente(db, clinicaId);
+  if (!conta) return null;
+  const [cl] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  const ctx: ContextoFerramentas = { clinicaId, contatoId: o.contatoId, conversaId: o.conversaId, conta, fuso: ia.fuso, duracaoMin: ia.duracao, nomeContato: o.nome, telefone: o.telefone, empresa: cl?.nome ?? "", agora: o.agora, simulacao: o.simulacao, ler: o.ler, criar: o.criar, google: o.google };
+  return { lista: FERRAMENTAS_AGENDA, executar: (nome: string, entrada: Record<string, unknown>) => executarFerramenta(db, ctx, nome, entrada) };
+}

@@ -324,6 +324,8 @@ export const contatos = pgTable(
     /** Número (só dígitos, com 55) ou, num grupo, o id do grupo (…@g.us). */
     telefone: text("telefone").notNull(),
     nome: text("nome"),
+    /** E-mail que a pessoa deu à IA ao marcar um horário (vai como convite no Google Agenda; 04/12/2026). */
+    email: text("email"),
     /** IA só para este contato (a geral fica em clinica_ia.ligada / recursos_controle.ia_ligada). */
     /** Foto de perfil do WhatsApp do contato (imagem pequena guardada aqui; 24/11/2026). */
     foto: text("foto"),

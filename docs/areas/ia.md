@@ -45,10 +45,20 @@ em `frontend/painel-admin/src/lib`.
   eventos seguem o fuso do cliente.
 - Os horários livres respeitam o horário de atendimento, a antecedência mínima, os dias à frente, a
   folga entre atendimentos e os dias fechados.
-- Quando a pessoa confirma, o horário vira evento no Google com a duração do serviço. O CRM avança
-  sozinho para "agendado".
-- A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar**, usando as marcas
-  REMARCADO e CANCELADO (`agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.
+- **A IA marca de verdade, com ferramentas (04/12/2026)** (`agenda-ferramentas.ts`): com a agenda ligada e o
+  Google conectado, a IA recebe no código as ferramentas `ver_horarios_livres`, `marcar_horario` (início,
+  serviço, nome, e-mail), `remarcar_horario` e `cancelar_horario`, mais uma regra fixa (`BLOCO_AGENDA_FERRAMENTAS`)
+  que fica acima das instruções da empresa: o prompt não consegue tirar. Ao marcar, o painel lê o Google
+  NA HORA (sem cache), confere se o horário está livre e dentro das regras, cria o evento (título
+  "Serviço — Nome", telefone e e-mail na descrição, a pessoa como convidada: o Google manda o convite) e
+  só então devolve "MARCADO" para a IA confirmar. Ocupado, fora do expediente, e-mail errado ou Google fora
+  do ar viram ERRO, e a IA não pode dizer que marcou. **Rede de segurança:** se ela escrever "está
+  agendado/marquei" sem nenhuma ferramenta ter marcado, o painel volta uma vez com um aviso para ela
+  marcar ou reescrever (`conversarIa`, `simulador.ts`). O nome e o e-mail ficam no contato (`contatos.email`,
+  migração 0055). No simulador as ferramentas conferem tudo, mas não gravam. O CRM avança sozinho para
+  "agendado". Sem Google conectado continua o jeito antigo (marca escondida + `SEM_AGENDA_REAL`).
+- A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar** (com Google: pelas
+  ferramentas; sem: pelas marcas REMARCADO e CANCELADO, `agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.
 - **IA pode agendar mas sem Google conectado** (03/12/2026): ela não confirma horário nem escreve a marca;
   pergunta o serviço, o dia e o período, anota e diz que a equipe confirma (`SEM_AGENDA_REAL`, `agenda-ia.ts`).
   Antes, sem a lista de horários livres, ela podia inventar um horário.

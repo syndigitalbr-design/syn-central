@@ -11,6 +11,8 @@ import { PROMPTS_V2 } from "./comportamento-prompts-v2";
 import { slug } from "./comportamento-catalogo";
 import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
 import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
+import { contaAgendaDoCliente } from "./agenda-conta";
+import { BLOCO_AGENDA_FERRAMENTAS } from "./agenda-ferramentas";
 import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
 
 /**
@@ -346,7 +348,7 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
     .where(eq(clinicaIa.clinicaId, clinicaId));
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? BLOCO_SINAL_AGENDA : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? ((await contaAgendaDoCliente(db, clinicaId)) ? BLOCO_AGENDA_FERRAMENTAS : BLOCO_SINAL_AGENDA) : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;

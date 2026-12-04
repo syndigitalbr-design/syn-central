@@ -1,0 +1,1 @@
+ALTER TABLE "contatos" ADD COLUMN "email" text;

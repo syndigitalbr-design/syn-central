@@ -635,14 +635,17 @@ export async function ocupadosDaAgenda(
 export async function criarEventoNaAgenda(
   db: Db,
   conta: ContaAgenda,
-  e: { titulo: string; inicio: Date; fim: Date; descricao: string },
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] },
   fuso = "America/Sao_Paulo",
 ) {
-  const r = await chamar<{ id: string }>(db, conta.dono, "POST", agendaDe(conta.calendario), {
+  // com convidado (o e-mail da pessoa, 04/12/2026), o Google manda o convite para ela
+  const avisar = e.convidados?.length ? "?sendUpdates=all" : "";
+  const r = await chamar<{ id: string }>(db, conta.dono, "POST", `${agendaDe(conta.calendario)}${avisar}`, {
     summary: e.titulo,
     description: e.descricao,
     start: quandoEvento(e.inicio, fuso),
     end: quandoEvento(e.fim, fuso),
+    ...(e.convidados?.length ? { attendees: e.convidados.map((email) => ({ email })) } : {}),
   }).catch(semAcessoAgenda(conta));
   return r.id;
 }
