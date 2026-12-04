@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SEM_AGENDA_REAL } from "./agenda-ia";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
@@ -71,7 +72,7 @@ describe("atendente de IA no WhatsApp", () => {
     expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 1, puladas: 0, erros: 0 });
     expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", messages: [{ role: "user", content: "Vocês abrem sábado?" }] });
     // regra fixa de segurança primeiro, o prompt publicado por último (auditoria 27/11/2026)
-    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toMatchObject([{ text: BLOCO_SEGURANCA }, { text: BLOCO_SINAL_AGENDA }, { text: "Você é a Bia." }, { text: expect.stringMatching(/^Data e hora agora: /) }]);
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system).toMatchObject([{ text: BLOCO_SEGURANCA }, { text: BLOCO_SINAL_AGENDA }, { text: "Você é a Bia." }, { text: expect.stringMatching(/^Data e hora agora: /) }, { text: SEM_AGENDA_REAL }]);
     expect(f.enviarTexto.mock.calls[0].slice(0, 3)).toEqual(["syn-bella", "5511999990000", "Abrimos sábado das 8h às 12h."]);
     const saida = await db.select().from(mensagens).where(eq(mensagens.direcao, "saida"));
     expect(saida).toMatchObject([{ origem: "ia", texto: "Abrimos sábado das 8h às 12h.", whatsappId: "WA-OUT-1" }]);

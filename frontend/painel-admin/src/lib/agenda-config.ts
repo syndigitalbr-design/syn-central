@@ -330,31 +330,21 @@ export function progressoAgenda(
   c: ConfigAgenda,
   extra: { iaPodeAgendar: boolean; temGoogle: boolean; temHorario: boolean },
 ) {
+  // essencial (03/12/2026): sem estes 4, a IA não agenda sozinha; os outros deixam o atendimento melhor
   const itens = [
-    { id: "ligada", nome: "A IA pode agendar", feito: extra.iaPodeAgendar },
-    { id: "google", nome: "Agenda do Google ligada", feito: extra.temGoogle },
-    { id: "horario", nome: "Horário de atendimento", feito: extra.temHorario },
-    {
-      id: "servicos",
-      nome: "Serviços e duração",
-      feito: c.servicos.length > 0,
-    },
-    {
-      id: "profissionais",
-      nome: "Quem atende",
-      feito: c.profissionais.length > 0,
-    },
-    { id: "pedir", nome: "O que pedir ao agendar", feito: c.pedir.length > 0 },
-    {
-      id: "combinados",
-      nome: "Combinados (cancelar, atraso, pagamento…)",
-      feito: Object.keys(c.combinados).length >= 3,
-    },
+    { id: "ligada", nome: "A IA pode agendar", feito: extra.iaPodeAgendar, essencial: true, falta: "Ligue “A IA marca horários sozinha”." },
+    { id: "google", nome: "Google Agenda do cliente", feito: extra.temGoogle, essencial: true, falta: "O cliente conecta o Google dele no painel dele, em Agenda." },
+    { id: "horario", nome: "Horário de atendimento", feito: extra.temHorario, essencial: true, falta: "Preencha os dias e horas em que atende." },
+    { id: "servicos", nome: "Serviços e duração", feito: c.servicos.length > 0, essencial: true, falta: "Cadastre o que a IA pode marcar e quanto tempo cada um dura." },
+    { id: "profissionais", nome: "Quem atende", feito: c.profissionais.length > 0, essencial: false, falta: "" },
+    { id: "pedir", nome: "O que pedir ao agendar", feito: c.pedir.length > 0, essencial: false, falta: "" },
+    { id: "combinados", nome: "Combinados (cancelar, atraso, pagamento…)", feito: Object.keys(c.combinados).length >= 3, essencial: false, falta: "" },
   ];
   return {
     itens,
     feitos: itens.filter((i) => i.feito).length,
     total: itens.length,
+    faltaEssencial: itens.filter((i) => i.essencial && !i.feito),
   };
 }
 
@@ -397,3 +387,14 @@ export function fichaParaCliente(nomeCliente: string) {
 /** Hoje em Brasília, "AAAA-MM-DD". */
 export const hojeBrasilia = (agora = new Date()) =>
   new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Uma frase simples de quando a IA oferece horário (para bater o olho na aba Agenda). */
+export function resumoQuandoMarca(c: ConfigAgenda, duracaoMin: number) {
+  const m = c.antecedenciaMin;
+  const antes =
+    m === 0
+      ? "a partir de agora"
+      : `a partir de ${m < 60 ? `${m} min` : m < 1440 ? `${m / 60} ${m === 60 ? "hora" : "horas"}` : `${m / 1440} ${m === 1440 ? "dia" : "dias"}`} depois de agora`;
+  const folga = c.intervaloMin ? `com ${c.intervaloMin} min de folga` : "sem folga";
+  return `A IA oferece horários de ${duracaoMin} min, ${antes}, até ${c.diasAFrente} dias à frente, ${folga} entre um atendimento e outro.`;
+}

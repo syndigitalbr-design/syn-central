@@ -129,6 +129,13 @@ export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes:
 export const AGENDA_FORA =
   "Agenda consultada agora no sistema: não foi possível ler a agenda neste momento. Não confirme nenhum horário: anote o dia e o período que a pessoa prefere e diga que a equipe vai confirmar.";
 
+/**
+ * A IA pode agendar, mas o cliente ainda não tem agenda real (Google não conectado), 03/12/2026: sem a
+ * lista de horários livres ela poderia inventar um horário. Então anota a preferência e passa para a equipe.
+ */
+export const SEM_AGENDA_REAL =
+  "Agenda consultada agora no sistema: este cliente ainda não tem a agenda real ligada. Não confirme nenhum horário e não escreva a marca de agendamento: pergunte o serviço, o dia e o período que a pessoa prefere, anote e diga que a equipe vai confirmar o horário com ela.";
+
 /** Quem lê a agenda do Google (trocável nos testes). */
 export type LerAgenda = (db: Db, conta: ContaAgenda, de: Date, ate: Date) => Promise<Intervalo[]>;
 
@@ -150,7 +157,7 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
     .where(eq(clinicaIa.clinicaId, clinicaId));
   if (!ia?.ligada) return "";
   const conta = await contaAgendaDoCliente(db, clinicaId);
-  if (!conta) return "";
+  if (!conta) return SEM_AGENDA_REAL;
   const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   const cfg = await lerConfigAgenda(db, clinicaId);
   try {

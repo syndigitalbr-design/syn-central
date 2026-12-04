@@ -6,6 +6,7 @@ import {
   fichaParaCliente,
   limparConfig,
   progressoAgenda,
+  resumoQuandoMarca,
 } from "./agenda-config";
 import { horariosLivres, livresComConfig } from "./agenda-ia";
 
@@ -158,8 +159,23 @@ describe("base da agenda", () => {
     );
     expect(`${p.feitos}/${p.total}`).toBe("3/7");
     expect(p.itens.find((i) => i.id === "google")?.feito).toBe(false);
+    // o essencial para a IA agendar sozinha: ligada, Google, horário e serviços
+    expect(p.itens.filter((i) => i.essencial).map((i) => i.id)).toEqual(["ligada", "google", "horario", "servicos"]);
+    expect(p.faltaEssencial.map((i) => i.id)).toEqual(["google"]);
     const ficha = fichaParaCliente("Clínica Sorriso");
     expect(ficha).toContain("Clínica Sorriso");
     expect(ficha).toContain("*2. Serviços*");
+  });
+});
+
+describe("frase simples de quando a IA marca (03/12/2026)", () => {
+  it("junta duração, antecedência, dias à frente e folga", () => {
+    expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 60, diasAFrente: 7, intervaloMin: 0 }), 60)).toBe(
+      "A IA oferece horários de 60 min, a partir de 1 hora depois de agora, até 7 dias à frente, sem folga entre um atendimento e outro.",
+    );
+    expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 1440, diasAFrente: 30, intervaloMin: 15 }), 45)).toBe(
+      "A IA oferece horários de 45 min, a partir de 1 dia depois de agora, até 30 dias à frente, com 15 min de folga entre um atendimento e outro.",
+    );
+    expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 0 }), 30)).toContain("a partir de agora");
   });
 });

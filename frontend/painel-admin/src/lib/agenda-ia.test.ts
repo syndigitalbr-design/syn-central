@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, googleContas } from "@/db/schema";
 import { ErroGoogle } from "./integracoes/google";
 import { criarClinica } from "./clinicas";
-import { AGENDA_FORA, blocoAgendaLivre, blocoAgora, esquecerAgenda, FUSO_MS, fusoMs, horariosLivres, lerInicio, quandoLegivel } from "./agenda-ia";
+import { AGENDA_FORA, SEM_AGENDA_REAL, blocoAgendaLivre, blocoAgora, esquecerAgenda, FUSO_MS, fusoMs, horariosLivres, lerInicio, quandoLegivel } from "./agenda-ia";
 
 // terça, 01/12/2026, 10:00 em Brasília (13:00 UTC)
 const AGORA = new Date("2026-12-01T13:00:00Z");
@@ -93,6 +93,14 @@ describe("agenda real: o que a IA recebe", () => {
     const ler = vi.fn(async () => []);
     await blocoAgendaLivre(db, id, AGORA, ler);
     expect(ler).toHaveBeenCalledWith(db, { dono: `clinica:${id}`, calendario: "primary" }, AGORA, expect.any(Date));
+  });
+
+  it("IA pode agendar mas sem Google conectado → não confirma horário (anota e passa para a equipe)", async () => {
+    await db.update(clinicaIa).set({ agendaLigada: true, agendaCalendario: "" }).where(eq(clinicaIa.clinicaId, id));
+    const ler = vi.fn(async () => []);
+    expect(await blocoAgendaLivre(db, id, AGORA, ler)).toBe(SEM_AGENDA_REAL);
+    expect(SEM_AGENDA_REAL).toMatch(/Não confirme nenhum horário/);
+    expect(ler).not.toHaveBeenCalled();
   });
 
   it("conta revogada → bloco AGENDA_FORA (a IA não confirma horário)", async () => {

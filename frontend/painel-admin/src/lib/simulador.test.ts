@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { BLOCO_SINAL_AGENDA } from "./sinais-ia";
+import { SEM_AGENDA_REAL } from "./agenda-ia";
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
@@ -91,9 +92,11 @@ describe("simulador (Claude direto pelo painel)", () => {
     expect(f.criar).toHaveBeenCalledWith("sk-ant-teste");
     // a regra fixa de segurança vai antes; o prompt, intacto, por último
     expect(f.create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5" });
-    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system.at(-2)).toMatchObject({ text: "Você é a Bia.", cache_control: { type: "ephemeral" } });
+    expect((f.create.mock.calls[0][0] as { system: unknown[] }).system.at(-3)).toMatchObject({ text: "Você é a Bia.", cache_control: { type: "ephemeral" } });
     // a data e a hora de agora vão no fim, depois da marca de cache
-    expect((f.create.mock.calls[0][0] as { system: { text: string }[] }).system.at(-1)!.text).toMatch(/^Data e hora agora: /);
+    expect((f.create.mock.calls[0][0] as { system: { text: string }[] }).system.at(-2)!.text).toMatch(/^Data e hora agora: /);
+    // agenda ligada sem Google conectado (03/12/2026): a IA não confirma horário
+    expect((f.create.mock.calls[0][0] as { system: { text: string }[] }).system.at(-1)!.text).toBe(SEM_AGENDA_REAL);
     expect((f.create.mock.calls[0][0] as { system: unknown[] }).system[0]).toMatchObject({ text: BLOCO_SEGURANCA });
     expect(await db.select().from(contatos)).toHaveLength(0);
     expect(await db.select().from(mensagens)).toHaveLength(0);
@@ -115,6 +118,7 @@ describe("simulador (Claude direto pelo painel)", () => {
       { type: "text", text: BLOCO_SEGURANCA },
       { type: "text", text: BLOCO_SINAL_AGENDA, cache_control: { type: "ephemeral" } },
       { type: "text", text: expect.stringMatching(/^Data e hora agora: /) },
+      { type: "text", text: SEM_AGENDA_REAL },
     ]);
   });
 
