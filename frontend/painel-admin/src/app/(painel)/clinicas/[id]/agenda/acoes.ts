@@ -53,7 +53,7 @@ export async function acaoSalvarBaseAgenda(
   const admin = await exigirEscrita();
   const { salvarConfigAgenda } = await import("@/lib/agenda-config");
   const r = await tentar(
-    "Base da agenda salva. A IA já usa na próxima resposta.",
+    "Salvo. A IA já usa na próxima resposta.",
     async () => {
       let dados: unknown;
       try {
@@ -63,12 +63,17 @@ export async function acaoSalvarBaseAgenda(
           "Não consegui ler o formulário. Recarregue a página e tente de novo.",
         );
       }
-      await salvarConfigAgenda(
-        await db(),
-        admin.id,
-        id,
-        dados as Record<string, unknown>,
-      );
+      const banco = await db();
+      await salvarConfigAgenda(banco, admin.id, id, dados as Record<string, unknown>);
+      // 03/12/2026: a duração padrão e o fuso ficam no mesmo bloco ("Quando a IA pode marcar")
+      const d = dados as { duracaoPadrao?: unknown; fuso?: unknown };
+      if (d.duracaoPadrao !== undefined) {
+        const { eq } = await import("drizzle-orm");
+        const { clinicaIa } = await import("@/db/schema");
+        const { salvarAgendaGoogle } = await import("@/lib/agenda-ia");
+        const [ia] = await banco.select({ calendario: clinicaIa.agendaCalendario }).from(clinicaIa).where(eq(clinicaIa.clinicaId, id));
+        await salvarAgendaGoogle(banco, admin.id, id, { calendario: ia?.calendario ?? "", duracaoMin: Number(d.duracaoPadrao), fuso: typeof d.fuso === "string" ? d.fuso : undefined });
+      }
     },
   );
   revalidatePath(`/clinicas/${id}`, "layout");
@@ -124,4 +129,22 @@ export async function acaoMudarEventoCliente(id: string, eventoId: string, d: Da
 export async function acaoApagarEventoCliente(id: string, eventoId: string): Promise<Resultado> {
   const { apagarDaAgenda } = await import("@/lib/agenda-cliente");
   return naAgenda(id, "Horário apagado da agenda do cliente.", (b) => apagarDaAgenda(b, id, eventoId, new Date()));
+}
+
+/** Horário de atendimento pela aba Agenda (03/12/2026), com pausa opcional. */
+export async function acaoSalvarHorarioAgenda(id: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { DIAS_SEMANA, salvarHorarioAgenda } = await import("@/lib/agenda-horario");
+  const txt = (k: string) => String(f.get(k) ?? "");
+  const dias = Object.fromEntries(
+    DIAS_SEMANA.map(([d]) => [
+      d,
+      f.get(`${d}_aberto`) === "on"
+        ? { de: txt(`${d}_de`), ate: txt(`${d}_ate`), ...(f.get(`${d}_pausa`) === "on" ? { pausaDe: txt(`${d}_pausaDe`), pausaAte: txt(`${d}_pausaAte`) } : {}) }
+        : null,
+    ]),
+  );
+  const r = await tentar("Horário salvo. A IA já segue o horário novo.", async () => salvarHorarioAgenda(await db(), admin.id, id, dias));
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
 }

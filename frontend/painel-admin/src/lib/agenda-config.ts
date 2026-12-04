@@ -388,13 +388,6 @@ export function fichaParaCliente(nomeCliente: string) {
 export const hojeBrasilia = (agora = new Date()) =>
   new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
 
-/** Uma frase simples de quando a IA oferece horário (para bater o olho na aba Agenda). */
-export function resumoQuandoMarca(c: ConfigAgenda, duracaoMin: number) {
-  const m = c.antecedenciaMin;
-  const antes =
-    m === 0
-      ? "a partir de agora"
-      : `a partir de ${m < 60 ? `${m} min` : m < 1440 ? `${m / 60} ${m === 60 ? "hora" : "horas"}` : `${m / 1440} ${m === 1440 ? "dia" : "dias"}`} depois de agora`;
-  const folga = c.intervaloMin ? `com ${c.intervaloMin} min de folga` : "sem folga";
-  return `A IA oferece horários de ${duracaoMin} min, ${antes}, até ${c.diasAFrente} dias à frente, ${folga} entre um atendimento e outro.`;
-}
+
+// a frase simples fica num arquivo sem banco, para a tela (navegador) também usar
+export { resumoQuandoMarca } from "./agenda-resumo";

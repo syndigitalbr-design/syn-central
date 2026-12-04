@@ -49,6 +49,9 @@ em `frontend/painel-admin/src/lib`.
   sozinho para "agendado".
 - A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar**, usando as marcas
   REMARCADO e CANCELADO (`agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.
+- **IA pode agendar mas sem Google conectado** (03/12/2026): ela não confirma horário nem escreve a marca;
+  pergunta o serviço, o dia e o período, anota e diz que a equipe confirma (`SEM_AGENDA_REAL`, `agenda-ia.ts`).
+  Antes, sem a lista de horários livres, ela podia inventar um horário.
 - Antes de responder, a IA **confere no Google** os horários futuros do contato (03/12/2026,
   `agenda-cliente.ts`): se a clínica apagou ou mudou o evento direto no Google, o registro e o lembrete
   acompanham. A IA continua recebendo só horários livres (nunca nomes de outros pacientes).

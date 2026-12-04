@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import type { ConfigAgenda } from "@/lib/agenda-config";
+import { resumoQuandoMarca } from "@/lib/agenda-resumo";
 
 type Combinado = { id: string; rotulo: string; ajuda: string };
 type Pedir = { id: string; rotulo: string };
@@ -31,14 +32,15 @@ const SUGESTOES_SERVICO = [
 
 /** Um bloco numerado da base da agenda, com ícone, título e uma frase do que é. */
 function Bloco({
-  n,
+  etiqueta,
   id,
   Icone,
   titulo,
   ajuda,
   children,
 }: {
-  n: number;
+  /** 03/12/2026: sem números; "essencial" (a IA precisa) ou "opcional" (deixa melhor). */
+  etiqueta?: "essencial" | "opcional";
   id: string;
   Icone: typeof Clock;
   titulo: string;
@@ -55,8 +57,13 @@ function Bloco({
           <Icone aria-hidden className="size-5" />
         </span>
         <div>
-          <h3 className="font-extrabold">
-            <span className="text-tinta-suave">{n}.</span> {titulo}
+          <h3 className="flex flex-wrap items-center gap-2 font-extrabold">
+            {titulo}
+            {etiqueta && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${etiqueta === "essencial" ? "bg-acao/15 text-tinta" : "bg-superficie-2 text-tinta-suave"}`}>
+                {etiqueta === "essencial" ? "essencial" : "opcional"}
+              </span>
+            )}
           </h3>
           <p className="text-sm text-tinta-suave">{ajuda}</p>
         </div>
@@ -108,7 +115,9 @@ export function EditorAgenda({
   salvar,
   pedirOpcoes,
   combinados,
-  duracaoPadrao,
+  duracaoPadrao: duracaoInicial,
+  fuso: fusoInicial,
+  fusos,
   hoje,
 }: {
   inicial: ConfigAgenda;
@@ -116,9 +125,13 @@ export function EditorAgenda({
   pedirOpcoes: readonly Pedir[];
   combinados: Combinado[];
   duracaoPadrao: number;
+  fuso: string;
+  fusos: [string, string][];
   hoje: string;
 }) {
   const [c, setC] = useState(inicial);
+  const [duracaoPadrao, setDuracao] = useState(duracaoInicial);
+  const [fuso, setFuso] = useState(fusoInicial);
   const mudar = <K extends keyof ConfigAgenda>(k: K, v: ConfigAgenda[K]) =>
     setC((x) => ({ ...x, [k]: v }));
   const trocarItem = <K extends "servicos" | "profissionais" | "bloqueios">(
@@ -139,17 +152,17 @@ export function EditorAgenda({
   return (
     <Formulario
       acao={salvar}
-      textoBotao="Salvar a base da agenda"
+      textoBotao="Salvar"
       className="space-y-4"
     >
-      <input type="hidden" name="dados" value={JSON.stringify(c)} />
+      <input type="hidden" name="dados" value={JSON.stringify({ ...c, duracaoPadrao, fuso })} />
 
       <Bloco
-        n={4}
+        etiqueta="essencial"
         id="servicos"
         Icone={Stethoscope}
         titulo="Serviços e quanto tempo cada um ocupa"
-        ajuda={`O que a IA pode agendar. A duração é o espaço que o serviço ocupa na agenda (sem serviço cadastrado, vale ${duracaoPadrao} min).`}
+        ajuda={`O que a IA pode marcar e quanto tempo cada um ocupa na agenda. Serviço que não estiver aqui usa ${duracaoPadrao} min.`}
       >
         <div className="space-y-2">
           {c.servicos.length > 0 && (
@@ -263,7 +276,7 @@ export function EditorAgenda({
       </Bloco>
 
       <Bloco
-        n={5}
+        etiqueta="opcional"
         id="profissionais"
         Icone={UserRound}
         titulo="Quem atende"
@@ -333,13 +346,26 @@ export function EditorAgenda({
       </Bloco>
 
       <Bloco
-        n={6}
         id="regras-horario"
         Icone={Clock}
-        titulo="Regras de horário"
-        ajuda="Quando a IA pode marcar. Vale para os horários livres que ela oferece."
+        titulo="Quando a IA pode marcar"
+        ajuda="Os limites dos horários que a IA oferece. Já vem com um padrão bom; mude só se o cliente pedir."
       >
-        <div className="grid gap-3 sm:grid-cols-3">
+        <p className="mb-3 rounded-xl bg-acao/10 px-3 py-2 text-sm font-bold">{resumoQuandoMarca(c, duracaoPadrao)}</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">Duração padrão</span>
+            <select className={campo} value={duracaoPadrao} onChange={(e) => setDuracao(Number(e.target.value))}>
+              {[...new Set([15, 20, 30, 40, 45, 50, 60, 90, 120, 180, duracaoPadrao])]
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <option key={m} value={m}>
+                    {m} minutos
+                  </option>
+                ))}
+            </select>
+            <span className="mt-1 block text-xs text-tinta-suave">Para o que não estiver na lista de serviços.</span>
+          </label>
           <label className="block">
             <span className="mb-1 block text-sm font-bold">
               Antecedência mínima
@@ -403,11 +429,22 @@ export function EditorAgenda({
               Tempo livre depois de cada atendimento (limpar a sala, atrasos).
             </span>
           </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">Fuso horário</span>
+            <select className={campo} value={fuso} onChange={(e) => setFuso(e.target.value)}>
+              {fusos.map(([k, nome]) => (
+                <option key={k} value={k}>
+                  {nome}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-tinta-suave">Onde o cliente fica. Quase sempre Brasília.</span>
+          </label>
         </div>
       </Bloco>
 
       <Bloco
-        n={7}
+        etiqueta="opcional"
         id="fechados"
         Icone={CalendarOff}
         titulo="Dias fechados"
@@ -481,7 +518,7 @@ export function EditorAgenda({
       </Bloco>
 
       <Bloco
-        n={8}
+        etiqueta="opcional"
         id="pedir"
         Icone={ClipboardList}
         titulo="O que a IA pede antes de confirmar"
@@ -516,7 +553,7 @@ export function EditorAgenda({
       </Bloco>
 
       <Bloco
-        n={9}
+        etiqueta="opcional"
         id="combinados"
         Icone={Handshake}
         titulo="Combinados"
@@ -546,7 +583,6 @@ export function EditorAgenda({
 
       {/* lembrete (03/12/2026): mensagem automática no WhatsApp antes do horário marcado pela IA */}
       <Bloco
-        n={10}
         id="lembrete"
         Icone={BellRing}
         titulo="Lembrete antes do horário"
