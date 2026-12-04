@@ -21,6 +21,8 @@ O banco do painel admin foi criado pela conversa /frontend, a pedido do Matheus.
   custos_ia (custo de cada resposta da IA) e lancamentos (receitas e despesas da SYN).
 - clinica_whatsapp guarda também foto, número e nome do perfil do WhatsApp conectado
   (atualizados sozinhos pela Evolution a cada 6 h; migração 0003).
+- Limites dos planos (04/12/2026, sem migração): `eventos.tipo` ganhou `limite_plano` (a IA barrou uma pessoa pelo limite;
+  dados: motivo, usados, limite, plano). Os números ficam em `preferencias` (chave `limites.planos` e `limites.cliente:<id>`).
 - O que o n8n lê e grava está em [docs/specs/contrato-n8n.md](../specs/contrato-n8n.md).
 
 ## Próximos passos

@@ -9,6 +9,7 @@ import { etapasDoCliente } from "./cliente/crm";
 import { esperandoResposta } from "./cliente/relatorio";
 import { reais, telefone as formatarTelefone } from "./formato";
 import type { N8n } from "./integracoes/n8n";
+import { frasesDoMotivo, inicioDoDia, lerConfigLimites, limitesDoCliente, pessoasAtendidasHoje, preencher, type ConfigLimites } from "./limites-plano";
 
 /**
  * AVISOS DO ATENDIMENTO NUM GRUPO DO WHATSAPP (29/11/2026, pedido do Matheus). Cada grupo com a função
@@ -29,6 +30,8 @@ export const TIPOS_AVISO = {
   venda: { nome: "Venda marcada no CRM", explica: "O contato foi movido para a etapa de venda feita.", padrao: true },
   ia_erro: { nome: "A IA não conseguiu responder", explica: "Deu erro ao responder alguém.", padrao: true },
   resumo_dia: { nome: "Resumo do dia", explica: "Os números do dia, no horário escolhido abaixo.", padrao: true },
+  limite_perto: { nome: "Limite do plano quase no fim", explica: "O dia chegou perto do limite de pessoas do plano (a porcentagem fica em Configurações → Planos e limites).", padrao: true },
+  limite_atingido: { nome: "Limite do plano atingido", explica: "Uma pessoa ficou sem resposta da IA por causa do limite do plano: a IA mandou o recado e a conversa ficou para a equipe.", padrao: true },
 } as const;
 export type TipoAviso = keyof typeof TIPOS_AVISO;
 const TODOS = Object.keys(TIPOS_AVISO) as TipoAviso[];
@@ -263,11 +266,47 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
     }
   }
 
+  if (t.limite_perto || t.limite_atingido) l.push(...(await avisosDeLimite(db, clinicaId, cliente, desde, agora, { perto: t.limite_perto, atingido: t.limite_atingido })));
+
   if (t.resumo_dia && horaLocal(agora) >= cfg.horaResumo) {
     const dia = diaLocal(agora);
     // não manda o resumo de um dia em que o grupo foi ligado depois da hora do resumo
     if (!cfg.desde || diaLocal(new Date(cfg.desde)) !== dia || horaLocal(new Date(cfg.desde)) < cfg.horaResumo) {
       l.push({ tipo: "resumo_dia", chave: `resumo:${dia}`, dados: { dia }, texto: await textoResumo(db, clinicaId, cliente, dia) });
+    }
+  }
+  return l;
+}
+
+/**
+ * Avisos do limite do plano (04/12/2026): "está acabando" (uma vez por dia, ao passar da porcentagem
+ * escolhida) e "acabou" (a cada pessoa que ficou para a equipe). Os textos vêm de Configurações →
+ * Planos e limites. Usado pelo grupo do cliente e pelo grupo da SYN (todos os clientes).
+ */
+async function avisosDeLimite(db: Db, clinicaId: string, cliente: string, desde: Date, agora: Date, quer: { perto: boolean; atingido: boolean }, cfgLimites?: ConfigLimites): Promise<Aviso[]> {
+  const cfg = cfgLimites ?? (await lerConfigLimites(db));
+  const lim = await limitesDoCliente(db, clinicaId, cfg);
+  if (lim.semLimite) return [];
+  const l: Aviso[] = [];
+  if (quer.perto && lim.contatosDia > 0) {
+    const usados = await pessoasAtendidasHoje(db, clinicaId, agora);
+    if (usados >= Math.ceil((lim.contatosDia * cfg.avisarEm) / 100)) {
+      l.push({ tipo: "limite_perto", chave: `limite_perto:${clinicaId}:${diaLocal(agora)}`, dados: { plano: lim.plano, usados, limite: lim.contatosDia }, texto: preencher(cfg.textoPerto, { cliente, plano: lim.plano, usados, limite: lim.contatosDia }) });
+    }
+  }
+  if (quer.atingido) {
+    const desdeHoje = new Date(Math.max(desde.getTime(), inicioDoDia(agora).getTime()));
+    const evs = await db
+      .select({ id: contatos.id, nome: contatos.nome, telefone: contatos.telefone, eventoId: eventos.id, dados: eventos.dados })
+      .from(eventos)
+      .innerJoin(conversas, eq(conversas.id, eventos.conversaId))
+      .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
+      .where(and(eq(eventos.clinicaId, clinicaId), eq(eventos.tipo, "limite_plano"), gte(eventos.criadoEm, desdeHoje)));
+    for (const e of evs) {
+      const d = e.dados as { motivo?: string; usados?: number; limite?: number; plano?: string };
+      const usados = d.usados ?? 0;
+      const limite = d.limite ?? 0;
+      l.push({ tipo: "limite_atingido", chave: `limite:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: preencher(cfg.textoAtingido, { cliente, plano: d.plano ?? lim.plano, motivo: frasesDoMotivo(d.motivo ?? "pessoas", usados, limite), contato: quem(e), usados, limite }) });
     }
   }
   return l;
@@ -308,6 +347,10 @@ export async function rodarAvisos(db: Db, deps: DepsAvisos): Promise<{ enviados:
   const grupos = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm))).orderBy(asc(recursosControle.criadoEm));
   for (const g of grupos) {
     const c = bruta(g);
+    if (c.funcao === "limites_syn" && c.instancia && g.whatsappGrupoId) {
+      await rodarGrupoDaSyn(db, deps, g, c.instancia, agora, total);
+      continue;
+    }
     if (c.funcao !== "avisos" || !c.clinicaId || !c.instancia || !g.whatsappGrupoId) continue;
     const [cl] = await db.select({ nome: clinicas.nome, excluida: clinicas.excluidaEm }).from(clinicas).where(eq(clinicas.id, c.clinicaId));
     if (!cl || cl.excluida) continue;
@@ -327,6 +370,25 @@ export async function rodarAvisos(db: Db, deps: DepsAvisos): Promise<{ enviados:
   }
   if (total.enviados || total.erros) avisarTelaMudou();
   return total;
+}
+
+/** Grupo da SYN com os limites de TODOS os clientes (para oferecer o plano acima). */
+async function rodarGrupoDaSyn(db: Db, deps: DepsAvisos, g: Recurso, instancia: string, agora: Date, total: { enviados: number; erros: number }) {
+  const cfgAvisos = configAvisos(g);
+  const desde = new Date(Math.max(agora.getTime() - JANELA_MS, Date.parse(cfgAvisos.desde ?? g.criadoEm.toISOString())));
+  const cfg = await lerConfigLimites(db);
+  const cls = await db.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas).where(isNull(clinicas.excluidaEm));
+  for (const cl of cls) {
+    try {
+      for (const a of await avisosDeLimite(db, cl.id, cl.nome, desde, agora, { perto: true, atingido: true }, cfg)) {
+        const r = await mandar(db, deps, g, cfgAvisos, instancia, cl.id, cl.nome, a);
+        if (r === "enviado") total.enviados++;
+        if (r === "erro") total.erros++;
+      }
+    } catch (e) {
+      console.error("[avisos de limite da SYN]", cl.nome, e instanceof Error ? e.message : e);
+    }
+  }
 }
 
 async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, instancia: string, clinicaId: string, cliente: string, a: Aviso): Promise<"enviado" | "silenciado" | "erro" | "repetido"> {

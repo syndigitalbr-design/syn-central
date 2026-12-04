@@ -45,3 +45,19 @@ export async function acaoPlanoDoCliente(clinicaId: string, _: Resultado, form: 
   revalidatePath("/configuracoes");
   return r;
 }
+
+/** Limite só deste cliente (04/12/2026). Campo vazio = segue o plano. */
+export async function acaoLimitesDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarLimitesDoCliente } = await import("@/lib/limites-plano");
+  const n = (k: string) => {
+    const t = String(form.get(k) ?? "").trim();
+    return t === "" ? null : Number(t);
+  };
+  const r = await tentar("Limite do cliente salvo.", async () =>
+    salvarLimitesDoCliente(await db(), admin.id, clinicaId, { contatosDia: n("contatosDia"), respostasPorContato: n("respostasPorContato"), recado: String(form.get("recado") ?? "") }),
+  );
+  revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
+  return r;
+}

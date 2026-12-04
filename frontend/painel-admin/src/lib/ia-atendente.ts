@@ -463,6 +463,39 @@ async function atenderConversa(
     });
     return pular("limite de gasto do mês atingido: a IA foi desligada");
   }
+  // limite do plano (04/12/2026): acabou → o recado UMA vez e a conversa fica para a equipe até amanhã
+  const { conferirLimite, frasesDoMotivo, registrarLimite } = await import(
+    "./limites-plano"
+  );
+  const limite = await conferirLimite(db, l.c.id, l.contato.id, agora);
+  if (limite) {
+    if (!limite.recadoJaFoi) {
+      await registrarLimite(
+        db,
+        { clinicaId: l.c.id, conversaId: ultima.conversaId },
+        limite,
+      );
+      await db.insert(enviosIa).values(
+        planoPadrao(
+          limite.recado,
+          ultima.criadaEm,
+          l.ia.esperaSegundos,
+          deps.agora(),
+        ).map((p) => ({
+          clinicaId: l.c.id,
+          conversaId: ultima.conversaId,
+          mensagemId: ultima.id,
+          ordem: p.ordem,
+          texto: p.texto,
+          iniciarEm: p.iniciarEm,
+          digitarMs: p.digitarMs,
+        })),
+      );
+    }
+    return pular(
+      `limite do plano ${limite.plano}: ${frasesDoMotivo(limite.motivo, limite.usados, limite.limite)} ${limite.recadoJaFoi ? "O recado já foi; a conversa está com a equipe." : "Mandei o recado e a conversa ficou para a equipe."}`,
+    );
+  }
   const chave = await deps.chave(db);
   if (!chave)
     return pular("falta a chave da Anthropic em Configurações → APIs");

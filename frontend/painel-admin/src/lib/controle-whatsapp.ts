@@ -29,6 +29,11 @@ export const FUNCOES_GRUPO = {
     explica:
       "Recebe o aviso quando alguém da empresa assume uma conversa, com resumo, jeito da pessoa, sugestão de mensagem e o código para a IA voltar.",
   },
+  limites_syn: {
+    nome: "Limites dos planos (SYN, todos os clientes)",
+    explica:
+      "Grupo interno da SYN: recebe de TODOS os clientes o aviso quando o limite do plano está perto do fim ou acabou. Bom para oferecer o plano acima. Os textos ficam em Configurações → Planos e limites.",
+  },
   relatorios: {
     nome: "Relatórios",
     explica: "Resumos e números (fluxo no n8n depois).",

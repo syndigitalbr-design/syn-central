@@ -1,5 +1,6 @@
 import { asc, isNull } from "drizzle-orm";
 import { MessageCircle } from "lucide-react";
+import Link from "next/link";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
@@ -27,7 +28,7 @@ export default async function GruposControle({ searchParams }: { searchParams: P
     origensDeGrupo(banco),
     banco.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas).where(isNull(clinicas.excluidaEm)).orderBy(asc(clinicas.nome)),
   ]);
-  const historico = new Map(await Promise.all(grupos.filter((g) => g.funcao === "avisos").map(async (g) => [g.id, await ultimosAvisos(banco, g.id)] as const)));
+  const historico = new Map(await Promise.all(grupos.filter((g) => g.funcao === "avisos" || g.funcao === "limites_syn").map(async (g) => [g.id, await ultimosAvisos(banco, g.id)] as const)));
   const nomeCliente = new Map(clientes.map((c) => [c.id, c.nome]));
   const funcoes = Object.entries(FUNCOES_GRUPO).map(([valor, f]) => ({ valor, nome: f.nome }));
   const opcoesClientes = clientes.map((c) => ({ valor: c.id, nome: c.nome }));
@@ -86,6 +87,26 @@ export default async function GruposControle({ searchParams }: { searchParams: P
                 </Formulario>
                 {g.funcao === "avisos" && (
                   <AvisosDoGrupo grupo={g} historico={historico.get(g.id) ?? []} />
+                )}
+                {g.funcao === "limites_syn" && (
+                  <div className="mt-2 rounded-xl bg-superficie-2 p-3 text-sm">
+                    <p>
+                      Recebe de todos os clientes os avisos de limite do plano (quase no fim e atingido). Números, recado e textos em{" "}
+                      <Link href="/configuracoes?aba=planos" className="font-bold underline">
+                        Configurações → Planos e limites
+                      </Link>
+                      .
+                    </p>
+                    {(historico.get(g.id) ?? []).length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-tinta-suave">
+                        {(historico.get(g.id) ?? []).map((a) => (
+                          <li key={a.id}>
+                            {dataHora(a.criadoEm)} · {a.status === "enviado" ? "enviado" : a.status} · {a.texto.split("\n")[0].replace(/[*]/g, "")}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
                 <div className="mt-2">
                   <Formulario

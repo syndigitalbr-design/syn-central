@@ -103,6 +103,27 @@ describe("atendente de IA no WhatsApp", () => {
     expect((await status()).map((s) => s[0]).sort()).toEqual(["agrupada", "respondida"]);
   });
 
+  it("limite do plano: a IA não responde, manda o recado UMA vez e avisa (evento)", async () => {
+    const { salvarLimitesDoCliente } = await import("./limites-plano");
+    const { clinicas } = await import("@/db/schema");
+    await db.update(clinicas).set({ plano: "SYN START" }).where(eq(clinicas.id, clinica));
+    await salvarLimitesDoCliente(db, null, clinica, { respostasPorContato: 2, recado: "A equipe já te responde!" });
+    for (const t of ["oi", "tudo bem?"]) {
+      const [m] = await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "entrada", origem: "paciente", texto: t, criadaEm: segAtras(3600) }).returning();
+      await db.insert(respostasIa).values({ mensagemId: m.id, clinicaId: clinica, conversaId: conversa, status: "respondida", criadoEm: segAtras(3600) });
+    }
+    const f = deps();
+    await chegou("e o preço?");
+    expect(await rodarAtendente(db, f.d)).toMatchObject({ respondidas: 0, puladas: 1 });
+    expect(f.create).not.toHaveBeenCalled();
+    expect(f.enviarTexto.mock.calls.map((c) => c[2])).toEqual(["A equipe já te responde!"]);
+    expect(await db.select().from(eventos)).toMatchObject([{ tipo: "limite_plano", dados: { motivo: "respostas", usados: 2, limite: 2 } }]);
+    await chegou("alô?", 5);
+    await rodarAtendente(db, f.d);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1);
+    expect((await status()).filter((s) => s[0] === "pulada").map((s) => s[1])).toEqual([expect.stringMatching(/Mandei o recado/), expect.stringMatching(/recado já foi/)]);
+  });
+
   it("modo Desligado: nem olha", async () => {
     const f = deps();
     await db.update(clinicaIa).set({ modoResposta: "desligado" }).where(eq(clinicaIa.clinicaId, clinica));

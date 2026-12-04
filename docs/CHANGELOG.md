@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 04/12/2026
+
+- **Planos** — **Agora cada plano tem um limite por dia de quantas pessoas a IA atende e quantas respostas cada uma recebe, e vocês mudam isso quando quiserem (link: admin.syngroup.online → Configurações → Planos e limites).** Começa assim: SYN START 10 pessoas por dia, com até 20 respostas cada; SYN PRO 25 pessoas, 30 respostas cada; SYN ELITE e Personalizado sem limite. Conta do zero toda meia-noite. Quando o limite acaba, a pessoa recebe uma vez um recado (vocês escrevem) e a IA para de responder a ela até o dia seguinte: a conversa fica para a equipe. O grupo de avisos do cliente recebe "limite quase no fim" (a partir de 80%, dá para mudar) e "limite atingido", com textos que vocês personalizam. Tem também uma função nova de grupo, "Limites dos planos (SYN)", em Controle → Grupos, que recebe esses avisos de todos os clientes, bom para oferecer o plano acima. Dá para ajustar o limite e o recado de um cliente só em Clientes → cliente → Acesso.
+
 ## 03/12/2026
 
 - **Agenda do cliente** — **A aba Agenda de cada cliente ficou mais fácil: em cima mostra só as 4 coisas que faltam para a IA marcar horários sozinha (link: admin.syngroup.online → Clientes → cliente → Agenda).** As 4 são: ligar "A IA marca horários", o cliente conectar o Google dele, o horário de atendimento e os serviços; o resto aparece como opcional. O horário de atendimento agora se edita ali mesmo, com pausa de almoço e o botão "Copiar segunda para terça a sexta". As regras viraram uma frase simples ("a IA oferece horários de 60 min, a partir de 1 hora depois de agora, até 7 dias à frente"), e a conexão com o Google ficou recolhida no fim. Também corrigimos uma falha: com a IA ligada para agendar e sem o Google conectado, ela podia inventar um horário. Agora ela anota o que a pessoa quer e passa para a equipe confirmar.

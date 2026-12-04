@@ -440,3 +440,35 @@ describe("marcas escondidas da IA", () => {
     });
   });
 });
+
+describe("avisos do limite do plano", () => {
+  it("quase no fim (uma vez no dia) e atingido, no grupo do cliente e no grupo da SYN", async () => {
+    const { clinicas } = await import("@/db/schema");
+    await db.update(clinicas).set({ plano: "SYN START" }).where(eq(clinicas.id, alfa));
+    await db.update(clinicas).set({ plano: "SYN START" }).where(eq(clinicas.id, beta));
+    // 8 de 10 pessoas atendidas hoje → passou dos 80%
+    let ultima = "";
+    for (let i = 0; i < 8; i++) {
+      const p = await conversa(alfa, `P${i}`);
+      await p.respondeu(await p.msg("paciente", "oi", ha(30)), ha(29));
+      ultima = p.conversa;
+    }
+    await db.insert(eventos).values({ clinicaId: alfa, conversaId: ultima, tipo: "limite_plano", dados: { motivo: "respostas", usados: 20, limite: 20, plano: "SYN START" }, criadoEm: ha(10) });
+    const evo = { criarGrupo: async () => "120363999@g.us" } as unknown as Evolution;
+    const syn = await criarGrupoWhatsapp(db, evo, null, { nome: "SYN limites", origem: alfa, funcao: "limites_syn", participantes: "11977776666" });
+    await db.update(recursosControle).set({ criadoEm: ha(60) }).where(eq(recursosControle.id, syn));
+    const f = deps();
+    await rodarAvisos(db, f.d);
+    const doCliente = f.enviar.mock.calls.filter((c) => c[1] === "120363001@g.us").map((c) => c[2]);
+    const daSyn = f.enviar.mock.calls.filter((c) => c[1] === "120363999@g.us").map((c) => c[2]);
+    for (const l of [doCliente, daSyn]) {
+      expect(l.filter((t) => t.includes("quase no fim"))).toEqual([expect.stringContaining("*8 de 10* pessoas do plano SYN START")]);
+      expect(l.filter((t) => t.includes("Limite do plano atingido"))).toEqual([expect.stringContaining("Esta pessoa já recebeu 20 de 20 respostas da IA hoje.")]);
+    }
+    // beta não chegou perto: nada dela
+    expect(daSyn.every((t) => t.includes("Alfa"))).toBe(true);
+    const f2 = deps();
+    await rodarAvisos(db, f2.d);
+    expect(f2.textos().filter((t) => t.includes("Limite"))).toEqual([]);
+  });
+});

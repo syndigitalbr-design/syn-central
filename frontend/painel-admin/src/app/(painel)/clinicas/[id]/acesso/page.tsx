@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { dataHora } from "@/lib/formato";
-import { acaoCriarAcessoCliente, acaoPlanoDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { lerConfigLimites, lerLimitesSalvosDoCliente, usoDeHoje } from "@/lib/limites-plano";
+import { AreaTexto } from "@/components/ui";
+import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
 
 const ENDERECO_CLIENTE = "https://clientes.syngroup.online";
 
@@ -18,6 +20,9 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const acessos = await listarAcessosCliente(await db(), id);
+  const [uso, salvos, cfgLimites] = await Promise.all([usoDeHoje(await db(), id), lerLimitesSalvosDoCliente(await db(), id), lerConfigLimites(await db())]);
+  const doPlano = cfgLimites.planos[uso.nivel];
+  const qtd = (n: number, s: string) => (n ? `${n} ${s}` : "sem limite");
   return (
     <div className="space-y-6">
       <Painel
@@ -77,6 +82,29 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
               ...(c.plano && !(PLANOS_PAINEL as readonly string[]).includes(c.plano) ? [[c.plano, `${c.plano} (nome antigo · ${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})`] as [string, string]] : []),
             ]}
           />
+        </Formulario>
+      </Painel>
+
+      <Painel
+        titulo="Limite do plano (por dia)"
+        faixa="roxo"
+        descricao="Quantas pessoas a IA atende por dia e quantas respostas cada uma recebe. Quando acaba, a pessoa recebe o recado uma vez e a conversa fica para a equipe até o dia seguinte. Campo vazio = segue o plano."
+      >
+        <div id="limites" className="mb-3 scroll-mt-24 rounded-xl bg-superficie-2 p-3 text-sm">
+          <p>
+            <b>Hoje:</b> {uso.semLimite ? `sem limite (${uso.plano})` : `${uso.pessoas}${uso.contatosDia ? ` de ${uso.contatosDia}` : ""} pessoas atendidas pela IA · até ${qtd(uso.respostasPorContato, "respostas")} por pessoa`}
+            {uso.barradas > 0 && <span className="font-bold text-falha"> · {uso.barradas} ficaram para a equipe</span>}
+          </p>
+          <p className="text-tinta-suave">
+            O plano {uso.plano} dá {qtd(doPlano.contatosDia, "pessoas")} por dia e {qtd(doPlano.respostasPorContato, "respostas")} por pessoa (muda para todos em Configurações → Planos e limites).
+          </p>
+        </div>
+        <Formulario acao={acaoLimitesDoCliente.bind(null, id)} textoBotao="Salvar limite do cliente" variante="secundario" className="grid gap-3 sm:grid-cols-2">
+          <Campo rotulo="Pessoas por dia (só este cliente)" name="contatosDia" type="number" min={0} defaultValue={salvos.contatosDia ?? ""} placeholder={`do plano: ${doPlano.contatosDia || "sem limite"}`} />
+          <Campo rotulo="Respostas por pessoa (só este cliente)" name="respostasPorContato" type="number" min={0} defaultValue={salvos.respostasPorContato ?? ""} placeholder={`do plano: ${doPlano.respostasPorContato || "sem limite"}`} />
+          <div className="sm:col-span-2">
+            <AreaTexto rotulo="Recado deste cliente (vazio = o padrão)" name="recado" rows={2} defaultValue={salvos.recado ?? ""} placeholder={cfgLimites.recado} />
+          </div>
         </Formulario>
       </Painel>
 

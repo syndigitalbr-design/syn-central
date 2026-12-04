@@ -532,6 +532,8 @@ export const eventos = pgTable(
         "lead",
         "agendamento",
         "transferencia",
+        /** O limite do plano acabou para uma pessoa (04/12/2026; src/lib/limites-plano.ts). */
+        "limite_plano",
       ],
     }).notNull(),
     dados: jsonb("dados").notNull().default({}),
