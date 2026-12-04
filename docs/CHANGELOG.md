@@ -6,6 +6,7 @@
 
 ## 04/12/2026
 
+- **Site de vendas** — **O WhatsApp e o telefone de contato do site agora são (15) 98167-4395 (link: syngroup.online).** Os botões de WhatsApp abrem a conversa nesse número já com a mensagem pronta (ex.: o plano escolhido), e o telefone do rodapé também mudou.
 - **Planos** — **Agora cada plano tem um limite por dia de quantas pessoas a IA atende e quantas respostas cada uma recebe, e vocês mudam isso quando quiserem (link: admin.syngroup.online → Configurações → Planos e limites).** Começa assim: SYN START 10 pessoas por dia, com até 20 respostas cada; SYN PRO 25 pessoas, 30 respostas cada; SYN ELITE e Personalizado sem limite. Conta do zero toda meia-noite. Quando o limite acaba, a pessoa recebe uma vez um recado (vocês escrevem) e a IA para de responder a ela até o dia seguinte: a conversa fica para a equipe. O grupo de avisos do cliente recebe "limite quase no fim" (a partir de 80%, dá para mudar) e "limite atingido", com textos que vocês personalizam. Tem também uma função nova de grupo, "Limites dos planos (SYN)", em Controle → Grupos, que recebe esses avisos de todos os clientes, bom para oferecer o plano acima. Dá para ajustar o limite e o recado de um cliente só em Clientes → cliente → Acesso.
 
 ## 03/12/2026

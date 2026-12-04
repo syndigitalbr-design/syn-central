@@ -27,15 +27,15 @@ export const CONTATO = {
    * Com ele preenchido, cada botão abre o WhatsApp já com a mensagem certa (ex.: o plano escolhido).
    * Vazio: os botões usam o link curto do Instagram, que abre a conversa sem mensagem pronta.
    */
-  whatsappNumero: "",
+  whatsappNumero: "5515981674395",
   whatsappLinkCurto: "https://wa.me/message/IPNLU6GIJZINP1",
   instagram: "https://www.instagram.com/syngroup_/",
   instagramUsuario: "@syngroup_",
   /** E-mail comercial (rodapé). */
   email: "syndigital.br@gmail.com" as string | null,
   /** Telefone de contato (rodapé), como aparece e só dígitos com DDI (para o link). */
-  telefone: "(15) 99100-0380",
-  telefoneDigitos: "5515991000380",
+  telefone: "(15) 98167-4395",
+  telefoneDigitos: "5515981674395",
 };
 
 /** Link do WhatsApp comercial com a mensagem pronta (quando há número cadastrado). */

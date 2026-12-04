@@ -68,6 +68,6 @@ describe("site: link do WhatsApp comercial", () => {
 
   it("contato do rodapé: e-mail e telefone", () => {
     expect(CONTATO.email).toBe("syndigital.br@gmail.com");
-    expect(CONTATO.telefoneDigitos).toBe("5515991000380");
+    expect(CONTATO.telefoneDigitos).toBe("5515981674395");
   });
 });
