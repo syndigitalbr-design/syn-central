@@ -28,6 +28,7 @@ import {
 import {
   CONTATO,
   EMPRESA,
+  INDIQUE,
   linkWhatsapp,
   MENSAGENS,
   NAVEGACAO,
@@ -35,35 +36,36 @@ import {
   TESTE_GRATIS,
   type Plano,
 } from "@/lib/site/conteudo";
-import { Cabecalho } from "./_partes/cabecalho";
+import type { Nicho } from "@/lib/site/nichos";
+import { Cabecalho } from "./cabecalho";
 import {
   Botao,
   IconeInstagram,
   IconeWhats,
   Logo,
   TituloSecao,
-} from "./_partes/comum";
-import { ConversaHero } from "./_partes/conversa-hero";
-import { Demonstracao } from "./_partes/demonstracao";
-import { EmailProtegido } from "./_partes/email-protegido";
-import { FormularioContato } from "./_partes/formulario-contato";
+} from "./comum";
+import { ConversaHero } from "./conversa-hero";
+import { Demonstracao } from "./demonstracao";
+import { EmailProtegido } from "./email-protegido";
+import { FormularioContato } from "./formulario-contato";
 
 /** Embaralha o e-mail no servidor (o navegador desembaralha em EmailProtegido). */
 const embaralharEmail = (email: string) =>
   Buffer.from(email).toString("base64").split("").reverse().join("");
-import { Perguntas } from "./_partes/perguntas";
-import { AtivarRevelar } from "./_partes/revelar";
-import { ConfeteElite } from "./_partes/confete";
-import { TrilhoPlanos } from "./_partes/trilho-planos";
+import { Perguntas } from "./perguntas";
+import { AtivarRevelar } from "./revelar";
+import { ConfeteElite } from "./confete";
+import { TrilhoPlanos } from "./trilho-planos";
 import {
   CenaAgenda,
   CenaFollowup,
   CenaIa,
   CenaMensagem,
   CenaResposta,
-} from "./_partes/cenas";
-import { PassoAPasso } from "./_partes/passo-a-passo";
-import { RespostasComCursor } from "./_partes/respostas-cursor";
+} from "./cenas";
+import { PassoAPasso } from "./passo-a-passo";
+import { RespostasComCursor } from "./respostas-cursor";
 
 /**
  * SITE DE VENDAS DA SYN (syngroup.online). Textos e dados editáveis: src/lib/site/conteudo.ts.
@@ -173,9 +175,11 @@ const VALORES = [
   },
 ];
 
-export default function SiteSyn() {
+/** A página do site: a principal (sem `nicho`) ou a de um nicho (/contabilidade, /clinicas…, 04/12/2026). */
+export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
   const whatsGeral = linkWhatsapp(MENSAGENS.geral);
   const ano = new Date().getFullYear();
+  const problemas = nicho?.dores ?? PROBLEMAS;
 
   return (
     <>
@@ -222,21 +226,22 @@ export default function SiteSyn() {
                 <span className="block">Seu cliente não espera.</span>{" "}
                 <span className="block">Sua IA também não.</span>
               </h1>
+              {/* 04/12/2026: o subtítulo diz o que a IA faz, sem rodeio */}
               <p className="mt-6 max-w-[34rem] text-[17.5px] leading-relaxed text-site-texto sm:text-[19px]">
-                Transformamos o atendimento da sua empresa com inteligência
-                artificial, automatizando conversas e proporcionando mais
-                agilidade para seus clientes.
+                {nicho?.subtitulo ??
+                  "Sua IA responde os clientes no WhatsApp em segundos, de dia, de noite e no fim de semana, e já marca o horário sozinha."}
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Botao href="#solucoes" className="botao-neon">
-                  Conheça nossas soluções
+                <Botao href="#contato" contato="teste" className="botao-neon">
+                  <Gift className="size-5" strokeWidth={2} aria-hidden />{" "}
+                  Testar grátis {TESTE_GRATIS.dias} dias
                 </Botao>
                 <Botao
-                  href="#planos"
+                  href="#demonstracao"
                   variante="secundario"
                   className="botao-neon-sec"
                 >
-                  Conheça nossos planos
+                  Ver a IA respondendo
                 </Botao>
               </div>
               {TESTE_GRATIS.ativo && (
@@ -259,7 +264,9 @@ export default function SiteSyn() {
                 </a>
               )}
             </div>
-            <ConversaHero />
+            <ConversaHero
+              conversas={nicho ? [nicho.conversaHero] : undefined}
+            />
           </div>
         </section>
 
@@ -277,7 +284,7 @@ export default function SiteSyn() {
               />
             </div>
             <ul className="mt-12 grid gap-4 md:grid-cols-3 md:gap-6">
-              {PROBLEMAS.map(({ icone: Icone, titulo, texto }, i) => (
+              {problemas.map(({ icone: Icone, titulo, texto }, i) => (
                 <li
                   key={titulo}
                   className="revelar problema borda-viva borda-vermelha rounded-2xl border border-site-linha bg-white p-6 sm:p-7"
@@ -484,7 +491,10 @@ export default function SiteSyn() {
           <div className={`${caixa} revelar w-full`}>
             <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-8">
               <div className="relative">
-                <Demonstracao />
+                <Demonstracao
+                  inicial={nicho?.demo}
+                  categoriaInicial={nicho?.categoriaDemo}
+                />
               </div>
             </div>
           </div>
@@ -502,7 +512,7 @@ export default function SiteSyn() {
                 id="titulo-planos"
                 centro
                 titulo="Planos para cada momento do seu negócio"
-                texto="Do pequeno negócio à operação completa. Os valores são passados pelo nosso time, de acordo com o seu negócio. E antes de decidir, você testa grátis."
+                texto="Do pequeno negócio à operação completa."
               />
             </div>
             {/* 03/12/2026: o preço acessível dito de outro jeito, fora dos cartões */}
@@ -545,7 +555,12 @@ export default function SiteSyn() {
                 </Botao>
               </div>
             )}
-            <div id="planos" className="mt-10 scroll-mt-10 lg:mt-12">
+            {/* 04/12/2026: uma linha só, no lugar de "Valor com o nosso time" em cada cartão */}
+            <p className="revelar mx-auto mt-8 max-w-3xl text-center text-[16px] leading-relaxed font-medium text-site-marinho">
+              Os valores são montados com o nosso time, de acordo com o seu
+              negócio. Antes de decidir, você testa grátis.
+            </p>
+            <div id="planos" className="mt-8 scroll-mt-10 lg:mt-10">
               <TrilhoPlanos
                 rotulos={PLANOS.filter((p) => p.id !== "personalizado").map(
                   (p) => ({
@@ -628,6 +643,43 @@ export default function SiteSyn() {
                 </Botao>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ───────── INDIQUE E GANHE (04/12/2026) ───────── */}
+        <section
+          id="indique"
+          aria-labelledby="titulo-indique"
+          className="scroll-mt-16 border-t border-site-linha py-14 sm:py-16"
+        >
+          <div
+            className={`${caixa} revelar flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between`}
+          >
+            <div className="flex items-start gap-4">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-site-azul-claro text-site-azul">
+                <Gift className="size-6" strokeWidth={1.9} aria-hidden />
+              </span>
+              <div>
+                <h2
+                  id="titulo-indique"
+                  className="text-[22px] font-semibold text-site-marinho sm:text-[26px]"
+                >
+                  Indique e ganhe
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-[16.5px] leading-relaxed text-site-texto">
+                  Conhece alguém que perde cliente no WhatsApp? Indique a SYN e
+                  ganhe {INDIQUE.beneficio}.
+                </p>
+              </div>
+            </div>
+            <Botao
+              href={linkWhatsapp(INDIQUE.mensagem)}
+              externo
+              variante="whats"
+              className="w-full shrink-0 sm:w-auto"
+            >
+              <IconeWhats className="size-5" /> Indicar uma empresa
+            </Botao>
           </div>
         </section>
 
@@ -1003,6 +1055,14 @@ const VISUAL_PLANO: Record<
   },
 };
 
+/** No máximo 2 itens de "Não inclui" por cartão (04/12/2026); o resto da lista fica como está. */
+function recursosDoCartao(recursos: Plano["recursos"]) {
+  let nao = 0;
+  return recursos.filter(
+    (r) => typeof r === "string" || !("nao" in r) || ++nao <= 2,
+  );
+}
+
 function CartaoPlano({
   plano,
   como = "li",
@@ -1082,7 +1142,8 @@ function CartaoPlano({
       </p>
       {/* 03/12/2026: o nome do plano grande (START, PRO, ELITE), com "SYN" pequeno em cima */}
       <h3 className="relative mt-1 leading-none">
-        <span className="block text-[13px] font-semibold tracking-[0.2em] text-site-texto">
+        {/* 04/12/2026: "SYN" um pouco maior (13 → 16 px), sem competir com o nome do plano */}
+        <span className="block text-[16px] font-semibold tracking-[0.2em] text-site-texto">
           SYN
         </span>
         <span
@@ -1096,20 +1157,11 @@ function CartaoPlano({
         {plano.descricao}
       </p>
 
-      {/* sem preço no site (02/12/2026): o valor é passado pelo time */}
-      <div className="plano-preco relative mt-6 rounded-2xl px-4 py-3.5">
-        <p className="font-site-titulo text-[19px] font-semibold text-site-marinho">
-          Valor com o nosso time
-        </p>
-        <p className="mt-0.5 text-[13px] text-site-texto">
-          De acordo com o seu negócio · teste grátis de {TESTE_GRATIS.dias} dias
-        </p>
-      </div>
-
+      {/* sem preço no site (02/12/2026); desde 04/12/2026 o "valor com o nosso time" é uma linha só, acima dos planos */}
       <div className="relative mt-5 flex-1">
         {plano.recursos.length > 0 ? (
           <ul className="space-y-2.5 lg:space-y-2">
-            {plano.recursos.map((r) =>
+            {recursosDoCartao(plano.recursos).map((r) =>
               typeof r === "string" ? (
                 <li
                   key={r}
@@ -1145,10 +1197,10 @@ function CartaoPlano({
               ) : (
                 <li
                   key={r.nao}
-                  className="flex gap-2.5 text-[15px] leading-snug text-site-texto/60 2xl:text-[15.5px]"
+                  className="flex gap-2.5 text-[14px] leading-snug text-site-texto/55 2xl:text-[14.5px]"
                 >
                   <X
-                    className="mt-px size-5 shrink-0 text-[#e5484d]/70"
+                    className="mt-px size-5 shrink-0 text-site-texto/40"
                     strokeWidth={2.2}
                   />
                   <span>

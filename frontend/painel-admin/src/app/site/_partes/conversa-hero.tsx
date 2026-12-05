@@ -176,14 +176,16 @@ function tempos(msgs: Msg[]) {
   });
 }
 
-export function ConversaHero() {
+/** `conversas`: as do nicho (04/12/2026); sem nada, as 5 de exemplo da página principal. */
+export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[] } = {}) {
   const [visiveis, setVisiveis] = useState(0);
   const [digitando, setDigitando] = useState<number | null>(null);
   const [atual, setAtual] = useState(0);
   // só roda enquanto o celular está na tela (no celular ele fica mais abaixo)
   const [naTela, setNaTela] = useState(false);
   const figura = useRef<HTMLElement>(null);
-  const conversa = CONVERSAS[atual];
+  // `atual` só cresce (com uma conversa só, ela recomeça do mesmo jeito)
+  const conversa = conversas[atual % conversas.length];
 
   useEffect(() => {
     const el = figura.current;
@@ -204,7 +206,7 @@ export function ConversaHero() {
         setDigitando(null);
       }, 0),
     );
-    const t = tempos(CONVERSAS[atual].mensagens);
+    const t = tempos(conversas[atual % conversas.length].mensagens);
     t.forEach(({ mostra, digitando: d }, i) => {
       if (d !== null) relogios.push(setTimeout(() => setDigitando(i), d));
       relogios.push(
@@ -217,12 +219,12 @@ export function ConversaHero() {
     // terminou: espera 5 segundos e passa para a próxima conversa (depois da última, volta à primeira)
     relogios.push(
       setTimeout(
-        () => setAtual((a) => (a + 1) % CONVERSAS.length),
+        () => setAtual((a) => a + 1),
         t[t.length - 1].mostra + PAUSA_ENTRE,
       ),
     );
     return () => relogios.forEach(clearTimeout);
-  }, [naTela, atual]);
+  }, [naTela, atual, conversas]);
 
   return (
     <figure

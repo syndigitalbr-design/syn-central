@@ -1,8 +1,10 @@
 import { EMPRESA } from "@/lib/site/conteudo";
+import { NICHOS } from "@/lib/site/nichos";
 
-/** sitemap.xml do site: a página principal e as páginas legais. */
+/** sitemap.xml do site: a página principal, as dos nichos e as páginas legais. */
 export function GET() {
-  const paginas = ["/", "/privacidade", "/termos"];
+  // + as páginas de cada nicho (04/12/2026)
+  const paginas = ["/", ...NICHOS.map((n) => `/${n.slug}`), "/privacidade", "/termos"];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${paginas.map((p) => `  <url><loc>${EMPRESA.site}${p === "/" ? "" : p}</loc></url>`).join("\n")}

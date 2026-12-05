@@ -58,13 +58,10 @@ describe("site: link do WhatsApp comercial", () => {
     expect(TESTE_GRATIS.dias).toBe(3);
     expect(TESTE_GRATIS.titulo).toContain("3 dias");
     expect(MENSAGENS.testeGratis).toMatch(/testar a SYN grátis/);
-    expect(PERGUNTAS.some((p) => p.pergunta.startsWith("Posso testar"))).toBe(true);
+    expect(PERGUNTAS.find((p) => p.pergunta === "Como funciona o teste grátis?")?.resposta).toMatch(/3 dias/);
   });
 
-  it("FAQ fala dos quatro planos", () => {
-    const r = PERGUNTAS.find((p) => p.pergunta.startsWith("Quais são os planos"))?.resposta ?? "";
-    for (const p of PLANOS) expect(r).toContain(p.nome);
-  });
+  // 04/12/2026: o FAQ virou as 6 perguntas de src/lib/site/perguntas.ts (ver nichos.test.ts)
 
   it("contato do rodapé: e-mail e telefone", () => {
     expect(CONTATO.email).toBe("syndigital.br@gmail.com");

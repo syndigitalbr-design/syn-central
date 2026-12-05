@@ -55,12 +55,16 @@ function horaAgora() {
   return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function Demonstracao() {
+/**
+ * `inicial` (04/12/2026): o exemplo do nicho, que já abre na simulação (/contabilidade, /clinicas…);
+ * `categoriaInicial` marca a aba dela ("" = nenhuma). Sem nada, abre no 1º exemplo, como antes.
+ */
+export function Demonstracao({ inicial, categoriaInicial }: { inicial?: CenarioDemo; categoriaInicial?: string } = {}) {
   // começa no 1º exemplo (igual no servidor e no navegador); cada clique numa categoria sorteia outro
-  const [categoriaId, setCategoriaId] = useState(DEMONSTRACAO[0].id);
-  const [cenarioId, setCenarioId] = useState(DEMONSTRACAO[0].exemplos[0].id);
+  const [categoriaId, setCategoriaId] = useState(inicial ? (categoriaInicial ?? "") : DEMONSTRACAO[0].id);
+  const [cenarioId, setCenarioId] = useState(inicial?.id ?? DEMONSTRACAO[0].exemplos[0].id);
   const categoria = DEMONSTRACAO.find((c) => c.id === categoriaId) ?? DEMONSTRACAO[0];
-  const cenario: CenarioDemo = categoria.exemplos.find((c) => c.id === cenarioId) ?? categoria.exemplos[0];
+  const cenario: CenarioDemo = (inicial && cenarioId === inicial.id ? inicial : null) ?? categoria.exemplos.find((c) => c.id === cenarioId) ?? categoria.exemplos[0];
   const [itens, setItens] = useState<Item[]>(() => [{ tipo: "ela", texto: cenario.saudacao, hora: "" }]);
   const [feitas, setFeitas] = useState<string[]>([]);
   const [digitando, setDigitando] = useState(false);
@@ -195,7 +199,7 @@ export function Demonstracao() {
           <span>
             Exemplo: <b className="font-semibold text-white">{cenario.tipo}</b>
           </span>
-          {categoria.exemplos.length > 1 && (
+          {categoria.exemplos.length > 1 && DEMONSTRACAO.some((c) => c.id === categoriaId) && (
             <button type="button" onClick={() => trocar(sortear(categoria, cenario.id))} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-[#7aa2ff] hover:text-white">
               <Shuffle className="size-4" aria-hidden /> Ver outro exemplo
             </button>

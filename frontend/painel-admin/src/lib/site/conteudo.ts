@@ -178,55 +178,17 @@ export const PLANOS: Plano[] = [
   },
 ];
 
-export const PERGUNTAS: { pergunta: string; resposta: string }[] = [
-  {
-    pergunta: "Como funciona o atendimento com inteligência artificial?",
-    resposta:
-      "A IA fica ligada ao WhatsApp da sua empresa. Quando um cliente manda mensagem, ela entende o que ele pediu e responde com as informações do seu negócio, como horários, serviços e valores que você nos passa. Quando for preciso, a conversa passa para alguém da sua equipe.",
-  },
-  {
-    pergunta: "O atendimento funciona 24 horas?",
-    resposta: "Sim. A IA responde a qualquer hora, inclusive à noite, nos fins de semana e nos feriados.",
-  },
-  {
-    pergunta: "A IA consegue responder perguntas personalizadas?",
-    resposta:
-      "Sim, dentro do que ela conhece sobre a sua empresa. O atendimento é montado com as informações do seu negócio. Quando aparece um assunto que pede uma pessoa, a conversa pode ser passada para a sua equipe.",
-  },
-  {
-    pergunta: "Como faço para contratar?",
-    resposta: "Deixe seus dados no site (botão \"Quero testar grátis\") ou chame a SYN no WhatsApp. O nosso time entende como funciona o seu negócio, indica o formato mais adequado e cuida de toda a configuração.",
-  },
-  {
-    pergunta: "Posso testar antes de contratar?",
-    resposta: "Pode. Você testa a SYN grátis por 3 dias, com a IA atendendo os clientes da sua empresa, sem compromisso. É só deixar seus dados que o nosso time te chama para combinar.",
-  },
-  {
-    pergunta: "Quanto custa?",
-    resposta: "O valor depende do tamanho e do jeito de atender de cada empresa, por isso é passado pelo nosso time, depois de entender o seu negócio. Deixe seus dados e a gente te chama no WhatsApp, sem compromisso.",
-  },
-  {
-    pergunta: "Quais são os planos disponíveis?",
-    resposta: "São quatro: SYN START, SYN PRO, SYN ELITE e SYN PERSONALIZADO (sob medida). O nosso time indica o que combina com a sua empresa.",
-  },
-  {
-    pergunta: "A IA marca horários na minha agenda?",
-    resposta: "Sim. Para quem organiza os atendimentos no Google Agenda, a IA confere os horários livres e marca o horário direto na agenda da empresa, pelo WhatsApp, a qualquer hora.",
-  },
-  {
-    pergunta: "Consigo acompanhar o que a IA está fazendo?",
-    resposta: "Sim. Você recebe acesso ao Painel do Cliente, onde vê as conversas, sabe se quem está atendendo é a IA ou a sua equipe, assume uma conversa quando quiser e acompanha os relatórios do atendimento.",
-  },
-  {
-    pergunta: "Posso personalizar o atendimento da minha empresa?",
-    resposta: "Sim. O atendimento é configurado para cada empresa: o jeito de falar, as informações do negócio e os assuntos que a IA responde.",
-  },
-  {
-    pergunta: "Como funciona a implantação?",
-    resposta:
-      "Conversamos sobre o seu negócio, configuramos a IA com as suas informações e conectamos ao WhatsApp da sua empresa, no mesmo número que os seus clientes já usam. Você não precisa entender de tecnologia: a SYN cuida de tudo. O prazo é combinado no primeiro contato.",
-  },
-];
+// o FAQ fica num arquivo só dele, fácil de editar (04/12/2026)
+export { PERGUNTAS } from "./perguntas";
+
+/**
+ * Indique e ganhe (04/12/2026): a seção antes do FAQ. `beneficio` completa a frase "Indique a SYN e
+ * ganhe ___." (troque o texto entre colchetes antes de publicar).
+ */
+export const INDIQUE = {
+  beneficio: "[benefício]",
+  mensagem: "Quero indicar uma empresa",
+};
 
 /**
  * Demonstração (simulação): respostas pré-programadas, sem nenhum serviço real por trás.

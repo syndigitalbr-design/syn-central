@@ -114,7 +114,7 @@
 | evolution.syngroup.online | Evolution API (porta 8080) | cinza |
 | admin.syngroup.online | Painel admin `syn-central` (porta 3000) | **cinza por enquanto → ligar laranja depois** |
 | clientes.syngroup.online | **Painel do cliente** (o MESMO serviço `syn-central`, porta 3000; o painel separa pelo endereço) | a criar (25/11/2026). **Não** colocar atrás do Cloudflare Access (o cliente entra com o login dele) |
-| syngroup.online e www.syngroup.online | **Site de vendas** (o MESMO serviço `syn-central`, porta 3000; o app separa pelo endereço). Código em `src/app/site`, textos/planos/contatos em `src/lib/site/conteudo.ts`. No PC: http://site.localhost:3000 | a ligar (26/11/2026): DNS `@` e `www` na Cloudflare apontando para a VPS e os dois domínios no serviço `syn-central` do Easypanel. **Sem** Cloudflare Access (é público) |
+| syngroup.online e www.syngroup.online | **Site de vendas** (o MESMO serviço `syn-central`, porta 3000; o app separa pelo endereço). Código em `src/app/site` (a página toda em `_partes/pagina-site.tsx`), textos/planos/contatos e "Indique e ganhe" em `src/lib/site/conteudo.ts`, FAQ em `src/lib/site/perguntas.ts`, **páginas por nicho** (syngroup.online/contabilidade, /clinicas; 04/12/2026) em `src/lib/site/nichos.ts`: um objeto por nicho, o endereço e o sitemap saem sozinhos. No PC: http://site.localhost:3000 | a ligar (26/11/2026): DNS `@` e `www` na Cloudflare apontando para a VPS e os dois domínios no serviço `syn-central` do Easypanel. **Sem** Cloudflare Access (é público) |
 
 **Serviços no Easypanel (projeto agenciadeia)**
 
