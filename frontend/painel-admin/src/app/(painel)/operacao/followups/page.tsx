@@ -80,6 +80,8 @@ export default async function Followups({
   const sp = await searchParams;
   const quem = typeof sp.quem === "string" ? sp.quem : "";
   const grupoLead = typeof sp.grupo === "string" ? sp.grupo : "";
+  // ?so=atrasados (vem da faixa "O que fazer hoje" do Dashboard, 04/12/2026): só esse grupo
+  const so = ORDEM.find((g) => g === sp.so) ?? null;
   const agora = new Date();
   const banco = await db();
   const [todosGrupos, equipe] = await Promise.all([
@@ -211,7 +213,15 @@ export default async function Followups({
         </p>
       )}
       <div className="space-y-4">
-        {ORDEM.filter((g) => grupos[g].length).map((g) => (
+        {so && (
+          <p className="text-sm">
+            Mostrando só <b>{NOMES_GRUPO[so]}</b>.{" "}
+            <Link href={link({})} className="font-bold underline">
+              Ver todos os grupos
+            </Link>
+          </p>
+        )}
+        {ORDEM.filter((g) => grupos[g].length && (!so || g === so)).map((g) => (
           <div key={g} id={`grupo-${g}`} className="scroll-mt-4">
             <Painel
               faixa={FAIXA[g]}

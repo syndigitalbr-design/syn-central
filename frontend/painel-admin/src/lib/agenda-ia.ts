@@ -95,35 +95,41 @@ export function horariosLivres(p: {
   return livres;
 }
 
-/** Texto para a IA: os horários livres por dia (no máximo 8 por dia). */
-export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes: string; duracaoMin: number; livres: Date[] }[] = [], fuso?: string) {
+/** "segunda-feira 07/12 (2026-12-07)" (dia local do cliente). */
+function rotuloDia(l: Date) {
+  return `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
+}
+export type DiaDaJanela = { rotulo: string; data: string; fechado: boolean };
+/** Todos os dias do prazo (hoje + os próximos), para a IA ver também os dias SEM vaga (04/12/2026). */
+export function janelaDeDias(agora: Date, dias: number, fuso?: string, bloqueios?: BloqueioAgenda[]): DiaDaJanela[] {
+  const hoje = local(agora, fuso);
+  return Array.from({ length: Math.max(1, dias) }, (_, i) => {
+    const l = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + i));
+    const data = `${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())}`;
+    return { rotulo: rotuloDia(l), data, fechado: !!bloqueios?.length && diaFechado(data, bloqueios) };
+  });
+}
+const MAX_POR_DIA = 40;
+function linhasPorDia(livres: Date[], fuso?: string, janela?: DiaDaJanela[]) {
   const porDia = new Map<string, string[]>();
   for (const h of livres) {
     const l = local(h, fuso);
-    const dia = `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
+    const dia = rotuloDia(l);
     const lista = porDia.get(dia) ?? [];
-    if (lista.length < 8) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
+    if (lista.length < MAX_POR_DIA) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
     porDia.set(dia, lista);
   }
-  const linhas = [...porDia].map(([dia, hs]) => `- ${dia}: ${hs.join(", ")}`);
-  // serviços com outra duração (03/12/2026): a lista própria deles, mais curta
-  const extras = outras.flatMap((o) => {
-    const dias = new Map<string, string[]>();
-    for (const h of o.livres) {
-      const l = local(h, fuso);
-      const dia = `${NOMES[l.getUTCDay()]} ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)} (${l.getUTCFullYear()}-${dois(l.getUTCMonth() + 1)}-${dois(l.getUTCDate())})`;
-      const lista = dias.get(dia) ?? [];
-      if (lista.length < 6) lista.push(`${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())}`);
-      dias.set(dia, lista);
-    }
-    return [`Para ${o.nomes} (${o.duracaoMin} minutos), use estes horários LIVRES:`, ...(dias.size ? [...dias].map(([d, hs]) => `- ${d}: ${hs.join(", ")}`) : ["- nenhum horário livre nos próximos dias"])];
-  });
-  return [
-    `Agenda consultada agora no sistema. Horários LIVRES para um atendimento de ${duracaoMin} minutos:`,
-    ...(linhas.length ? linhas : ["- nenhum horário livre nos próximos dias"]),
-    ...extras,
-    "Ofereça e confirme SOMENTE horários desta lista. Nunca invente nem aceite outro horário: se nenhum servir, anote a preferência da pessoa e diga que a equipe vai verificar.",
-  ].join("\n");
+  if (!janela) return porDia.size ? [...porDia].map(([dia, hs]) => `- ${dia}: ${hs.join(", ")}`) : ["- nenhum horário livre nos próximos dias"];
+  return janela.map((d) => `- ${d.rotulo}: ${porDia.get(d.rotulo)?.join(", ") ?? (d.fechado ? "FECHADO (sem atendimento)" : "sem horário livre")}`);
+}
+
+export const FIM_LISTA_LIVRES =
+  "Esta é a agenda INTEIRA do prazo, lida agora: todo horário livre está nesta lista, dia por dia. Horário que não está aqui NÃO está livre (ocupado, fora do expediente, fechado ou fora do prazo): nunca invente, nunca diga \"acho que tem\" e nunca aceite outro horário. Se a pessoa pedir um que não está livre, diga isso e ofereça os mais próximos da lista.";
+
+/** Texto para a IA: TODOS os dias do prazo e TODOS os horários livres de cada um (04/12/2026: antes eram 8 por dia e os dias cheios sumiam). */
+export function textoLivres(livres: Date[], duracaoMin: number, outras: { nomes: string; duracaoMin: number; livres: Date[] }[] = [], fuso?: string, janela?: DiaDaJanela[]) {
+  const extras = outras.flatMap((o) => [`Para ${o.nomes} (${o.duracaoMin} minutos), use estes horários LIVRES:`, ...linhasPorDia(o.livres, fuso, janela)]);
+  return [`Agenda consultada agora no sistema. Horários LIVRES para um atendimento de ${duracaoMin} minutos:`, ...linhasPorDia(livres, fuso, janela), ...extras, FIM_LISTA_LIVRES].join("\n");
 }
 
 export const AGENDA_FORA =
@@ -183,7 +189,7 @@ export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horario
   const porDuracao = new Map<number, string[]>();
   for (const s of cfg.servicos) if (s.duracaoMin !== duracaoMin) porDuracao.set(s.duracaoMin, [...(porDuracao.get(s.duracaoMin) ?? []), s.nome]);
   const outras = [...porDuracao].slice(0, 3).map(([d, nomes]) => ({ nomes: nomes.join(", "), duracaoMin: d, livres: horariosLivres({ ...base, duracaoMin: d }) }));
-  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras, fuso);
+  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras, fuso, janelaDeDias(agora, cfg.diasAFrente, fuso, cfg.bloqueios));
 }
 
 /** "2026-12-03 09:00" (horário do cliente; padrão Brasília) → Date. null se não for uma data válida. */

@@ -21,6 +21,7 @@ import {
 } from "@/lib/periodo";
 import { nomeStatus } from "@/lib/rotulos";
 import { lancamentosDoPeriodo, previsaoFinanceira } from "@/lib/previsao";
+import { oQueFazerHoje } from "@/lib/crm-hoje";
 import { Filtros } from "./filtros";
 import { GraficoInterativo } from "./grafico";
 
@@ -42,7 +43,8 @@ function Tendencia({ valores, tom = "" }: { valores: number[]; tom?: "ok" | "fal
 }
 
 function Variacao({ atual, anterior, menorMelhor = false }: { atual: number; anterior: number; menorMelhor?: boolean }) {
-  if (anterior === 0) return <span className="text-tinta-suave">novo</span>;
+  // 04/12/2026: período anterior zerado não é "novo (antes R$ 0,00)", é "sem histórico"
+  if (anterior === 0) return <span className="text-tinta-suave">sem histórico</span>;
   const pct = Math.round(((atual - anterior) / Math.abs(anterior)) * 100);
   if (pct === 0) return <span className="text-tinta-suave">sem mudança</span>;
   const bom = menorMelhor ? pct < 0 : pct > 0;
@@ -74,13 +76,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   // a mensalidade do mês atual entra sozinha (uma vez por clínica ativa)
   await gerarMensalidades(banco, mesDe(new Date()));
 
-  const [atual, anterior, despesas, clinicas, previsao, itens] = await Promise.all([
+  const [atual, anterior, despesas, clinicas, previsao, itens, fazer] = await Promise.all([
     dadosPeriodo(banco, periodo, agrupamento),
     dadosPeriodo(banco, anteriorP, agrupamento),
     despesasDoPeriodo(banco, periodo),
     clinicasDoPeriodo(banco, periodo),
     previsaoFinanceira(banco),
     lancamentosDoPeriodo(banco, periodo),
+    oQueFazerHoje(banco),
   ]);
   const nomeCliente = new Map(clinicas.linhas.map((c) => [c.id, c.nome]));
   const t = atual.totais;
@@ -109,6 +112,25 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   return (
     <div className="space-y-3">
+      {/* O que fazer hoje (04/12/2026): cada número abre a lista já filtrada; zerado fica discreto e verde */}
+      <section aria-label="O que fazer hoje" className="cartao flex flex-wrap items-center gap-2 p-3">
+        <p className="mr-1 font-titulo font-extrabold">O que fazer hoje</p>
+        {(
+          [
+            [fazer.atrasados, "follow-ups atrasados", "/operacao/followups?so=atrasados"],
+            [fazer.semProximo, "leads sem próximo passo", "/operacao/followups?so=sem_proximo"],
+            [fazer.propostasParadas, "propostas paradas há mais de 7 dias", "/operacao?ver=tabela&parado=proposta"],
+          ] as const
+        ).map(([n, rotulo, href]) => (
+          <Link
+            key={rotulo}
+            href={href}
+            className={`flex items-center gap-2 rounded-full border-2 px-3 py-1 text-sm font-bold ${n ? "border-falha/60 bg-falha/15" : "border-ok/40 bg-ok/10 text-ok opacity-70"}`}
+          >
+            <span className="font-titulo text-lg tabular-nums">{n}</span> {rotulo}
+          </Link>
+        ))}
+      </section>
       <Filtros atalho={atalho} periodo={periodo} agrupamento={gUrl} />
       <p className="text-sm text-tinta-suave">
         De {dataBr(periodo.de)} a {dataBr(periodo.ate)}, comparando com {dataBr(anteriorP.de)} a {dataBr(anteriorP.ate)}.
@@ -153,7 +175,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               <p className="text-sm font-bold text-tinta-suave">{c.nome}</p>
               <p className={`font-titulo text-lg leading-tight font-extrabold tabular-nums sm:text-2xl ${c.campo === "lucro" ? (t.lucro >= 0 ? "text-ok" : "text-falha") : ""}`}>{c.valor}</p>
               <p className="text-xs">
-                <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} /> <span className="text-tinta-suave">(antes {c.ant})</span>
+                <Variacao atual={c.at} anterior={c.an} menorMelhor={c.menorMelhor} />
+                {c.an !== 0 && <span className="text-tinta-suave"> (antes {c.ant})</span>}
               </p>
               <Tendencia valores={serie(c.campo)} tom={tom} />
             </div>

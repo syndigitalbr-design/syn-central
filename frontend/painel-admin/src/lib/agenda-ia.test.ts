@@ -81,7 +81,8 @@ describe("agenda real: o que a IA recebe", () => {
     await db.update(clinicaRegras).set({ horarios: { ter: [["08:00", "12:00"]], qua: [["08:00", "18:00"]] } }).where(eq(clinicaRegras.clinicaId, id));
     const bloco = await blocoAgendaLivre(db, id, AGORA, ler);
     expect(bloco).toContain("terça-feira 01/12 (2026-12-01): 11:00");
-    expect(bloco).not.toContain("quarta-feira 02/12"); // dia todo ocupado
+    expect(bloco).toContain("quarta-feira 02/12 (2026-12-02): sem horário livre"); // dia todo ocupado: aparece, sem vaga (04/12/2026)
+    expect(bloco).toContain("agenda INTEIRA do prazo");
     expect(ler).toHaveBeenCalledWith(db, { dono: "syn", calendario: "agenda@group.calendar.google.com" }, AGORA, expect.any(Date));
     esquecerAgenda(id);
     expect(await blocoAgendaLivre(db, id, AGORA, async () => Promise.reject(new Error("fora")))).toBe(AGENDA_FORA);

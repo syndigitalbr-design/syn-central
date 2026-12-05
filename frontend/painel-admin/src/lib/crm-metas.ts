@@ -162,3 +162,43 @@ export async function resumoMetas(db: Db, agora = new Date()) {
   return metas.map((m) => ({ ...m, feito: (m.periodo === "dia" ? dia : semana)(null)[m.tipo] }));
 }
 
+
+// ── Ritmo esperado (04/12/2026) ──
+const FUSO = 3 * 3600_000;
+const diaUtil = (dia: string) => {
+  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  return d !== 0 && d !== 6;
+};
+/** Quanto do horário comercial de hoje (9h–18h, Brasília) já passou: de 0 a 1. */
+export function fracaoDoDiaUtil(agora: Date) {
+  const l = new Date(agora.getTime() - FUSO);
+  const h = l.getUTCHours() + l.getUTCMinutes() / 60;
+  return Math.min(1, Math.max(0, (h - 9) / 9));
+}
+export type SituacaoRitmo = "batida" | "no_ritmo" | "atras" | "muito_atras";
+/**
+ * Quanto já devia estar feito agora. Dia: pelo horário comercial (9h–18h). Semana e mês: pelos dias
+ * úteis (seg–sex) que já passaram, contando o pedaço de hoje. Verde = batida ou no ritmo; amarelo =
+ * um pouco atrás (até 30% do esperado, ou 1); vermelho = bem atrás.
+ */
+export function ritmoMeta(m: { periodo: PeriodoMeta; alvo: number; feito: number }, agora = new Date()) {
+  const hoje = dataParaDia(agora);
+  let frac = fracaoDoDiaUtil(agora);
+  if (m.periodo !== "dia") {
+    const { ini, fim } = janela(m.periodo, agora);
+    let total = 0;
+    let passados = 0;
+    for (let d = ini; d < fim; d = somarDias(d, 1)) {
+      if (!diaUtil(d)) continue;
+      total++;
+      if (d < hoje) passados++;
+      else if (d === hoje) passados += frac;
+    }
+    frac = total ? passados / total : 1;
+  }
+  const esperado = Math.min(m.alvo, Math.round(m.alvo * frac));
+  const faltam = Math.max(0, m.alvo - m.feito);
+  const atraso = esperado - m.feito;
+  const situacao: SituacaoRitmo = m.feito >= m.alvo ? "batida" : atraso <= 0 ? "no_ritmo" : atraso <= Math.max(1, Math.ceil(esperado * 0.3)) ? "atras" : "muito_atras";
+  return { esperado, faltam, situacao };
+}

@@ -201,9 +201,9 @@ export default async function Inicio() {
         <Avatar
           nome={admin.nome}
           foto={admin.fotoUrl}
-          tamanho="size-20 sm:size-32 text-4xl sm:text-5xl"
+          tamanho="size-16 sm:size-24 lg:size-32 text-3xl sm:text-4xl lg:text-5xl"
         />
-        <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto sm:flex-1">
+        <div className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto lg:flex-1">
           <Saudacao nome={primeiroNome} inicio={agora.toISOString()} />
           {/* frase de destaque (03/12/2026): UMA por vez, ao lado da barrinha, alternando entre as de
               prospecção e as de filósofos e gênios (com o autor embaixo); muda a cada F5 ou visita */}

@@ -26,6 +26,8 @@ import { AtalhosOperacao } from "./atalhos";
 import { GavetaLead } from "./lead";
 import { linhaDoTempo } from "@/lib/crm-interacoes";
 import { listarCadencias, listarModelos, preencherModelo } from "@/lib/crm-cadencias";
+import { propostaParada } from "@/lib/crm-hoje";
+import { janela } from "@/lib/crm-metas";
 
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
@@ -41,13 +43,20 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const banco = await db();
   const hoje = hojeBrasilia(new Date());
   const agora = new Date();
-  const [contatos, r, situacoes, equipe, config] = await Promise.all([
+  const [todosContatos, r, situacoes, equipe, config] = await Promise.all([
     listarContatos(banco, filtro),
     resumoCrm(banco),
     situacaoDasClinicas(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
     lerConfigCrm(banco),
   ]);
+  // ?parado=proposta (vem do Dashboard, 04/12/2026): só as propostas sem contato há mais de 7 dias
+  const parado = sp.parado === "proposta";
+  const contatos = parado ? todosContatos.filter((c) => propostaParada(c, agora)) : todosContatos;
+  // o Kanban começa em "Primeiro contato feito"; os leads frios viram um resumo que leva à Prospecção
+  const frios = contatos.filter((c) => c.etapa === "lead_frio");
+  const inicioSemana = janela("semana", agora).de;
+  const friosSemana = frios.filter((c) => c.criadoEm >= inicioSemana).length;
   const nomeEquipe = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
   const temFiltro = Object.values(filtro).some(Boolean);
   // ficha aberta ao lado (?lead=<id>): busca a linha do tempo dela
@@ -152,6 +161,15 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
         </span>
       </form>
 
+      {parado && (
+        <p className="mb-3 text-sm">
+          Mostrando só as <b>propostas paradas há mais de 7 dias</b> ({contatos.length}).{" "}
+          <Link href={link({})} className="font-bold underline">
+            Ver todos
+          </Link>
+        </p>
+      )}
+
       {tabela ? (
         <div className="cartao overflow-x-auto">
           <table className="w-full min-w-[980px] text-left text-sm tabular-nums">
@@ -200,8 +218,15 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
           </table>
         </div>
       ) : (
+        <>
+        {!parado && (
+          <Link href="/operacao/prospeccao" className="mb-3 inline-flex flex-wrap items-center gap-x-2 rounded-full border-2 border-contorno bg-superficie px-3 py-1.5 text-sm shadow-[2px_2px_0_var(--sombra)] hover:bg-superficie-2">
+            <span className="size-3 rounded-full border-2 border-contorno bg-[#9d8cf0]" aria-hidden />
+            <b className="tabular-nums">{frios.length}</b> leads frios · <span className="tabular-nums">+{friosSemana}</span> esta semana <span className="font-bold underline">→ ver todos</span>
+          </Link>
+        )}
         <QuadroOperacao
-          etapas={ETAPAS_CRM}
+          etapas={ETAPAS_CRM.filter((e) => e !== "lead_frio")}
           baseLead={link({ lead: "" })}
           nomes={NOMES_ETAPA}
           hoje={hoje}
@@ -219,6 +244,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
             atrasado: estaAtrasado(c, agora, config.atrasoDias),
           }))}
         />
+        </>
       )}
     </>
   );

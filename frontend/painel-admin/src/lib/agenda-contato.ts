@@ -79,7 +79,7 @@ export async function horariosDoContato(
 }
 
 /** O que a IA recebe sobre os horários do contato ("" = nenhum). */
-export function blocoHorariosDoContato(lista: HorarioDoContato[], fuso?: string) {
+export function blocoHorariosDoContato(lista: HorarioDoContato[], fuso?: string, real = false) {
   if (!lista.length) return "";
   return [
     "Horários que esta pessoa JÁ TEM marcados (no horário local do cliente):",
@@ -87,7 +87,9 @@ export function blocoHorariosDoContato(lista: HorarioDoContato[], fuso?: string)
       (h) =>
         `- ${quandoLegivel(h.inicio, fuso)}${h.servico ? ` · ${h.servico}` : ""}`,
     ),
-    "Se ela quiser mudar ou desmarcar, use as marcas REMARCADO ou CANCELADO (veja o registro interno de horário).",
+    real
+      ? "Se ela quiser mudar ou desmarcar, use remarcar_horario ou cancelar_horario."
+      : "Se ela quiser mudar ou desmarcar, use as marcas REMARCADO ou CANCELADO (veja o registro interno de horário).",
   ].join("\n");
 }
 

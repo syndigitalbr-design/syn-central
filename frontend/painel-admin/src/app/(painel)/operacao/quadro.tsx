@@ -183,7 +183,7 @@ export function QuadroOperacao({
           Arraste os cartões entre as etapas. No celular, segure o cartão um
           instante antes de arrastar.
         </p>
-        {/* grade fixa: 3 por linha no computador (as 9 etapas ficam 3×3), 2 no tablet, 1 no celular;
+        {/* grade fixa: 3 por linha no computador (as 8 etapas; o lead frio virou um resumo acima, 04/12/2026), 2 no tablet, 1 no celular;
             colunas da mesma linha com a mesma altura; nada de rolar para o lado */}
         <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2 lg:grid-cols-3">
           {etapas.map((etapa) => (
@@ -213,6 +213,8 @@ export function QuadroOperacao({
   );
 }
 
+const LIMITE_COLUNA = 15;
+
 const nomeDo = (contatos: CartaoContato[], id: string | number) =>
   contatos.find((c) => c.id === id)?.empresa ?? "o cartão";
 
@@ -230,6 +232,10 @@ function Coluna({
   idArrastando: string | null;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: etapa });
+  // 04/12/2026: até 15 cartões por coluna; o resto abre no "+N ver mais"
+  const [todos, setTodos] = useState(false);
+  const visiveis = todos ? cartoes : cartoes.slice(0, LIMITE_COLUNA);
+  const escondidos = cartoes.length - visiveis.length;
   return (
     <section
       ref={setNodeRef}
@@ -258,7 +264,7 @@ function Coluna({
             {isOver ? "Solte aqui" : "Vazio"}
           </li>
         )}
-        {cartoes.map((c) => (
+        {visiveis.map((c) => (
           <CartaoArrastavel
             key={c.id}
             c={c}
@@ -266,6 +272,17 @@ function Coluna({
             escondido={c.id === idArrastando}
           />
         ))}
+        {(escondidos > 0 || todos) && cartoes.length > LIMITE_COLUNA && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setTodos((v) => !v)}
+              className="w-full rounded-xl border-2 border-dashed border-linha-forte px-2 py-1.5 text-sm font-bold hover:bg-superficie-2"
+            >
+              {todos ? "ver menos" : `+${escondidos} ver mais`}
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   );

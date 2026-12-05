@@ -55,7 +55,17 @@ em `frontend/painel-admin/src/lib`.
   do ar viram ERRO, e a IA não pode dizer que marcou. **Rede de segurança:** se ela escrever "está
   agendado/marquei" sem nenhuma ferramenta ter marcado, o painel volta uma vez com um aviso para ela
   marcar ou reescrever (`conversarIa`, `simulador.ts`). O nome e o e-mail ficam no contato (`contatos.email`,
-  migração 0055). No simulador as ferramentas conferem tudo, mas não gravam. O CRM avança sozinho para
+  migração 0055). **Simulador (04/12/2026):** marcar cria o evento de verdade no Google com "[TESTE]" no título
+  (sem registro, lembrete nem CRM), para ver funcionando; pode apagar depois.
+- **Um bloco só de agenda (04/12/2026)**: com Google conectado, as regras de agenda (`BLOCO_AGENDA_FERRAMENTAS`
+  + serviços, profissionais, dias fechados, o que pedir) vão num bloco ÚNICO, logo DEPOIS do prompt da empresa,
+  com escopo: manda em dia/horário/marcação; no resto manda o prompt. Antes eram vários textos antes do prompt,
+  que se contradiziam ("a equipe confirma" × "você marca").
+- **Agenda inteira (04/12/2026)**: a lista "Agenda consultada agora" mostra TODOS os dias do prazo (inclusive
+  "sem horário livre" e "FECHADO") e TODOS os horários livres de cada dia (antes: só 8 por dia e os dias cheios
+  sumiam, e a IA completava inventando). `ver_horarios_livres` aceita uma data e devolve o dia inteiro.
+- **Trava sempre ligada (04/12/2026)**: dizer "está agendado/marquei" sem ter marcado faz a IA reescrever,
+  também sem Google conectado (aí ela diz que anotou e a equipe confirma). O CRM avança sozinho para
   "agendado". Sem Google conectado continua o jeito antigo (marca escondida + `SEM_AGENDA_REAL`).
 - A IA recebe os horários que o contato já tem e pode **remarcar** ou **cancelar** (com Google: pelas
   ferramentas; sem: pelas marcas REMARCADO e CANCELADO, `agenda-contato.ts`). Remarcar muda o evento no Google; cancelar apaga.

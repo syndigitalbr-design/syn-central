@@ -78,17 +78,23 @@ describe("ferramentas da agenda (a IA marca de verdade)", () => {
     expect(r.texto).toMatch(/Nada foi feito/);
   });
 
-  it("simulação: confere de verdade, mas não grava", async () => {
+  it("simulação: marca DE VERDADE no Google com [TESTE] no título, sem registro nem CRM", async () => {
     const f = fakes();
     const r = await (await ferramentas(f, true)).executar("marcar_horario", { inicio: "2026-12-08 10:00", servico: "Limpeza", nome: "Maria" });
     expect(r).toMatchObject({ ok: true, acao: "marcou" });
-    expect(f.criar).not.toHaveBeenCalled();
+    expect(f.criar.mock.calls.length).toBe(1);
+    expect(f.criar.mock.calls[0][2].titulo).toBe("[TESTE] Limpeza — Maria");
+    expect(r.texto).toMatch(/^MARCADO de verdade/);
     expect(await db.select().from(eventos)).toEqual([]);
   });
 
   it("o prompt fixo das ferramentas vai no sistema quando o Google está conectado", async () => {
     const s = await montarSistema(db, cli, "Você é a Bia. Nunca agende nada.");
-    expect(s).toContain(BLOCO_AGENDA_FERRAMENTAS);
+    const blocos = s as string[];
+    // um bloco só de agenda, DEPOIS do prompt da empresa (04/12/2026)
+    const i = blocos.findIndex((b) => b.startsWith(BLOCO_AGENDA_FERRAMENTAS));
+    expect(i).toBeGreaterThan(blocos.indexOf("Você é a Bia. Nunca agende nada."));
+    expect(blocos.some((b) => b.includes("[[SYN:AGENDADO"))).toBe(false);
   });
 });
 
@@ -130,5 +136,29 @@ describe("conversa com ferramentas", () => {
     expect(confirmouSemMarcar("Marquei aqui para você.", [])).toBe(true);
     expect(confirmouSemMarcar("Tenho terça às 10h ou quarta às 14h. Qual prefere?", [])).toBe(false);
     expect(confirmouSemMarcar("Está agendado!", [{ ok: true, acao: "marcou", texto: "" }])).toBe(false);
+  });
+});
+
+describe("agenda inteira e trava sem Google (04/12/2026)", () => {
+  it("ver_horarios_livres com data: todos os horários do dia; fora do prazo, avisa", async () => {
+    const f = fakes([{ inicio: TERCA_10, fim: new Date(TERCA_10.getTime() + 3600_000) }]);
+    const t = await ferramentas(f);
+    const terca = await t.executar("ver_horarios_livres", { data: "2026-12-08" });
+    expect(terca.texto).toContain("08:00, 09:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00, 17:00");
+    expect(terca.texto).not.toContain("10:00");
+    expect((await t.executar("ver_horarios_livres", { data: "2027-03-01" })).texto).toMatch(/fora do prazo/);
+    // a lista do prazo mostra também os dias sem vaga (sábado e domingo, sem expediente)
+    expect((await t.executar("ver_horarios_livres", {})).texto).toContain("sábado 12/12 (2026-12-12): sem horário livre");
+  });
+
+  it("sem Google (sem ferramentas): disse 'agendado' → volta e reescreve sem dizer que marcou", async () => {
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce({ model: "m", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: "Pronto, está agendado para terça!" }] })
+      .mockResolvedValueOnce({ model: "m", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: "Anotei! A equipe confirma o horário com você." }] });
+    const c = await conversarIa({ beta: { messages: { create } } } as unknown as ClienteIa, montarPedidoIa("claude-haiku-5-5", "x", [], "terça"), null);
+    expect(c.texto).toBe("Anotei! A equipe confirma o horário com você.");
+    expect(create).toHaveBeenCalledTimes(2);
+    expect((create.mock.calls[0][0] as { tools?: unknown }).tools).toBeUndefined();
   });
 });

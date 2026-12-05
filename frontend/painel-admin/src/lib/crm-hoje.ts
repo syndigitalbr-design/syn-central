@@ -266,3 +266,19 @@ export function leadsDaProspeccao(db: Db) {
     .orderBy(asc(crmContatos.criadoEm))
     .limit(1000);
 }
+
+// ── "O que fazer hoje" no Dashboard (04/12/2026) ──
+export const DIAS_PROPOSTA_PARADA = 7;
+/** Proposta enviada sem contato nenhum há mais de 7 dias (último contato, ou a criação do lead). */
+export const propostaParada = (c: { etapa: string; ultimoContatoEm: Date | null; criadoEm: Date }, agora = new Date()) =>
+  c.etapa === "proposta" && (c.ultimoContatoEm ?? c.criadoEm).getTime() < agora.getTime() - DIAS_PROPOSTA_PARADA * 86_400_000;
+
+/** Os três números da faixa: follow-ups atrasados, leads sem próximo passo e propostas paradas. */
+export async function oQueFazerHoje(db: Db, agora = new Date()) {
+  const g = await followupsAgrupados(db, agora);
+  const propostas = await db
+    .select({ etapa: crmContatos.etapa, ultimoContatoEm: crmContatos.ultimoContatoEm, criadoEm: crmContatos.criadoEm })
+    .from(crmContatos)
+    .where(eq(crmContatos.etapa, "proposta"));
+  return { atrasados: g.atrasados.length, semProximo: g.sem_proximo.length, propostasParadas: propostas.filter((c) => propostaParada(c, agora)).length };
+}

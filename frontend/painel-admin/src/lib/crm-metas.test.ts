@@ -46,3 +46,27 @@ describe("Metas da Operação", () => {
     expect((await painelMetas(db)).equipe.metas.map((m) => m.tipo)).toEqual(["contatos"]);
   });
 });
+
+describe("ritmo esperado das metas (04/12/2026)", () => {
+  it("dia: pelo horário comercial 9h–18h", async () => {
+    const { ritmoMeta } = await import("./crm-metas");
+    // quinta 03/12/2026, 16:30 em Brasília → 7,5 de 9 horas
+    const agora = new Date("2026-12-03T19:30:00Z");
+    expect(ritmoMeta({ periodo: "dia", alvo: 30, feito: 2 }, agora)).toEqual({ esperado: 25, faltam: 28, situacao: "muito_atras" });
+    expect(ritmoMeta({ periodo: "dia", alvo: 30, feito: 20 }, agora).situacao).toBe("atras");
+    expect(ritmoMeta({ periodo: "dia", alvo: 30, feito: 25 }, agora).situacao).toBe("no_ritmo");
+    expect(ritmoMeta({ periodo: "dia", alvo: 30, feito: 31 }, agora)).toMatchObject({ faltam: 0, situacao: "batida" });
+    // antes das 9h ninguém está atrasado
+    expect(ritmoMeta({ periodo: "dia", alvo: 30, feito: 0 }, new Date("2026-12-03T10:00:00Z"))).toMatchObject({ esperado: 0, situacao: "no_ritmo" });
+  });
+
+  it("semana e mês: pelos dias úteis que passaram", async () => {
+    const { ritmoMeta } = await import("./crm-metas");
+    // quarta 02/12/2026, 18h → seg e ter inteiros + quarta inteira = 3 de 5 dias úteis
+    const agora = new Date("2026-12-02T21:00:00Z");
+    expect(ritmoMeta({ periodo: "semana", alvo: 10, feito: 6 }, agora)).toMatchObject({ esperado: 6, situacao: "no_ritmo" });
+    // dezembro/2026 tem 23 dias úteis; até 02/12 18h passaram 2
+    expect(ritmoMeta({ periodo: "mes", alvo: 23, feito: 0 }, agora)).toMatchObject({ esperado: 2, situacao: "muito_atras" });
+    expect(ritmoMeta({ periodo: "mes", alvo: 23, feito: 1 }, agora).situacao).toBe("atras");
+  });
+});

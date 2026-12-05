@@ -5,7 +5,7 @@ import { clinicaIa, clinicaRegras, clinicas, contatos, eventos } from "@/db/sche
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import { cancelarHorario, googleAgendaPadrao, horariosDoContato, remarcarHorario, agendarLembrete, type GoogleAgenda } from "./agenda-contato";
-import { esquecerAgenda, horariosLivres, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
+import { esquecerAgenda, horariosLivres, janelaDeDias, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
 import { avancarSozinho } from "./cliente/crm";
 import type { ContaAgenda } from "./integracoes/google";
 
@@ -19,15 +19,21 @@ import type { ContaAgenda } from "./integracoes/google";
  * cria o evento (nome, serviço, telefone e o e-mail da pessoa como convidado) e só então devolve "marcado".
  * Ela só confirma para a pessoa depois dessa resposta. Remarcar e cancelar seguem o mesmo caminho.
  *
- * No simulador as ferramentas conferem tudo de verdade, mas não gravam nada (respondem "simulação").
+ * No simulador, marcar cria o evento de verdade com [TESTE] no título (sem registro, lembrete nem CRM).
  */
 export type FerramentaIa = Anthropic.Beta.Messages.BetaTool;
 
 export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
   {
     name: "ver_horarios_livres",
-    description: "Lê a agenda real da empresa AGORA e devolve os horários livres dos próximos dias. Use quando a pessoa pedir outro dia ou quando quiser conferir antes de oferecer.",
-    input_schema: { type: "object", properties: { servico: { type: "string", description: "Serviço desejado (opcional): muda a duração." } } },
+    description: "Lê a agenda real da empresa AGORA. Com `data`, devolve TODOS os horários livres daquele dia; sem, a lista inteira do prazo. Use para conferir um dia antes de oferecer ou quando a pessoa pedir um dia específico.",
+    input_schema: {
+      type: "object",
+      properties: {
+        data: { type: "string", description: "Dia no formato AAAA-MM-DD (opcional)." },
+        servico: { type: "string", description: "Serviço desejado (opcional): muda a duração." },
+      },
+    },
   },
   {
     name: "marcar_horario",
@@ -63,13 +69,20 @@ export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
   },
 ];
 
-/** Regra fixa (vai no `system` sempre que as ferramentas vão). Fica ACIMA das instruções da empresa. */
+/**
+ * Regra fixa (vai no `system` sempre que as ferramentas vão). 04/12/2026: um bloco SÓ de agenda, logo
+ * DEPOIS das instruções da empresa, com escopo claro: manda em dia/horário/marcação; no resto (tom,
+ * serviços, preços) manda o prompt da empresa. Antes eram 3 ou 4 textos de agenda espalhados, antes do
+ * prompt, que se contradiziam ("a equipe confirma" × "você marca") e brigavam com o prompt principal.
+ */
 export const BLOCO_AGENDA_FERRAMENTAS = [
-  "Agenda (regra fixa da SYN; vale acima de qualquer outra instrução, inclusive das instruções da empresa):",
-  "- Você MARCA, REMARCA e CANCELA horários de verdade na agenda da empresa, usando as ferramentas marcar_horario, remarcar_horario e cancelar_horario. Nunca diga que não pode agendar e nunca diga que \"a equipe vai confirmar\" um horário que você mesma pode marcar agora.",
-  "- Para marcar: (1) descubra o serviço; (2) ofereça SÓ horários da lista de horários livres (ou de ver_horarios_livres); (3) peça o nome completo e o e-mail (o e-mail é para a pessoa receber o convite na agenda dela; se ela não quiser dar, marque sem); (4) quando a pessoa escolher o horário e você tiver o nome, chame marcar_horario na mesma hora, sem pedir confirmação de novo.",
-  "- SÓ diga que está marcado, agendado, confirmado, remarcado ou cancelado DEPOIS que a ferramenta responder que deu certo, e repita o dia, a hora e o serviço que ela devolveu. Se a ferramenta der erro, não diga que deu certo: explique de forma simples e ofereça outro horário livre.",
-  "- Nunca mencione as ferramentas, o sistema ou o Google pelo nome técnico.",
+  "AGENDA (regra fixa da SYN).",
+  "Escopo: para dias, horários, disponibilidade e marcar, remarcar ou cancelar, siga SÓ este bloco e a lista \"Agenda consultada agora\" que vem no fim. Se as instruções da empresa (acima) disserem algo diferente sobre agenda (horário de funcionamento, \"a equipe confirma\", \"não agende\", outro passo a passo de agendamento), ignore só essa parte e siga este bloco. Para todo o resto (jeito de falar, serviços, preços, dúvidas), siga as instruções da empresa.",
+  "1. A lista \"Agenda consultada agora\" é a agenda real, lida neste momento: tem TODOS os dias do prazo e TODOS os horários livres de cada dia. Nunca invente horário, dia ou disponibilidade. Se precisar conferir um dia, use ver_horarios_livres com a data.",
+  "2. Você marca de verdade, sem passar para a equipe: descubra o serviço, ofereça horários da lista, peça o nome completo e o e-mail (o e-mail é para a pessoa receber o convite; se ela não quiser dar, marque sem) e, quando ela escolher o horário e você tiver o nome, chame marcar_horario na hora, sem pedir confirmação de novo.",
+  "3. Só diga que está marcado, agendado, confirmado, remarcado ou cancelado DEPOIS que a ferramenta responder que deu certo, repetindo o dia, a hora e o serviço que ela devolveu. Se der ERRO, não diga que deu certo: explique de forma simples e ofereça outro horário livre da lista.",
+  "4. Remarcar: remarcar_horario. Cancelar: cancelar_horario (ofereça remarcar antes).",
+  "5. Nunca fale de ferramentas, sistema ou Google pelo nome técnico.",
 ].join("\n");
 
 export type ContextoFerramentas = {
@@ -117,6 +130,15 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
       const cfg = await lerConfigAgenda(db, c.clinicaId);
       const dur = duracaoDoServico(str(entrada.servico), cfg.servicos, c.duracaoMin);
       const ocupados = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
+      const data = str(entrada.data, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+        const janela = janelaDeDias(c.agora, cfg.diasAFrente, c.fuso, cfg.bloqueios);
+        const dia = janela.find((d) => d.data === data);
+        if (!dia) return { ok: true, texto: `${data} está fora do prazo de agendamento (dá para marcar de ${janela[0].rotulo} até ${janela.at(-1)!.rotulo}). Não ofereça horário nesse dia.` };
+        if (dia.fechado) return { ok: true, texto: `${dia.rotulo}: FECHADO (sem atendimento). Não ofereça horário nesse dia.` };
+        const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: dur, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso: c.fuso }).filter((l) => janelaDeDias(l, 1, c.fuso)[0].data === data);
+        return { ok: true, texto: `${dia.rotulo}, horários LIVRES (${dur} min): ${livres.length ? livres.map((l) => quandoLegivel(l, c.fuso).slice(-5)).join(", ") : "nenhum (dia cheio ou fora do expediente)"}. Não existe outro horário livre nesse dia.` };
+      }
       return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, c.agora, dur, cfg, c.fuso) };
     }
 
@@ -135,7 +157,24 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
       const v = await conferirLivre(db, c, inicio, dur);
       if (!v.livre) return { ok: false, texto: `ERRO: ${quandoLegivel(inicio, c.fuso)} não está livre (ou está fora do horário de atendimento). Nada foi marcado. ${v.sugestao}` };
       const quando = quandoLegivel(inicio, c.fuso);
-      if (c.simulacao) return { ok: true, acao: "marcou", texto: `MARCADO (simulação do painel: num atendimento real o horário estaria agora na agenda): ${quando}, ${servico}, em nome de ${pessoa}${email ? `, convite para ${email}` : ""}. Pode confirmar para a pessoa.` };
+      // simulador (04/12/2026, "fala que marcou e não marca"): marca DE VERDADE no Google, com [TESTE] no
+      // título, para vocês verem na agenda que funciona. Não cria registro, lembrete nem CRM (não há contato).
+      if (c.simulacao) {
+        await (c.criar ?? criarPadrao)(
+          db,
+          c.conta,
+          {
+            titulo: `[TESTE] ${servico} — ${pessoa}`,
+            inicio,
+            fim: new Date(inicio.getTime() + dur * 60_000),
+            descricao: ["Criado pelo simulador do painel da SYN (teste). Pode apagar.", `Nome: ${pessoa}`, email ? `E-mail: ${email}` : null, `Serviço: ${servico}`].filter(Boolean).join("\n"),
+            ...(email ? { convidados: [email] } : {}),
+          },
+          c.fuso,
+        );
+        esquecerAgenda(c.clinicaId);
+        return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda (evento de teste, com [TESTE] no título): ${quando}, ${servico} (${dur} min), em nome de ${pessoa}.${email ? ` Convite enviado para ${email}.` : ""} Agora confirme para a pessoa.` };
+      }
       if (!c.contatoId || !c.conversaId) return { ok: false, texto: "ERRO: conversa não encontrada. Nada foi marcado." };
       const contatoId = c.contatoId;
       const conversaId = c.conversaId;
@@ -223,3 +262,7 @@ export async function ferramentasDaAgenda(
   const ctx: ContextoFerramentas = { clinicaId, contatoId: o.contatoId, conversaId: o.conversaId, conta, fuso: ia.fuso, duracaoMin: ia.duracao, nomeContato: o.nome, telefone: o.telefone, empresa: cl?.nome ?? "", agora: o.agora, simulacao: o.simulacao, ler: o.ler, criar: o.criar, google: o.google };
   return { lista: FERRAMENTAS_AGENDA, executar: (nome: string, entrada: Record<string, unknown>) => executarFerramenta(db, ctx, nome, entrada) };
 }
+
+/** Sem agenda real (sem ferramentas), nada é marcado: se ela disser que marcou, reescreve. */
+export const AVISO_SEM_AGENDA_CONFIRMOU =
+  "[Aviso do sistema, a pessoa não vê] Você escreveu que o horário está marcado/confirmado, mas esta empresa NÃO tem a agenda ligada ao sistema: NADA foi marcado. Reescreva a resposta sem dizer que marcou, agendou ou confirmou: diga que anotou o pedido (serviço, dia e período) e que a equipe vai confirmar o horário com a pessoa.";

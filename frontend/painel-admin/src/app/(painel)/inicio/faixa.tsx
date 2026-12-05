@@ -304,7 +304,7 @@ export function FaixaBoasVindas({
 
   return (
     <header
-      className={`faixa-boas-vindas relative overflow-hidden rounded-painel border-2 border-contorno px-5 py-7 shadow-[4px_4px_0_var(--sombra)] transition-[background] duration-1000 sm:px-8 sm:py-10 ${escuro ? "faixa-escura" : "faixa-clara"}`}
+      className={`faixa-boas-vindas @container relative overflow-hidden rounded-painel border-2 border-contorno px-5 py-7 shadow-[4px_4px_0_var(--sombra)] transition-[background] duration-1000 sm:px-8 sm:py-10 ${escuro ? "faixa-escura" : "faixa-clara"}`}
       style={{ background: fundo }}
     >
       <EfeitoDoCeu ceu={ceu} dia={dia} />
@@ -317,9 +317,9 @@ export function FaixaBoasVindas({
             : null
         }
       >
-        <div className="relative grid grid-cols-[auto_1fr] items-center gap-4 sm:flex sm:gap-5">
+        <div className="relative grid grid-cols-[auto_1fr] items-center gap-3 sm:gap-4 lg:flex lg:gap-5">
           {children}
-          <div className="flex flex-col items-stretch gap-2 justify-self-end sm:order-last">
+          <div className="flex min-w-0 flex-col items-stretch gap-2 justify-self-end lg:order-last lg:shrink-0">
             {acima}
             <div className="relative">
               <button

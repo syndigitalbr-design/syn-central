@@ -11,7 +11,7 @@ import {
   tokensLidos,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
-import { AVISO_CONFIRMOU_SEM_MARCAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
+import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
 
 /**
  * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
@@ -145,8 +145,8 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
   for (let volta = 0; ; volta++) {
     const r = (await cliente.beta.messages.create({ ...pedido, ...(ferramentas ? { tools: ferramentas.lista } : {}), messages })) as Resposta;
     respostas.push(r);
-    const podeVoltar = !!ferramentas && volta < maxVoltas;
-    if (r.stop_reason === "tool_use" && podeVoltar) {
+    const podeVoltar = volta < maxVoltas;
+    if (r.stop_reason === "tool_use" && ferramentas && podeVoltar) {
       messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
       const resultados: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
       for (const b of r.content) {
@@ -161,7 +161,8 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
     const texto = textoDa(r);
     if (podeVoltar && !corrigiu && r.stop_reason !== "refusal" && confirmouSemMarcar(texto, acoes)) {
       corrigiu = true;
-      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: AVISO_CONFIRMOU_SEM_MARCAR });
+      // 04/12/2026: vale também SEM ferramentas (Google não conectado): aí nada pode ter sido marcado
+      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: ferramentas ? AVISO_CONFIRMOU_SEM_MARCAR : AVISO_SEM_AGENDA_CONFIRMOU });
       continue;
     }
     return { r, respostas, acoes, texto };

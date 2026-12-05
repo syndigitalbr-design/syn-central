@@ -276,7 +276,7 @@ export function horariosEmTexto(h: Partial<Horarios>) {
 }
 
 /** O que a IA recebe sobre a agenda deste cliente ("" = nada preenchido). */
-export function blocoRegrasAgenda(c: ConfigAgenda, hoje: string): string {
+export function blocoRegrasAgenda(c: ConfigAgenda, hoje: string, real = false): string {
   const linhas: string[] = [];
   if (c.servicos.length) {
     linhas.push(
@@ -287,7 +287,7 @@ export function blocoRegrasAgenda(c: ConfigAgenda, hoje: string): string {
         `- ${s.nome}: ${s.duracaoMin} min${s.preco ? ` · ${s.preco}` : ""}${s.observacao ? ` · ${s.observacao}` : ""}`,
       );
     linhas.push(
-      "Na marca de agendamento, escreva o nome do serviço exatamente como está nesta lista.",
+      real ? "Ao marcar, use o nome do serviço exatamente como está nesta lista." : "Na marca de agendamento, escreva o nome do serviço exatamente como está nesta lista.",
     );
   }
   if (c.profissionais.length) {
@@ -322,7 +322,7 @@ export function blocoRegrasAgenda(c: ConfigAgenda, hoje: string): string {
     for (const k of comb) linhas.push(`- ${k.rotulo}: ${c.combinados[k.id]}`);
   }
   if (!linhas.length) return "";
-  return ["Regras de agendamento deste cliente:", ...linhas].join("\n");
+  return [real ? "Dados da agenda deste cliente:" : "Regras de agendamento deste cliente:", ...linhas].join("\n");
 }
 
 /** Quanto da base da agenda está preenchido (para a tela mostrar o que falta). */

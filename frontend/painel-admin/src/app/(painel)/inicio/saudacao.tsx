@@ -28,7 +28,7 @@ export function Saudacao({ nome, inicio }: { nome: string; inicio: string }) {
     <>
       <p className="text-sm font-bold text-tinta-suave first-letter:uppercase sm:text-base">{data}</p>
       {/* nome + emoji nunca se separam; nome comprido diminui a letra em vez de quebrar */}
-      <h1 className="font-titulo text-[clamp(1.9rem,7vw,3.75rem)] leading-tight font-extrabold">
+      <h1 className="font-titulo text-[clamp(1.6rem,7cqw,3.75rem)] leading-tight font-extrabold break-words">
         {s},{" "}
         <span className="whitespace-nowrap">
           {nome}! <span aria-hidden>{doCeu ?? EMOJI[s]}</span>
@@ -51,7 +51,7 @@ export function Relogio({ inicio }: { inicio: string }) {
       aria-label={`Agora são ${h}:${m} em Brasília`}
       suppressHydrationWarning
     >
-      <p className="font-titulo text-4xl leading-none font-extrabold tabular-nums sm:text-6xl" suppressHydrationWarning>
+      <p className="font-titulo text-3xl leading-none font-extrabold tabular-nums sm:text-5xl lg:text-6xl" suppressHydrationWarning>
         {h}
         <span className="animate-pulse text-acao">:</span>
         {m}

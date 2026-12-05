@@ -602,6 +602,7 @@ async function atenderConversa(
       const bloco = blocoHorariosDoContato(
         await horariosDoContato(db, l.c.id, l.contato.id, agora),
         l.ia.agendaFuso,
+        !!(await contaAgendaDoCliente(db, l.c.id)),
       );
       if (bloco)
         sistema = [

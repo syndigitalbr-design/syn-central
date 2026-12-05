@@ -348,9 +348,13 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
     .where(eq(clinicaIa.clinicaId, clinicaId));
   const cats = await lerComportamento(db);
   const prioridade = blocoPrioridade(cats);
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda ? ((await contaAgendaDoCliente(db, clinicaId)) ? BLOCO_AGENDA_FERRAMENTAS : BLOCO_SINAL_AGENDA) : "", ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10)) : "", (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  // agenda real (Google conectado): UM bloco só de agenda, DEPOIS do prompt da empresa (04/12/2026)
+  const real = !!ia?.agenda && !!(await contaAgendaDoCliente(db, clinicaId));
+  const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10), real) : "";
+  const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
-  const fixo = [...extras, prompt, ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
   return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
 }
