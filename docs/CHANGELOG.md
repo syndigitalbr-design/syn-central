@@ -6,6 +6,8 @@
 
 ## 04/12/2026
 
+- **Agenda da IA** — **A IA agora marca do jeito certo: oferece 2 ou 3 horários exatos, pede os dados de uma vez e só diz "marcado" depois de marcar de verdade (link: admin.syngroup.online → cliente → Agenda).** O evento entra no Google com o tamanho real do serviço (3 h ocupa 3 h), com a duração e as respostas da pessoa na descrição. Serviço fora da lista não é mais marcado com a duração padrão. Os horários começam "redondos" (25 min: 8h, 8h30, 9h; 3 h: 8h, 11h, 14h), sem o estranho 8h25. Novo quadro "Quando a IA marcar": e-mails da equipe que recebem o convite, local ou link do atendimento, e atalho para o aviso no grupo do WhatsApp. Se a IA ainda insistir em "marcado" sem ter marcado, a mensagem é trocada por uma frase segura. Banco: migração 0057 (`clinica_agenda.convidados` e `local`).
+
 - **Agenda** — **Na aba Agenda, as caixinhas de horário e das regras continuam marcadas depois de salvar (link: admin.syngroup.online → cliente → Agenda).** Antes, salvava certo, mas a tela desmarcava tudo na aparência. Agora o formulário não se "limpa" sozinho depois de salvar (opção `manterCampos` do `Formulario`). O quadro "Quando a IA pode marcar" ganhou uma frase de exemplo mais clara e explica que essas escolhas não mudam o prompt: o painel entrega para a IA só os horários livres que respeitam as regras.
 
 - **IA** — **Em "Comportamento da IA" do cliente, dá para copiar as opções de outro cliente com um clique (link: admin.syngroup.online → cliente → aba IA → Comportamento).** Escolha o cliente em "Espelhar de" e clique em **Espelhar**: as caixinhas ficam iguais às dele. **Voltar como estava** desfaz, e nada muda de verdade até clicar em **Salvar comportamento**.

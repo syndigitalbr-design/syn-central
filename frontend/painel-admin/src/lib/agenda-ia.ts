@@ -84,7 +84,10 @@ export function horariosLivres(p: {
     const dia = DIAS[dataDia.getUTCDay()];
     if (p.bloqueios?.length && diaFechado(`${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`, p.bloqueios)) continue;
     for (const [abre, fecha] of horarios[dia] ?? []) {
-      for (let t = meiaNoite + minutos(abre) * 60_000; t + dur <= meiaNoite + minutos(fecha) * 60_000; t += dur + folga) {
+      // horários "redondos" (04/12/2026, "8h25 ficou estranho"): o passo é o atendimento + folga
+      // arredondado para cima em 30 min (25 min → 8h, 8h30, 9h; 3 h → 8h, 11h, 14h); até 15 min, de 15 em 15
+      const passo = dur + folga <= 15 * 60_000 ? 15 * 60_000 : Math.ceil((dur + folga) / (30 * 60_000)) * 30 * 60_000;
+      for (let t = meiaNoite + minutos(abre) * 60_000; t + dur <= meiaNoite + minutos(fecha) * 60_000; t += passo) {
         if (t < minimo) continue;
         // a folga vale dos dois lados: não encosta num compromisso que já existe
         if (p.ocupados.some((o) => t < o.fim.getTime() + folga && t + dur + folga > o.inicio.getTime())) continue;

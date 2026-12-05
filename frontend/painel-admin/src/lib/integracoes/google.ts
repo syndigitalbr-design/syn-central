@@ -635,7 +635,7 @@ export async function ocupadosDaAgenda(
 export async function criarEventoNaAgenda(
   db: Db,
   conta: ContaAgenda,
-  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] },
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[]; local?: string },
   fuso = "America/Sao_Paulo",
 ) {
   // com convidado (o e-mail da pessoa, 04/12/2026), o Google manda o convite para ela
@@ -645,6 +645,7 @@ export async function criarEventoNaAgenda(
     description: e.descricao,
     start: quandoEvento(e.inicio, fuso),
     end: quandoEvento(e.fim, fuso),
+    ...(e.local ? { location: e.local } : {}),
     ...(e.convidados?.length ? { attendees: e.convidados.map((email) => ({ email })) } : {}),
   }).catch(semAcessoAgenda(conta));
   return r.id;

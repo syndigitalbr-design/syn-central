@@ -11,7 +11,9 @@ import {
   UserRound,
   Handshake,
   BellRing,
+  Users,
 } from "lucide-react";
+import Link from "next/link";
 import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import type { ConfigAgenda } from "@/lib/agenda-config";
 import { resumoQuandoMarca } from "@/lib/agenda-resumo";
@@ -119,6 +121,7 @@ export function EditorAgenda({
   fuso: fusoInicial,
   fusos,
   hoje,
+  linkGrupos,
 }: {
   inicial: ConfigAgenda;
   salvar: AcaoFormulario;
@@ -128,8 +131,11 @@ export function EditorAgenda({
   fuso: string;
   fusos: [string, string][];
   hoje: string;
+  /** Onde ligar o aviso no grupo de WhatsApp quando a IA marca. */
+  linkGrupos?: string;
 }) {
   const [c, setC] = useState(inicial);
+  const [convidadosTexto, setConvidadosTexto] = useState(inicial.convidados.join(", "));
   const [duracaoPadrao, setDuracao] = useState(duracaoInicial);
   const [fuso, setFuso] = useState(fusoInicial);
   const mudar = <K extends keyof ConfigAgenda>(k: K, v: ConfigAgenda[K]) =>
@@ -156,7 +162,7 @@ export function EditorAgenda({
       className="space-y-4"
       manterCampos
     >
-      <input type="hidden" name="dados" value={JSON.stringify({ ...c, duracaoPadrao, fuso })} />
+      <input type="hidden" name="dados" value={JSON.stringify({ ...c, convidados: convidadosTexto, duracaoPadrao, fuso })} />
 
       <Bloco
         etiqueta="essencial"
@@ -580,6 +586,40 @@ export function EditorAgenda({
             </label>
           ))}
         </div>
+      </Bloco>
+
+      {/* ao marcar (04/12/2026, pedido do Matheus): quem mais recebe o convite, local/link e aviso no grupo */}
+      <Bloco
+        id="ao-marcar"
+        Icone={Users}
+        titulo="Quando a IA marcar"
+        ajuda="O evento entra no Google Agenda com o tamanho real do serviço (ex.: 3 h ocupa 3 h), a duração e as respostas da pessoa na descrição. Aqui você escolhe o que mais vai junto."
+      >
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">E-mails da equipe que recebem o convite</span>
+            <input
+              className={campo}
+              value={convidadosTexto}
+              onChange={(e) => setConvidadosTexto(e.target.value)}
+              placeholder="recepcao@clinica.com.br, dra.ana@clinica.com.br"
+            />
+            <span className="mt-1 block text-xs text-tinta-suave">Separados por vírgula (até 10). O Google manda o convite e o lembrete por e-mail para eles.</span>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">Local ou link do atendimento</span>
+            <input className={campo} value={c.local} onChange={(e) => mudar("local", e.target.value)} placeholder="Rua das Flores, 123 · ou o link do Google Meet" maxLength={300} />
+            <span className="mt-1 block text-xs text-tinta-suave">Vai no evento e a IA fala na confirmação.</span>
+          </label>
+        </div>
+        {linkGrupos && (
+          <p className="mt-3 text-sm">
+            <b>Aviso no grupo do WhatsApp:</b> o grupo de avisos deste cliente recebe &quot;Horário combinado pela IA&quot; a cada marcação.{" "}
+            <Link href={linkGrupos} className="font-bold text-azul underline-offset-2 hover:underline">
+              Ligar ou escolher o grupo →
+            </Link>
+          </p>
+        )}
       </Bloco>
 
       {/* lembrete (03/12/2026): mensagem automática no WhatsApp antes do horário marcado pela IA */}

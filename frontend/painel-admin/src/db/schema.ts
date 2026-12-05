@@ -303,6 +303,10 @@ export const clinicaAgenda = pgTable("clinica_agenda", {
   lembreteHoras: integer("lembrete_horas").notNull().default(24),
   /** Texto do lembrete ("" = o padrão). Pode usar {nome}, {servico}, {quando} e {empresa}. */
   lembreteTexto: text("lembrete_texto").notNull().default(""),
+  /** E-mails da equipe que recebem o convite de todo horário marcado pela IA (04/12/2026). */
+  convidados: text("convidados").array().notNull().default([]),
+  /** Endereço ou link (ex.: Google Meet) que vai no evento marcado pela IA (04/12/2026). */
+  local: text("local").notNull().default(""),
   atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
 });
 

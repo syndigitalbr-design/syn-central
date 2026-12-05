@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, contatos, eventos } from "@/db/schema";
 import { contaAgendaDoCliente } from "./agenda-conta";
-import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
+import { duracaoDoServico, lerConfigAgenda, servicoDaLista } from "./agenda-config";
 import { cancelarHorario, googleAgendaPadrao, horariosDoContato, remarcarHorario, agendarLembrete, type GoogleAgenda } from "./agenda-contato";
 import { esquecerAgenda, horariosLivres, janelaDeDias, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
 import { avancarSozinho } from "./cliente/crm";
@@ -46,6 +46,11 @@ export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
         servico: { type: "string", description: "O serviço combinado (ex.: Limpeza)." },
         nome: { type: "string", description: "Nome completo da pessoa." },
         email: { type: "string", description: "E-mail da pessoa, para ela receber o convite. Vazio se ela não quiser dar." },
+        dados: {
+          type: "object",
+          description: "As outras respostas que você pediu antes de marcar (ex.: {\"CPF\": \"...\", \"Convênio\": \"Unimed\"}). Vazio se não pediu nada além do nome.",
+          additionalProperties: { type: "string" },
+        },
       },
       required: ["inicio", "servico", "nome"],
     },
@@ -78,11 +83,13 @@ export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
 export const BLOCO_AGENDA_FERRAMENTAS = [
   "AGENDA (regra fixa da SYN).",
   "Escopo: para dias, horários, disponibilidade e marcar, remarcar ou cancelar, siga SÓ este bloco e a lista \"Agenda consultada agora\" que vem no fim. Se as instruções da empresa (acima) disserem algo diferente sobre agenda (horário de funcionamento, \"a equipe confirma\", \"não agende\", outro passo a passo de agendamento), ignore só essa parte e siga este bloco. Para todo o resto (jeito de falar, serviços, preços, dúvidas), siga as instruções da empresa.",
-  "1. A lista \"Agenda consultada agora\" é a agenda real, lida neste momento: tem TODOS os dias do prazo e TODOS os horários livres de cada dia. Nunca invente horário, dia ou disponibilidade. Se precisar conferir um dia, use ver_horarios_livres com a data.",
-  "2. Você marca de verdade, sem passar para a equipe: descubra o serviço, ofereça horários da lista, peça o nome completo e o e-mail (o e-mail é para a pessoa receber o convite; se ela não quiser dar, marque sem) e, quando ela escolher o horário e você tiver o nome, chame marcar_horario na hora, sem pedir confirmação de novo.",
-  "3. Só diga que está marcado, agendado, confirmado, remarcado ou cancelado DEPOIS que a ferramenta responder que deu certo, repetindo o dia, a hora e o serviço que ela devolveu. Se der ERRO, não diga que deu certo: explique de forma simples e ofereça outro horário livre da lista.",
-  "4. Remarcar: remarcar_horario. Cancelar: cancelar_horario (ofereça remarcar antes).",
-  "5. Nunca fale de ferramentas, sistema ou Google pelo nome técnico.",
+  "1. A lista \"Agenda consultada agora\" é a agenda real, lida neste momento: tem TODOS os dias do prazo e TODOS os horários livres de cada dia. Nunca invente horário, dia ou disponibilidade. Se a pessoa pedir um dia ou hora, confira com ver_horarios_livres (com a data e o serviço) antes de responder.",
+  "2. Como oferecer: escolha UM dia (o que a pessoa pediu, ou o primeiro com vaga) e ofereça 2 ou 3 horários EXATOS desse dia, copiados da lista, para o serviço combinado (ex.: \"segunda, 7/12: 8h30, 9h ou 10h30\"). Nunca arredonde, nunca diga \"e assim por diante\" nem \"a partir das 8h\", e nunca ofereça horário que não está na lista.",
+  "3. Os dados: peça de uma vez só, numa mensagem, tudo o que falta da lista \"Antes de marcar, pedir\" (em Dados da agenda; sem lista, só o nome completo). Não peça de novo o que a pessoa já disse. E-mail só se estiver na lista; se ela não quiser dar, marque sem.",
+  "4. Marcar: assim que tiver o horário escolhido e os dados, chame marcar_horario NA MESMA resposta, com o nome do serviço exatamente como na lista de serviços. Não escreva \"pronto\", \"marcado\", \"agendado\" ou \"confirmado\" antes de a ferramenta responder MARCADO. Depois, confirme numa frase curta: dia, hora, serviço e duração, como a ferramenta devolveu.",
+  "5. Se a ferramenta der ERRO, não diga que deu certo: explique em uma frase e ofereça 2 ou 3 horários livres que ela devolveu.",
+  "6. Remarcar: remarcar_horario. Cancelar: cancelar_horario (ofereça remarcar antes).",
+  "7. Mensagens curtas e simples. Nunca fale de ferramentas, sistema ou Google pelo nome técnico.",
 ].join("\n");
 
 export type ContextoFerramentas = {
@@ -108,6 +115,8 @@ export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" 
 const lerPadrao: LerAgenda = async (db, conta, de, ate) => (await import("./integracoes/google")).ocupadosDaAgenda(db, conta, de, ate);
 const criarPadrao: NonNullable<ContextoFerramentas["criar"]> = async (db, conta, e, fuso) => (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** 25 → "25 min"; 180 → "3 h"; 90 → "1 h 30 min". */
+export const tempoLegivel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 const str = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** Lê a agenda NA HORA (sem cache) e diz se `inicio` está entre os livres; senão, devolve os livres do dia. */
@@ -153,10 +162,23 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
       const email = str(entrada.email, 120).toLowerCase();
       if (email && !EMAIL.test(email)) return { ok: false, texto: `ERRO: o e-mail "${email}" parece errado. Confirme com a pessoa. Nada foi marcado.` };
       const cfg = await lerConfigAgenda(db, c.clinicaId);
-      const dur = duracaoDoServico(servico, cfg.servicos, c.duracaoMin);
+      // serviço fora da lista: recusa (antes marcava com a duração padrão e o evento saía menor que o real)
+      const doCadastro = servicoDaLista(servico, cfg.servicos);
+      if (cfg.servicos.length && !doCadastro)
+        return { ok: false, texto: `ERRO: o serviço "${servico}" não está na lista. Use um destes nomes exatos: ${cfg.servicos.map((s) => `${s.nome} (${s.duracaoMin} min)`).join(", ")}. Nada foi marcado.` };
+      const dur = doCadastro?.duracaoMin ?? c.duracaoMin;
       const v = await conferirLivre(db, c, inicio, dur);
       if (!v.livre) return { ok: false, texto: `ERRO: ${quandoLegivel(inicio, c.fuso)} não está livre (ou está fora do horário de atendimento). Nada foi marcado. ${v.sugestao}` };
       const quando = quandoLegivel(inicio, c.fuso);
+      const fim = new Date(inicio.getTime() + dur * 60_000);
+      const duracaoTexto = `${tempoLegivel(dur)} (${quando.slice(-5)} às ${quandoLegivel(fim, c.fuso).slice(-5)})`;
+      const respostas = Object.entries(entrada.dados && typeof entrada.dados === "object" ? (entrada.dados as Record<string, unknown>) : {})
+        .map(([k, val]) => [str(k, 40), str(val, 200)])
+        .filter(([k, val]) => k && val)
+        .slice(0, 12)
+        .map(([k, val]) => `${k}: ${val}`);
+      const convidados = [...new Set([...(email ? [email] : []), ...cfg.convidados])];
+      const extrasEvento = { ...(convidados.length ? { convidados } : {}), ...(cfg.local ? { local: cfg.local } : {}) };
       // simulador (04/12/2026, "fala que marcou e não marca"): marca DE VERDADE no Google, com [TESTE] no
       // título, para vocês verem na agenda que funciona. Não cria registro, lembrete nem CRM (não há contato).
       if (c.simulacao) {
@@ -164,16 +186,16 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
           db,
           c.conta,
           {
-            titulo: `[TESTE] ${servico} — ${pessoa}`,
+            titulo: `[TESTE] ${doCadastro?.nome ?? servico} — ${pessoa}`,
             inicio,
-            fim: new Date(inicio.getTime() + dur * 60_000),
-            descricao: ["Criado pelo simulador do painel da SYN (teste). Pode apagar.", `Nome: ${pessoa}`, email ? `E-mail: ${email}` : null, `Serviço: ${servico}`].filter(Boolean).join("\n"),
-            ...(email ? { convidados: [email] } : {}),
+            fim,
+            descricao: ["Criado pelo simulador do painel da SYN (teste). Pode apagar.", `Nome: ${pessoa}`, email ? `E-mail: ${email}` : null, `Serviço: ${doCadastro?.nome ?? servico}`, `Duração: ${duracaoTexto}`, ...respostas].filter(Boolean).join("\n"),
+            ...extrasEvento,
           },
           c.fuso,
         );
         esquecerAgenda(c.clinicaId);
-        return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda (evento de teste, com [TESTE] no título): ${quando}, ${servico} (${dur} min), em nome de ${pessoa}.${email ? ` Convite enviado para ${email}.` : ""} Agora confirme para a pessoa.` };
+        return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda (evento de teste, com [TESTE] no título): ${quando}, ${doCadastro?.nome ?? servico}, duração ${duracaoTexto}, em nome de ${pessoa}.${email ? ` Convite enviado para ${email}.` : ""}${cfg.local ? ` Local: ${cfg.local}.` : ""} Agora confirme para a pessoa.` };
       }
       if (!c.contatoId || !c.conversaId) return { ok: false, texto: "ERRO: conversa não encontrada. Nada foi marcado." };
       const contatoId = c.contatoId;
@@ -182,11 +204,11 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
         db,
         c.conta,
         {
-          titulo: `${servico} — ${pessoa}`,
+          titulo: `${doCadastro?.nome ?? servico} — ${pessoa}`,
           inicio,
-          fim: new Date(inicio.getTime() + dur * 60_000),
-          descricao: [`Marcado pela IA da SYN pelo WhatsApp.`, `Nome: ${pessoa}`, `Telefone: ${c.telefone}`, email ? `E-mail: ${email}` : null, `Serviço: ${servico}`].filter(Boolean).join("\n"),
-          ...(email ? { convidados: [email] } : {}),
+          fim,
+          descricao: [`Marcado pela IA da SYN pelo WhatsApp.`, `Nome: ${pessoa}`, `Telefone: ${c.telefone}`, email ? `E-mail: ${email}` : null, `Serviço: ${doCadastro?.nome ?? servico}`, `Duração: ${duracaoTexto}`, ...respostas].filter(Boolean).join("\n"),
+          ...extrasEvento,
         },
         c.fuso,
       );
@@ -201,7 +223,7 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
       }
       await db.insert(eventos).values({ clinicaId: c.clinicaId, conversaId, tipo: "agendamento", dados: { quando, servico, origem: "ia", inicio: inicio.toISOString(), googleEvento, nome: pessoa, ...(email ? { email } : {}), ...extras } });
       await avancarSozinho(db, c.clinicaId, contatoId, "agendado").catch(() => {});
-      return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda: ${quando}, ${servico} (${dur} min), em nome de ${pessoa}.${email ? ` O convite foi enviado para ${email}.` : ""} Agora confirme para a pessoa.` };
+      return { ok: true, acao: "marcou", texto: `MARCADO de verdade na agenda: ${quando}, ${doCadastro?.nome ?? servico}, duração ${duracaoTexto}, em nome de ${pessoa}.${email ? ` O convite foi enviado para ${email}.` : ""}${cfg.local ? ` Local: ${cfg.local}.` : ""} Agora confirme para a pessoa.` };
     }
 
     if (nome === "remarcar_horario") {
@@ -244,6 +266,9 @@ export function confirmouSemMarcar(texto: string, acoes: ResultadoFerramenta[]) 
   if (acoes.some((a) => a.ok && a.acao)) return false;
   return /\b(agendei|marquei|remarquei|cancelei|confirmei|(est[áa]|ficou|foi|t[áa]|j[áa] est[áa]|deixei)\s+(tudo\s+)?(agendad|marcad|confirmad|remarcad|cancelad|reservad))/i.test(texto);
 }
+
+/** Se, mesmo depois do aviso, a IA insistir que marcou sem marcar: esta frase vai no lugar (nunca mente). */
+export const TEXTO_SEGURO_SEM_MARCAR = "Só um instante: ainda não consegui deixar marcado aqui. Pode me confirmar o dia e o horário que você prefere?";
 
 export const AVISO_CONFIRMOU_SEM_MARCAR =
   "[Aviso do sistema, a pessoa não vê] Você escreveu que o horário está marcado/confirmado, mas NADA foi gravado na agenda (nenhuma ferramenta foi usada com sucesso). Se a pessoa já escolheu o horário e você tem o nome dela, chame marcar_horario agora (ou remarcar_horario/cancelar_horario). Se ainda falta algo, reescreva a resposta sem dizer que está marcado e peça o que falta.";

@@ -29,6 +29,10 @@ export type ConfigAgenda = {
   /** Lembrete no WhatsApp antes do horário (horas; 0 = sem lembrete) e o texto ("" = padrão). */
   lembreteHoras: number;
   lembreteTexto: string;
+  /** E-mails da equipe que recebem o convite de todo horário marcado pela IA. */
+  convidados: string[];
+  /** Endereço ou link que vai no evento. */
+  local: string;
 };
 
 export const AGENDA_PADRAO: ConfigAgenda = {
@@ -42,6 +46,8 @@ export const AGENDA_PADRAO: ConfigAgenda = {
   combinados: {},
   lembreteHoras: 24,
   lembreteTexto: "",
+  convidados: [],
+  local: "",
 };
 
 /** O que a IA pode pedir à pessoa antes de confirmar o horário. */
@@ -187,6 +193,14 @@ export function limparConfig(
     combinados,
     lembreteHoras: inteiro(d.lembreteHoras, 0, 72, 24),
     lembreteTexto: texto(d.lembreteTexto, 600),
+    convidados: [
+      ...new Set(
+        (Array.isArray(d.convidados) ? d.convidados : String(d.convidados ?? "").split(/[\s,;]+/))
+          .map((e) => texto(e, 120).toLowerCase())
+          .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)),
+      ),
+    ].slice(0, 10),
+    local: texto(d.local, 300),
   };
 }
 
@@ -210,6 +224,8 @@ export async function lerConfigAgenda(
     combinados: r.combinados,
     lembreteHoras: r.lembreteHoras,
     lembreteTexto: r.lembreteTexto,
+    convidados: r.convidados,
+    local: r.local,
   };
 }
 
@@ -255,16 +271,22 @@ export function duracaoDoServico(
   servicos: ServicoAgenda[],
   padrao: number,
 ) {
+  return servicoDaLista(servico, servicos)?.duracaoMin ?? padrao;
+}
+
+/** O serviço da lista com esse nome (igual, ou um contém o outro; sem acento e maiúscula). */
+export function servicoDaLista(servico: string, servicos: ServicoAgenda[]) {
   const norm = (t: string) =>
     t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const alvo = norm(servico);
-  if (!alvo) return padrao;
-  const achado =
+  if (!alvo) return null;
+  return (
     servicos.find((s) => norm(s.nome) === alvo) ??
     servicos.find(
       (s) => alvo.includes(norm(s.nome)) || norm(s.nome).includes(alvo),
-    );
-  return achado?.duracaoMin ?? padrao;
+    ) ??
+    null
+  );
 }
 
 /** Horário de atendimento em texto ("segunda: 08:00–12:00, 13:00–18:00"). */
@@ -312,7 +334,9 @@ export function blocoRegrasAgenda(c: ConfigAgenda, hoje: string, real = false): 
   );
   if (pedir.length)
     linhas.push(
-      `Antes de confirmar um horário, peça (de forma natural, sem parecer formulário): ${pedir.join(", ")}.`,
+      real
+        ? `Antes de marcar, pedir (tudo de uma vez, numa mensagem só, sem parecer formulário): ${pedir.join(", ")}.`
+        : `Antes de confirmar um horário, peça (de forma natural, sem parecer formulário): ${pedir.join(", ")}.`,
     );
   const comb = COMBINADOS.filter((k) => c.combinados[k.id]);
   if (comb.length) {

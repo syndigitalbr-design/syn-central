@@ -11,7 +11,7 @@ import {
   tokensLidos,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
-import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
+import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
 
 /**
  * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
@@ -165,6 +165,8 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
       messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: ferramentas ? AVISO_CONFIRMOU_SEM_MARCAR : AVISO_SEM_AGENDA_CONFIRMOU });
       continue;
     }
+    // 04/12/2026 (conversa do Matheus): mesmo avisada, disse "marcado" sem marcar → frase segura no lugar
+    if (corrigiu && ferramentas && confirmouSemMarcar(texto, acoes)) return { r, respostas, acoes, texto: TEXTO_SEGURO_SEM_MARCAR };
     return { r, respostas, acoes, texto };
   }
 }

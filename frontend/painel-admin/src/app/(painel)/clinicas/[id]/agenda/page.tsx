@@ -221,6 +221,7 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
             fuso={c.ia.agendaFuso}
             fusos={Object.entries(FUSOS_BR).map(([k, f]) => [k, f.nome])}
             hoje={hoje}
+            linkGrupos={`/controle/grupos?cliente=${id}`}
           />
         </div>
       </div>
