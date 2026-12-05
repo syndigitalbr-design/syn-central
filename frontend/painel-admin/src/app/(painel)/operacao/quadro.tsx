@@ -17,7 +17,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
-import { reais } from "@/lib/formato";
+import { haQuanto, reais } from "@/lib/formato";
 import { acaoMoverEtapa } from "./acoes";
 
 export type Etapa = (typeof import("@/db/schema").ETAPAS_CRM)[number];
@@ -41,6 +41,8 @@ export type CartaoContato = {
   /** Etapa 2 (24/11/2026): temperatura e se está atrasado (sem contato há dias ou follow-up vencido). */
   temperatura?: "frio" | "morno" | "quente";
   atrasado?: boolean;
+  /** 05/12/2026: pediu contato pelo site e ninguém chamou ainda (ISO do pedido). Cartão em destaque. */
+  pedidoSite?: string | null;
 };
 
 const COR_TEMPERATURA = {
@@ -191,7 +193,11 @@ export function QuadroOperacao({
               key={etapa}
               etapa={etapa}
               nome={nomes[etapa]}
-              cartoes={contatos.filter((c) => etapaDe(c) === etapa).map((c) => ({ ...c, etapa }))}
+              // quem pediu contato pelo site fica no topo da coluna
+              cartoes={contatos
+                .filter((c) => etapaDe(c) === etapa)
+                .map((c) => ({ ...c, etapa }))
+                .sort((a, b) => Number(!!b.pedidoSite) - Number(!!a.pedidoSite))}
               hoje={hoje}
               idArrastando={arrastando?.id ?? null}
             />
@@ -336,12 +342,18 @@ function Cartao({
         router.push(hrefLead(base, c.id), { scroll: false });
       }}
       style={fundoDaEtapa(c.etapa)}
-      className={`cursor-pointer rounded-xl border border-contorno/70 transition-transform ${
+      className={`relative cursor-pointer rounded-xl transition-transform ${c.pedidoSite ? "border-2 border-falha ring-2 ring-falha/40" : "border border-contorno/70"} ${
         levantado
           ? "shadow-[6px_6px_0_var(--sombra)]"
           : "hover:-translate-y-0.5 hover:shadow-[2px_2px_0_var(--sombra)]"
       }`}
     >
+      {c.pedidoSite && (
+        <span className="absolute -top-1 -right-1 flex size-3" aria-hidden>
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-falha opacity-75" />
+          <span className="relative inline-flex size-3 rounded-full border border-contorno bg-falha" />
+        </span>
+      )}
       <div className="flex items-start gap-1 px-2 pt-2 pb-2">
         <GripVertical
           aria-hidden
@@ -366,6 +378,11 @@ function Cartao({
             {[c.responsavel, c.cidade].filter(Boolean).join(", ") ||
               "Sem responsável"}
           </p>
+          {c.pedidoSite && (
+            <p suppressHydrationWarning className="mt-1 inline-flex rounded-full border border-contorno bg-falha px-1.5 text-xs font-extrabold text-white">
+              🔥 Pediu pelo site {haQuanto(new Date(c.pedidoSite))}
+            </p>
+          )}
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             {c.valorMensalCentavos > 0 && (
               <span className="rounded-full bg-ok/15 px-1.5 leading-5 font-bold text-ok">

@@ -472,3 +472,37 @@ describe("avisos do limite do plano", () => {
     expect(f2.textos().filter((t) => t.includes("Limite"))).toEqual([]);
   });
 });
+
+describe("grupo de leads do site (SYN)", () => {
+  it("avisa cada pedido uma vez e lembra só de quem ninguém chamou depois de 30 min", async () => {
+    const { esquemaLeadSite, registrarLeadSite } = await import("./site/lead");
+    const { marcarPedidoChamado } = await import("./site/pedidos");
+    const { avisarLeadsDoSiteAgora } = await import("./avisos-grupo");
+    const evo = { criarGrupo: async () => "120363777@g.us" } as unknown as Evolution;
+    const g = await criarGrupoWhatsapp(db, evo, null, { nome: "SYN leads", origem: alfa, funcao: "leads_site", participantes: "11977776666" });
+    await db.update(recursosControle).set({ criadoEm: ha(120) }).where(eq(recursosControle.id, g));
+    const lead = (nome: string, whatsapp: string) => esquemaLeadSite.parse({ nome, negocio: `Negócio de ${nome}`, whatsapp, interesse: "teste" });
+    // pedido de antes de o grupo existir: não avisa
+    await registrarLeadSite(db, lead("Velho Antigo", "11911112222"), ha(180));
+    const ana = await registrarLeadSite(db, lead("Ana Souza", "15991000380"), ha(40));
+    const bia = await registrarLeadSite(db, lead("Bia Lima", "11988887777"), ha(45));
+    await registrarLeadSite(db, lead("Caio Dias", "11977778888"), ha(5));
+    await marcarPedidoChamado(db, null, bia.id);
+
+    const f = deps();
+    await avisarLeadsDoSiteAgora(db, f.d);
+    const textos = f.enviar.mock.calls.filter((c) => c[1] === "120363777@g.us").map((c) => c[2]);
+    expect(textos.filter((t) => t.includes("LEAD DO SITE")).map((t) => t.match(/\*(\w+ \w+)\*/)?.[1])).toEqual(["Bia Lima", "Ana Souza", "Caio Dias"]);
+    const lembretes = textos.filter((t) => t.includes("Ninguém chamou"));
+    expect(lembretes).toHaveLength(1);
+    expect(lembretes[0]).toContain("Ana Souza");
+    expect(lembretes[0]).toContain(`lead=${ana.id}`);
+    // histórico do grupo guarda os avisos
+    expect((await db.select().from(avisosGrupo).where(eq(avisosGrupo.recursoId, g))).every((a) => a.status === "enviado")).toBe(true);
+
+    // a rodada de 30 s não repete nada
+    const f2 = deps();
+    await rodarAvisos(db, f2.d);
+    expect(f2.enviar).not.toHaveBeenCalled();
+  });
+});

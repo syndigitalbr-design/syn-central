@@ -152,7 +152,8 @@ export function criarPassarPeloN8n(base: string, buscar: typeof fetch = fetch): 
 // ── montar os avisos ──
 
 export type DepsAvisos = { enviar: (instancia: string, para: string, texto: string) => Promise<unknown>; n8n: PassarPeloN8n | null; agora: () => Date };
-type Aviso = { tipo: TipoAviso; chave: string; texto: string; dados: Record<string, unknown> };
+/** lead_site*: avisos do grupo "Leads do site" (só da SYN, não aparecem na escolha do grupo do cliente). */
+type Aviso = { tipo: TipoAviso | "lead_site" | "lead_site_lembrete"; chave: string; texto: string; dados: Record<string, unknown> };
 
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
 const hora = (d: Date) => d.toLocaleString("pt-BR", { ...FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -351,6 +352,10 @@ export async function rodarAvisos(db: Db, deps: DepsAvisos): Promise<{ enviados:
       await rodarGrupoDaSyn(db, deps, g, c.instancia, agora, total);
       continue;
     }
+    if (c.funcao === "leads_site" && c.instancia && g.whatsappGrupoId) {
+      await rodarGrupoLeadsSite(db, deps, g, c.instancia, agora, total);
+      continue;
+    }
     if (c.funcao !== "avisos" || !c.clinicaId || !c.instancia || !g.whatsappGrupoId) continue;
     const [cl] = await db.select({ nome: clinicas.nome, excluida: clinicas.excluidaEm }).from(clinicas).where(eq(clinicas.id, c.clinicaId));
     if (!cl || cl.excluida) continue;
@@ -391,7 +396,45 @@ async function rodarGrupoDaSyn(db: Db, deps: DepsAvisos, g: Recurso, instancia: 
   }
 }
 
-async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, instancia: string, clinicaId: string, cliente: string, a: Aviso): Promise<"enviado" | "silenciado" | "erro" | "repetido"> {
+/**
+ * Grupo da SYN com os pedidos de contato do site (05/12/2026): aviso na hora e um lembrete se ninguém
+ * chamar (src/lib/site/pedidos.ts). Só pedidos feitos depois de o grupo ser ligado e nas últimas 6 h.
+ */
+async function rodarGrupoLeadsSite(db: Db, deps: DepsAvisos, g: Recurso, instancia: string, agora: Date, total: { enviados: number; erros: number }) {
+  const { MINUTOS_LEMBRETE_SITE, pedidosDoSiteDesde, textoLeadNovo, textoLembreteLead } = await import("./site/pedidos");
+  const cfgAvisos = configAvisos(g);
+  const desde = new Date(Math.max(agora.getTime() - JANELA_MS, g.criadoEm.getTime()));
+  try {
+    for (const p of await pedidosDoSiteDesde(db, desde)) {
+      const dados = { contatoId: p.contatoId, nome: p.nome, negocio: p.negocio, whatsapp: p.whatsapp, interesse: p.interesse };
+      const avisos: Aviso[] = [{ tipo: "lead_site", chave: `site:${p.tarefaId}`, dados, texto: textoLeadNovo(p) }];
+      if (!p.concluida && agora.getTime() - p.desde.getTime() >= MINUTOS_LEMBRETE_SITE * 60_000) {
+        avisos.push({ tipo: "lead_site_lembrete", chave: `site-lembrete:${p.tarefaId}`, dados, texto: textoLembreteLead(p, agora) });
+      }
+      for (const a of avisos) {
+        const r = await mandar(db, deps, g, cfgAvisos, instancia, null, "SYN", a);
+        if (r === "enviado") total.enviados++;
+        if (r === "erro") total.erros++;
+      }
+    }
+  } catch (e) {
+    console.error("[avisos de leads do site]", g.nome, e instanceof Error ? e.message : e);
+  }
+}
+
+/** Logo depois de um pedido do site: avisa já nos grupos "Leads do site", sem esperar a rodada de 30 s. */
+export async function avisarLeadsDoSiteAgora(db: Db, deps: DepsAvisos): Promise<void> {
+  const agora = deps.agora();
+  const total = { enviados: 0, erros: 0 };
+  const grupos = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  for (const g of grupos) {
+    const c = bruta(g);
+    if (c.funcao === "leads_site" && c.instancia && g.whatsappGrupoId) await rodarGrupoLeadsSite(db, deps, g, c.instancia, agora, total);
+  }
+  if (total.enviados || total.erros) avisarTelaMudou();
+}
+
+async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, instancia: string, clinicaId: string | null, cliente: string, a: Aviso): Promise<"enviado" | "silenciado" | "erro" | "repetido"> {
   const [vez] = await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId, tipo: a.tipo, chave: a.chave, texto: a.texto, criadoEm: deps.agora() }).onConflictDoNothing().returning({ id: avisosGrupo.id });
   if (!vez) return "repetido";
   const fechar = (d: Partial<typeof avisosGrupo.$inferInsert>) => db.update(avisosGrupo).set(d).where(eq(avisosGrupo.id, vez.id));

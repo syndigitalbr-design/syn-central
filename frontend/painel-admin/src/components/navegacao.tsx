@@ -17,7 +17,8 @@ const itens = [
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 
-export function Navegacao({ vertical = false, selos = {}, bloqueadas = [] }: { vertical?: boolean; selos?: Record<string, number>; bloqueadas?: string[] }) {
+/** selos: número vermelho (ex.: leads atrasados). urgentes: 🔥 piscando (ex.: pedidos do site sem ninguém chamar). */
+export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloqueadas = [] }: { vertical?: boolean; selos?: Record<string, number>; urgentes?: Record<string, number>; bloqueadas?: string[] }) {
   const caminho = usePathname();
   // onde os sócios estão agora (24/11/2026): borda na cor deles + a foto no item do menu
   const equipe = useEquipe();
@@ -50,6 +51,14 @@ export function Navegacao({ vertical = false, selos = {}, bloqueadas = [] }: { v
               <Icone aria-hidden className="size-4" strokeWidth={2.5} />
             </span>
             {texto}
+            {(urgentes[href] ?? 0) > 0 && (
+              <span
+                className="grid min-w-5 animate-pulse place-items-center rounded-full border-2 border-contorno bg-falha px-1 text-[11px] font-extrabold text-white tabular-nums"
+                title={`${urgentes[href]} ${urgentes[href] === 1 ? "pedido" : "pedidos"} do site esperando contato`}
+              >
+                🔥{urgentes[href]}
+              </span>
+            )}
             {(selos[href] ?? 0) > 0 && (
               <span
                 className="grid min-w-5 place-items-center rounded-full border-2 border-contorno bg-falha px-1 text-[11px] font-extrabold text-white tabular-nums"

@@ -16,6 +16,8 @@ export const INTERESSES = {
   conversar: "Quer conversar com o time",
 } as const;
 export type Interesse = keyof typeof INTERESSES;
+/** Começo do título da tarefa do pedido: é por ele que o admin sabe que o lead está esperando (pedidos.ts). */
+export const PREFIXO_TAREFA_SITE = "Chamar no WhatsApp (site)";
 
 /** "(15) 99100-0380" → "5515991000380". Aceita com ou sem 55; precisa de DDD + número (10 ou 11 dígitos). */
 export function normalizarWhatsapp(v: string): string | null {
@@ -137,7 +139,7 @@ export async function registrarLeadSite(db: Db, l: LeadSite, agora = new Date())
   await db.insert(crmTarefas).values({
     contatoId: id,
     tipo: "followup",
-    titulo: `Chamar no WhatsApp (site): ${l.interesse === "teste" ? "quer o teste grátis" : "quer conversar"}${l.plano ? ` · ${l.plano}` : ""}`,
+    titulo: `${PREFIXO_TAREFA_SITE}: ${l.interesse === "teste" ? "quer o teste grátis" : "quer conversar"}${l.plano ? ` · ${l.plano}` : ""}`,
     inicio: agora,
   });
   const { avisarTelaMudou } = await import("../ao-vivo");

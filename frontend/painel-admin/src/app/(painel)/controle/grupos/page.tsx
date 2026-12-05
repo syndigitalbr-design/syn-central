@@ -28,7 +28,7 @@ export default async function GruposControle({ searchParams }: { searchParams: P
     origensDeGrupo(banco),
     banco.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas).where(isNull(clinicas.excluidaEm)).orderBy(asc(clinicas.nome)),
   ]);
-  const historico = new Map(await Promise.all(grupos.filter((g) => g.funcao === "avisos" || g.funcao === "limites_syn").map(async (g) => [g.id, await ultimosAvisos(banco, g.id)] as const)));
+  const historico = new Map(await Promise.all(grupos.filter((g) => g.funcao === "avisos" || g.funcao === "limites_syn" || g.funcao === "leads_site").map(async (g) => [g.id, await ultimosAvisos(banco, g.id)] as const)));
   const nomeCliente = new Map(clientes.map((c) => [c.id, c.nome]));
   const funcoes = Object.entries(FUNCOES_GRUPO).map(([valor, f]) => ({ valor, nome: f.nome }));
   const opcoesClientes = clientes.map((c) => ({ valor: c.id, nome: c.nome }));
@@ -88,15 +88,25 @@ export default async function GruposControle({ searchParams }: { searchParams: P
                 {g.funcao === "avisos" && (
                   <AvisosDoGrupo grupo={g} historico={historico.get(g.id) ?? []} />
                 )}
-                {g.funcao === "limites_syn" && (
+                {(g.funcao === "limites_syn" || g.funcao === "leads_site") && (
                   <div className="mt-2 rounded-xl bg-superficie-2 p-3 text-sm">
-                    <p>
-                      Recebe de todos os clientes os avisos de limite do plano (quase no fim e atingido). Números, recado e textos em{" "}
-                      <Link href="/configuracoes?aba=planos" className="font-bold underline">
-                        Configurações → Planos e limites
-                      </Link>
-                      .
-                    </p>
+                    {g.funcao === "leads_site" ? (
+                      <p>
+                        Recebe na hora cada pedido de contato feito pelo site, com o link para chamar no WhatsApp, e um lembrete se ninguém chamar em 30 minutos. Para testar, preencha o formulário em{" "}
+                        <a href="https://syngroup.online/#contato" target="_blank" rel="noreferrer" className="font-bold underline">
+                          syngroup.online
+                        </a>
+                        .
+                      </p>
+                    ) : (
+                      <p>
+                        Recebe de todos os clientes os avisos de limite do plano (quase no fim e atingido). Números, recado e textos em{" "}
+                        <Link href="/configuracoes?aba=planos" className="font-bold underline">
+                          Configurações → Planos e limites
+                        </Link>
+                        .
+                      </p>
+                    )}
                     {(historico.get(g.id) ?? []).length > 0 && (
                       <ul className="mt-2 space-y-1 text-xs text-tinta-suave">
                         {(historico.get(g.id) ?? []).map((a) => (

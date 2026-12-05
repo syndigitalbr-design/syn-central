@@ -112,6 +112,15 @@ export async function acaoRegistrarInteracao(id: string, _: Resultado, form: For
   return { ok: `Registrado. O lead está em “${etapa}”.` };
 }
 
+/** Pedido do site: "Já chamei" tira o lead da faixa de urgentes (lib/site/pedidos.ts). */
+export async function acaoJaChamei(contatoId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { marcarPedidoChamado } = await import("@/lib/site/pedidos");
+  const r = await tentar("Boa! Saiu da lista de urgentes.", async () => marcarPedidoChamado(await db(), admin.id, contatoId));
+  atualizarOperacao();
+  return r;
+}
+
 // ── Etapa 4: Hoje, Follow-ups, Prospecção ──
 export async function acaoConcluirTarefa(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();

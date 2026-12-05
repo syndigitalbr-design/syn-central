@@ -216,6 +216,23 @@ export async function alertas(db: Db, ctx: Contexto): Promise<Alerta[]> {
       .where(eq(verificacoesApi.ok, false)),
   ]);
 
+  // 1 — pediu contato pelo site e ninguém chamou (05/12/2026): o mais quente de todos, vem primeiro
+  try {
+    const { pedidosDoSiteEsperando } = await import("./site/pedidos");
+    for (const p of await pedidosDoSiteEsperando(db)) {
+      lista.push({
+        id: `site-${p.contatoId}`,
+        urgencia: 1,
+        titulo: `🔥 ${p.nome ?? "Alguém"} pediu contato pelo site há ${tempo(minutos(ctx.agora.getTime() - p.desde.getTime()))}`,
+        detalhe: `${p.negocio}${p.interesse ? `: ${p.interesse}` : ""}. Lead interessado: chame no WhatsApp agora.`,
+        href: `/operacao?lead=${p.contatoId}`,
+        acao: "Chamar",
+      });
+    }
+  } catch (e) {
+    console.error("[início] pedidos do site", e instanceof Error ? e.message : e);
+  }
+
   // 1 — humano esperando
   for (const e of esperando) {
     if (e.ultimaOrigem !== "paciente" || !e.ultima) continue;
