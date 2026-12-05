@@ -290,10 +290,23 @@ export async function rodarAtendente(
     if (await conversaOcupada(db, ultima.conversaId)) continue;
     // quanto esperar o contato parar de mandar (junta as mensagens picadas e responde de uma vez):
     // padrão = os 30% de silêncio do tempo escolhido; realista = o "juntar" do ritmo (normal ou rápido)
-    const ritmo = await ritmoDaVez(db, pendentes);
-    if (agora.getTime() - ultima.criadaEm.getTime() < ritmo.juntarMs) continue;
-    const r = await atenderConversa(db, deps, pendentes, agora, ritmo);
-    total[r]++;
+    // 05/12/2026 ("nenhum contato a IA responde"): um erro numa conversa não pode parar a fila de todos
+    try {
+      const ritmo = await ritmoDaVez(db, pendentes);
+      if (agora.getTime() - ultima.criadaEm.getTime() < ritmo.juntarMs) continue;
+      const r = await atenderConversa(db, deps, pendentes, agora, ritmo);
+      total[r]++;
+    } catch (e) {
+      const motivo = (e instanceof Error ? e.message : "erro desconhecido").slice(0, 300);
+      console.error("[atendente de IA] conversa", ultima.conversaId, motivo);
+      // grava o erro na mensagem (aparece em Conversas) e segue para as outras
+      await db
+        .insert(respostasIa)
+        .values(pendentes.map((p) => ({ mensagemId: p.id, clinicaId: p.clinicaId, conversaId: p.conversaId, status: "erro" as const, motivo })))
+        .onConflictDoUpdate({ target: respostasIa.mensagemId, set: { status: "erro", motivo } })
+        .catch(() => {});
+      total.erros++;
+    }
   }
   if (!deps.carteiroSeparado) await rodarCarteiro(db, deps, true);
   if (total.respondidas || total.puladas || total.erros) avisarTelaMudou();

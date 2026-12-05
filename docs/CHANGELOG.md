@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 05/12/2026
+
+- **IA no WhatsApp** — **Se uma conversa der erro ou travar, a IA continua respondendo todos os outros contatos (link: admin.syngroup.online/api/saude).** Antes, um erro numa conversa ou uma rodada presa (Google, IA ou WhatsApp demorando) parava a fila de respostas de todos os clientes até o servidor reiniciar; o teste do painel continuava funcionando porque não passa por essa fila. Agora o erro fica gravado na mensagem (aparece em Conversas, ao lado de "sem resposta"), a rodada presa é liberada depois de 3 min, e `/api/saude` mostra há quantos segundos o atendente rodou bem, o último erro e a situação da entrada do WhatsApp.
+
 ## 04/12/2026
 
 - **Agenda da IA** — **A IA agora marca do jeito certo: oferece 2 ou 3 horários exatos, pede os dados de uma vez e só diz "marcado" depois de marcar de verdade (link: admin.syngroup.online → cliente → Agenda).** O evento entra no Google com o tamanho real do serviço (3 h ocupa 3 h), com a duração e as respostas da pessoa na descrição. Serviço fora da lista não é mais marcado com a duração padrão. Os horários começam "redondos" (25 min: 8h, 8h30, 9h; 3 h: 8h, 11h, 14h), sem o estranho 8h25. Novo quadro "Quando a IA marcar": e-mails da equipe que recebem o convite, local ou link do atendimento, e atalho para o aviso no grupo do WhatsApp. Se a IA ainda insistir em "marcado" sem ter marcado, a mensagem é trocada por uma frase segura. Banco: migração 0057 (`clinica_agenda.convidados` e `local`).

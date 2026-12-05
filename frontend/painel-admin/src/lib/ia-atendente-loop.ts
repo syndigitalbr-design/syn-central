@@ -10,7 +10,16 @@ export const INTERVALO_MS = 2_000;
 /** De quanto em quanto tempo confere se as instâncias mandam as mensagens para o painel. */
 const ENTRADA_MS = 10 * 60_000;
 
-const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __synEntrada?: NodeJS.Timeout };
+const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __synEntrada?: NodeJS.Timeout; __synSaude?: SaudeAtendente };
+
+/** Como o atendente está (05/12/2026): vai no /api/saude, para saber na hora se a fila parou. */
+export type SaudeAtendente = { ligado: boolean; ultimaRodadaOk: number | null; ultimoErro: string | null; erroEm: number | null; entrada: string | null };
+export function saudeAtendente(): SaudeAtendente {
+  return global_.__synSaude ?? { ligado: false, ultimaRodadaOk: null, ultimoErro: null, erroEm: null, entrada: null };
+}
+const saude = () => (global_.__synSaude ??= { ligado: false, ultimaRodadaOk: null, ultimoErro: null, erroEm: null, entrada: null });
+/** Uma rodada travada há mais que isto libera a fila (a "pega" no banco impede responder duas vezes). */
+const TRAVADA_MS = 3 * 60_000;
 
 /**
  * Entrada direta do WhatsApp (src/lib/whatsapp-entrada.ts): 20 s depois de ligar (o painel já
@@ -28,8 +37,10 @@ function iniciarEntrada() {
       const desligarMotor = async () => (await n8n()).desativarFluxo(process.env.N8N_WF02_ID || WF02_PADRAO);
       const r = await prepararEntrada(await db(), await evolution(), fetch, desligarMotor);
       console.log("[entrada whatsapp]", r.detalhe);
+      saude().entrada = `ok: ${String(r.detalhe).slice(0, 160)}`;
     } catch (e) {
       console.error("[entrada whatsapp]", e instanceof Error ? e.message : e);
+      saude().entrada = `erro: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`;
     }
   };
   setTimeout(rodar, 20_000).unref?.();
@@ -113,15 +124,25 @@ export async function iniciarAtendente() {
   }, 1_000);
   carteiro.unref?.();
   let rodando = false;
+  let comecouEm = 0;
+  saude().ligado = true;
   // follow-up com IA (25/11/2026): olha as conversas paradas no máximo uma vez por minuto
   let ultimoFollowup = 0;
   // agenda integrada ao Google (25/11/2026): leva o que mudou para o Google da SYN a cada 2 min
   let ultimaAgenda = 0;
   global_.__synAtendente = setInterval(async () => {
-    if (rodando) return;
+    // rodada travada (Google, IA ou WhatsApp sem responder): libera a fila em vez de parar todo mundo
+    if (rodando && Date.now() - comecouEm < TRAVADA_MS) return;
+    if (rodando) {
+      console.error("[atendente de IA] rodada travada há mais de 3 min: liberando a fila");
+      saude().ultimoErro = "rodada travada há mais de 3 min (liberada)";
+      saude().erroEm = Date.now();
+    }
     rodando = true;
+    comecouEm = Date.now();
     try {
       await rodarAtendente(await db(), deps);
+      saude().ultimaRodadaOk = Date.now();
       if (Date.now() - ultimoFollowup >= 60_000) {
         ultimoFollowup = Date.now();
         await rodarFollowups(await db(), deps);
@@ -133,6 +154,8 @@ export async function iniciarAtendente() {
       }
     } catch (e) {
       console.error("[atendente de IA]", e instanceof Error ? e.message : e);
+      saude().ultimoErro = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+      saude().erroEm = Date.now();
     } finally {
       rodando = false;
     }

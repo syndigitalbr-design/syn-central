@@ -1,4 +1,17 @@
-/** Usado pelo Easypanel para saber se o painel está de pé. Não expõe nada. */
+import { saudeAtendente } from "@/lib/ia-atendente-loop";
+
+/**
+ * Usado pelo Easypanel para saber se o painel está de pé. Sem senha nem dado de cliente.
+ * 05/12/2026: também diz se o atendente do WhatsApp está rodando (há quantos segundos foi a última
+ * rodada boa e o último erro), para achar na hora quando "nenhum contato a IA responde".
+ */
+export const dynamic = "force-dynamic";
+
 export function GET() {
-  return Response.json({ ok: true });
+  const s = saudeAtendente();
+  const ha = (t: number | null) => (t ? Math.round((Date.now() - t) / 1000) : null);
+  return Response.json({
+    ok: true,
+    atendente: { ligado: s.ligado, ultimaRodadaOkHaSegundos: ha(s.ultimaRodadaOk), ultimoErro: s.ultimoErro, erroHaSegundos: ha(s.erroEm), entrada: s.entrada },
+  });
 }
