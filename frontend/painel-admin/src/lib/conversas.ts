@@ -132,7 +132,7 @@ export function porQueSemResposta(status: string | null, motivo: string | null):
   if (status === "erro") return `a IA deu erro: ${motivo ?? "sem detalhe"}`;
   if (status === "respondida" || status === "agrupada") return "a IA escreveu, mas a resposta não chegou ao WhatsApp";
   if (status === "processando") return "a IA travou no meio da resposta";
-  return "a IA nem chegou a ver esta mensagem (o atendente automático não rodou)";
+  return "a IA nem chegou a ver esta mensagem: confira se o modo de resposta está em IA (aba IA) e se o WhatsApp está conectado";
 }
 
 /** Histórico do contato (todas as conversas dele), só se ele for deste dono. Mais antigas primeiro. */
