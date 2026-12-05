@@ -1,8 +1,6 @@
 import type { CSSProperties } from "react";
 import {
   BadgePercent,
-  BellRing,
-  CalendarCheck,
   Check,
   ArrowRight,
   Phone,
@@ -266,34 +264,13 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
                 </a>
               )}
             </div>
-            <div className="relative lg:flex lg:items-center lg:justify-center lg:gap-6 2xl:gap-10">
-              <div className="lg:w-[clamp(360px,44svh,520px)] lg:flex-none">
+            {/* a conversa ocupa o lado direito inteiro (05/12/2026: sem os cartões ao lado) */}
+            <div className="relative lg:flex lg:justify-center">
+              <div className="lg:w-full lg:max-w-[clamp(420px,72svh,760px)]">
                 <ConversaHero
                   conversas={nicho ? [nicho.conversaHero] : undefined}
                 />
               </div>
-              {/* o que a IA faz, numa coluna ao lado do celular (só no computador; sem números inventados) */}
-              <ul aria-label="O que a IA faz" className="hidden w-[12.5rem] flex-none flex-col gap-4 xl:flex 2xl:w-[17rem] 2xl:gap-5">
-                {[
-                  { icone: Zap, titulo: "Responde em segundos", texto: "de dia, de noite e no fim de semana", cor: "#f59e0b" },
-                  { icone: CalendarCheck, titulo: "Marca o horário", texto: "direto no Google Agenda", cor: "#1a5df0" },
-                  { icone: BellRing, titulo: "Retoma a conversa", texto: "com quem parou de responder", cor: "#8b5cf6" },
-                  { icone: UsersRound, titulo: "Chama a sua equipe", texto: "quando precisa de uma pessoa", cor: "#16a34a" },
-                ].map((c, i) => (
-                  <li
-                    key={c.titulo}
-                    className={`flex items-center gap-3 rounded-2xl border border-site-linha bg-white px-4 py-3.5 shadow-[0_18px_40px_-22px_rgb(11_20_26/0.35)] 2xl:px-5 2xl:py-4 ${i % 2 ? "xl:translate-x-4" : ""}`}
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl 2xl:size-12" style={{ background: `${c.cor}1a`, color: c.cor }}>
-                      <c.icone className="size-5 2xl:size-6" strokeWidth={2} aria-hidden />
-                    </span>
-                    <span className="leading-tight">
-                      <span className="block text-[14.5px] font-semibold text-site-marinho 2xl:text-[16px]">{c.titulo}</span>
-                      <span className="mt-0.5 block text-[12.5px] text-site-texto 2xl:text-[13.5px]">{c.texto}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         </section>
