@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Formulario } from "@/components/formulario";
 import { Cabecalho, Campo, Painel, Selecao } from "@/components/ui";
+import { SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { db } from "@/db";
 import { nomesDasOpcoes } from "@/lib/opcoes";
@@ -31,6 +32,11 @@ export default async function NovaClinica() {
           <Selecao rotulo="Área" name="nicho" opcoes={areas.map((o) => [o.valor, o.nome])} />
           <Campo rotulo="Responsável" name="responsavel" placeholder="Quem fala com a gente na empresa" />
           <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" />
+          <fieldset className="space-y-3 rounded-xl border-2 border-linha p-3">
+            <legend className="px-1 text-sm font-bold">Login do painel do cliente (clientes.syngroup.online)</legend>
+            <Campo rotulo="E-mail de login" name="loginEmail" type="email" required autoComplete="off" placeholder="dono@clinica.com.br" />
+            <Campo rotulo="Senha" name="loginSenha" type="text" required minLength={SENHA_MINIMA_CLIENTE} autoComplete="off" ajuda={`Mínimo ${SENHA_MINIMA_CLIENTE} caracteres. Mande para o cliente por um canal seguro.`} />
+          </fieldset>
         </Formulario>
       </Painel>
     </>

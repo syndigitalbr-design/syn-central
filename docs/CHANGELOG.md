@@ -6,6 +6,8 @@
 
 ## 05/12/2026
 
+- **Clientes** — **O login do painel do cliente agora é criado junto com o cliente, no cadastro (link: admin.syngroup.online → Clientes → Novo cliente).** O cadastro pede o e-mail e a senha do login e confere antes de salvar. O quadro solto "Novo login" saiu da aba Acesso; só cliente antigo sem login vê ali um formulário pequeno para criar o dele uma vez.
+
 - **IA no WhatsApp** — **Se uma conversa der erro ou travar, a IA continua respondendo todos os outros contatos (link: admin.syngroup.online/api/saude).** Antes, um erro numa conversa ou uma rodada presa (Google, IA ou WhatsApp demorando) parava a fila de respostas de todos os clientes até o servidor reiniciar; o teste do painel continuava funcionando porque não passa por essa fila. Agora o erro fica gravado na mensagem (aparece em Conversas, ao lado de "sem resposta"), a rodada presa é liberada depois de 3 min, e `/api/saude` mostra há quantos segundos o atendente rodou bem, o último erro e a situação da entrada do WhatsApp.
 
 ## 04/12/2026

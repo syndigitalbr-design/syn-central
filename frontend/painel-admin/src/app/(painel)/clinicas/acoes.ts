@@ -25,7 +25,16 @@ export async function novaClinica(_: Resultado, form: FormData): Promise<Resulta
     const evo = await evolution().catch(() => null);
     const { numero, conferencia } = await validarNumero(banco, evo, String(form.get("numeroWhatsapp") ?? ""));
     nota = `WhatsApp +${numero}: ${conferencia.detalhe}.`;
-    id = await criarClinica(banco, admin.id, Object.fromEntries(form) as never, { numeroEsperado: numero });
+    // o login do painel do cliente nasce junto (05/12/2026): confere antes, cria logo depois
+    const { conferirNovoLogin, criarAcessoCliente } = await import("@/lib/cliente/auth");
+    const login = { email: String(form.get("loginEmail") ?? ""), senha: String(form.get("loginSenha") ?? "") };
+    await conferirNovoLogin(banco, login);
+    const dados = Object.fromEntries([...form].filter(([k]) => k !== "loginEmail" && k !== "loginSenha"));
+    id = await criarClinica(banco, admin.id, dados as never, { numeroEsperado: numero });
+    const nomeLogin = String(form.get("responsavel") ?? "").trim() || String(form.get("nome") ?? "").trim() || "Cliente";
+    await criarAcessoCliente(banco, admin.id, id, { nome: nomeLogin, ...login }).catch((e: unknown) => {
+      nota += ` Login do cliente não criado (${e instanceof Error ? e.message : "erro"}): crie na aba Acesso.`;
+    });
   } catch (e) {
     if (e instanceof z.ZodError) return { erro: primeiroErro(e) };
     if (e instanceof Error && !("digest" in e)) return { erro: e.message };

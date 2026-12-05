@@ -36,7 +36,15 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
         }
       >
         {acessos.length === 0 ? (
-          <p className="text-sm text-tinta-suave">Nenhum login ainda. Crie embaixo.</p>
+          // cliente cadastrado antes de 05/12/2026 (o login agora nasce no cadastro): cria aqui, uma vez só
+          <div className="space-y-2">
+            <p className="text-sm text-tinta-suave">Este cliente foi cadastrado antes de o login nascer junto. Crie o login dele uma vez só:</p>
+            <Formulario acao={acaoCriarAcessoCliente.bind(null, id)} textoBotao="Criar login" className="grid gap-3 sm:grid-cols-3">
+              <Campo rotulo="Nome" name="nome" required maxLength={80} defaultValue={c.responsavel ?? ""} placeholder="ex.: Dra. Ana" />
+              <Campo rotulo="E-mail" name="email" type="email" required autoComplete="off" />
+              <Campo rotulo="Senha" name="senha" type="text" minLength={SENHA_MINIMA_CLIENTE} required autoComplete="off" />
+            </Formulario>
+          </div>
         ) : (
           <ul className="divide-y-2 divide-dashed divide-linha">
             {acessos.map((a) => (
@@ -108,16 +116,6 @@ export default async function AbaAcessoCliente({ params }: { params: Promise<{ i
         </Formulario>
       </Painel>
 
-      {/* um login por cliente (03/12/2026): com login criado, não aparece para criar outro */}
-      {acessos.length === 0 && (
-      <Painel titulo="Novo login" descricao={`A pessoa entra com este e-mail e esta senha (mínimo ${SENHA_MINIMA_CLIENTE} caracteres). Mande para ela por um canal seguro.`}>
-        <Formulario acao={acaoCriarAcessoCliente.bind(null, id)} textoBotao="Criar acesso" className="grid gap-3 sm:grid-cols-3">
-          <Campo rotulo="Nome" name="nome" required maxLength={80} placeholder="ex.: Dra. Ana" />
-          <Campo rotulo="E-mail" name="email" type="email" required autoComplete="off" />
-          <Campo rotulo="Senha" name="senha" type="text" minLength={SENHA_MINIMA_CLIENTE} required autoComplete="off" />
-        </Formulario>
-      </Painel>
-      )}
     </div>
   );
 }

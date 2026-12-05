@@ -34,6 +34,20 @@ export function primeiroNomeCliente(nome: string) {
 export type ClienteLogado = { usuarioId: string; nome: string; email: string; fotoUrl: string | null; clinicaId: string; clinicaNome: string; admin?: boolean };
 
 // ── no admin: a SYN cria e cuida dos logins ──
+/**
+ * Confere o login ANTES de cadastrar o cliente (05/12/2026: o login nasce junto com o cliente): e-mail
+ * válido e livre, senha com o mínimo. Assim o cadastro não fica pela metade.
+ */
+export async function conferirNovoLogin(db: Db, d: { email: string; senha: string }) {
+  const email = normalizar(d.email);
+  if (!EMAIL.test(email)) throw new Error("E-mail do login inválido.");
+  if (d.senha.length < SENHA_MINIMA_CLIENTE) throw new Error(`A senha do login precisa de pelo menos ${SENHA_MINIMA_CLIENTE} caracteres.`);
+  const [ja] = await db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.email, email));
+  if (ja) throw new Error("Esse e-mail já tem acesso ao painel do cliente.");
+  const [jaAdmin] = await db.select({ id: adminsPainelCliente.id }).from(adminsPainelCliente).where(eq(adminsPainelCliente.login, email));
+  if (jaAdmin) throw new Error("Esse e-mail já é o login de um administrador do painel do cliente.");
+}
+
 export async function criarAcessoCliente(db: Db, adminId: string | null, clinicaId: string, d: { nome: string; email: string; senha: string }) {
   const nome = d.nome.trim();
   const email = normalizar(d.email);
