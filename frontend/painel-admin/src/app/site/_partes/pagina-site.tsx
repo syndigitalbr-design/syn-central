@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import {
   BadgePercent,
+  BellRing,
+  CalendarCheck,
   Check,
   ArrowRight,
   Phone,
@@ -212,9 +214,9 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
           >
             <path d="M120 0H330L600 470V700H520L120 0Z" fill="#edf2fe" />
           </svg>
-          <div
-            className={`${caixa} relative grid items-center gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
-          >
+          {/* 05/12/2026 ("aproveita o lado direito"): o texto fica alinhado com a logo e a coluna do
+              celular vai até a beirada direita da tela, com os cartões do que a IA faz ao redor */}
+          <div className="relative mx-auto grid w-full max-w-6xl items-center gap-16 px-5 sm:px-8 lg:max-w-none lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-8 lg:pr-[3vw] lg:pl-[max(2rem,calc((100vw-72rem)/2+2rem))]">
             <div>
               <p className="text-[12.5px] font-semibold tracking-[0.14em] text-site-azul">
                 INTELIGÊNCIA ARTIFICIAL PARA EMPRESAS
@@ -264,9 +266,35 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
                 </a>
               )}
             </div>
-            <ConversaHero
-              conversas={nicho ? [nicho.conversaHero] : undefined}
-            />
+            <div className="relative lg:flex lg:items-center lg:justify-center lg:gap-6 2xl:gap-10">
+              <div className="lg:w-[clamp(360px,44svh,520px)] lg:flex-none">
+                <ConversaHero
+                  conversas={nicho ? [nicho.conversaHero] : undefined}
+                />
+              </div>
+              {/* o que a IA faz, numa coluna ao lado do celular (só no computador; sem números inventados) */}
+              <ul aria-label="O que a IA faz" className="hidden w-[12.5rem] flex-none flex-col gap-4 xl:flex 2xl:w-[17rem] 2xl:gap-5">
+                {[
+                  { icone: Zap, titulo: "Responde em segundos", texto: "de dia, de noite e no fim de semana", cor: "#f59e0b" },
+                  { icone: CalendarCheck, titulo: "Marca o horário", texto: "direto no Google Agenda", cor: "#1a5df0" },
+                  { icone: BellRing, titulo: "Retoma a conversa", texto: "com quem parou de responder", cor: "#8b5cf6" },
+                  { icone: UsersRound, titulo: "Chama a sua equipe", texto: "quando precisa de uma pessoa", cor: "#16a34a" },
+                ].map((c, i) => (
+                  <li
+                    key={c.titulo}
+                    className={`flex items-center gap-3 rounded-2xl border border-site-linha bg-white px-4 py-3.5 shadow-[0_18px_40px_-22px_rgb(11_20_26/0.35)] 2xl:px-5 2xl:py-4 ${i % 2 ? "xl:translate-x-4" : ""}`}
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl 2xl:size-12" style={{ background: `${c.cor}1a`, color: c.cor }}>
+                      <c.icone className="size-5 2xl:size-6" strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="leading-tight">
+                      <span className="block text-[14.5px] font-semibold text-site-marinho 2xl:text-[16px]">{c.titulo}</span>
+                      <span className="mt-0.5 block text-[12.5px] text-site-texto 2xl:text-[13.5px]">{c.texto}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 

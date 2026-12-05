@@ -229,7 +229,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
   return (
     <figure
       ref={figura}
-      className="relative mx-auto w-full max-w-105 lg:max-w-[clamp(380px,46svh,540px)]"
+      className="relative mx-auto w-full max-w-105 lg:max-w-none"
       aria-label="Exemplo ilustrativo de uma conversa no WhatsApp atendida pela IA da SYN"
     >
       <div className="relative">
@@ -290,7 +290,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
             {/* mensagens */}
             <ol
               key={conversa.id}
-              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px] lg:h-[clamp(240px,calc(100svh-335px),700px)]"
+              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px] lg:h-[clamp(230px,calc(100svh-355px),700px)]"
               aria-live="off"
             >
               <li className="mx-auto mb-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">
