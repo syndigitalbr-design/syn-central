@@ -201,7 +201,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
         <section
           id="inicio"
           aria-labelledby="titulo-hero"
-          className="relative scroll-mt-16 overflow-hidden pt-24 pb-20 sm:pt-28 sm:pb-24 lg:flex lg:min-h-[100svh] lg:items-center lg:pt-[4.5rem] lg:pb-8"
+          className="relative scroll-mt-16 overflow-hidden pt-24 pb-20 sm:pt-28 sm:pb-24 lg:flex lg:h-[100svh] lg:min-h-[600px] lg:items-center lg:pt-[4.5rem] lg:pb-4"
         >
           {/* a diagonal do N da logo, bem clara, atrás da cena */}
           <svg
@@ -221,17 +221,17 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
               </p>
               <h1
                 id="titulo-hero"
-                className="mt-5 text-[40px] font-semibold text-site-marinho sm:text-[54px] lg:text-[52px] xl:text-[58px]"
+                className="mt-4 text-[40px] font-semibold text-site-marinho sm:text-[54px] lg:text-[clamp(40px,6.4svh,58px)]"
               >
                 <span className="block">Seu cliente não espera.</span>{" "}
                 <span className="block">Sua IA também não.</span>
               </h1>
               {/* 04/12/2026: o subtítulo diz o que a IA faz, sem rodeio */}
-              <p className="mt-6 max-w-[34rem] text-[17.5px] leading-relaxed text-site-texto sm:text-[19px]">
+              <p className="mt-6 max-w-[34rem] text-[17.5px] leading-relaxed text-site-texto sm:text-[19px] lg:mt-4">
                 {nicho?.subtitulo ??
                   "Sua IA responde os clientes no WhatsApp em segundos, de dia, de noite e no fim de semana, e já marca o horário sozinha."}
               </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row lg:mt-6">
                 <Botao href="#contato" contato="teste" className="botao-neon">
                   <Gift className="size-5" strokeWidth={2} aria-hidden />{" "}
                   Testar grátis {TESTE_GRATIS.dias} dias
@@ -486,7 +486,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
         <section
           id="demonstracao"
           aria-labelledby="titulo-demonstracao"
-          className="secao-simulacao scroll-mt-0 flex min-h-[100svh] items-center py-16 sm:py-20 lg:py-6"
+          className="secao-simulacao scroll-mt-0 flex min-h-[100svh] items-center py-24 sm:py-28 lg:py-32"
         >
           <div className={`${caixa} revelar w-full`}>
             <div className="area-simulacao relative overflow-hidden rounded-[36px] p-5 sm:p-10 lg:p-8">
@@ -560,7 +560,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
               Os valores são montados com o nosso time, de acordo com o seu
               negócio. Antes de decidir, você testa grátis.
             </p>
-            <div id="planos" className="mt-8 scroll-mt-10 lg:mt-10">
+            <div id="planos" className="mx-auto mt-8 scroll-mt-10 lg:mt-10 lg:max-w-[1180px]">
               <TrilhoPlanos
                 rotulos={PLANOS.filter((p) => p.id !== "personalizado").map(
                   (p) => ({
@@ -577,7 +577,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
             </div>
 
             {/* embaixo dos 3 planos: o PERSONALIZADO (1 coluna) e "Como funciona o valor" (2 colunas) */}
-            <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-3 lg:gap-4 2xl:gap-6">
+            <div className="mx-auto mt-10 grid items-stretch gap-6 lg:max-w-[1180px] lg:grid-cols-3 lg:gap-4 2xl:gap-6">
               {PLANOS.filter((p) => p.id === "personalizado").map((p) => (
                 <CartaoPlano key={p.id} plano={p} como="div" />
               ))}
@@ -885,27 +885,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
             <p className="mt-3 text-[15px] font-medium text-site-marinho">
               {EMPRESA.slogan}
             </p>
-            {/* ícones das redes (03/12/2026) */}
-            <div className="mt-5 flex gap-3">
-              <a
-                href={CONTATO.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram da SYN"
-                className="rodape-icone grid size-11 place-items-center rounded-full"
-              >
-                <IconeInstagram className="size-5" />
-              </a>
-              <a
-                href={whatsGeral}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="WhatsApp da SYN"
-                className="rodape-icone grid size-11 place-items-center rounded-full"
-              >
-                <IconeWhats className="size-5" />
-              </a>
-            </div>
+            {/* 05/12/2026: os ícones das redes saíram (repetiam a coluna Contato ao lado) */}
           </div>
           <nav aria-label="Seções do site (rodapé)">
             <h2 className="text-[13px] font-semibold text-site-marinho">

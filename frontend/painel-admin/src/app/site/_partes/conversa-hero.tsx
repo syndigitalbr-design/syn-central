@@ -290,7 +290,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
             {/* mensagens */}
             <ol
               key={conversa.id}
-              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px]"
+              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px] lg:h-[clamp(260px,calc(100svh-330px),440px)]"
               aria-live="off"
             >
               <li className="mx-auto mb-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">
