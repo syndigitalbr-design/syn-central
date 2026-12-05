@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras, type BloqueioAgenda, type Horarios } from "@/db/schema";
+import { clinicaAgenda, clinicaIa, type BloqueioAgenda, type Horarios } from "@/db/schema";
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
@@ -148,6 +148,10 @@ export const SEM_AGENDA_REAL =
 /** Quem lê a agenda do Google (trocável nos testes). */
 export type LerAgenda = (db: Db, conta: ContaAgenda, de: Date, ate: Date) => Promise<Intervalo[]>;
 
+/** Horário da AGENDA (05/12/2026; separado do das Regras, que vale para a IA responder). */
+const horariosAgenda = async (db: Db, clinicaId: string): Promise<Partial<Horarios>> =>
+  (await db.select({ h: clinicaAgenda.horarios }).from(clinicaAgenda).where(eq(clinicaAgenda.clinicaId, clinicaId)))[0]?.h ?? {};
+
 const cache = new Map<string, { em: number; ocupados: Intervalo[] }>();
 const CACHE_MS = 60_000;
 /**
@@ -187,7 +191,7 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
   if (!ia?.ligada) return "";
   const conta = await contaAgendaDoCliente(db, clinicaId);
   if (!conta) return SEM_AGENDA_REAL;
-  const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  const r = { horarios: await horariosAgenda(db, clinicaId) };
   const cfg = await lerConfigAgenda(db, clinicaId);
   try {
     const guardado = cache.get(clinicaId);
@@ -249,7 +253,7 @@ export async function previaAgenda(db: Db, clinicaId: string, agora = new Date()
   const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   const conta = await contaAgendaDoCliente(db, clinicaId);
   if (!ia || !conta) return { ok: false, erro: "Nenhuma agenda ligada ainda." };
-  const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  const r = { horarios: await horariosAgenda(db, clinicaId) };
   try {
     const cfg = await lerConfigAgenda(db, clinicaId);
     const ocupados = await lerAgendaGoogle(db, conta, agora, new Date(agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));

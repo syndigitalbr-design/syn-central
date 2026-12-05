@@ -33,7 +33,7 @@
   - Início, Conversas (carregam aos poucos), CRM, Relatórios, Painéis BI (PRO e ELITE), Minha IA,
     WhatsApp, Contrato e Configurações.
   - Um login por cliente, criado pela SYN.
-- **Banco:** migrations até a `0057` (0056: `clinica_whatsapp.conectado_em`; 0057: convidados e local da agenda) (0053: prospecção com IA; 0054: Google Agenda do próprio cliente e fuso da agenda). Lista em [painel-admin/banco.md](painel-admin/banco.md).
+- **Banco:** migrations até a `0058` (0056: `clinica_whatsapp.conectado_em`; 0057: convidados e local da agenda; 0058: horário da agenda separado do das Regras) (0053: prospecção com IA; 0054: Google Agenda do próprio cliente e fuso da agenda). Lista em [painel-admin/banco.md](painel-admin/banco.md).
 - **O que mudou, dia a dia:** [CHANGELOG.md](CHANGELOG.md).
 
 ## 0. Mapa da documentação

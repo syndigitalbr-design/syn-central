@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaRegras, clinicas, contatos, eventos } from "@/db/schema";
+import { clinicaIa, clinicas, contatos, eventos } from "@/db/schema";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { duracaoDoServico, lerConfigAgenda, servicoDaLista } from "./agenda-config";
+import { horariosDaAgenda } from "./agenda-horario";
 import { cancelarHorario, googleAgendaPadrao, horariosDoContato, remarcarHorario, agendarLembrete, type GoogleAgenda } from "./agenda-contato";
 import { esquecerAgenda, horariosLivres, janelaDeDias, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
 import { avancarSozinho } from "./cliente/crm";
@@ -122,7 +123,7 @@ const str = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g
 /** Lê a agenda NA HORA (sem cache) e diz se `inicio` está entre os livres; senão, devolve os livres do dia. */
 async function conferirLivre(db: Db, c: ContextoFerramentas, inicio: Date, duracao: number, ignorar?: Date) {
   const cfg = await lerConfigAgenda(db, c.clinicaId);
-  const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, c.clinicaId));
+  const r = { horarios: await horariosDaAgenda(db, c.clinicaId) };
   let ocupados: Intervalo[] = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
   if (ignorar) ocupados = ocupados.filter((o) => o.inicio.getTime() !== ignorar.getTime());
   const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: duracao, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso: c.fuso });
@@ -135,7 +136,7 @@ async function conferirLivre(db: Db, c: ContextoFerramentas, inicio: Date, durac
 export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: string, entrada: Record<string, unknown>): Promise<ResultadoFerramenta> {
   try {
     if (nome === "ver_horarios_livres") {
-      const [r] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, c.clinicaId));
+      const r = { horarios: await horariosDaAgenda(db, c.clinicaId) };
       const cfg = await lerConfigAgenda(db, c.clinicaId);
       const dur = duracaoDoServico(str(entrada.servico), cfg.servicos, c.duracaoMin);
       const ocupados = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));

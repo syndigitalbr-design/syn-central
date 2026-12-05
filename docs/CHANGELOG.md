@@ -6,6 +6,8 @@
 
 ## 05/12/2026
 
+- **Agenda** — **O horário da aba Agenda agora é separado do horário das Regras: mudar a agenda não muda mais o horário em que a IA responde (link: admin.syngroup.online → cliente → Agenda).** O horário da agenda vale só para os horários livres que a IA oferece e marca; a IA continua respondendo pelo horário da aba Regras. Na publicação, cada cliente começa com o horário da agenda igual ao que já estava salvo. Banco: migração 0058 (`clinica_agenda.horarios`).
+
 - **Site** — **O topo do site agora usa o lado direito inteiro: o celular ficou maior e, ao lado dele, 4 cartões com o que a IA faz (link: syngroup.online).** Responde em segundos, marca o horário no Google Agenda, retoma a conversa e chama a equipe. Os cartões aparecem só no computador e não cobrem a conversa.
 
 - **Site** — **O topo do site agora ocupa a tela do computador de cima a baixo (link: syngroup.online).** O título, o texto e o celular da conversa crescem junto com a altura da tela; em tela grande fica tudo maior, em notebook tudo cabe sem descer.

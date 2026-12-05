@@ -303,6 +303,12 @@ export const clinicaAgenda = pgTable("clinica_agenda", {
   lembreteHoras: integer("lembrete_horas").notNull().default(24),
   /** Texto do lembrete ("" = o padrão). Pode usar {nome}, {servico}, {quando} e {empresa}. */
   lembreteTexto: text("lembrete_texto").notNull().default(""),
+  /**
+   * Horário da AGENDA (05/12/2026, Matheus: "agenda é uma coisa, regras é outra"): só para os horários
+   * livres que a IA oferece e marca. A IA continua respondendo pelo horário das Regras
+   * (clinica_regras.horarios). Vazio = segunda a sexta, das 8h às 18h.
+   */
+  horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
   /** E-mails da equipe que recebem o convite de todo horário marcado pela IA (04/12/2026). */
   convidados: text("convidados").array().notNull().default([]),
   /** Endereço ou link (ex.: Google Meet) que vai no evento marcado pela IA (04/12/2026). */

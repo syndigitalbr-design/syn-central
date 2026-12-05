@@ -66,7 +66,9 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
       return [google, agendas] as const;
     }),
   ]);
-  const horarios = c.regras?.horarios ?? {};
+  // 05/12/2026: o horário da AGENDA é separado do das Regras (a IA responde pelo das Regras)
+  const { horariosDaAgenda } = await import("@/lib/agenda-horario");
+  const horarios = await horariosDaAgenda(banco, id);
   const temHorario = Object.values(horarios).some((f) => (f ?? []).length > 0);
   const temAgenda = google?.status === "conectado" || (!google && !!c.ia.agendaCalendario);
   const progresso = progressoAgenda(config, { iaPodeAgendar: ligada, temGoogle: temAgenda, temHorario });
@@ -203,8 +205,8 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
         </p>
         <div id="horario" className="scroll-mt-24">
           <Painel
-            titulo="Horário de atendimento (essencial)"
-            descricao="Os dias e horas em que o cliente atende. A IA só oferece horários dentro disso. Marque a pausa se fecha para o almoço."
+            titulo="Horário da agenda (essencial)"
+            descricao="Os dias e horas em que dá para marcar. A IA só oferece e marca horários dentro disso. Não muda o horário em que a IA responde (esse fica na aba Regras). Marque a pausa se fecha para o almoço."
             faixa={temHorario ? "verde" : "amarelo"}
           >
             {!temHorario && <p className="mb-2 text-sm text-tinta-suave">Ainda sem horário: enquanto isso, a IA usa segunda a sexta, das 8h às 18h.</p>}

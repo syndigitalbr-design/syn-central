@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import { clinicaRegras } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { salvarHorarioAgenda } from "./agenda-horario";
+import { horariosDaAgenda, salvarHorarioAgenda } from "./agenda-horario";
 
 describe("horário de atendimento na aba Agenda (03/12/2026)", () => {
   it("com pausa de almoço vira dois intervalos; dia sem marcar fica fechado", async () => {
@@ -14,8 +14,10 @@ describe("horário de atendimento na aba Agenda (03/12/2026)", () => {
       ter: { de: "09:00", ate: "17:00" },
       qua: null,
     });
+    expect(await horariosDaAgenda(db, id)).toEqual({ seg: [["08:00", "12:00"], ["13:00", "18:00"]], ter: [["09:00", "17:00"]] });
+    // 05/12/2026: agenda é uma coisa, Regras é outra: o horário em que a IA responde não muda
     const [r] = await db.select().from(clinicaRegras).where(eq(clinicaRegras.clinicaId, id));
-    expect(r.horarios).toEqual({ seg: [["08:00", "12:00"], ["13:00", "18:00"]], ter: [["09:00", "17:00"]] });
+    expect(r?.horarios ?? {}).toEqual({});
   });
 
   it("recusa hora estranha, fechar antes de abrir e pausa fora do expediente", async () => {
