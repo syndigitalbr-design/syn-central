@@ -15,6 +15,8 @@ export async function GET(req: NextRequest) {
   const base = basePublica(req);
   const cliente = await clienteAtual();
   if (!cliente) return NextResponse.redirect(`${base}/entrar`);
+  // modo admin nunca grava a conta do admin como a do cliente (04/12/2026)
+  if (cliente.admin) return NextResponse.redirect(`${base}/agenda?google=erro&motivo=${encodeURIComponent("No modo admin não dá para conectar o Google do cliente.")}`);
   const q = req.nextUrl.searchParams;
   const jar = await cookies();
   const esperado = jar.get(COOKIE_ESTADO_CLIENTE)?.value;

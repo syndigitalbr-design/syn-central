@@ -382,6 +382,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
                   className=""
                   confirmar="A IA vai parar de marcar na sua agenda. Desconectar?"
                 />
+              ) : c.admin ? (
+                // modo admin (04/12/2026): só o cliente conecta a conta Google dele
+                <span className="text-[12.5px] text-tinta-suave">O cliente conecta com a conta Google dele</span>
               ) : (
                 // link comum (não <Link>): a rota manda para o Google, fora do painel
                 <a href="/api/portal/google/conectar" className={botaoPequeno}>

@@ -118,6 +118,12 @@ export const clinicaWhatsapp = pgTable("clinica_whatsapp", {
    */
   desconectadoEm: timestamp("desconectado_em", { withTimezone: true }),
   /**
+   * Quando o WhatsApp ATUAL foi conectado (04/12/2026): novo QR/código lido ou número trocado. O painel
+   * do cliente só mostra conversas e números daqui para a frente (o que veio antes fica guardado, só
+   * não aparece). Vazio = mostra tudo.
+   */
+  conectadoEm: timestamp("conectado_em", { withTimezone: true }),
+  /**
    * API OFICIAL DA META (03/12/2026, etapa 4). `conexao` = por onde o cliente fala: "evolution" (QR Code,
    * o de sempre) ou "meta" (API oficial). Os campos meta_* só valem no modo "meta".
    */

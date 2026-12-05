@@ -4,6 +4,7 @@ import { contatos, crmCliente, crmClienteAtividades, crmClienteEtapas } from "@/
 import { avisarTelaMudou } from "@/lib/ao-vivo";
 import { reaisParaCentavos } from "@/lib/dinheiro";
 import { normalizarNumero } from "@/lib/regras";
+import { desdeConexao } from "./conexao";
 
 /**
  * CRM DO CLIENTE (28/11/2026; completo em 29/11/2026): funil com etapas da própria empresa, ficha com
@@ -77,6 +78,8 @@ export async function funilCliente(db: Db, clinicaId: string, filtro: FiltroCrm 
   const chaves = new Set(etapas.map((e) => e.chave));
   const tipoDe = new Map(etapas.map((e) => [e.chave, e.tipo]));
   const diaHoje = new Date(hoje.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+  // só o WhatsApp atual (04/12/2026): contato sem nada depois da conexão fica de fora (continua no banco)
+  const conectado = await desdeConexao(db, clinicaId);
   const [linhas, tarefas] = await Promise.all([
     db
       .select({
@@ -97,6 +100,7 @@ export async function funilCliente(db: Db, clinicaId: string, filtro: FiltroCrm 
       .where(and(eq(crmClienteAtividades.clinicaId, clinicaId), eq(crmClienteAtividades.tipo, "tarefa"), isNull(crmClienteAtividades.feitaEm))),
   ]);
   const todos = linhas
+    .filter((l) => !conectado || l.desde >= conectado || (l.ultimaEm && l.ultimaEm >= conectado))
     .map((l) => {
       const etapa = l.crm && chaves.has(l.crm.etapa) ? l.crm.etapa : etapas[0].chave;
       const minhas = tarefas.filter((t) => t.contatoId === l.id);
@@ -158,6 +162,8 @@ export async function funilCliente(db: Db, clinicaId: string, filtro: FiltroCrm 
     emAberto: soma(doTipo("aberta")),
     ganhoCentavos: soma(ganhos),
     ganhos: ganhos.length,
+    /** Vendas sem valor preenchido (o painel pede para pôr o valor, nunca mostra "R$ 0,00"). */
+    ganhosSemValor: ganhos.filter((x) => !x.valorCentavos).length,
     perdidos: perdidos.length,
     /** % dos negócios decididos (ganhos + perdidos) que viraram clientes (null = nenhum decidido). */
     conversao: ganhos.length + perdidos.length ? Math.round((ganhos.length / (ganhos.length + perdidos.length)) * 100) : null,

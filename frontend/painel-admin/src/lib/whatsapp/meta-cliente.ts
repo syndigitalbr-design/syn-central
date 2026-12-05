@@ -133,6 +133,8 @@ export async function conferirNumeroMeta(
     throw new Error("Informe o Phone Number ID ou cadastre um número novo.");
   try {
     const n = await meta.numero(pnid);
+    const [antes] = await db.select({ numero: clinicaWhatsapp.numero }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+    const numeroNovo = (n.display_phone_number ?? "").replace(/\D/g, "") || null;
     await gravar(db, clinicaId, {
       metaNumero: n.display_phone_number ?? null,
       metaNome: n.verified_name ?? null,
@@ -153,8 +155,10 @@ export async function conferirNumeroMeta(
               n.code_verification_status === "VERIFIED"
                 ? ("conectado" as const)
                 : ("desconectado" as const),
-            numero: (n.display_phone_number ?? "").replace(/\D/g, "") || null,
+            numero: numeroNovo,
             nomePerfil: n.verified_name ?? null,
+            // número diferente do que estava: o painel do cliente começa do zero (04/12/2026)
+            ...(antes?.numero && numeroNovo && antes.numero !== numeroNovo ? { conectadoEm: new Date() } : {}),
           }
         : {}),
     });

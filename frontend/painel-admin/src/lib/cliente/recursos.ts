@@ -9,6 +9,7 @@ import { registrarAuditoria } from "@/lib/auditoria";
 import { PAUSA_HORAS } from "@/lib/pausa-humana";
 import type { PeriodoCliente } from "./dados";
 import { dashboardCliente } from "./dados";
+import { comecoVisivel, desdeConexao } from "./conexao";
 
 /**
  * RECURSOS DO PAINEL DO CLIENTE (26/11/2026): suporte da SYN pelo WhatsApp, controle da conversa
@@ -105,7 +106,8 @@ export const MINUTOS_POR_RESPOSTA = 3;
 /** Este mês: respostas da IA, horas economizadas (estimativa) e atendimentos resolvidos sem ninguém da equipe. */
 export async function retornoDoMes(db: Db, clinicaId: string, agora = new Date()) {
   const hoje = dataParaDia(agora);
-  const ini = diaParaData(`${hoje.slice(0, 8)}01`)!;
+  // só o WhatsApp atual (04/12/2026)
+  const ini = comecoVisivel(diaParaData(`${hoje.slice(0, 8)}01`)!, await desdeConexao(db, clinicaId));
   const fim = diaParaData(somarDias(hoje, 1))!;
   const [[{ respostasIaN }], [{ semHumano }], [{ comIa }]] = await Promise.all([
     db

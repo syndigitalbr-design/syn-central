@@ -8,7 +8,7 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { configuracaoCliente } from "@/lib/cliente/painel";
 import { travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { temAcesso } from "@/lib/cliente/planos";
-import { reais, telefone } from "@/lib/formato";
+import { reais, telefone, textoVendas } from "@/lib/formato";
 import { RecursoBloqueado, WhatsappPrimeiro } from "../trava";
 import { FotoContato } from "../ui";
 import { acaoConcluirTarefa, acaoCriarContato, acaoMoverCrm, acaoSalvarEtapas } from "./acoes";
@@ -72,9 +72,10 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
     })),
   }));
   const nomeEtapa = new Map(f.etapas.map((e) => [e.chave, e.nome]));
-  const numeros: [string, string][] = [
+  const vendas = textoVendas(f.ganhos, f.ganhoCentavos, f.ganhosSemValor);
+  const numeros: [string, string, string?][] = [
     ["Em negociação", reais(f.emAberto)],
-    ["Vendido", reais(f.ganhoCentavos)],
+    ["Vendido", vendas.valor, vendas.aviso ?? undefined],
     ["Ticket médio", f.ticketCentavos === null ? "—" : reais(f.ticketCentavos)],
     ["Conversão", f.conversao === null ? "—" : `${f.conversao}%`],
   ];
@@ -103,10 +104,11 @@ export default async function CrmCliente({ searchParams }: { searchParams: Promi
       </div>
 
       <dl className="grid grid-cols-2 gap-y-3 rounded-xl border border-linha bg-superficie px-5 py-3 lg:grid-cols-6 lg:divide-x lg:divide-linha">
-        {numeros.map(([nome, valor]) => (
-          <div key={nome} className="lg:px-4 lg:first:pl-0">
+        {numeros.map(([nome, valor, aviso]) => (
+          <div key={nome} className="lg:px-4 lg:first:pl-0" title={aviso}>
             <dt className="text-[12px] text-tinta-suave">{nome}</dt>
             <dd className={`text-[17px] font-semibold tabular-nums ${/vendid/i.test(nome) ? "text-verde-suave" : /negocia/i.test(nome) ? "text-azul" : /convers/i.test(nome) ? "text-roxo-suave" : "text-tinta"}`}>{valor}</dd>
+            {aviso && <dd className="max-w-56 text-[11.5px] leading-snug text-laranja-suave">{aviso}</dd>}
           </div>
         ))}
         <Link href={`/crm${consulta({ ver: visao === "lista" ? "lista" : "", situacao: filtro.situacao === "atrasadas" ? "" : "atrasadas" })}`} className="group lg:px-4">

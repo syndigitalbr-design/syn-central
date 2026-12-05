@@ -8,10 +8,12 @@ import { dashboardCliente, periodoCliente } from "@/lib/cliente/dados";
 import { funilCliente } from "@/lib/cliente/crm";
 import { MINUTOS_POR_RESPOSTA, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import { configuracaoCliente } from "@/lib/cliente/painel";
-import { nivelDoPlano } from "@/lib/cliente/planos";
+import { nivelDoPlano, temAcesso } from "@/lib/cliente/planos";
 import { destaquesDoRelatorio, esperandoResposta, relatorioCompleto, variacao, type Relatorio } from "@/lib/cliente/relatorio";
-import { reais, telefone } from "@/lib/formato";
+import { reais, textoVendas } from "@/lib/formato";
+import { PaineisDoPeriodo } from "../bi/paineis";
 import { RecursoBloqueado, WhatsappPrimeiro } from "../trava";
+import { NomeContato } from "../ui";
 
 const PERIODOS: [string, string][] = [
   ["hoje", "Hoje"],
@@ -19,20 +21,10 @@ const PERIODOS: [string, string][] = [
   ["30dias", "30 dias"],
   ["mes", "Este mês"],
 ];
-const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 const curto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const pl = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
-/** 8 s, 2 min, 1 h 20 min */
-function duracao(s: number | null) {
-  if (s === null) return "—";
-  if (s < 60) return `${Math.round(s)} s`;
-  const min = Math.round(s / 60);
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  return `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
-}
 
 function Barras({ itens, altura = "h-32", rotulos }: { itens: { rotulo: string; valor: number; dica: string }[]; altura?: string; rotulos: (i: number) => boolean }) {
   const max = Math.max(1, ...itens.map((x) => x.valor));
@@ -122,85 +114,13 @@ function Resumo({ r, rotulo }: { r: Relatorio; rotulo: string }) {
   );
 }
 
-function Velocidade({ r }: { r: Relatorio }) {
-  const ia = r.tempoIa.mediana;
-  const equipe = r.tempoEquipe.mediana;
-  const maior = Math.max(ia ?? 0, equipe ?? 0);
-  const linha = (nome: string, v: number | null, n: number, cor: string) => (
-    <div>
-      <p className="mb-1.5 flex justify-between text-[13px]">
-        <span className="font-medium text-tinta">{nome}</span>
-        <span className="text-tinta-media tabular-nums">{v === null ? "sem respostas" : `${duracao(v)} em ${pl(n, "resposta", "respostas")}`}</span>
-      </p>
-      <div className="h-2.5 overflow-hidden rounded-sm bg-trilho">
-        <div className={`h-full rounded-r-[4px] ${cor}`} style={{ width: `${v === null || !maior ? 0 : Math.max(2, (v / maior) * 100)}%` }} />
-      </div>
-    </div>
-  );
-  return (
-    <Bloco titulo="Velocidade de resposta" sub="Tempo em que metade das respostas já tinha saído.">
-      <div className="space-y-4">
-        {linha("IA", ia, r.tempoIa.n, "bg-[#22c55e]")}
-        {linha("Sua equipe", equipe, r.tempoEquipe.n, "bg-tinta-suave")}
-      </div>
-      <p className="mt-4 text-[13px] text-tinta-media">
-        {r.vezesMaisRapida !== null && r.vezesMaisRapida > 1
-          ? `A IA responde ${r.vezesMaisRapida >= 10 ? Math.round(r.vezesMaisRapida) : r.vezesMaisRapida.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes mais rápido que a equipe.`
-          : r.tempoIa.n < 3 || r.tempoEquipe.n < 3
-            ? "A comparação aparece com pelo menos 3 respostas de cada lado."
-            : "A equipe e a IA estão com tempos parecidos."}
-        {r.ateUmMinuto !== null && ` ${r.ateUmMinuto}% das respostas da IA saíram em até 1 minuto.`}
-      </p>
-    </Bloco>
-  );
-}
-
-/** ELITE: mapa de calor dia × hora (uma cor só, mais escura = mais mensagens). */
-function Mapa({ r }: { r: Relatorio }) {
-  const max = Math.max(1, ...r.mapa.flat());
-  return (
-    <Bloco titulo="Quando os clientes procuram você" sub="Quanto mais escuro, mais mensagens. Passe o mouse para ver o número.">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-[2px] text-[11px] text-tinta-suave">
-          <colgroup>
-            <col className="w-9" />
-            <col span={24} />
-          </colgroup>
-          <tbody>
-            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-              <tr key={d}>
-                <th scope="row" className="w-9 pr-1 text-left font-normal">
-                  {SEMANA[d]}
-                </th>
-                {r.mapa[d].map((n, h) => (
-                  <td key={h} title={`${SEMANA[d]}, ${h}h: ${pl(n, "mensagem", "mensagens")}`} className="relative h-6 rounded-[3px] bg-superficie-2">
-                    {n > 0 && <span className="absolute inset-0 rounded-[3px] bg-marca" style={{ opacity: 0.18 + 0.82 * (n / max) }} />}
-                    <span className="sr-only">{n}</span>
-                  </td>
-                ))}
-              </tr>
-            ))}
-            <tr>
-              <td />
-              {Array.from({ length: 24 }, (_, h) => (
-                <td key={h} className="whitespace-nowrap">
-                  {h % 3 === 0 ? `${h}h` : ""}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </Bloco>
-  );
-}
-
 /**
  * RELATÓRIOS por plano (29/11/2026, pedido do Matheus), sempre contados das mensagens gravadas:
  *  - START: a resposta em uma frase, 4 números e as mensagens por dia.
  *  - PRO: + comparação com o período anterior, velocidade IA × equipe, quem respondeu, dias e horas, planilha.
  *  - ELITE: + recomendações, do contato à venda (R$ do CRM), quem espera resposta agora, mapa dia × hora,
  *    recorrência e follow-up.
+ * 04/12/2026: os antigos "Painéis BI" entraram aqui (insights em cima, gráficos embaixo; `/bi` redireciona).
  */
 export default async function RelatoriosCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const c = await exigirCliente();
@@ -219,9 +139,13 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
     elite ? esperandoResposta(banco, c.clinicaId) : [],
   ]);
   const campo = "rounded-lg border border-linha-forte bg-superficie px-3 py-1.5 text-[13px] text-tinta";
-  const respostas = r.daIa + r.daEquipe;
   const a = r.anterior;
   const destaques = elite ? destaquesDoRelatorio(r) : [];
+  // Relatórios + Painéis BI numa página só (04/12/2026): insights em cima, gráficos embaixo
+  const comGraficos = temAcesso(cfg?.plano, "bi");
+  const online = cfg?.whatsapp === "conectado";
+  const vendas = funil ? textoVendas(funil.ganhos, funil.ganhoCentavos, funil.ganhosSemValor) : null;
+  const chamou = r.chamouEquipe;
   const fora = r.temHorario ? "fora do horário cadastrado" : "à noite (18h às 8h) e no fim de semana";
 
   return (
@@ -256,7 +180,7 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
 
       <Resumo r={r} rotulo={p.rotulo} />
 
-      {destaques.length > 0 && (
+      {elite && (destaques.length > 0 || chamou.conversas > 0 || r.followups.enviados > 0) && (
         <Bloco titulo="O que os números mostram">
           <ul className="grid gap-x-8 gap-y-3 text-[14px] leading-relaxed text-tinta lg:grid-cols-2">
             {destaques.map((d) => (
@@ -264,7 +188,32 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
                 {d}
               </li>
             ))}
+            {r.followups.enviados > 0 && (
+              <li className="border-l-2 border-azul pl-3">
+                Follow-ups: {r.followups.enviados} enviados, {pl(r.followups.responderam, "cliente voltou", "clientes voltaram")} a responder.
+              </li>
+            )}
           </ul>
+          {chamou.conversas > 0 && (
+            <div className="mt-4 rounded-xl border border-linha bg-superficie-2 p-4">
+              <p className="text-[14px] font-medium text-tinta">
+                Em {pl(chamou.conversas, "conversa", "conversas")} a IA chamou a equipe. Veja as perguntas que ela não soube responder:
+              </p>
+              {chamou.perguntas.length > 0 && (
+                <ul className="mt-2.5 space-y-2 text-[13.5px]">
+                  {chamou.perguntas.map((q) => (
+                    <li key={`${q.contatoId}-${q.em.getTime()}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 flex-1 text-tinta">“{q.texto.length > 220 ? `${q.texto.slice(0, 220)}…` : q.texto}”</span>
+                      <Link href={`/conversas?c=${q.contatoId}`} className="shrink-0 text-[12.5px] text-azul hover:underline">
+                        <NomeContato nome={q.nome} telefone={q.telefone} semRotulo />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2.5 text-[12.5px] text-tinta-suave">Conte para a SYN as respostas certas: a base da IA melhora e ela passa a responder sozinha.</p>
+            </div>
+          )}
         </Bloco>
       )}
 
@@ -272,7 +221,8 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
         <Numero nome="Pessoas atendidas" valor={r.pessoas.toLocaleString("pt-BR")} detalhe={elite && r.pessoas ? `${r.pessoas - r.recorrentes} novas e ${r.recorrentes} que voltaram` : undefined} />
         <Numero nome="Cuidadas só pela IA" valor={r.soIa.toLocaleString("pt-BR")} detalhe={r.conversas ? `${pct(r.soIa, r.conversas)}% das conversas` : undefined} muda={pro ? variacao(r.soIa, a.soIa) : undefined} />
         <Numero nome="Respostas fora do horário" valor={r.foraDoHorario.toLocaleString("pt-BR")} detalhe={fora} />
-        <Numero nome="Tempo economizado" valor={`${r.horasEconomizadas.toLocaleString("pt-BR")} h`} detalhe={`estimativa de ${MINUTOS_POR_RESPOSTA} min por resposta`} />
+        {/* "tempo economizado" só a partir de 1 h (04/12/2026) */}
+        {r.horasEconomizadas >= 1 && <Numero nome="Tempo economizado" valor={`${r.horasEconomizadas.toLocaleString("pt-BR")} h`} detalhe={`estimativa de ${MINUTOS_POR_RESPOSTA} min por resposta`} />}
         {pro && (
           <>
             <Numero nome="Mensagens recebidas" valor={r.recebidas.toLocaleString("pt-BR")} muda={variacao(r.recebidas, a.recebidas)} />
@@ -300,20 +250,23 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
               ))}
             </ul>
             <p className="mt-4 text-[13px] text-tinta-media">
-              {funil.ganhos > 0 ? `${pl(funil.ganhos, "venda", "vendas")}, ${reais(funil.ganhoCentavos)}.` : "Nenhuma venda marcada ainda."} {reais(funil.emAberto)} em negociação.
+              {funil.ganhos > 0 ? (funil.ganhoCentavos ? `${pl(funil.ganhos, "venda", "vendas")}, ${reais(funil.ganhoCentavos)}.` : `${pl(funil.ganhos, "venda", "vendas")}.`) : "Nenhuma venda marcada ainda."} {funil.emAberto ? `${reais(funil.emAberto)} em negociação.` : ""}
               {funil.conversao !== null && ` De cada 100 negócios decididos, ${funil.conversao} viraram venda.`}
               {funil.motivosPerda[0] && ` Principal motivo de perda: ${funil.motivosPerda[0][0].toLowerCase()}.`}
             </p>
+            {vendas?.aviso && <p className="mt-2 text-[12.5px] font-medium text-laranja-suave">{vendas.aviso}</p>}
           </Bloco>
           <Bloco titulo="Esperando resposta agora" sub="Há mais de 30 minutos.">
-            {espera.length === 0 ? (
+            {!online ? (
+              <p className="text-sm text-tinta-media">Pausado: WhatsApp desconectado.</p>
+            ) : espera.length === 0 ? (
               <p className="text-sm text-tinta-media">Ninguém esperando. Tudo em dia.</p>
             ) : (
               <ul className="space-y-2.5 text-[13px]">
                 {espera.slice(0, 6).map((x) => (
                   <li key={x.contatoId} className="flex justify-between gap-3">
                     <Link href={`/conversas?c=${x.contatoId}`} className="truncate font-medium text-azul hover:underline">
-                      {x.nome || telefone(x.telefone)}
+                      <NomeContato nome={x.nome} telefone={x.telefone} semRotulo />
                     </Link>
                     <span className="shrink-0 text-tinta-suave tabular-nums">{x.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                   </li>
@@ -331,55 +284,21 @@ export default async function RelatoriosCliente({ searchParams }: { searchParams
         </div>
       )}
 
-      {pro && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Velocidade r={r} />
-          <Bloco titulo="Quem respondeu os clientes" sub={respostas ? `${pl(respostas, "resposta", "respostas")} no período.` : "Nenhuma resposta no período."}>
-            <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-sm bg-trilho">
-              {r.daIa > 0 && <div className="h-full bg-marca" style={{ width: `${pct(r.daIa, respostas)}%` }} />}
-              {r.daEquipe > 0 && <div className="h-full flex-1 bg-tinta-suave" />}
-            </div>
-            <ul className="mt-3 space-y-1.5 text-[13px] text-tinta-media">
-              <li className="flex items-center gap-2">
-                <span className="size-2.5 rounded-sm bg-marca" /> IA: <b className="text-tinta">{r.daIa}</b> ({pct(r.daIa, respostas)}%)
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="size-2.5 rounded-sm bg-tinta-suave" /> Sua equipe: <b className="text-tinta">{r.daEquipe}</b> ({respostas ? 100 - pct(r.daIa, respostas) : 0}%)
-              </li>
-            </ul>
-            {elite && (
-              <p className="mt-3 text-[13px] text-tinta-media">
-                Follow-ups: {r.followups.enviados === 0 ? "nenhum enviado no período." : `${r.followups.enviados} enviados, ${pl(r.followups.responderam, "cliente voltou", "clientes voltaram")} a responder.`}
-              </p>
-            )}
-          </Bloco>
+      {comGraficos ? (
+        <div id="graficos" className="space-y-4 scroll-mt-4">
+          <PaineisDoPeriodo r={r} painel={painel} />
         </div>
-      )}
-
-      <Bloco titulo="Mensagens por dia">
-        {r.recebidas === 0 ? (
-          <p className="text-sm text-tinta-suave">Nenhuma mensagem no período.</p>
-        ) : (
-          <Barras
-            itens={painel.dias.map((d) => ({ rotulo: curto(d.dia), valor: d.recebidas, dica: `${curto(d.dia)}: ${d.recebidas} recebidas, ${d.ia} da IA` }))}
-            rotulos={(i) => painel.dias.length <= 10 || i % Math.ceil(painel.dias.length / 8) === 0}
-          />
-        )}
-      </Bloco>
-
-      {pro && r.recebidas > 0 && (
-        elite ? (
-          <Mapa r={r} />
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <Bloco titulo="Horários com mais mensagens">
-              <Barras altura="h-24" itens={r.porHora.map((n, h) => ({ rotulo: `${h}h`, valor: n, dica: `${h}h às ${h + 1}h: ${n}` }))} rotulos={(i) => i % 3 === 0} />
-            </Bloco>
-            <Bloco titulo="Dias da semana">
-              <Barras altura="h-24" itens={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ rotulo: SEMANA[d], valor: r.porSemana[d], dica: `${SEMANA[d]}: ${r.porSemana[d]}` }))} rotulos={() => true} />
-            </Bloco>
-          </div>
-        )
+      ) : (
+        <Bloco titulo="Mensagens por dia">
+          {r.recebidas === 0 ? (
+            <p className="text-sm text-tinta-suave">Nenhuma mensagem no período.</p>
+          ) : (
+            <Barras
+              itens={painel.dias.map((d) => ({ rotulo: curto(d.dia), valor: d.recebidas, dica: `${curto(d.dia)}: ${d.recebidas} recebidas, ${d.ia} da IA` }))}
+              rotulos={(i) => painel.dias.length <= 10 || i % Math.ceil(painel.dias.length / 8) === 0}
+            />
+          )}
+        </Bloco>
       )}
 
       {!elite && <RecursoBloqueado recurso={pro ? "relatorioElite" : "relatorioCompleto"} planoAtual={cfg?.plano} clinicaNome={c.clinicaNome} compacto />}

@@ -35,7 +35,7 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { FalarComSyn } from "./suporte";
 import { WhatsappPrimeiro } from "./trava";
 import { GraficoAtendimentos } from "./grafico-atendimentos";
-import { FotoContato, Sparkline } from "./ui";
+import { FotoContato, NomeContato, Sparkline } from "./ui";
 import { Contador } from "./vivo";
 
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
@@ -260,7 +260,7 @@ export default async function InicioCliente({
                 <Bot aria-hidden className="size-3.5" />{" "}
                 {iaLigada ? "IA atendendo" : "IA desligada"}
               </span>
-              {esperando.length > 0 && (
+              {online && esperando.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f59e0b] px-3 py-1 text-[#3b2400]">
                   <Hourglass aria-hidden className="size-3.5" />{" "}
                   {esperando.length}{" "}
@@ -293,12 +293,20 @@ export default async function InicioCliente({
         <WhatsappPrimeiro oQue="os seus números" clinicaNome={c.clinicaNome} />
       ) : (
         <>
-          {/* 2. os números de hoje */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* 2. os números de hoje (WhatsApp desconectado: esmaecidos, "enquanto conectado", 04/12/2026) */}
+          {!online && (
+            <p className="-mb-1 text-[12.5px] font-medium text-tinta-suave">
+              WhatsApp desconectado: os números abaixo são de enquanto estava conectado.
+            </p>
+          )}
+          <section
+            className={`grid grid-cols-2 gap-3 lg:grid-cols-4 ${online ? "" : "opacity-55 saturate-50"}`}
+            title={online ? undefined : "Enquanto conectado"}
+          >
             <NumeroDoDia
               titulo="Mensagens hoje"
               valor={<Contador valor={n.mensagensHoje.valor} />}
-              nota="em relação a ontem"
+              nota={`ontem: ${n.mensagensHoje.ontem.toLocaleString("pt-BR")}`}
               variacao={n.mensagensHoje.variacao}
               serie={n.mensagensHoje.serie}
               cor="#3b82f6"
@@ -351,7 +359,7 @@ export default async function InicioCliente({
                     Ver o relatório →
                   </Link>
                 </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <div className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
                   {[
                     {
                       v: retorno.horasEconomizadas,
@@ -380,7 +388,10 @@ export default async function InicioCliente({
                       I: MessageSquareText,
                       cor: "#8b5cf6",
                     },
-                  ].map(({ v, casas, suf, r, a, I, cor }) => (
+                  ]
+                    // "horas economizadas" só a partir de 1 h (04/12/2026)
+                    .filter((x) => x.r !== "economizadas" || x.v >= 1)
+                    .map(({ v, casas, suf, r, a, I, cor }) => (
                     <div
                       key={r}
                       title={a}
@@ -446,7 +457,12 @@ export default async function InicioCliente({
                   <Hourglass aria-hidden className="size-4 text-[#f59e0b]" />{" "}
                   Esperando a equipe
                 </h2>
-                {esperando.length === 0 ? (
+                {!online ? (
+                  <p className="mt-3 flex items-center gap-2 rounded-xl bg-superficie-2 px-3 py-2.5 text-[13.5px] text-tinta-media">
+                    <Hourglass aria-hidden className="size-4 text-tinta-suave" />{" "}
+                    Pausado: WhatsApp desconectado.
+                  </p>
+                ) : esperando.length === 0 ? (
                   <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#22c55e]/10 px-3 py-2.5 text-[13.5px] text-tinta-media">
                     <CheckCircle2
                       aria-hidden
@@ -463,7 +479,7 @@ export default async function InicioCliente({
                           className="flex items-center justify-between gap-3 rounded-xl bg-[#f59e0b]/10 px-3 py-2 text-[13.5px] hover:bg-[#f59e0b]/20"
                         >
                           <span className="min-w-0 truncate font-medium text-tinta">
-                            {e.nome || e.telefone}
+                            <NomeContato nome={e.nome} telefone={e.telefone} />
                           </span>
                           <span className="shrink-0 text-[12px] text-tinta-suave">
                             {ha(e.em)}
@@ -504,7 +520,7 @@ export default async function InicioCliente({
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2">
                               <span className="truncate text-[14px] font-medium text-tinta">
-                                {x.nome || x.telefone}
+                                <NomeContato nome={x.nome} telefone={x.telefone} />
                               </span>
                               <span className="shrink-0 text-[11.5px] text-tinta-suave">
                                 {ha(x.ultimaEm)}

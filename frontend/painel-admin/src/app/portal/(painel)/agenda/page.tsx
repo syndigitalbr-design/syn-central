@@ -52,7 +52,7 @@ export default async function AgendaCliente({ searchParams }: { searchParams: Pr
             clinicaId={c.clinicaId}
             endereco="/agenda"
             busca={sp}
-            linkGoogle
+            linkGoogle={!c.admin}
             acoes={{ criar: acaoCriarEvento, mudar: acaoMudarEvento, apagar: acaoApagarEvento }}
           />
         </section>
@@ -69,10 +69,17 @@ export default async function AgendaCliente({ searchParams }: { searchParams: Pr
               ? "Conecte de novo para a IA voltar a marcar os horários na sua agenda."
               : "É só entrar na sua conta Google e clicar em Permitir. A IA passa a oferecer só os horários livres e a marcar direto na sua agenda, e você vê tudo aqui."}
           </p>
-          {/* link comum (não <Link>): a rota manda para o Google, fora do painel */}
-          <a href="/api/portal/google/conectar" className="botao botao-primario mt-4 inline-flex">
-            Conectar Google Agenda
-          </a>
+          {c.admin ? (
+            // modo admin (04/12/2026): o Google aberto no navegador é o do admin; só o cliente conecta o dele
+            <p className="mt-4 rounded-xl bg-superficie-2 p-3 text-sm text-tinta-media">
+              Você está no modo admin. Cada cliente conecta a própria conta Google: peça para o cliente entrar no painel dele e clicar em <b>Conectar Google Agenda</b>.
+            </p>
+          ) : (
+            // link comum (não <Link>): a rota manda para o Google, fora do painel
+            <a href="/api/portal/google/conectar" className="botao botao-primario mt-4 inline-flex">
+              Conectar Google Agenda
+            </a>
+          )}
         </section>
       )}
     </div>

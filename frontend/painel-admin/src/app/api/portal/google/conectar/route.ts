@@ -11,6 +11,10 @@ export async function GET(req: NextRequest) {
   const base = basePublica(req);
   const cliente = await clienteAtual();
   if (!cliente) return NextResponse.redirect(`${base}/entrar`);
+  // cada cliente conecta a PRÓPRIA conta (04/12/2026): no modo admin o navegador estaria com o Google
+  // do admin, e a agenda do cliente viraria a do admin. Só o cliente conecta, entrando com o login dele.
+  if (cliente.admin)
+    return NextResponse.redirect(`${base}/agenda?google=erro&motivo=${encodeURIComponent("No modo admin não dá para conectar: o Google conectado seria o seu. Peça para o cliente entrar no painel dele e conectar a conta Google da empresa.")}`);
   const estado = novoEstadoCliente(cliente.clinicaId);
   try {
     const url = await urlAutorizacao(await db(), "cliente", base, estado);

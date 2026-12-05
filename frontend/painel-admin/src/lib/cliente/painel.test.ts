@@ -57,7 +57,7 @@ describe("telas do painel do cliente (layout SYN)", () => {
     const todas = await conversasPainel(db, alfa, "todas");
     expect(todas.lista.map((c) => c.nome)).toEqual(["Maria", "Ana"]);
     expect(todas.totais).toEqual({ todas: 2, nao_lidas: 1, resolvidas: 1 });
-    expect(todas.lista[0]).toMatchObject({ naoLidas: 1, ultimoTexto: "Olá, gostaria de mais informações", status: "nova" });
+    expect(todas.lista[0]).toMatchObject({ naoLidas: 1, ultimoTexto: "Olá, gostaria de mais informações", status: "ia" }); // a IA respondeu por último → "Com a IA" (04/12/2026)
     expect(todas.lista[1].status).toBe("resolvida");
     expect((await conversasPainel(db, alfa, "nao_lidas")).lista.map((c) => c.nome)).toEqual(["Maria"]);
     expect((await conversasPainel(db, alfa, "resolvidas")).lista.map((c) => c.nome)).toEqual(["Ana"]);

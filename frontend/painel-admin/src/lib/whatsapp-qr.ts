@@ -186,6 +186,8 @@ export async function estadoPareamento(db: Db, evo: Evolution | null, clinicaId:
         s.status = await sincronizarWhatsapp(db, evo, clinicaId);
         if (s.status === "conectado") {
           sessoes.delete(clinicaId);
+          // QR/código lido: WhatsApp novo. O painel do cliente passa a mostrar só daqui para a frente
+          await (await import("@/lib/cliente/conexao")).marcarNovaConexao(db, clinicaId).catch(() => undefined);
           await atualizarPerfilWhatsapp(db, evo, clinicaId).catch(() => undefined);
           avisarTelaMudou();
           return;

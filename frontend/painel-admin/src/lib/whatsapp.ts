@@ -372,6 +372,8 @@ export async function atualizarPerfilWhatsapp(
       fotoAtualizadaEm: agora,
       numero: perfil.numero,
       nomePerfil: perfil.nome,
+      // trocou de número (04/12/2026): o painel do cliente começa do zero (o antigo fica guardado)
+      ...(w.numero && perfil.numero && perfil.numero !== w.numero ? { conectadoEm: agora } : {}),
     })
     .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
   if (mudou) avisarTelaMudou();

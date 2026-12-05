@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import { DesenhoLogoSyn } from "@/components/logo-syn";
+import { numeroLegivel } from "@/lib/formato";
 
 /**
  * PEÇAS DO LAYOUT "SYN" DO PAINEL DO CLIENTE (desenho do Matheus, 25/11/2026): logo, gráficos em
@@ -196,5 +197,19 @@ export function IconeInstagram({ className = "size-9" }: { className?: string })
       <circle cx="24" cy="24" r="6.2" fill="none" stroke="#fff" strokeWidth="2.8" />
       <circle cx="31.4" cy="16.6" r="1.7" fill="#fff" />
     </svg>
+  );
+}
+
+/**
+ * Nome do contato (04/12/2026): sem nome, o número legível ("+44 7710 173736") com o rótulo "sem nome".
+ * O rótulo pode ser escondido (`semRotulo`) onde não cabe.
+ */
+export function NomeContato({ nome, telefone, semRotulo = false }: { nome: string | null; telefone: string; semRotulo?: boolean }) {
+  if (nome?.trim()) return <>{nome}</>;
+  return (
+    <>
+      {numeroLegivel(telefone)}
+      {!semRotulo && !telefone.endsWith("@g.us") && <span className="ml-1.5 rounded-full bg-superficie-2 px-1.5 py-px align-middle text-[10.5px] font-medium text-tinta-suave">sem nome</span>}
+    </>
   );
 }

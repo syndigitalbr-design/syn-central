@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, Bot, PauseCircle, Search, UserRound } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
-import { configuracaoCliente, conversasPainel } from "@/lib/cliente/painel";
+import { configuracaoCliente, conversasPainel, DIAS_ANTIGA } from "@/lib/cliente/painel";
+import { desdeConexao } from "@/lib/cliente/conexao";
 import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import {
   historicoPaginado,
@@ -11,13 +12,13 @@ import {
 } from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { FotoContato, IconeWhatsapp } from "../ui";
+import { FotoContato, IconeWhatsapp, NomeContato } from "../ui";
 import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
 import { acaoDevolverIa, acaoPausarIa, acaoResolver } from "./acoes";
 
-type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas";
-const FILTROS: Filtro[] = ["todas", "nao_lidas", "ia", "equipe", "resolvidas"];
+type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas" | "antigas";
+const FILTROS: Filtro[] = ["todas", "nao_lidas", "ia", "equipe", "resolvidas", "antigas"];
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
 const texto = (v: string | string[] | undefined) =>
   typeof v === "string" ? v : "";
@@ -44,11 +45,12 @@ const diaLongo = (d: Date) =>
 const quando = (d: Date) =>
   diaCurto(d) === diaCurto(new Date()) ? hora(d) : diaCurto(d).slice(0, 5);
 
+// 04/12/2026: o selo segue quem respondeu por último
 const NOME_SITUACAO: Record<string, string> = {
-  em_atendimento: "Atendida pela sua equipe",
+  em_atendimento: "Com a equipe",
   resolvida: "Resolvida",
-  nova: "Atendida pela IA",
-  ia: "Atendida pela IA",
+  nova: "Com a IA",
+  ia: "Com a IA",
 };
 
 /**
@@ -85,15 +87,18 @@ export default async function ConversasCliente({
   const daIa = (s: string) => s === "ia" || s === "nova";
   const contagem: Record<Filtro, number> = {
     todas: todas.length,
-    nao_lidas: todas.filter((x) => x.naoLidas > 0).length,
+    nao_lidas: todas.filter((x) => x.naoLidas > 0 && !x.antiga).length,
     ia: todas.filter((x) => daIa(x.status)).length,
     equipe: todas.filter((x) => x.status === "em_atendimento").length,
     resolvidas: todas.filter((x) => x.status === "resolvida").length,
+    antigas: todas.filter((x) => x.antiga).length,
   };
   const lista = todas.filter((x) =>
     filtro === "nao_lidas"
-      ? x.naoLidas > 0
-      : filtro === "ia"
+      ? x.naoLidas > 0 && !x.antiga
+      : filtro === "antigas"
+        ? x.antiga
+        : filtro === "ia"
         ? daIa(x.status)
         : filtro === "equipe"
           ? x.status === "em_atendimento"
@@ -111,7 +116,8 @@ export default async function ConversasCliente({
     : null;
   // conversas pesadas (03/12/2026): as 100 mais recentes; "Ver mensagens anteriores" traz mais
   const quantas = quantasVer(sp.ver);
-  const [{ mensagens: historico, temMais }, estado] = aberta
+  const desde = await desdeConexao(banco, c.clinicaId);
+  const [{ mensagens: historicoTodo, temMais: temMaisTodo }, estado] = aberta
     ? await Promise.all([
         historicoPaginado(
           banco,
@@ -122,6 +128,9 @@ export default async function ConversasCliente({
         estadoConversa(banco, c.clinicaId, aberta.id),
       ])
     : [{ mensagens: [], temMais: false }, null];
+  // só o WhatsApp atual (04/12/2026): as mensagens de antes da conexão não aparecem
+  const historico = desde ? historicoTodo.filter((m) => m.criadaEm >= desde) : historicoTodo;
+  const temMais = temMaisTodo && historico.length === historicoTodo.length;
 
   const link = (o: { filtro?: Filtro; c?: string | null }) => {
     const f = o.filtro ?? filtro;
@@ -141,6 +150,8 @@ export default async function ConversasCliente({
     ["ia", "Com a IA", contagem.ia],
     ["equipe", "Com a equipe", contagem.equipe],
     ["resolvidas", "Resolvidas", contagem.resolvidas],
+    // paradas há mais de 7 dias sem resolver (04/12/2026)
+    ["antigas", "Antigas", contagem.antigas],
   ];
   const situacao =
     aberta && estado
@@ -204,7 +215,9 @@ export default async function ConversasCliente({
             <p className="p-6 text-center text-sm text-tinta-suave">
               {busca
                 ? "Ninguém com esse nome ou número."
-                : "Nenhuma conversa aqui."}
+                : filtro === "antigas"
+                  ? `Nenhuma conversa parada há mais de ${DIAS_ANTIGA} dias.`
+                  : "Nenhuma conversa aqui."}
             </p>
           ) : (
             <ul className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto">
@@ -222,7 +235,7 @@ export default async function ConversasCliente({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">
-                            {x.nome || telefone(x.telefone)}
+                            <NomeContato nome={x.nome} telefone={x.telefone} />
                           </span>
                           <span
                             className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}
@@ -287,7 +300,7 @@ export default async function ConversasCliente({
                 <FotoContato foto={aberta.foto} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
-                    {aberta.nome || telefone(aberta.telefone)}
+                    <NomeContato nome={aberta.nome} telefone={aberta.telefone} semRotulo />
                   </p>
                   <p className="truncate text-xs text-[var(--wa-suave)]">
                     <span className="font-medium text-[var(--wa-texto)]">

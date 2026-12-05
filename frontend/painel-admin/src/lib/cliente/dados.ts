@@ -4,6 +4,7 @@ import { clinicaIa, clinicas, clinicaWhatsapp, contatos, conversas, mensagens } 
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
 import { listarContatos } from "@/lib/conversas";
 import { metricasClinica } from "@/lib/metricas";
+import { comecoVisivel, desdeConexao } from "./conexao";
 
 /**
  * DADOS DO PAINEL DO CLIENTE. Tudo recebe o `clinicaId` da SESSÃO do cliente (nunca da tela),
@@ -60,7 +61,8 @@ export function periodoCliente(nome: string, hoje: string, de?: string, ate?: st
 
 /** Números e mensagens por dia no período (recebidas, respondidas pela IA e pela equipe). */
 export async function dashboardCliente(db: Db, clinicaId: string, p: PeriodoCliente) {
-  const ini = diaParaData(p.de)!;
+  // só o WhatsApp atual (04/12/2026)
+  const ini = comecoVisivel(diaParaData(p.de)!, await desdeConexao(db, clinicaId));
   const fimDia = somarDias(p.ate, 1);
   const fim = diaParaData(fimDia)!;
   const [metricas, porDia, [novos]] = await Promise.all([

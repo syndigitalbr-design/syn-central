@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, mensagens, respostasIa, type Horarios } from "@/db/schema";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
+import { comecoVisivel, desdeConexao } from "./conexao";
 
 /**
  * DADOS DAS TELAS DO PAINEL DO CLIENTE (layout "SYN", 25/11/2026). Todas recebem o `clinicaId` da
@@ -10,7 +11,9 @@ import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
  */
 /** Mínimo no período anterior para mostrar a variação (com pouco dado, "↓100%" só assusta). */
 export const MINIMO_PARA_COMPARAR = 5;
-const variacao = (agora: number, antes: number) => (antes < MINIMO_PARA_COMPARAR ? null : Math.round(((agora - antes) / antes) * 100));
+/** A variação (▲/▼ %) só aparece com pelo menos 20 itens no período (04/12/2026). */
+export const MINIMO_NO_PERIODO = 20;
+const variacao = (agora: number, antes: number) => (agora < MINIMO_NO_PERIODO || antes < MINIMO_PARA_COMPARAR ? null : Math.round(((agora - antes) / antes) * 100));
 
 /** Uma série por dia (dias de Brasília) a partir de linhas { dia, n }. */
 function porDia(linhas: { dia: string; n: number }[], de: string, ate: string) {
@@ -24,8 +27,10 @@ const diaSql = (col: unknown) => sql<string>`to_char(${col} at time zone 'Americ
 export async function numerosInicio(db: Db, clinicaId: string, agora = new Date()) {
   const hoje = dataParaDia(agora);
   const de7 = somarDias(hoje, -6);
-  const ini7 = diaParaData(de7)!;
-  const ini14 = diaParaData(somarDias(hoje, -13))!;
+  // só o WhatsApp atual (04/12/2026): antes da conexão não conta
+  const desde = await desdeConexao(db, clinicaId);
+  const ini7 = comecoVisivel(diaParaData(de7)!, desde);
+  const ini14 = comecoVisivel(diaParaData(somarDias(hoje, -13))!, desde);
   const fim = diaParaData(somarDias(hoje, 1))!;
   const [msgs, novos, respostas] = await Promise.all([
     db
@@ -66,7 +71,7 @@ export async function numerosInicio(db: Db, clinicaId: string, agora = new Date(
     .where(and(eq(respostasIa.clinicaId, clinicaId), inArray(respostasIa.status, ["respondida", "agrupada"]), gte(respostasIa.criadoEm, ini7), lt(respostasIa.criadoEm, fim)));
   const taxaResposta = recebidas7 ? Math.min(100, Math.round((Number(atendidas) / recebidas7) * 100)) : null;
   return {
-    mensagensHoje: { valor: doDia(msgs, hoje), variacao: variacao(doDia(msgs, hoje), doDia(msgs, ontem)), serie: porDia(msgs, de7, hoje).map((x) => x.n) },
+    mensagensHoje: { valor: doDia(msgs, hoje), ontem: doDia(msgs, ontem), variacao: variacao(doDia(msgs, hoje), doDia(msgs, ontem)), serie: porDia(msgs, de7, hoje).map((x) => x.n) },
     contatosNovos: { valor: novos7, variacao: variacao(novos7, novosAntes), serie: porDia(novos, de7, hoje).map((x) => x.n) },
     tempoResposta: { segundos: tempoMedio, serie: porDia(respostas.map((r) => ({ dia: r.dia, n: r.segundos })), de7, hoje).map((x) => x.n) },
     taxaResposta: { valor: taxaResposta, serie: porDia(msgs, de7, hoje).map((x) => x.n) },
@@ -77,10 +82,11 @@ export async function numerosInicio(db: Db, clinicaId: string, agora = new Date(
 export async function atendimentosPorDia(db: Db, clinicaId: string, dias: 7 | 30, agora = new Date()) {
   const hoje = dataParaDia(agora);
   const de = somarDias(hoje, -(dias - 1));
+  const desde = await desdeConexao(db, clinicaId);
   const linhas = await db
     .select({ dia: diaSql(mensagens.criadaEm), n: sql<number>`count(distinct ${mensagens.conversaId})`.mapWith(Number) })
     .from(mensagens)
-    .where(and(eq(mensagens.clinicaId, clinicaId), eq(mensagens.origem, "paciente"), gte(mensagens.criadaEm, diaParaData(de)!), lt(mensagens.criadaEm, diaParaData(somarDias(hoje, 1))!)))
+    .where(and(eq(mensagens.clinicaId, clinicaId), eq(mensagens.origem, "paciente"), gte(mensagens.criadaEm, comecoVisivel(diaParaData(de)!, desde)), lt(mensagens.criadaEm, diaParaData(somarDias(hoje, 1))!)))
     .groupBy(sql`1`);
   return porDia(linhas, de, hoje);
 }
@@ -95,7 +101,9 @@ export async function canaisCliente(db: Db, clinicaId: string) {
 }
 
 export type StatusConversa = "nova" | "em_atendimento" | "ia" | "resolvida";
-export const NOMES_STATUS: Record<StatusConversa, string> = { nova: "Novo", em_atendimento: "Em atendimento", ia: "Com a IA", resolvida: "Resolvido" };
+export const NOMES_STATUS: Record<StatusConversa, string> = { nova: "Novo", em_atendimento: "Com a equipe", ia: "Com a IA", resolvida: "Resolvido" };
+/** Parada há mais que isso (sem resolver): sai de "Esperando" e vai para "Antigas" (04/12/2026). */
+export const DIAS_ANTIGA = 7;
 
 /**
  * Conversas (uma linha por contato): a última mensagem, quantas o contato mandou sem resposta
@@ -103,6 +111,7 @@ export const NOMES_STATUS: Record<StatusConversa, string> = { nova: "Novo", em_a
  * assumiu), Novo (contato de hoje) ou Com a IA.
  */
 export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas" | "nao_lidas" | "resolvidas", busca = "", agora = new Date()) {
+  const desde = await desdeConexao(db, clinicaId);
   const linhas = await db
     .select({
       id: contatos.id,
@@ -121,7 +130,7 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
     db
       .select({ conversaId: mensagens.conversaId, texto: mensagens.texto, origem: mensagens.origem, criadaEm: mensagens.criadaEm, direcao: mensagens.direcao })
       .from(mensagens)
-      .where(inArray(mensagens.conversaId, ids))
+      .where(and(inArray(mensagens.conversaId, ids), desde ? gte(mensagens.criadaEm, desde) : undefined))
       .orderBy(asc(mensagens.criadaEm)),
   ]);
   const porConversa = new Map<string, typeof ultimas>();
@@ -139,15 +148,29 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
       const ultima = ms.at(-1)!;
       let naoLidas = 0;
       for (let i = ms.length - 1; i >= 0 && ms[i].direcao === "entrada"; i--) naoLidas++;
-      const humano = cv.transferida || (cv.iaPausadaAte && cv.iaPausadaAte > agora) || ms.some((m) => m.origem === "humano" && m.criadaEm > new Date(agora.getTime() - 12 * 3_600_000));
-      const status: StatusConversa = cv.status === "encerrada" ? "resolvida" : humano ? "em_atendimento" : dataParaDia(l.criadoEm) === hoje ? "nova" : "ia";
-      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas, status };
+      // o selo segue quem respondeu por último (04/12/2026): equipe → "Com a equipe"; IA → "Com a IA"
+      const ultimaResposta = ms.findLast((m) => m.origem !== "paciente");
+      const pausada = !!cv.iaPausadaAte && cv.iaPausadaAte > agora;
+      const status: StatusConversa =
+        cv.status === "encerrada"
+          ? "resolvida"
+          : pausada || ultimaResposta?.origem === "humano"
+            ? "em_atendimento"
+            : ultimaResposta?.origem === "ia"
+              ? "ia"
+              : cv.transferida
+                ? "em_atendimento"
+                : dataParaDia(l.criadoEm) === hoje
+                  ? "nova"
+                  : "ia";
+      const antiga = status !== "resolvida" && agora.getTime() - ultima.criadaEm.getTime() > DIAS_ANTIGA * 86_400_000;
+      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas, status, antiga };
     })
     .sort((a, b) => b.ultimaEm.getTime() - a.ultimaEm.getTime());
   const termo = busca.trim().toLowerCase();
   const buscadas = termo ? tudo.filter((c) => (c.nome ?? "").toLowerCase().includes(termo) || c.telefone.includes(termo.replace(/\D/g, "") || "§")) : tudo;
-  const totais = { todas: buscadas.length, nao_lidas: buscadas.filter((c) => c.naoLidas > 0).length, resolvidas: buscadas.filter((c) => c.status === "resolvida").length };
-  const lista = filtro === "nao_lidas" ? buscadas.filter((c) => c.naoLidas > 0) : filtro === "resolvidas" ? buscadas.filter((c) => c.status === "resolvida") : buscadas;
+  const totais = { todas: buscadas.length, nao_lidas: buscadas.filter((c) => c.naoLidas > 0 && !c.antiga).length, resolvidas: buscadas.filter((c) => c.status === "resolvida").length };
+  const lista = filtro === "nao_lidas" ? buscadas.filter((c) => c.naoLidas > 0 && !c.antiga) : filtro === "resolvidas" ? buscadas.filter((c) => c.status === "resolvida") : buscadas;
   return { lista, totais };
 }
 
