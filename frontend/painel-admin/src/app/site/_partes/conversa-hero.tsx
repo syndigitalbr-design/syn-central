@@ -229,7 +229,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
   return (
     <figure
       ref={figura}
-      className="relative mx-auto w-full max-w-105"
+      className="relative mx-auto w-full max-w-105 lg:max-w-[clamp(380px,46svh,540px)]"
       aria-label="Exemplo ilustrativo de uma conversa no WhatsApp atendida pela IA da SYN"
     >
       <div className="relative">
@@ -290,7 +290,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
             {/* mensagens */}
             <ol
               key={conversa.id}
-              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px] lg:h-[clamp(260px,calc(100svh-330px),440px)]"
+              className="wa-fundo flex h-[420px] flex-col gap-2 overflow-hidden px-3.5 py-4 sm:h-[440px] lg:h-[clamp(240px,calc(100svh-335px),700px)]"
               aria-live="off"
             >
               <li className="mx-auto mb-1 w-fit rounded-lg bg-[#182229] px-3 py-1 text-[11.5px] font-medium text-[#8696a0]">
@@ -369,7 +369,7 @@ export function ConversaHero({ conversas = CONVERSAS }: { conversas?: Conversa[]
       </div>
 
       {/* 03/12/2026: sem balões flutuando; os dois pontos viram texto simples embaixo do celular */}
-      <ul className="mt-6 grid grid-cols-2 gap-4 text-left">
+      <ul className="mt-6 grid grid-cols-2 gap-4 text-left lg:mt-4">
         <li className="flex items-start gap-2.5">
           <Check
             className="mt-0.5 size-4.5 shrink-0 text-[#1fa855]"

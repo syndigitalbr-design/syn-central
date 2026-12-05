@@ -6,6 +6,8 @@
 
 ## 05/12/2026
 
+- **Site** — **O topo do site agora ocupa a tela do computador de cima a baixo (link: syngroup.online).** O título, o texto e o celular da conversa crescem junto com a altura da tela; em tela grande fica tudo maior, em notebook tudo cabe sem descer.
+
 - **Site** — **O topo do site agora cabe inteiro na tela do computador, sem precisar descer (link: syngroup.online).** O título, o texto, os botões e o celular da conversa se ajustam à altura da tela (testado em 1280×720, 1366×768, 1440×900 e 1920×1080). A simulação ganhou mais faixa escura em cima e embaixo, os cartões de planos ficaram mais estreitos no computador (as duas fileiras alinhadas) e o rodapé mostra o contato uma vez só (saíram os ícones repetidos).
 
 - **Clientes** — **O login do painel do cliente agora é criado junto com o cliente, no cadastro (link: admin.syngroup.online → Clientes → Novo cliente).** O cadastro pede o e-mail e a senha do login e confere antes de salvar. O quadro solto "Novo login" saiu da aba Acesso; só cliente antigo sem login vê ali um formulário pequeno para criar o dele uma vez.

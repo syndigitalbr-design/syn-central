@@ -201,7 +201,7 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
         <section
           id="inicio"
           aria-labelledby="titulo-hero"
-          className="relative scroll-mt-16 overflow-hidden pt-24 pb-20 sm:pt-28 sm:pb-24 lg:flex lg:h-[100svh] lg:min-h-[600px] lg:items-center lg:pt-[4.5rem] lg:pb-4"
+          className="relative scroll-mt-16 overflow-hidden pt-24 pb-20 sm:pt-28 sm:pb-24 lg:flex lg:h-[100svh] lg:min-h-[600px] lg:items-center lg:pt-[4.5rem] lg:pb-2"
         >
           {/* a diagonal do N da logo, bem clara, atrás da cena */}
           <svg
@@ -221,17 +221,17 @@ export function PaginaSite({ nicho }: { nicho?: Nicho } = {}) {
               </p>
               <h1
                 id="titulo-hero"
-                className="mt-4 text-[40px] font-semibold text-site-marinho sm:text-[54px] lg:text-[clamp(40px,6.4svh,58px)]"
+                className="mt-4 text-[40px] font-semibold text-site-marinho sm:text-[54px] lg:text-[clamp(40px,7.6svh,84px)]"
               >
                 <span className="block">Seu cliente não espera.</span>{" "}
                 <span className="block">Sua IA também não.</span>
               </h1>
               {/* 04/12/2026: o subtítulo diz o que a IA faz, sem rodeio */}
-              <p className="mt-6 max-w-[34rem] text-[17.5px] leading-relaxed text-site-texto sm:text-[19px] lg:mt-4">
+              <p className="mt-6 max-w-[34rem] text-[17.5px] leading-relaxed text-site-texto sm:text-[19px] lg:mt-[2.5svh] lg:max-w-[40rem] lg:text-[clamp(17px,2.1svh,23px)]">
                 {nicho?.subtitulo ??
                   "Sua IA responde os clientes no WhatsApp em segundos, de dia, de noite e no fim de semana, e já marca o horário sozinha."}
               </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row lg:mt-6">
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row lg:mt-[4svh]">
                 <Botao href="#contato" contato="teste" className="botao-neon">
                   <Gift className="size-5" strokeWidth={2} aria-hidden />{" "}
                   Testar grátis {TESTE_GRATIS.dias} dias
