@@ -13,5 +13,7 @@ export function GET() {
   return Response.json({
     ok: true,
     atendente: { ligado: s.ligado, ultimaRodadaOkHaSegundos: ha(s.ultimaRodadaOk), ultimoErro: s.ultimoErro, erroHaSegundos: ha(s.erroEm), entrada: s.entrada },
+    whatsapp: { ultimaChegadaHaSegundos: ha(s.webhookEm), oQueFez: s.webhookFeito },
+    ia: { ultimoPuloHaSegundos: ha(s.puloEm), motivo: s.puloMotivo },
   });
 }

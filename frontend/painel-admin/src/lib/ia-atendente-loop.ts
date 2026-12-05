@@ -13,11 +13,34 @@ const ENTRADA_MS = 10 * 60_000;
 const global_ = globalThis as unknown as { __synAtendente?: NodeJS.Timeout; __synEntrada?: NodeJS.Timeout; __synSaude?: SaudeAtendente };
 
 /** Como o atendente está (05/12/2026): vai no /api/saude, para saber na hora se a fila parou. */
-export type SaudeAtendente = { ligado: boolean; ultimaRodadaOk: number | null; ultimoErro: string | null; erroEm: number | null; entrada: string | null };
+export type SaudeAtendente = {
+  ligado: boolean;
+  ultimaRodadaOk: number | null;
+  ultimoErro: string | null;
+  erroEm: number | null;
+  entrada: string | null;
+  /** A última chamada do WhatsApp (webhook) e o que o painel fez com ela ("gravada", "ignorado: …"). */
+  webhookEm: number | null;
+  webhookFeito: string | null;
+  /** A última mensagem que a IA pulou e por quê. */
+  puloEm: number | null;
+  puloMotivo: string | null;
+};
+const VAZIA: SaudeAtendente = { ligado: false, ultimaRodadaOk: null, ultimoErro: null, erroEm: null, entrada: null, webhookEm: null, webhookFeito: null, puloEm: null, puloMotivo: null };
 export function saudeAtendente(): SaudeAtendente {
-  return global_.__synSaude ?? { ligado: false, ultimaRodadaOk: null, ultimoErro: null, erroEm: null, entrada: null };
+  return global_.__synSaude ?? VAZIA;
 }
-const saude = () => (global_.__synSaude ??= { ligado: false, ultimaRodadaOk: null, ultimoErro: null, erroEm: null, entrada: null });
+const saude = () => (global_.__synSaude ??= { ...VAZIA });
+/** O webhook do WhatsApp chegou: anota o que foi feito (sem texto da mensagem nem número). */
+export function anotarWebhook(feito: string) {
+  saude().webhookEm = Date.now();
+  saude().webhookFeito = feito.slice(0, 160);
+}
+/** A IA pulou uma mensagem: anota o motivo. */
+export function anotarPulo(motivo: string) {
+  saude().puloEm = Date.now();
+  saude().puloMotivo = motivo.slice(0, 160);
+}
 /** Uma rodada travada há mais que isto libera a fila (a "pega" no banco impede responder duas vezes). */
 const TRAVADA_MS = 3 * 60_000;
 

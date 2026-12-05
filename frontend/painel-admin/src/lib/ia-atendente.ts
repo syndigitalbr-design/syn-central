@@ -1,3 +1,4 @@
+import { anotarPulo } from "./ia-atendente-loop";
 import { whatsappPronto } from "./whatsapp/provedor";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import type { GoogleAgenda } from "./agenda-contato";
@@ -406,6 +407,7 @@ async function atenderConversa(
     }
   };
   const pular = async (motivo: string) => {
+    anotarPulo(motivo);
     await marcar("pulada", { motivo });
     return "puladas" as const;
   };
