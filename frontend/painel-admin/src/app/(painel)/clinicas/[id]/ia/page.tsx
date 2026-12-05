@@ -8,7 +8,8 @@ import { telefone } from "@/lib/formato";
 import { QuadroGastoIa } from "@/components/gasto-ia";
 import { resumoGastoIa } from "@/lib/gasto-ia";
 import { db } from "@/db";
-import { admins } from "@/db/schema";
+import { admins, clinicaIa, clinicas } from "@/db/schema";
+import { and, isNull, ne } from "drizzle-orm";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { lerConversaTeste } from "@/lib/conversa-teste";
@@ -47,6 +48,7 @@ import {
   acaoSimular,
 } from "./acoes";
 import { Simulador } from "./simulador";
+import { EspelharComportamento } from "./espelhar";
 import { BateriaIa } from "./bateria";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
@@ -214,6 +216,15 @@ export default async function AbaIa({
   const emUso = new Set(
     categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id),
   );
+  // "Espelhar de outro cliente" (04/12/2026): o que cada outro cliente tem marcado
+  const outrosClientes = (
+    await (await db())
+      .select({ id: clinicas.id, nome: clinicas.nome, ids: clinicaIa.comportamentoIds })
+      .from(clinicas)
+      .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+      .where(and(ne(clinicas.id, id), isNull(clinicas.excluidaEm)))
+      .orderBy(clinicas.nome)
+  ).map((o) => ({ id: o.id, nome: o.nome, padrao: o.ids === null, ids: categoriasDoCliente(categorias, o.ids).map((x) => x.id) }));
   const versoes = (await listarVersoes(await db(), id)).map((v) => ({
     ...v,
     publicadoEm: v.publicadoEm.toISOString(),
@@ -350,6 +361,7 @@ export default async function AbaIa({
                 Escolher para este cliente
               </label>
             </div>
+            <EspelharComportamento clientes={outrosClientes} />
             <BuscaInteligente placeholder="Buscar nicho ou subnicho (ex.: emoji, alegre, preço)…" />
             <ul className="grid items-stretch gap-3 lg:grid-cols-2">
               {arvoreComportamento(categorias).map((n) => {

@@ -37,7 +37,7 @@ export function EditorHorario({ inicial, salvar }: { inicial: Partial<Horarios>;
   const [l, setL] = useState(() => paraLinhas(inicial));
   const mudar = (d: Dia, x: Partial<Linha>) => setL((v) => ({ ...v, [d]: { ...v[d], ...x } }));
   return (
-    <Formulario acao={salvar} textoBotao="Salvar horário" className="space-y-2">
+    <Formulario acao={salvar} textoBotao="Salvar horário" className="space-y-2" manterCampos>
       <div className="space-y-1.5">
         {DIAS.map(([d, nome]) => {
           const x = l[d];

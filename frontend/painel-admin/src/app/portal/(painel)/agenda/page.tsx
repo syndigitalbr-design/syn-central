@@ -1,5 +1,6 @@
 import { CalendarCheck } from "lucide-react";
-import { AgendaDoCliente } from "@/components/agenda/agenda-do-cliente";
+import { Suspense } from "react";
+import { AgendaCarregando, AgendaDoCliente, chaveDaAgenda } from "@/components/agenda/agenda-do-cliente";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
@@ -48,13 +49,15 @@ export default async function AgendaCliente({ searchParams }: { searchParams: Pr
       )}
       {google?.status === "conectado" ? (
         <section className="cartao p-3 sm:p-4">
-          <AgendaDoCliente
-            clinicaId={c.clinicaId}
-            endereco="/agenda"
-            busca={sp}
-            linkGoogle={!c.admin}
-            acoes={{ criar: acaoCriarEvento, mudar: acaoMudarEvento, apagar: acaoApagarEvento }}
-          />
+          <Suspense key={chaveDaAgenda(sp)} fallback={<AgendaCarregando />}>
+            <AgendaDoCliente
+              clinicaId={c.clinicaId}
+              endereco="/agenda"
+              busca={sp}
+              linkGoogle={!c.admin}
+              acoes={{ criar: acaoCriarEvento, mudar: acaoMudarEvento, apagar: acaoApagarEvento }}
+            />
+          </Suspense>
         </section>
       ) : (
         <section className="cartao mx-auto max-w-xl p-6 text-center sm:p-8">

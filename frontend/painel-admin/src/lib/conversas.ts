@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
   clinicaIa,
@@ -10,6 +11,15 @@ import {
   respostasIa,
 } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
+import { mesmoNumero } from "./numero-clinica";
+
+/** "Números que a IA responde" do cliente (vazio = todo mundo). Recurso do Controle não tem lista. */
+async function numerosDaIa(db: Db, dono: Dono): Promise<string[]> {
+  if (dono.tipo !== "clinica") return [];
+  const [ia] = await db.select({ n: clinicaIa.numerosIa }).from(clinicaIa).where(eq(clinicaIa.clinicaId, dono.id));
+  return ia?.n ?? [];
+}
+const foraDaLista = (lista: string[], telefone: string) => lista.length > 0 && !lista.some((n) => mesmoNumero(n, telefone));
 
 /**
  * Conversas (só leitura) de uma clínica ou de um recurso do Controle. Quem grava é o n8n
@@ -69,8 +79,12 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
       desc(contatos.criadoEm),
     )
     .limit(limite);
+  // 04/12/2026: com "Números que a IA responde" preenchida, quem está fora da lista aparece com a
+  // resposta DESLIGADA (é o que acontece de verdade); apagou a lista, volta ao que era
+  const lista = await numerosDaIa(db, dono);
   return linhas.map((l) => ({
     ...l,
+    iaLigada: l.iaLigada && !foraDaLista(lista, l.telefone),
     total: Number(l.total),
     transferida: !!l.transferida,
   }));
@@ -109,6 +123,18 @@ export async function apagarContexto(
 
 export type ContatoDaLista = Awaited<ReturnType<typeof listarContatos>>[number];
 
+/** A "vez" da IA de cada mensagem do cliente (mesma tabela, ligada pela mensagem recebida). */
+const vez = alias(respostasIa, "vez_ia");
+
+/** O motivo, em português, de uma mensagem do cliente ter ficado sem resposta (null = não sabemos). */
+export function porQueSemResposta(status: string | null, motivo: string | null): string {
+  if (status === "pulada") return `a IA não respondeu: ${motivo ?? "regra do cliente"}`;
+  if (status === "erro") return `a IA deu erro: ${motivo ?? "sem detalhe"}`;
+  if (status === "respondida" || status === "agrupada") return "a IA escreveu, mas a resposta não chegou ao WhatsApp";
+  if (status === "processando") return "a IA travou no meio da resposta";
+  return "a IA nem chegou a ver esta mensagem (o atendente automático não rodou)";
+}
+
 /** Histórico do contato (todas as conversas dele), só se ele for deste dono. Mais antigas primeiro. */
 export async function historicoDoContato(
   db: Db,
@@ -136,10 +162,14 @@ export async function historicoDoContato(
       // separado (03/12/2026): o que a IA leu (prompt, base, histórico, mensagem) e o que escreveu
       tokensLidos: respostasIa.tokensEntrada,
       tokensEscritos: respostasIa.tokensSaida,
+      // por que a IA não respondeu esta mensagem do cliente (04/12/2026): pulada (motivo), erro, etc.
+      iaStatus: vez.status,
+      iaMotivo: vez.motivo,
     })
     .from(mensagens)
     .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
     .leftJoin(respostasIa, eq(respostasIa.respostaMensagemId, mensagens.id))
+    .leftJoin(vez, eq(vez.mensagemId, mensagens.id))
     .where(and(eq(conversas.contatoId, contatoId), mensagemDoDonoSql(dono)))
     .orderBy(desc(mensagens.criadaEm))
     .limit(limite);
@@ -208,7 +238,13 @@ export async function alternarIaContato(
   ligada: boolean,
 ) {
   const c = await contatoDoDono(db, dono, contatoId);
-  if (c.iaLigada === ligada) return;
+  // ligar um contato que está fora de "Números que a IA responde" põe o número dele na lista (04/12/2026);
+  // desligar não mexe na lista (tirar o último número liberaria todo mundo)
+  const lista = await numerosDaIa(db, dono);
+  const entraNaLista = ligada && foraDaLista(lista, c.telefone);
+  if (c.iaLigada === ligada && !entraNaLista) return;
+  if (entraNaLista)
+    await db.update(clinicaIa).set({ numerosIa: [...lista, c.telefone.replace(/\D/g, "")] }).where(eq(clinicaIa.clinicaId, dono.id));
   await db
     .update(contatos)
     .set({ iaLigada: ligada })
@@ -218,9 +254,11 @@ export async function alternarIaContato(
     acao: ligada ? "ia.contato.ligar" : "ia.contato.desligar",
     alvo: contatoId,
     antes: { iaLigada: c.iaLigada },
-    depois: { iaLigada: ligada, contato: c.nome ?? c.telefone },
+    depois: { iaLigada: ligada, contato: c.nome ?? c.telefone, ...(entraNaLista ? { entrouNaLista: true } : {}) },
     sucesso: true,
   });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
 }
 
 /** Liga/desliga a IA de um recurso do Controle. (Clínica: usa alternarIa, que exige prompt e modelo.) */

@@ -3,7 +3,7 @@ import type { Db } from "@/db";
 import { clinicas, contatos, conversas, eventos } from "@/db/schema";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { agendarLembrete, cancelarLembrete, horariosDoContato } from "./agenda-contato";
-import { esquecerAgenda, fusoDoCliente, quandoLegivel } from "./agenda-ia";
+import { esquecerAgenda, fusoDoCliente, lembrarEventos, quandoLegivel } from "./agenda-ia";
 import type { ContaAgenda, EventoDaAgenda } from "./integracoes/google";
 
 /**
@@ -56,7 +56,8 @@ async function contaObrigatoria(db: Db, clinicaId: string) {
 export async function eventosDoCliente(db: Db, clinicaId: string, de: Date, ate: Date, g: GoogleDoPainel = googleDoPainel) {
   const conta = await contaAgendaDoCliente(db, clinicaId);
   if (!conta) return { conta: null, eventos: [] as EventoCliente[] };
-  const lista = await g.listar(db, conta, de, ate);
+  // o Google é a parte lenta: guarda 30 s (só com o Google de verdade; os testes passam um falso)
+  const lista = g === googleDoPainel ? await lembrarEventos(clinicaId, de, ate, () => g.listar(db, conta, de, ate)) : await g.listar(db, conta, de, ate);
   const daIa = new Map(
     (await agendamentosDosEventos(db, clinicaId, lista.map((e) => e.id))).map((l) => {
       const d = l.dados as Dados;

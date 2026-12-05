@@ -17,6 +17,24 @@ const VISTAS: [Vista, string][] = [
 ];
 const fmt = (dia: string, o: Intl.DateTimeFormatOptions) => new Date(diaParaData(dia)!.getTime() - FUSO_MS + 12 * 3600_000).toLocaleDateString("pt-BR", { timeZone: "UTC", ...o });
 
+/** O que aparece enquanto o Google responde (a página já abre na hora; só o calendário espera). */
+export function AgendaCarregando() {
+  return (
+    <div className="animate-pulse" role="status" aria-label="Carregando a agenda">
+      <div className="mb-3 flex gap-2">
+        <div className="h-8 w-28 rounded-lg bg-superficie-2" />
+        <div className="h-8 w-48 rounded-lg bg-superficie-2" />
+        <div className="ml-auto h-8 w-40 rounded-lg bg-superficie-2" />
+      </div>
+      <div className="h-[28rem] rounded-xl bg-superficie-2" />
+      <p className="mt-2 text-sm text-tinta-suave">Carregando a agenda…</p>
+    </div>
+  );
+}
+
+/** A chave do "carregando": muda quando troca a semana/dia/mês, para mostrar o aviso na hora. */
+export const chaveDaAgenda = (busca: Record<string, string | string[] | undefined>) => `${busca.ver ?? ""}|${busca.data ?? ""}`;
+
 export async function AgendaDoCliente({
   clinicaId,
   endereco,

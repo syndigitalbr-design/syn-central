@@ -6,7 +6,8 @@ import { FUSOS_BR, previaAgenda } from "@/lib/agenda-ia";
 import { COMBINADOS, fichaParaCliente, hojeBrasilia, lerConfigAgenda, PEDIR_AO_AGENDAR, progressoAgenda, resumoQuandoMarca } from "@/lib/agenda-config";
 import { conexaoCliente, contaGoogle, donoCliente, listarAgendas } from "@/lib/integracoes/google";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { AgendaDoCliente } from "@/components/agenda/agenda-do-cliente";
+import { Suspense } from "react";
+import { AgendaCarregando, AgendaDoCliente, chaveDaAgenda } from "@/components/agenda/agenda-do-cliente";
 import {
   acaoApagarEventoCliente,
   acaoCriarEventoCliente,
@@ -47,15 +48,24 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
   const c = await clinicaDaRota(id);
   const ligada = c.ia.agendaLigada;
   const banco = await db();
-  const [syn, previa, config, google] = await Promise.all([contaGoogle(banco, "syn"), previaAgenda(banco, id), lerConfigAgenda(banco, id), conexaoCliente(banco, id)]);
-  // agendas da conta do cliente, para escolher (só com a conexão ativa)
-  const agendas =
-    google?.status === "conectado"
-      ? await listarAgendas(banco, donoCliente(id)).then(
-          (lista) => ({ ok: true as const, lista }),
-          (e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Não deu para listar as agendas." }),
-        )
-      : null;
+  // tudo ao mesmo tempo (04/12/2026, "a agenda trava para entrar"): antes a lista de agendas do Google
+  // esperava as outras leituras terminarem; o calendário em si carrega à parte (Suspense, mais abaixo)
+  const [syn, previa, config, [google, agendas]] = await Promise.all([
+    contaGoogle(banco, "syn"),
+    previaAgenda(banco, id),
+    lerConfigAgenda(banco, id),
+    conexaoCliente(banco, id).then(async (google) => {
+      // agendas da conta do cliente, para escolher (só com a conexão ativa)
+      const agendas =
+        google?.status === "conectado"
+          ? await listarAgendas(banco, donoCliente(id)).then(
+              (lista) => ({ ok: true as const, lista }),
+              (e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Não deu para listar as agendas." }),
+            )
+          : null;
+      return [google, agendas] as const;
+    }),
+  ]);
   const horarios = c.regras?.horarios ?? {};
   const temHorario = Object.values(horarios).some((f) => (f ?? []).length > 0);
   const temAgenda = google?.status === "conectado" || (!google && !!c.ia.agendaCalendario);
@@ -155,12 +165,14 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
             O cliente cancelou a permissão no Google. Peça para ele conectar de novo no painel dele, em <b>Agenda</b>.
           </p>
         ) : google || c.ia.agendaCalendario ? (
-          <AgendaDoCliente
-            clinicaId={id}
-            endereco={`/clinicas/${id}/agenda`}
-            busca={busca}
-            acoes={{ criar: acaoCriarEventoCliente.bind(null, id), mudar: acaoMudarEventoCliente.bind(null, id), apagar: acaoApagarEventoCliente.bind(null, id) }}
-          />
+          <Suspense key={chaveDaAgenda(busca)} fallback={<AgendaCarregando />}>
+            <AgendaDoCliente
+              clinicaId={id}
+              endereco={`/clinicas/${id}/agenda`}
+              busca={busca}
+              acoes={{ criar: acaoCriarEventoCliente.bind(null, id), mudar: acaoMudarEventoCliente.bind(null, id), apagar: acaoApagarEventoCliente.bind(null, id) }}
+            />
+          </Suspense>
         ) : (
           <p className="text-sm text-tinta-suave">
             O cliente ainda não conectou o Google Agenda. Só ele conecta: no painel dele (clientes.syngroup.online), no menu <b>Agenda</b>, entra na conta Google e

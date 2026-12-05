@@ -17,6 +17,7 @@ import {
   iaGeral,
   PAGINA_MENSAGENS,
   listarContatos,
+  porQueSemResposta,
   type Dono,
   type MensagemDoHistorico,
 } from "@/lib/conversas";
@@ -485,9 +486,9 @@ function Mensagem({
             {semResposta && (
               <span
                 className="inline-flex items-center gap-0.5 font-bold"
-                title="Ninguém respondeu esta mensagem (resposta automática desligada ou fora das regras)."
+                title={porQueSemResposta(m.iaStatus, m.iaMotivo)}
               >
-                <BellOff aria-hidden className="size-3" /> sem resposta
+                <BellOff aria-hidden className="size-3" /> sem resposta ({porQueSemResposta(m.iaStatus, m.iaMotivo)})
               </span>
             )}
             {hora(m.criadaEm)}

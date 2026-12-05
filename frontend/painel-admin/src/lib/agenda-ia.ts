@@ -147,8 +147,28 @@ export type LerAgenda = (db: Db, conta: ContaAgenda, de: Date, ate: Date) => Pro
 
 const cache = new Map<string, { em: number; ocupados: Intervalo[] }>();
 const CACHE_MS = 60_000;
-/** Depois de criar um evento, a próxima resposta lê a agenda de novo. */
-export const esquecerAgenda = (clinicaId: string) => cache.delete(clinicaId);
+/**
+ * Lista de eventos que o calendário do painel mostra (04/12/2026, "a agenda trava para entrar"): guarda
+ * por 30 s, por cliente e período, para abrir e voltar à semana sem esperar o Google de novo. Toda mudança
+ * (painel, IA, horário) passa por esquecerAgenda, que apaga as duas memórias.
+ */
+const cacheEventos = new Map<string, { em: number; valor: Promise<unknown> }>();
+const EVENTOS_MS = 30_000;
+export function lembrarEventos<T>(clinicaId: string, de: Date, ate: Date, ler: () => Promise<T>): Promise<T> {
+  const chave = `${clinicaId}|${de.getTime()}|${ate.getTime()}`;
+  const guardado = cacheEventos.get(chave);
+  if (guardado && Date.now() - guardado.em < EVENTOS_MS) return guardado.valor as Promise<T>;
+  const valor = ler();
+  cacheEventos.set(chave, { em: Date.now(), valor });
+  valor.catch(() => cacheEventos.delete(chave));
+  if (cacheEventos.size > 500) cacheEventos.delete(cacheEventos.keys().next().value!);
+  return valor;
+}
+/** Depois de criar um evento, a próxima resposta e o calendário do painel leem a agenda de novo. */
+export function esquecerAgenda(clinicaId: string) {
+  cache.delete(clinicaId);
+  for (const k of cacheEventos.keys()) if (k.startsWith(`${clinicaId}|`)) cacheEventos.delete(k);
+}
 
 async function lerAgendaGoogle(db: Db, conta: ContaAgenda, de: Date, ate: Date) {
   const { ocupadosDaAgenda } = await import("./integracoes/google");

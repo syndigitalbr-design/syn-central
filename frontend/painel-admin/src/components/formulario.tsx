@@ -27,6 +27,7 @@ export function Formulario({
   className = "space-y-4",
   confirmar,
   versao,
+  manterCampos,
 }: {
   acao: AcaoFormulario;
   textoBotao: string;
@@ -42,6 +43,12 @@ export function Formulario({
    * o que a pessoa está editando continua sendo o que ela abriu).
    */
   versao?: number;
+  /**
+   * Não limpar os campos depois de salvar (04/12/2026, "marco a caixinha, salva, mas ela some"). O React
+   * limpa o formulário depois de cada envio; nos editores em que a tela controla as caixinhas, isso
+   * deixava tudo desmarcado na aparência, mesmo salvo certo.
+   */
+  manterCampos?: boolean;
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
   const [abertoEm] = useState(versao);
@@ -52,6 +59,7 @@ export function Formulario({
     <form
       action={enviar}
       className={className}
+      onReset={manterCampos ? (e) => e.preventDefault() : undefined}
       onSubmit={(e) => {
         if (somenteLeitura) return e.preventDefault();
         // ação perigosa: primeiro pergunta na própria tela (sem janela do navegador)

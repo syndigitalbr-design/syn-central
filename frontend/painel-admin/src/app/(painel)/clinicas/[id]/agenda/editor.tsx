@@ -154,6 +154,7 @@ export function EditorAgenda({
       acao={salvar}
       textoBotao="Salvar"
       className="space-y-4"
+      manterCampos
     >
       <input type="hidden" name="dados" value={JSON.stringify({ ...c, duracaoPadrao, fuso })} />
 
@@ -349,7 +350,7 @@ export function EditorAgenda({
         id="regras-horario"
         Icone={Clock}
         titulo="Quando a IA pode marcar"
-        ajuda="Os limites dos horários que a IA oferece. Já vem com um padrão bom; mude só se o cliente pedir."
+        ajuda="Estas escolhas não mudam o prompt que você escreveu. A cada mensagem, o painel lê a agenda do Google e entrega para a IA só os horários livres que respeitam estas regras; ela nunca vê nem oferece outro. Já vem com um padrão bom: mude só se o cliente pedir."
       >
         <p className="mb-3 rounded-xl bg-acao/10 px-3 py-2 text-sm font-bold">{resumoQuandoMarca(c, duracaoPadrao)}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
