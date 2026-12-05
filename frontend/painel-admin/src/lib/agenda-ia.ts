@@ -2,6 +2,9 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaAgenda, clinicaIa, type BloqueioAgenda, type Horarios } from "@/db/schema";
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
+import { minutosDoBloco } from "./agenda-resumo";
+
+const QUINZE_MIN = 15 * 60_000;
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { contaAgendaDoCliente } from "./agenda-conta";
@@ -83,15 +86,26 @@ export function horariosLivres(p: {
     const dataDia = new Date(meiaNoite - FUSO);
     const dia = DIAS[dataDia.getUTCDay()];
     if (p.bloqueios?.length && diaFechado(`${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`, p.bloqueios)) continue;
+    // em blocos (05/12/2026, "marcou 8h, dura 20 min, intervalo de 40: o próximo livre é 9h"): cada
+    // horário livre começa depois do anterior + atendimento + intervalo (arredondado para 15 min). Se um
+    // compromisso do Google atrapalha, o próximo começa logo depois dele + intervalo. Assim aparecem
+    // TODOS os horários que cabem, e não só os que caíam numa grade fixa.
+    const bloco = minutosDoBloco(dur / 60_000, folga / 60_000) * 60_000;
+    const redondo = (t: number) => meiaNoite + Math.ceil((t - meiaNoite) / QUINZE_MIN) * QUINZE_MIN;
     for (const [abre, fecha] of horarios[dia] ?? []) {
-      // horários "redondos" (04/12/2026, "8h25 ficou estranho"): o passo é o atendimento + folga
-      // arredondado para cima em 30 min (25 min → 8h, 8h30, 9h; 3 h → 8h, 11h, 14h); até 15 min, de 15 em 15
-      const passo = dur + folga <= 15 * 60_000 ? 15 * 60_000 : Math.ceil((dur + folga) / (30 * 60_000)) * 30 * 60_000;
-      for (let t = meiaNoite + minutos(abre) * 60_000; t + dur <= meiaNoite + minutos(fecha) * 60_000; t += passo) {
-        if (t < minimo) continue;
+      const inicioDia = meiaNoite + minutos(abre) * 60_000;
+      const fimDia = meiaNoite + minutos(fecha) * 60_000;
+      // antecedência: pula para o primeiro bloco depois do mínimo (mantém 8h, 9h, 10h…)
+      let t = inicioDia < minimo ? inicioDia + Math.ceil((minimo - inicioDia) / bloco) * bloco : inicioDia;
+      while (t + dur <= fimDia) {
         // a folga vale dos dois lados: não encosta num compromisso que já existe
-        if (p.ocupados.some((o) => t < o.fim.getTime() + folga && t + dur + folga > o.inicio.getTime())) continue;
+        const choques = p.ocupados.filter((o) => t < o.fim.getTime() + folga && t + dur + folga > o.inicio.getTime());
+        if (choques.length) {
+          t = redondo(Math.max(...choques.map((o) => o.fim.getTime() + folga)));
+          continue;
+        }
         livres.push(new Date(t));
+        t += bloco;
       }
     }
   }

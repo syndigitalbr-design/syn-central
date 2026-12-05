@@ -34,7 +34,7 @@ import {
 } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
-import { extrairSinais } from "./sinais-ia";
+import { BLOCO_AGUARDANDO_EQUIPE, extrairSinais } from "./sinais-ia";
 import { registrarAuditoria } from "./auditoria";
 import {
   custoDoUso,
@@ -69,10 +69,11 @@ export type CriarEvento = (
 ) => Promise<string>;
 const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
   (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
-import { humanoAssumiu } from "./pausa-humana";
-import { pausaAoPedirHumano } from "./avisos-grupo";
 import { montarSistema } from "./ia-contexto";
-import { conversarIa, montarPedidoIa, type ClienteIa, type FalaSimulada } from "./simulador";
+import { conversarIa, montarPedidoIa, notaDasAcoes, type ClienteIa, type FalaSimulada } from "./simulador";
+
+/** Marca a nota do que a IA fez, guardada no motivo da resposta (respondida não usa motivo). */
+const PREFIXO_NOTA = "fez: ";
 
 /**
  * ATENDENTE DE IA DO PAINEL (23/11/2026): é quem responde no WhatsApp quando o cliente está no
@@ -520,6 +521,10 @@ async function atenderConversa(
   try {
     // as últimas 30 mensagens da conversa: contato → "user", IA/equipe → "assistant". Respostas
     // automáticas que NÃO foram dadas pela IA do painel (a mensagem fixa antiga do n8n) ficam de fora.
+    const feitas = await db
+      .select({ r: respostasIa.resposta, m: respostasIa.motivo })
+      .from(respostasIa)
+      .where(and(eq(respostasIa.conversaId, ultima.conversaId), eq(respostasIa.status, "respondida")));
     const daIa = new Set(
       (
         await db
@@ -592,11 +597,21 @@ async function atenderConversa(
     const falas: FalaSimulada[] = ultimas
       .filter((m) => !ids.has(m.id))
       .slice(-30)
-      .map((m) => ({
+      .map((m): FalaSimulada => ({
         de: m.origem === "paciente" ? "cliente" : "ia",
         texto: m.texto,
         em: m.criadaEm.toISOString(),
       }));
+    // a nota do que ela fez (marcou…) vai na última parte da resposta em que fez (05/12/2026)
+    for (const f of feitas) {
+      if (!f.m?.startsWith(PREFIXO_NOTA) || !f.r) continue;
+      for (let i = falas.length - 1; i >= 0; i--) {
+        if (falas[i].de === "ia" && falas[i].texto.trim() && f.r.includes(falas[i].texto.trim())) {
+          falas[i] = { ...falas[i], nota: f.m.slice(PREFIXO_NOTA.length) };
+          break;
+        }
+      }
+    }
     const nova = {
       de: "cliente" as const,
       texto: (novas.length ? novas : ultimas.slice(-1))
@@ -625,6 +640,9 @@ async function atenderConversa(
           bloco,
         ];
     }
+    // já passou para a equipe (05/12/2026): segue atendendo, sem repetir o aviso, até alguém responder
+    if (await aguardandoEquipe(db, ultima.conversaId, agora))
+      sistema = [...(typeof sistema === "string" ? [sistema] : sistema), BLOCO_AGUARDANDO_EQUIPE];
     // realista: a IA marca onde quebrar a resposta. Vai antes da data e da agenda (que mudam a cada resposta)
     if (realista) {
       const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
@@ -718,7 +736,10 @@ async function atenderConversa(
       contatoId: l.contato.id,
     });
 
+    // memória (05/12/2026): o que ela fez de verdade fica guardado junto da resposta
+    const nota = notaDasAcoes(conversa.acoes);
     await marcar("respondida", {
+      ...(nota ? { motivo: `${PREFIXO_NOTA}${nota}` } : {}),
       resposta: texto,
       modelo: r.model,
       custo: micro,
@@ -875,14 +896,10 @@ async function registrarSinais(
       });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
-    if (p.equipe) {
-      // pediu uma pessoa (ou a IA passou): a IA para SÓ nesta conversa, se o grupo de avisos quiser (padrão)
-      if (await pausaAoPedirHumano(db, p.clinicaId))
-        await humanoAssumiu(db, {
-          conversaId: p.conversaId,
-          clinicaId: p.clinicaId,
-          contatoId: p.contatoId,
-        });
+    if (p.equipe && !(await aguardandoEquipe(db, p.conversaId))) {
+      // pediu uma pessoa (ou a IA passou), 05/12/2026: a IA NÃO para mais aqui. Ela avisa uma vez que
+      // a equipe vai entrar em contato e segue tirando dúvidas; para só quando alguém da empresa
+      // responder pelo celular (humano assumiu). Antes pausava na hora e cortava a própria resposta.
       await db.insert(eventos).values({
         clinicaId: p.clinicaId,
         conversaId: p.conversaId,
@@ -893,4 +910,24 @@ async function registrarSinais(
   } catch (e) {
     console.error("[sinais da IA]", e instanceof Error ? e.message : e);
   }
+}
+
+/**
+ * A IA já passou esta conversa para a equipe e ninguém da empresa respondeu ainda? (05/12/2026)
+ * Vale por 24 h: depois disso, se a pessoa pedir de novo, a IA avisa a equipe de novo.
+ */
+export async function aguardandoEquipe(db: Db, conversaId: string, agora = new Date()): Promise<boolean> {
+  const [t] = await db
+    .select({ em: eventos.criadoEm })
+    .from(eventos)
+    .where(and(eq(eventos.conversaId, conversaId), eq(eventos.tipo, "transferencia")))
+    .orderBy(desc(eventos.criadoEm))
+    .limit(1);
+  if (!t || agora.getTime() - t.em.getTime() > 24 * 3600_000) return false;
+  const [h] = await db
+    .select({ id: mensagens.id })
+    .from(mensagens)
+    .where(and(eq(mensagens.conversaId, conversaId), eq(mensagens.origem, "humano"), gt(mensagens.criadaEm, t.em)))
+    .limit(1);
+  return !h;
 }

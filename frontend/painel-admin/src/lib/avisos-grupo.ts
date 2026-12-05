@@ -85,7 +85,7 @@ export function grupoQuer(r: Pick<Recurso, "config">, clinicaId: string, tipo: T
 async function linhaDaPausa(db: Db, conversaId: string | null) {
   const [cv] = conversaId ? await db.select({ ate: conversas.iaPausadaAte, codigo: conversas.iaPausaCodigo }).from(conversas).where(eq(conversas.id, conversaId)) : [];
   if (cv?.ate && cv.ate > new Date() && cv.codigo) return `A IA parou nesta conversa e o contato aguarda a resposta de vocês pelo WhatsApp da empresa. Para a IA voltar, responda aqui: *IA ${cv.codigo}*`;
-  return "Responda pelo WhatsApp da empresa: a IA para sozinha nesta conversa.";
+  return "A IA avisou que vocês vão entrar em contato e segue tirando dúvidas até alguém responder. Quando vocês responderem pelo WhatsApp da empresa, ela para sozinha nesta conversa.";
 }
 
 /** Quando pedem uma pessoa, a IA para na conversa? Sim se algum grupo do cliente avisa isso e não desligou a opção. */

@@ -30,7 +30,15 @@ export const BLOCO_SINAL_EQUIPE = [
   "Registro interno de pedido de atendimento humano (a pessoa nunca vê):",
   "Se a pessoa pedir claramente para falar com alguém da equipe, ou se você não puder resolver e disser que a equipe vai cuidar, escreva a sua resposta normal e, na última linha, sozinha, a marca exata:",
   "[[SYN:EQUIPE|motivo em poucas palavras]]",
+  "Nessa resposta, avise UMA vez que alguém da equipe vai entrar em contato em breve e que, enquanto isso, você continua à disposição para tirar dúvidas. Você NÃO sai da conversa: continue respondendo normalmente até alguém da equipe falar com a pessoa.",
   "Escreva a marca uma vez só por pedido e nunca fale dela.",
+].join("\n");
+
+/** A conversa já foi passada para a equipe e ninguém respondeu ainda (05/12/2026). */
+export const BLOCO_AGUARDANDO_EQUIPE = [
+  "Situação desta conversa: você já avisou que alguém da equipe vai entrar em contato, e a equipe já foi avisada.",
+  "Continue atendendo normalmente: tire dúvidas, dê informações e ajude no que puder. Não repita o aviso a cada mensagem e não escreva a marca EQUIPE de novo.",
+  "Se a pessoa perguntar pela equipe, diga que já foram avisados e vão falar com ela em breve.",
 ].join("\n");
 
 const limpo = (v: string | undefined, max: number) =>

@@ -82,7 +82,7 @@ export function pendentesDoTeste(clinicaId: string) {
   const ids = new Set(pendentes.map((p) => p.id));
   const historico = falas
     .filter((f) => !ids.has(f.id ?? ""))
-    .map(({ de, texto, em }) => ({ de, texto, em }));
+    .map(({ de, texto, em, nota }) => ({ de, texto, em, ...(nota ? { nota } : {}) }));
   return { historico, pendentes };
 }
 

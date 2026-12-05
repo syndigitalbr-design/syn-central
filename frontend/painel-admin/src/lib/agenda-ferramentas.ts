@@ -91,6 +91,7 @@ export const BLOCO_AGENDA_FERRAMENTAS = [
   "5. Se a ferramenta der ERRO, não diga que deu certo: explique em uma frase e ofereça 2 ou 3 horários livres que ela devolveu.",
   "6. Remarcar: remarcar_horario. Cancelar: cancelar_horario (ofereça remarcar antes).",
   "7. Mensagens curtas e simples. Nunca fale de ferramentas, sistema ou Google pelo nome técnico.",
+  "8. Memória: uma marca [[SYN:FEITO|...]] no fim de uma mensagem SUA anterior é o registro do que você fez de verdade naquela mensagem (por exemplo, marcou um horário). Esse horário foi VOCÊ que marcou, para esta pessoa: se ela pedir para confirmar, confirme que está marcado (ele aparece como ocupado na lista justamente por ser dela). Nunca escreva essa marca.",
 ].join("\n");
 
 export type ContextoFerramentas = {
@@ -130,7 +131,7 @@ async function conferirLivre(db: Db, c: ContextoFerramentas, inicio: Date, durac
   if (livres.some((l) => l.getTime() === inicio.getTime())) return { livre: true as const };
   const dia = quandoLegivel(inicio, c.fuso).slice(0, 9);
   const noDia = livres.filter((l) => quandoLegivel(l, c.fuso).slice(0, 9) === dia).map((l) => quandoLegivel(l, c.fuso).slice(-5));
-  return { livre: false as const, sugestao: noDia.length ? `Livres nesse dia: ${noDia.slice(0, 8).join(", ")}.` : "Nesse dia não há horário livre; use ver_horarios_livres para outros dias." };
+  return { livre: false as const, sugestao: noDia.length ? `Livres nesse dia: ${noDia.join(", ")}.` : "Nesse dia não há horário livre; use ver_horarios_livres para outros dias." };
 }
 
 export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: string, entrada: Record<string, unknown>): Promise<ResultadoFerramenta> {

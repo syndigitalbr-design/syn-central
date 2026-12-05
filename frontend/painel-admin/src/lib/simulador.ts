@@ -25,7 +25,17 @@ import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SE
 export const HISTORICO_MAX = 30;
 export const MAX_TOKENS = 2048;
 
-export type FalaSimulada = { de: "cliente" | "ia"; texto: string; em: string };
+/** `nota` (05/12/2026): o que a IA fez de verdade naquela mensagem (ex.: marcou), para ela não esquecer. */
+export type FalaSimulada = { de: "cliente" | "ia"; texto: string; em: string; nota?: string };
+
+/** O que a IA fez pelas ferramentas nesta resposta, numa linha ("" se nada). */
+export function notaDasAcoes(acoes: { ok: boolean; acao?: string; texto: string }[]) {
+  return acoes
+    .filter((a) => a.ok && a.acao)
+    .map((a) => a.texto.replace(/\s*(Agora confirme para a pessoa|Pode confirmar)\.?\s*$/i, "").trim())
+    .join(" | ")
+    .slice(0, 600);
+}
 export type PedidoSimulacao = {
   prompt: string;
   versaoPrompt: "rascunho" | "publicado";
@@ -36,6 +46,8 @@ export type RespostaSimulacao =
   | {
       ok: true;
       resposta: string;
+      /** O que ela fez de verdade (marcou, remarcou…), guardado junto da fala. */
+      nota?: string;
       partes?: string[];
       modelo: string;
       custoUsd: number | null;
@@ -97,7 +109,8 @@ export function montarPedidoIa(
   ]
     .map((f) => ({
       role: f.de === "cliente" ? ("user" as const) : ("assistant" as const),
-      content: f.texto.trim().slice(0, 4000),
+      // a nota vai como marca escondida no fim da fala da IA (extrairSinais tira se ela repetir)
+      content: `${f.texto.trim().slice(0, 4000)}${f.de === "ia" && "nota" in f && f.nota ? `\n[[SYN:FEITO|${f.nota.replace(/[[\]]/g, "")}]]` : ""}`,
     }))
     .filter((f) => f.content);
   while (falas.length && falas[0].role !== "user") falas.shift();
@@ -254,6 +267,7 @@ export async function simular(
     return {
       ok: true,
       resposta: resposta || "(a IA não escreveu nada)",
+      nota: notaDasAcoes(conversa.acoes) || undefined,
       partes: partes.filter(Boolean),
       modelo: r.model,
       custoUsd: custo,

@@ -171,11 +171,10 @@ describe("base da agenda", () => {
 describe("frase simples de quando a IA marca (03/12/2026)", () => {
   it("junta duração, antecedência, dias à frente e folga", () => {
     expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 60, diasAFrente: 7, intervaloMin: 0 }), 60)).toBe(
-      "Exemplo: se alguém pedir horário agora, a IA oferece horários a partir de daqui a 1 hora até daqui a 7 dias. Cada atendimento ocupa 1 hora na agenda, e pode marcar um atendimento colado no outro.",
+      "Como fica: cada atendimento dura 1 hora, sem intervalo. Num dia livre que abre às 8h, a IA oferece 08:00, 09:00, 10:00, 11:00… Se alguém marcar às 08:00, o próximo livre é 09:00. Ela oferece horários a partir de daqui a 1 hora e até 7 dias à frente.",
     );
-    expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 1440, diasAFrente: 30, intervaloMin: 15 }), 45)).toBe(
-      "Exemplo: se alguém pedir horário agora, a IA oferece horários a partir de daqui a 1 dia até daqui a 30 dias. Cada atendimento ocupa 45 minutos na agenda, e deixa 15 minutos livres entre um atendimento e outro.",
-    );
+    // o exemplo do Matheus: dura 20 min + 40 de intervalo → um horário por hora
+    expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 1440, diasAFrente: 30, intervaloMin: 40 }), 20)).toContain("08:00, 09:00, 10:00");
     expect(resumoQuandoMarca(limparConfig({ antecedenciaMin: 0 }), 30)).toContain("já para agora");
   });
 });

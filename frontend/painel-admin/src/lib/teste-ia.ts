@@ -190,7 +190,7 @@ export async function responderTeste(
         de: "ia",
         texto: p.texto,
         em: deps.agora().toISOString(),
-        ...(i === plano.length - 1 ? { aviso } : {}),
+        ...(i === plano.length - 1 ? { aviso, ...(r.nota ? { nota: r.nota } : {}) } : {}),
       });
       deps.avisar();
     }

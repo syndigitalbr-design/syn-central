@@ -207,9 +207,9 @@ function AvisosDoGrupo({ grupo, historico }: { grupo: Awaited<ReturnType<typeof 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="mostrarMensagem" defaultChecked={cfg.mostrarMensagem} className="size-4" /> Mostrar o que o contato escreveu
         </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="pausarIa" defaultChecked={cfg.pausarIa} className="mt-0.5 size-4" /> Quando pedirem uma pessoa (vendedor ou equipe), a IA para só naquela conversa e o contato aguarda a resposta de vocês
-        </label>
+        <p className="text-xs text-tinta-suave">
+          Quando pedirem uma pessoa, a IA avisa que a equipe vai entrar em contato e continua tirando dúvidas. Ela para naquela conversa quando alguém de vocês responder pelo WhatsApp da empresa.
+        </p>
       </Formulario>
       <div className="space-y-4">
         <div>

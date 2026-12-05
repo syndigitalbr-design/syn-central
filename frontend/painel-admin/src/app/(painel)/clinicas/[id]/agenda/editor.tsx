@@ -356,7 +356,7 @@ export function EditorAgenda({
         id="regras-horario"
         Icone={Clock}
         titulo="Quando a IA pode marcar"
-        ajuda="Estas escolhas não mudam o prompt que você escreveu. A cada mensagem, o painel lê a agenda do Google e entrega para a IA só os horários livres que respeitam estas regras; ela nunca vê nem oferece outro. Já vem com um padrão bom: mude só se o cliente pedir."
+        ajuda="A cada mensagem, o painel lê a agenda do Google e entrega para a IA a lista de TODOS os horários livres que cabem nestas regras; ela só oferece e marca o que está na lista. O quadro abaixo mostra como fica na prática."
       >
         <p className="mb-3 rounded-xl bg-acao/10 px-3 py-2 text-sm font-bold">{resumoQuandoMarca(c, duracaoPadrao)}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -419,21 +419,21 @@ export function EditorAgenda({
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-bold">
-              Folga entre atendimentos
+              Intervalo depois de cada atendimento
             </span>
             <select
               className={campo}
               value={c.intervaloMin}
               onChange={(e) => mudar("intervaloMin", Number(e.target.value))}
             >
-              {[0, 5, 10, 15, 20, 30, 45, 60].map((m) => (
+              {[...new Set([0, 5, 10, 15, 20, 30, 40, 45, 60, 90, 120, c.intervaloMin])].sort((a, b) => a - b).map((m) => (
                 <option key={m} value={m}>
-                  {m === 0 ? "Sem folga" : `${m} minutos`}
+                  {m === 0 ? "Sem intervalo" : `${m} minutos`}
                 </option>
               ))}
             </select>
             <span className="mt-1 block text-xs text-tinta-suave">
-              Tempo livre depois de cada atendimento (limpar a sala, atrasos).
+              Tempo livre entre um atendimento e o próximo. Ex.: dura 20 min + 40 de intervalo = um horário por hora.
             </span>
           </label>
           <label className="block">

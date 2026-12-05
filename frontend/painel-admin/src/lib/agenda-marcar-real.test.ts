@@ -16,4 +16,12 @@ describe("marcação com o tamanho real (04/12/2026)", () => {
     expect(tempoLegivel(90)).toBe("1 h 30 min");
     expect(limparConfig({ convidados: "A@x.com, lixo, b@y.com.br; a@x.com", local: " Rua 1 " })).toMatchObject({ convidados: ["a@x.com", "b@y.com.br"], local: "Rua 1" });
   });
+  it("em blocos: 20 min + 40 de intervalo = 8h, 9h…; depois de um compromisso fora da grade, começa logo depois dele", () => {
+    const seg = (h: string) => new Date(`2026-12-07T${h}:00-03:00`);
+    const b = { ...base, duracaoMin: 20, intervaloMin: 40, dias: 4 };
+    const dia7 = (l: Date[]) => l.filter((d) => quandoLegivel(d).includes("07/12")).map((d) => quandoLegivel(d).slice(-5));
+    expect(dia7(horariosLivres(b))).toEqual(["08:00", "09:00", "10:00", "11:00"]);
+    // compromisso 10:15–10:45: 10h não cabe (encosta), o próximo é 10:45 + 40 = 11:25 → 11:30
+    expect(dia7(horariosLivres({ ...b, ocupados: [{ inicio: seg("10:15"), fim: seg("10:45") }] }))).toEqual(["08:00", "09:00", "11:30"]);
+  });
 });
