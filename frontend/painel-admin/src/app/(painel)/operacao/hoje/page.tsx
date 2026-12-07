@@ -13,6 +13,8 @@ import { AbasOperacao } from "../abas";
 import { acaoAdiar, acaoConcluirTarefa } from "../acoes";
 import { paraWhatsapp } from "../lead";
 import { BotaoAdiar } from "./adiar";
+import { PedidosDoSite } from "../pedidos-site";
+import { pedidosDoSiteEsperando } from "@/lib/site/pedidos";
 
 const hora = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const NOME_TIPO = { followup: "Follow-up", ligacao: "Ligação", reuniao: "Reunião", tarefa: "Tarefa" } as const;
@@ -21,7 +23,7 @@ const NOME_TIPO = { followup: "Follow-up", ligacao: "Ligação", reuniao: "Reuni
 export default async function Hoje() {
   await exigirAdmin();
   const banco = await db();
-  const f = await filaDeHoje(banco);
+  const [f, pedidosSite] = await Promise.all([filaDeHoje(banco), pedidosDoSiteEsperando(banco)]);
   const textos = await textosDasTarefas(banco, [...f.atrasadas, ...f.hoje].map((t) => t.chave));
   const pct = Math.min(100, Math.round((f.feitosHoje / Math.max(1, f.meta)) * 100));
   type Tarefa = (typeof f.hoje)[number];
@@ -64,6 +66,7 @@ export default async function Hoje() {
     <>
       <Cabecalho titulo="Operação" descricao="Hoje: o que fazer agora, do mais atrasado para o mais novo." />
       <AbasOperacao atual="/operacao/hoje" />
+      <PedidosDoSite pedidos={pedidosSite} agora={new Date()} linkFicha={(id) => `/operacao?lead=${id}`} />
       <div className="space-y-4">
         <Painel faixa="amarelo" titulo="Meta do dia" descricao="Contatos feitos hoje (ligações, WhatsApp, e-mail, DMs, reuniões). A meta muda em Operação → Metas.">
           <p className="font-titulo text-3xl font-extrabold tabular-nums">

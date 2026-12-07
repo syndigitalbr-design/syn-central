@@ -109,6 +109,11 @@ export async function registrarInteracao(db: Db, adminId: string | null, contato
         atualizadoEm: agora,
       })
       .where(eq(crmContatos.id, contatoId));
+    // falou com o lead de verdade: o pedido do site dele deixa de ser urgente (site/pedidos.ts)
+    if (d.tipo !== "nota") {
+      const { concluirPedidosDoSite } = await import("./site/pedidos");
+      await concluirPedidosDoSite(tx, contatoId, agora);
+    }
     if (proximo) {
       const reuniao = d.resultado === "agendou";
       await tx.insert(crmTarefas).values({

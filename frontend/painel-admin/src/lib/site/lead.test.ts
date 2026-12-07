@@ -4,6 +4,8 @@ import type { Db } from "@/db";
 import { crmContatos, crmInteracoes, crmTarefas } from "@/db/schema";
 import { criarDbTeste } from "@/db/teste";
 import { filaDeHoje } from "../crm-hoje";
+import { registrarInteracao } from "../crm-interacoes";
+import { marcarPedidoChamado, pedidosDoSiteEsperando, textoLeadNovo, textoLembreteLead } from "./pedidos";
 import { dentroDoLimite, esquemaLeadSite, MAX_GERAL_HORA, MAX_POR_IP_HORA, normalizarWhatsapp, registrarLeadSite, resumoDoPedido, whatsappLegivel, zerarLimiteSite } from "./lead";
 
 describe("site: pedido de contato (formulário)", () => {
@@ -87,5 +89,57 @@ describe("site: pedido vira lead na Operação", () => {
     const notas = await db.select().from(crmInteracoes).where(eq(crmInteracoes.contatoId, a.id));
     expect(notas.some((n) => n.conteudo?.startsWith("Pediu contato de novo"))).toBe(true);
     expect(await db.select().from(crmTarefas)).toHaveLength(2);
+  });
+});
+
+describe("site: lead esperando contato fica urgente", () => {
+  let db: Db;
+  beforeEach(async () => {
+    db = await criarDbTeste();
+  });
+  const pedido = (extra: Partial<Record<string, string>> = {}) =>
+    esquemaLeadSite.parse({ nome: "Ana Souza", negocio: "Barbearia do Zé", whatsapp: "(15) 99100-0380", interesse: "teste", ...extra });
+
+  it("entra na lista de urgentes (um por lead, mesmo pedindo duas vezes) com o que ele quer", async () => {
+    const a = await registrarLeadSite(db, pedido({ plano: "SYN PRO" }), new Date("2026-12-05T13:00:00Z"));
+    await registrarLeadSite(db, pedido({ interesse: "conversar" }), new Date("2026-12-05T13:10:00Z"));
+    const b = await registrarLeadSite(db, pedido({ nome: "Bia Lima", negocio: "Clínica Bem", whatsapp: "11988887777" }), new Date("2026-12-05T13:05:00Z"));
+    const l = await pedidosDoSiteEsperando(db);
+    expect(l.map((p) => p.contatoId)).toEqual([a.id, b.id]);
+    expect(l[0]).toMatchObject({ nome: "Ana Souza", negocio: "Barbearia do Zé", whatsapp: "5515991000380", interesse: "quer o teste grátis · SYN PRO", repetido: false });
+  });
+
+  it("registrar um contato (não anotação) tira da lista; anotação não tira", async () => {
+    const a = await registrarLeadSite(db, pedido());
+    await registrarInteracao(db, null, a.id, { tipo: "nota", conteudo: "só uma nota" });
+    expect(await pedidosDoSiteEsperando(db)).toHaveLength(1);
+    await registrarInteracao(db, null, a.id, { tipo: "whatsapp", resultado: "respondeu", proximoPasso: "2026-12-10T10:00" });
+    expect(await pedidosDoSiteEsperando(db)).toEqual([]);
+  });
+
+  it("“Já chamei” tira da lista, anota na linha do tempo e conta como contato", async () => {
+    const a = await registrarLeadSite(db, pedido());
+    await marcarPedidoChamado(db, null, a.id);
+    expect(await pedidosDoSiteEsperando(db)).toEqual([]);
+    const [l] = await db.select().from(crmContatos).where(eq(crmContatos.id, a.id));
+    expect(l.ultimoContatoEm).not.toBeNull();
+    expect(l.etapa).toBe("primeiro_contato");
+    const notas = await db.select().from(crmInteracoes).where(eq(crmInteracoes.contatoId, a.id));
+    expect(notas.some((n) => n.conteudo?.includes("Chamou no WhatsApp"))).toBe(true);
+    await expect(marcarPedidoChamado(db, null, a.id)).rejects.toThrow("já tinha sido atendido");
+  });
+
+  it("textos do grupo: aviso com link do WhatsApp e da ficha; lembrete diz há quanto tempo", async () => {
+    const a = await registrarLeadSite(db, pedido({ plano: "SYN ELITE" }), new Date("2026-12-05T13:00:00Z"));
+    const [p] = await pedidosDoSiteEsperando(db);
+    const t = textoLeadNovo(p);
+    expect(t).toContain("LEAD DO SITE");
+    expect(t).toContain("*Ana Souza*");
+    expect(t).toContain("Barbearia do Zé");
+    expect(t).toContain("https://wa.me/5515991000380");
+    expect(t).toContain("Quer o teste grátis · SYN ELITE");
+    expect(t).toContain("Pediu às 10:00");
+    expect(t).toContain(`/operacao?lead=${a.id}`);
+    expect(textoLembreteLead(p, new Date("2026-12-05T13:35:00Z"))).toContain("pediu contato pelo site há 35 min");
   });
 });

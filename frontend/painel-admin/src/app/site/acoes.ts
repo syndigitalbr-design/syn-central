@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { db } from "@/db";
 import { ipDe } from "@/lib/seguranca/limite-login";
 import { dentroDoLimite, esquemaLeadSite, registrarLeadSite } from "@/lib/site/lead";
@@ -27,7 +28,17 @@ export async function enviarContatoSite(_: EstadoContatoSite, form: FormData): P
     return { ok: false, erro: "Recebemos muitos pedidos daqui agora. Tente de novo mais tarde ou chame a gente no WhatsApp." };
   }
   try {
-    await registrarLeadSite(await db(), r.data);
+    const banco = await db();
+    await registrarLeadSite(banco, r.data);
+    // aviso no grupo "Leads do site" logo depois da resposta (o visitante não espera o WhatsApp)
+    after(async () => {
+      try {
+        const [{ avisarLeadsDoSiteAgora }, { depsAvisos }] = await Promise.all([import("@/lib/avisos-grupo"), import("@/lib/avisos-grupo-deps")]);
+        await avisarLeadsDoSiteAgora(banco, await depsAvisos(banco));
+      } catch (e) {
+        console.error("[site] aviso no grupo de leads", e instanceof Error ? e.message : e);
+      }
+    });
   } catch (e) {
     console.error("[site] erro ao gravar pedido de contato", e);
     return { ok: false, erro: "Não conseguimos enviar agora. Tente de novo em instantes ou chame a gente no WhatsApp." };

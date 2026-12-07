@@ -24,6 +24,8 @@ import { QuadroOperacao } from "./quadro";
 import { AbasOperacao } from "./abas";
 import { AtalhosOperacao } from "./atalhos";
 import { GavetaLead } from "./lead";
+import { PedidosDoSite } from "./pedidos-site";
+import { pedidosDoSiteEsperando } from "@/lib/site/pedidos";
 import { linhaDoTempo } from "@/lib/crm-interacoes";
 import { listarCadencias, listarModelos, preencherModelo } from "@/lib/crm-cadencias";
 import { propostaParada } from "@/lib/crm-hoje";
@@ -43,12 +45,13 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const banco = await db();
   const hoje = hojeBrasilia(new Date());
   const agora = new Date();
-  const [todosContatos, r, situacoes, equipe, config] = await Promise.all([
+  const [todosContatos, r, situacoes, equipe, config, pedidosSite] = await Promise.all([
     listarContatos(banco, filtro),
     resumoCrm(banco),
     situacaoDasClinicas(banco),
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
     lerConfigCrm(banco),
+    pedidosDoSiteEsperando(banco),
   ]);
   // ?parado=proposta (vem do Dashboard, 04/12/2026): só as propostas sem contato há mais de 7 dias
   const parado = sp.parado === "proposta";
@@ -57,6 +60,8 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
   const frios = contatos.filter((c) => c.etapa === "lead_frio");
   const inicioSemana = janela("semana", agora).de;
   const friosSemana = frios.filter((c) => c.criadoEm >= inicioSemana).length;
+  // lead que pediu contato pelo site e ninguém chamou ainda: destaque no quadro e na tabela
+  const esperandoDesde = new Map(pedidosSite.map((p) => [p.contatoId, p.desde]));
   const nomeEquipe = new Map(equipe.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]));
   const temFiltro = Object.values(filtro).some(Boolean);
   // ficha aberta ao lado (?lead=<id>): busca a linha do tempo dela
@@ -100,6 +105,8 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
       />
 
       <AbasOperacao atual="/operacao" />
+
+      <PedidosDoSite pedidos={pedidosSite} agora={agora} linkFicha={(id) => link({ lead: id })} />
 
       {/* números finos */}
       <div className="mb-3 flex flex-wrap gap-2">
@@ -193,12 +200,14 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
               {contatos.map((c) => {
                 const atrasado = estaAtrasado(c, agora, config.atrasoDias);
                 return (
-                  <tr key={c.id} className="item-lista relative">
+                  <tr key={c.id} className={`item-lista relative ${esperandoDesde.has(c.id) ? "bg-falha/15" : ""}`}>
                     <td className="px-3 py-2">
                       {/* o link cobre a linha inteira: clicar em qualquer parte abre a ficha */}
                       <Link href={link({ lead: c.id })} scroll={false} className="font-bold after:absolute after:inset-0 hover:underline">
+                        {esperandoDesde.has(c.id) && "🔥 "}
                         {c.empresa}
                       </Link>
+                      {esperandoDesde.has(c.id) && <span className="block text-xs font-bold text-falha">Pediu contato pelo site, chame agora</span>}
                       {c.cidade && <span className="block text-xs text-tinta-suave">{c.cidade}</span>}
                     </td>
                     <td className="px-3 py-2">{c.responsavel ?? "—"}</td>
@@ -242,6 +251,7 @@ export default async function Operacao({ searchParams }: PageProps<"/operacao">)
             situacaoClinica: c.clinicaId && situacoes[c.clinicaId] ? nomeStatus(situacoes[c.clinicaId]).toLowerCase() : null,
             temperatura: c.temperatura,
             atrasado: estaAtrasado(c, agora, config.atrasoDias),
+            pedidoSite: esperandoDesde.get(c.id)?.toISOString() ?? null,
           }))}
         />
         </>

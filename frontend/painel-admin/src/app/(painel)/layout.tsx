@@ -25,6 +25,9 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   const { estiloAdmin } = await import("@/lib/estilo");
   const estilo = await estiloAdmin(await db());
   const selos = { "/operacao": await resumoCrm(await db()).then((r) => r.atrasados).catch(() => 0) };
+  // 🔥 no menu: pedidos do site que ninguém chamou ainda (05/12/2026)
+  const { pedidosDoSiteEsperando } = await import("@/lib/site/pedidos");
+  const urgentes = { "/operacao": await pedidosDoSiteEsperando(await db()).then((l) => l.length).catch(() => 0) };
 
   const ola = (
     <a
@@ -73,7 +76,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       >
         {ola}
         <QuemOnline />
-        <Navegacao vertical selos={selos} bloqueadas={bloqueadas} />
+        <Navegacao vertical selos={selos} urgentes={urgentes} bloqueadas={bloqueadas} />
         {rodape}
       </GavetaCelular>
 
@@ -83,7 +86,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         <aside className="relative hidden flex-col gap-4 border-r-2 border-contorno bg-lateral px-3 py-3 md:flex md:min-h-0 md:overflow-y-auto">
           {ola}
           <QuemOnline />
-          <Navegacao vertical selos={selos} bloqueadas={bloqueadas} />
+          <Navegacao vertical selos={selos} urgentes={urgentes} bloqueadas={bloqueadas} />
           {rodape}
         </aside>
 

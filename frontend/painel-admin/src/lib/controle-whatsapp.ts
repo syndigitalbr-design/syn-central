@@ -34,6 +34,11 @@ export const FUNCOES_GRUPO = {
     explica:
       "Grupo interno da SYN: recebe de TODOS os clientes o aviso quando o limite do plano está perto do fim ou acabou. Bom para oferecer o plano acima. Os textos ficam em Configurações → Planos e limites.",
   },
+  leads_site: {
+    nome: "Leads do site (SYN)",
+    explica:
+      "Grupo interno da SYN: recebe na hora cada pedido de contato feito pelo site (nome, ramo, WhatsApp e o link para chamar) e um lembrete se ninguém chamar em 30 minutos. Não precisa escolher cliente.",
+  },
   relatorios: {
     nome: "Relatórios",
     explica: "Resumos e números (fluxo no n8n depois).",
