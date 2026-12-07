@@ -358,7 +358,7 @@ export async function acaoExcluirMeta(id: string, _: Resultado, _f: FormData): P
 // ── Follow-up com IA dos leads da SYN ──
 /** A IA escreve a mensagem; volta em `ok` (nada é enviado). */
 export async function acaoEscreverFollowup(contatoId: string, canal: string, instrucao: string): Promise<Resultado> {
-  await exigirEscrita();
+  const admin = await exigirEscrita();
   const { escreverFollowup } = await import("@/lib/crm-ia-followup");
   const { lerChave } = await import("@/lib/integracoes/chaves");
   const { criarClienteIa } = await import("@/lib/simulador");
@@ -366,10 +366,19 @@ export async function acaoEscreverFollowup(contatoId: string, canal: string, ins
   const chave = await lerChave(banco, "ANTHROPIC_API_KEY");
   if (!chave) return { erro: "Falta a chave da Anthropic em Configurações → APIs." };
   try {
-    return { ok: await escreverFollowup(banco, criarClienteIa(chave), contatoId, canal, instrucao) };
+    return { ok: await escreverFollowup(banco, criarClienteIa(chave), contatoId, canal, instrucao, { quem: admin.nome.trim().split(/\s+/)[0] }) };
   } catch (e) {
     return { erro: e instanceof Error ? e.message.slice(0, 200) : "A IA não respondeu. Tente de novo." };
   }
+}
+
+/** O modelo da mensagem que a IA segue (aba Prospectar). Vazio volta ao padrão. */
+export async function acaoSalvarModeloMensagem(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarModeloMensagem } = await import("@/lib/crm-ia-followup");
+  await salvarModeloMensagem(await db(), admin.id, String(form.get("modelo") ?? ""));
+  atualizarOperacao();
+  return { ok: "Modelo salvo. As próximas mensagens da IA seguem ele." };
 }
 
 // ── Reuniões (Google Meet) ──

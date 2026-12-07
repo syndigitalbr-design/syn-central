@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Plus, Search, Sparkles } from "lucide-react";
+import { Formulario } from "@/components/formulario";
 import { Cabecalho } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
@@ -7,6 +8,8 @@ import { COR_SITUACAO, NOMES_SITUACAO, SITUACOES, type Situacao } from "@/lib/cr
 import { funilDeProspeccao } from "@/lib/crm-funil";
 import { linhaDoTempo, NOMES_RESULTADO, NOMES_TIPO } from "@/lib/crm-interacoes";
 import { listarModelos, preencherModelo } from "@/lib/crm-cadencias";
+import { lerModeloMensagem, MODELO_PADRAO_MENSAGEM } from "@/lib/crm-ia-followup";
+import { acaoSalvarModeloMensagem } from "../acoes";
 import { foneBonito } from "@/lib/prospeccao-ia";
 import { AbasOperacao } from "../abas";
 import { FichaDoLead } from "../lead";
@@ -35,7 +38,7 @@ export default async function Prospectar({ searchParams }: { searchParams: Promi
   };
   const leadId = texto(sp.lead);
   const banco = await db();
-  const funil = await funilDeProspeccao(banco, filtro);
+  const [funil, modeloMensagem] = await Promise.all([funilDeProspeccao(banco, filtro), lerModeloMensagem(banco)]);
   const lista = (filtro.situacao ? funil.lista : funil.lista.filter((l) => PARA_PROSPECTAR.includes(l.situacao))).slice(0, LIMITE);
   const aberto = leadId ? funil.lista.find((l) => l.id === leadId) : undefined;
   const [linhas, modelos] = aberto ? await Promise.all([linhaDoTempo(banco, aberto.id), listarModelos(banco)]) : [[], []];
@@ -59,6 +62,30 @@ export default async function Prospectar({ searchParams }: { searchParams: Promi
         }
       />
       <AbasOperacao atual="/operacao/prospectar" />
+
+      {/* o modelo que a IA segue ao escrever a mensagem (07/12/2026) */}
+      <details className="mb-3 rounded-2xl border-2 border-contorno bg-superficie p-3">
+        <summary className="cursor-pointer font-extrabold">
+          <Sparkles aria-hidden className="mr-1 inline size-4" /> Modelo da mensagem da IA
+        </summary>
+        <p className="mt-2 text-sm text-tinta-suave">
+          Na ficha do lead, em &quot;Follow-up com IA&quot;, a IA escreve a mensagem seguindo este modelo. Ela lê a ficha inteira e adapta ao ramo do
+          lead (numa clínica de estética não fala de &quot;cortar&quot;), troca o nome pelo de quem está logado e acerta a saudação pelo horário de
+          Brasília: bom dia até 12h, boa tarde de 12h01 até 18h59, boa noite das 19h até meia-noite. Usa a chave de IA da SYN (gasta tokens nossos).
+        </p>
+        <Formulario acao={acaoSalvarModeloMensagem} textoBotao="Salvar modelo" manterCampos className="mt-2 space-y-2">
+          <textarea
+            name="modelo"
+            defaultValue={modeloMensagem}
+            rows={4}
+            maxLength={2000}
+            placeholder={MODELO_PADRAO_MENSAGEM}
+            aria-label="Modelo da mensagem"
+            className="w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-tinta-suave">Deixe vazio e salve para voltar ao modelo padrão.</p>
+        </Formulario>
+      </details>
 
       <form method="get" className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative min-w-0 flex-1 basis-56">
