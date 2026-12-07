@@ -11,6 +11,7 @@ import { type Etapa, ehAtiva, lerDataHora, NOMES_ETAPA } from "./crm";
  * resultado. Regra de ouro: lead ativo nunca fica sem PRÓXIMO PASSO (data e hora obrigatórias).
  * Regras automáticas:
  *  - primeiro contato com um "Lead frio" → "Primeiro contato feito";
+ *  - sem resposta (não atendeu, caixa postal, visualizou…) no começo do funil → "Não respondeu" (07/12/2026);
  *  - "respondeu"/"interessado" ainda no começo do funil → "Respondeu";
  *  - "agendou" → "Reunião marcada" e cria a reunião na agenda (no horário do próximo passo);
  *  - o próximo passo vira uma tarefa na agenda (aba Hoje/Agenda).
@@ -60,7 +61,9 @@ const esquema = z.object({
 });
 export type DadosInteracao = z.input<typeof esquema>;
 
-const COMECO: Etapa[] = ["lead_frio", "primeiro_contato"];
+const COMECO: Etapa[] = ["lead_frio", "primeiro_contato", "nao_respondeu"];
+/** A pessoa não deu retorno: o lead vai para "Não respondeu" (e não fica tudo em "contato feito"). */
+const SEM_RETORNO = ["sem_resposta", "visualizou", "nao_atendeu", "caixa_postal"];
 
 export async function registrarInteracao(db: Db, adminId: string | null, contatoId: string, dados: DadosInteracao, agora = new Date()) {
   const d = esquema.parse(dados);
@@ -72,6 +75,7 @@ export async function registrarInteracao(db: Db, adminId: string | null, contato
   // "não tem interesse" não perde o lead sozinho: mover para "Perdido" é decisão de quem atende
   if (d.resultado === "agendou") etapa = "reuniao";
   else if ((d.resultado === "respondeu" || d.resultado === "interessado" || d.resultado === "pediu_retorno") && COMECO.includes(etapa)) etapa = "respondeu";
+  else if (d.resultado && SEM_RETORNO.includes(d.resultado) && COMECO.includes(etapa)) etapa = "nao_respondeu";
   else if (etapa === "lead_frio" && d.tipo !== "nota") etapa = "primeiro_contato";
 
   // próximo passo: obrigatório para lead ativo (anotação solta não precisa)

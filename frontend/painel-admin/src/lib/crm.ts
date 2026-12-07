@@ -9,6 +9,7 @@ import { criarClinica } from "./clinicas";
 export const NOMES_ETAPA: Record<(typeof ETAPAS_CRM)[number], string> = {
   lead_frio: "Lead frio",
   primeiro_contato: "Primeiro contato feito",
+  nao_respondeu: "Não respondeu",
   respondeu: "Respondeu",
   conversando: "Conversando",
   reuniao: "Reunião marcada",

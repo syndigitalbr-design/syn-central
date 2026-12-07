@@ -52,6 +52,7 @@ const COR_TEMPERATURA = {
 const COR_ETAPA: Record<Etapa, string> = {
   lead_frio: "bg-[#9d8cf0]",
   primeiro_contato: "bg-[#b3a6f5]",
+  nao_respondeu: "bg-[#c9c2d6]",
   respondeu: "bg-[#7fd1ff]",
   conversando: "bg-acao",
   reuniao: "bg-[#ffd479]",
@@ -65,6 +66,7 @@ const COR_ETAPA: Record<Etapa, string> = {
 const TOM_ETAPA: Record<Etapa, string> = {
   lead_frio: "#9d8cf0",
   primeiro_contato: "#b3a6f5",
+  nao_respondeu: "#c9c2d6",
   respondeu: "#7fd1ff",
   conversando: "var(--acao)",
   reuniao: "#ffd479",

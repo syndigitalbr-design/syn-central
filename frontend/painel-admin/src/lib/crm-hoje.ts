@@ -262,7 +262,7 @@ export function leadsDaProspeccao(db: Db) {
   return db
     .select()
     .from(crmContatos)
-    .where(or(eq(crmContatos.etapa, "lead_frio"), eq(crmContatos.etapa, "primeiro_contato")))
+    .where(or(eq(crmContatos.etapa, "lead_frio"), eq(crmContatos.etapa, "primeiro_contato"), eq(crmContatos.etapa, "nao_respondeu")))
     .orderBy(asc(crmContatos.criadoEm))
     .limit(1000);
 }

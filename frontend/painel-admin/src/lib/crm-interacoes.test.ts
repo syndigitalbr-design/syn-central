@@ -24,7 +24,8 @@ describe("registrar contato com o lead", () => {
     const { db, id, ler } = await lead();
     await registrarInteracao(db, null, id, { tipo: "whatsapp", resultado: "sem_resposta", proximoPasso: "2026-11-27T10:30" }, new Date("2026-11-25T15:00:00Z"));
     const l = await ler();
-    expect(l.etapa).toBe("primeiro_contato");
+    // sem resposta: vai para "Não respondeu" (07/12/2026), não fica em "contato feito"
+    expect(l.etapa).toBe("nao_respondeu");
     expect(l.ultimoContatoEm?.toISOString()).toBe("2026-11-25T15:00:00.000Z");
     expect(l.proximoFollowupEm?.toISOString()).toBe("2026-11-27T13:30:00.000Z"); // 10:30 em Brasília
     const tarefas = await db.select().from(crmTarefas).where(eq(crmTarefas.contatoId, id));

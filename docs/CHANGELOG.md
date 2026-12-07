@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 07/12/2026
+
+- **Operação (CRM)** — **O funil ganhou a etapa "Não respondeu", logo depois de "Primeiro contato feito" (link: admin.syngroup.online → Operação).** Ao registrar um contato com resultado "Sem resposta", "Visualizou e não respondeu", "Não atendeu" ou "Caixa postal", o lead vai sozinho para "Não respondeu"; se depois responder, sobe para "Respondeu". Ele continua aparecendo na Prospecção para tentar de novo.
+
 ## 05/12/2026
 
 - **Site** — **No topo do site, a conversa animada do WhatsApp agora ocupa todo o lado direito, e os 4 cartões que estavam ao lado dela saíram (link: syngroup.online).** As frases "Resposta na hora" e "Atendimento 24 horas" continuam embaixo da conversa.

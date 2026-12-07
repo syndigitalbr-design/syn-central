@@ -155,7 +155,7 @@ export async function criarReuniao(db: Db, adminId: string, d: NovaReuniao, agor
     await db
       .update(crmContatos)
       .set({ etapa: "reuniao", atualizadoEm: new Date() })
-      .where(and(eq(crmContatos.id, d.contatoId), inArray(crmContatos.etapa, ["lead_frio", "primeiro_contato", "respondeu", "conversando"])));
+      .where(and(eq(crmContatos.id, d.contatoId), inArray(crmContatos.etapa, ["lead_frio", "primeiro_contato", "nao_respondeu", "respondeu", "conversando"])));
   }
   await registrarAuditoria(db, { adminId, acao: "crm.reuniao.criar", alvo: titulo, depois: { inicio, convidados: convidados.length, noGoogle }, sucesso: true });
   return { link, tarefaId: t.id, noGoogle, avisoGoogle };

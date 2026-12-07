@@ -666,6 +666,8 @@ export const integracoes = pgTable("integracoes", {
 export const ETAPAS_CRM = [
   "lead_frio",
   "primeiro_contato",
+  /** Tentou e a pessoa não respondeu (07/12/2026). */
+  "nao_respondeu",
   "respondeu",
   "conversando",
   "reuniao",

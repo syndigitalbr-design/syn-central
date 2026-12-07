@@ -23,7 +23,7 @@ type Resultado = (typeof RESULTADOS_INTERACAO)[number];
 function condicoes(f: FiltroSessao, pular: string[], agora: Date): SQL[] {
   const fimDeHoje = diaParaData(somarDias(dataParaDia(agora), 1))!;
   const c: (SQL | undefined)[] = [
-    inArray(crmContatos.etapa, ["lead_frio", "primeiro_contato"]),
+    inArray(crmContatos.etapa, ["lead_frio", "primeiro_contato", "nao_respondeu"]),
     // ainda não tem contato marcado para depois de hoje
     or(isNull(crmContatos.proximoFollowupEm), lte(crmContatos.proximoFollowupEm, fimDeHoje)),
     f.nicho?.trim() ? ilike(crmContatos.nicho, `%${f.nicho.trim()}%`) : undefined,
