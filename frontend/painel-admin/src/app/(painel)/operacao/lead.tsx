@@ -8,6 +8,7 @@ import { reais } from "@/lib/formato";
 import { acaoApagarLead, acaoEscreverFollowup, acaoRegistrarInteracao } from "./acoes";
 import { FollowupIa } from "./followup-ia";
 import { MensagemPronta } from "./mensagens";
+import { MudarEtapa } from "./mudar-etapa";
 
 /** Telefone só com dígitos e 55 na frente, para o link do WhatsApp. */
 export function paraWhatsapp(tel: string) {
@@ -122,106 +123,116 @@ type Lead = {
   proximoFollowupEm: Date | null;
 };
 
-/** Ficha do lead aberta ao lado do quadro (sem sair da tela). Esc fecha. */
-export function GavetaLead({
-  lead,
-  linhas,
-  fechar,
-  modelos = [],
-}: {
+type PropsFicha = {
   lead: Lead;
   linhas: Linha[];
-  fechar: string;
+  /** Link para fechar (na gaveta); sem ele, a ficha fica fixa na tela (Prospectar). */
+  fechar?: string;
   modelos?: { id: string; canal: (typeof TIPOS_INTERACAO)[number]; nome: string; texto: string }[];
   cadencias?: { id: string; nome: string }[];
-}) {
+};
+
+/** Tudo do lead: contatos, etapa, próximo passo, IA, mensagens prontas, registrar contato e linha do tempo. */
+export function FichaDoLead({ lead, linhas, fechar, modelos = [] }: PropsFicha) {
   const tel = lead.whatsapp || lead.telefone;
   const atalho = "inline-flex items-center gap-1.5 rounded-full border-2 border-contorno px-3 py-1 text-sm font-bold shadow-[2px_2px_0_var(--sombra)]";
   return (
     <>
-      <Link href={fechar} scroll={false} aria-label="Fechar a ficha" className="fixed inset-0 z-40 bg-black/30 md:bg-black/20" />
-      <aside
-        aria-label={`Ficha de ${lead.empresa}`}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l-2 border-contorno bg-superficie shadow-[-6px_0_0_var(--sombra)]"
-      >
-        <header className="flex items-start gap-2 border-b-2 border-dashed border-linha p-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate font-titulo text-xl font-extrabold">{lead.empresa}</h2>
-            <p className="text-sm text-tinta-suave">
-              {[lead.responsavel, lead.nicho, [lead.cidade, lead.bairro].filter(Boolean).join(" · ")].filter(Boolean).join(", ") || "Sem contato definido"}
-            </p>
-            {lead.porque && <p className="mt-1 text-sm">💡 {lead.porque}</p>}
-            <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
-              <span className="rounded-full bg-acao/25 px-2 font-bold">{NOMES_ETAPA[lead.etapa]}</span>
-              <span className="rounded-full bg-superficie-2 px-2 font-bold">{NOMES_TEMPERATURA[lead.temperatura]}</span>
-              {lead.canalOrigem && <span className="rounded-full bg-superficie-2 px-2 font-bold">{NOMES_CANAL[lead.canalOrigem]}</span>}
-              {lead.valorMensalCentavos > 0 && <span className="rounded-full bg-secundaria/25 px-2 font-bold">{reais(lead.valorMensalCentavos)}/mês</span>}
-            </p>
-          </div>
+      <header className="flex items-start gap-2 border-b-2 border-dashed border-linha p-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-titulo text-xl font-extrabold">{lead.empresa}</h2>
+          <p className="text-sm text-tinta-suave">
+            {[lead.responsavel, lead.nicho, [lead.cidade, lead.bairro].filter(Boolean).join(" · ")].filter(Boolean).join(", ") || "Sem contato definido"}
+          </p>
+          {lead.porque && <p className="mt-1 text-sm">💡 {lead.porque}</p>}
+          <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
+            <span className="rounded-full bg-acao/25 px-2 font-bold">{NOMES_ETAPA[lead.etapa]}</span>
+            <span className="rounded-full bg-superficie-2 px-2 font-bold">{NOMES_TEMPERATURA[lead.temperatura]}</span>
+            {lead.canalOrigem && <span className="rounded-full bg-superficie-2 px-2 font-bold">{NOMES_CANAL[lead.canalOrigem]}</span>}
+            {lead.valorMensalCentavos > 0 && <span className="rounded-full bg-secundaria/25 px-2 font-bold">{reais(lead.valorMensalCentavos)}/mês</span>}
+          </p>
+        </div>
+        {fechar && (
           <Link href={fechar} scroll={false} className="rounded-full p-1.5 hover:bg-superficie-2" aria-label="Fechar">
             <X aria-hidden className="size-5" />
           </Link>
-        </header>
-        <div className="flex-1 space-y-5 overflow-y-auto p-4">
-          <div className="flex flex-wrap gap-2">
-            {tel && (
-              <>
-                <a href={`https://wa.me/${paraWhatsapp(tel)}`} target="_blank" rel="noreferrer" className={`${atalho} bg-secundaria text-[#211d3a]`}>
-                  <MessageCircle aria-hidden className="size-4" /> WhatsApp
-                </a>
-                <a href={`tel:${tel.replace(/[^\d+]/g, "")}`} className={`${atalho} bg-acao text-[#211d3a]`}>
-                  <Phone aria-hidden className="size-4" /> Ligar
-                </a>
-              </>
-            )}
-            {lead.email && (
-              <a href={`mailto:${lead.email}`} className={`${atalho} bg-superficie`}>
-                <Mail aria-hidden className="size-4" /> E-mail
+        )}
+      </header>
+      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="flex flex-wrap gap-2">
+          {tel && (
+            <>
+              <a href={`https://wa.me/${paraWhatsapp(tel)}`} target="_blank" rel="noreferrer" className={`${atalho} bg-secundaria text-[#211d3a]`}>
+                <MessageCircle aria-hidden className="size-4" /> WhatsApp
               </a>
-            )}
-            <Link href={`/operacao/${lead.id}`} className={`${atalho} bg-superficie`}>
-              <ExternalLink aria-hidden className="size-4" /> Ficha completa
-            </Link>
-          </div>
-          <p className={`text-sm font-bold ${lead.proximoFollowupEm && lead.proximoFollowupEm < new Date() ? "text-falha" : ""}`}>
-            Próximo passo: {lead.proximoFollowupEm ? quando(lead.proximoFollowupEm) : "nenhum marcado"}
-          </p>
-          <FollowupIa contatoId={lead.id} tel={tel} email={lead.email} escrever={acaoEscreverFollowup} canalInicial={tel ? "whatsapp" : lead.email ? "email" : "dm_instagram"} />
-          {modelos.length > 0 && (
-            <details className="rounded-xl border-2 border-linha p-3">
-              <summary className="cursor-pointer font-extrabold">Mensagens prontas ({modelos.length})</summary>
-              <ul className="mt-2 space-y-3">
-                {modelos.map((m) => (
-                  <li key={m.id}>
-                    <p className="text-xs font-bold">
-                      {NOMES_TIPO[m.canal]} · {m.nome}
-                    </p>
-                    <p className="my-1 rounded-lg bg-superficie-2 p-2 text-sm whitespace-pre-line">{m.texto}</p>
-                    <MensagemPronta canal={m.canal} texto={m.texto} tel={tel} email={lead.email} pequeno />
-                  </li>
-                ))}
-              </ul>
-            </details>
+              <a href={`tel:${tel.replace(/[^\d+]/g, "")}`} className={`${atalho} bg-acao text-[#211d3a]`}>
+                <Phone aria-hidden className="size-4" /> Ligar
+              </a>
+            </>
           )}
-          <section>
-            <h3 className="mb-2 font-extrabold">Registrar contato</h3>
-            <RegistrarContato id={lead.id} />
-          </section>
-          <section>
-            <h3 className="mb-2 font-extrabold">Linha do tempo</h3>
-            <LinhaDoTempo linhas={linhas} />
-          </section>
-          <section className="border-t-2 border-dashed border-linha pt-4">
-            <Formulario
-              acao={acaoApagarLead.bind(null, lead.id)}
-              textoBotao="Apagar lead"
-              textoEnviando="Apagando…"
-              variante="perigo"
-              className=""
-              confirmar={`Apagar "${lead.empresa}" de vez? Somem também a linha do tempo, as tarefas e as cadências dele (e os eventos no Google Agenda). Não dá para desfazer. Se só não deu certo, prefira mover para "Perdido".`}
-            />
-          </section>
+          {lead.email && (
+            <a href={`mailto:${lead.email}`} className={`${atalho} bg-superficie`}>
+              <Mail aria-hidden className="size-4" /> E-mail
+            </a>
+          )}
+          <Link href={`/operacao/${lead.id}`} className={`${atalho} bg-superficie`}>
+            <ExternalLink aria-hidden className="size-4" /> Ficha completa
+          </Link>
         </div>
+        <MudarEtapa id={lead.id} etapa={lead.etapa} />
+        <p className={`text-sm font-bold ${lead.proximoFollowupEm && lead.proximoFollowupEm < new Date() ? "text-falha" : ""}`}>
+          Próximo passo: {lead.proximoFollowupEm ? quando(lead.proximoFollowupEm) : "nenhum marcado"}
+        </p>
+        <FollowupIa contatoId={lead.id} tel={tel} email={lead.email} escrever={acaoEscreverFollowup} canalInicial={tel ? "whatsapp" : lead.email ? "email" : "dm_instagram"} />
+        {modelos.length > 0 && (
+          <details className="rounded-xl border-2 border-linha p-3">
+            <summary className="cursor-pointer font-extrabold">Mensagens prontas ({modelos.length})</summary>
+            <ul className="mt-2 space-y-3">
+              {modelos.map((m) => (
+                <li key={m.id}>
+                  <p className="text-xs font-bold">
+                    {NOMES_TIPO[m.canal]} · {m.nome}
+                  </p>
+                  <p className="my-1 rounded-lg bg-superficie-2 p-2 text-sm whitespace-pre-line">{m.texto}</p>
+                  <MensagemPronta canal={m.canal} texto={m.texto} tel={tel} email={lead.email} pequeno />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <section>
+          <h3 className="mb-2 font-extrabold">Registrar contato</h3>
+          <RegistrarContato id={lead.id} />
+        </section>
+        <section>
+          <h3 className="mb-2 font-extrabold">Linha do tempo</h3>
+          <LinhaDoTempo linhas={linhas} />
+        </section>
+        <section className="border-t-2 border-dashed border-linha pt-4">
+          <Formulario
+            acao={acaoApagarLead.bind(null, lead.id)}
+            textoBotao="Apagar lead"
+            textoEnviando="Apagando…"
+            variante="perigo"
+            className=""
+            confirmar={`Apagar "${lead.empresa}" de vez? Somem também a linha do tempo, as tarefas e as cadências dele (e os eventos no Google Agenda). Não dá para desfazer. Se só não deu certo, prefira mover para "Perdido".`}
+          />
+        </section>
+      </div>
+    </>
+  );
+}
+
+/** Ficha do lead aberta ao lado do quadro (sem sair da tela). Esc fecha. */
+export function GavetaLead(p: PropsFicha & { fechar: string }) {
+  return (
+    <>
+      <Link href={p.fechar} scroll={false} aria-label="Fechar a ficha" className="fixed inset-0 z-40 bg-black/30 md:bg-black/20" />
+      <aside
+        aria-label={`Ficha de ${p.lead.empresa}`}
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l-2 border-contorno bg-superficie shadow-[-6px_0_0_var(--sombra)]"
+      >
+        <FichaDoLead {...p} />
       </aside>
     </>
   );

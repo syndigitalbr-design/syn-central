@@ -6,6 +6,7 @@
 
 ## 07/12/2026
 
+- **Operação (CRM)** — **Nova aba Prospectar: a lista de leads fica à esquerda e, ao clicar em um, a ficha completa dele abre à direita (link: admin.syngroup.online → Operação → Prospectar).** Na ficha: WhatsApp, ligar, e-mail, por que é um bom lead, etapa (dá para mudar ali), próximo passo, mensagem com IA, mensagens prontas, registrar contato e linha do tempo; tudo vale no Pipeline na hora. Filtros por grupo (os do "Leads com IA"), nicho, cidade e situação; botão "Próximo lead" para seguir na fila e "Adicionar leads com IA" no topo. A ficha lateral do Pipeline também ganhou o seletor de etapa.
 - **Operação (CRM)** — **O funil ganhou a etapa "Não respondeu", logo depois de "Primeiro contato feito" (link: admin.syngroup.online → Operação).** Ao registrar um contato com resultado "Sem resposta", "Visualizou e não respondeu", "Não atendeu" ou "Caixa postal", o lead vai sozinho para "Não respondeu"; se depois responder, sobe para "Respondeu". Ele continua aparecendo na Prospecção para tentar de novo.
 
 ## 05/12/2026

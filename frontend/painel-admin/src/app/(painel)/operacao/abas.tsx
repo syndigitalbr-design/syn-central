@@ -5,6 +5,7 @@ const ABAS: [string, string | null][] = [
   ["Hoje", "/operacao/hoje"],
   ["Pipeline", "/operacao"],
   ["Prospecção", "/operacao/prospeccao"],
+  ["Prospectar", "/operacao/prospectar"],
   ["Follow-ups", "/operacao/followups"],
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", "/operacao/reunioes"],
