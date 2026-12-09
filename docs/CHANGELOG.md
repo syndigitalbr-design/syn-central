@@ -4,6 +4,13 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 09/12/2026
+
+- **Operação (CRM)** — **A Operação ficou bem mais simples: trazer leads com a IA, puxar da Triagem, prospectar um por um e bater as metas (link: admin.syngroup.online → Operação).** Prospecção agora só tem o "Leads com IA" (saíram colar números, cadastro rápido, planilha, minerar e as tabelas do funil). Os leads trazidos caem num monte sem dono.
+- **Operação (CRM)** — **Metas foi refeita do zero e ganhou a Triagem (link: admin.syngroup.online → Operação → Metas).** Metas: placar de hoje, da semana e do mês, da equipe e de cada um, e uma grade simples para definir os números. Triagem: o monte de leads sem dono; cada um puxa os seus (ex.: "Puxar 10 para mim") ou marca e passa para outra pessoa.
+- **Operação (CRM)** — **Prospectar agora mostra um lead por vez, com botões grandes: 1. fale com ele (WhatsApp, ligar, Instagram, e-mail, mensagem com IA), 2. como foi (link: admin.syngroup.online → Operação → Prospectar).** Marcou, vem o próximo. A fila padrão é "Meus leads"; dá para devolver um lead ao monte.
+- **Dashboard** — **Saiu a faixa "O que fazer hoje" do topo do Dashboard (link: admin.syngroup.online → Dashboard).**
+
 ## 07/12/2026
 
 - **Operação (CRM)** — **A IA que escreve a mensagem para o lead agora segue um modelo de vocês, que dá para trocar (link: admin.syngroup.online → Operação → Prospectar → Modelo da mensagem da IA).** Ela lê a ficha inteira do lead (ramo, observações, por que é um bom lead, cidade, grupo) e adapta o modelo ao negócio dele (numa clínica de estética não fala de "cortar"), coloca o nome de quem está logado e acerta a saudação pelo horário de Brasília: bom dia até 12h, boa tarde de 12h01 até 18h59, boa noite das 19h até meia-noite. Usa a chave de IA da SYN.

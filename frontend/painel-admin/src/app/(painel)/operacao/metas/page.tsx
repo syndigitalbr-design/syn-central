@@ -1,324 +1,306 @@
 import Link from "next/link";
+import { Inbox, Target } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { Avatar } from "@/components/avatar";
-import { Cabecalho, Painel } from "@/components/ui";
+import { Cabecalho } from "@/components/ui";
 import { db } from "@/db";
-import { PERIODOS_META, TIPOS_META } from "@/db/schema";
+import { PERIODOS_META } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { NOMES_META, NOMES_PERIODO_META, painelMetas, ritmoMeta, type LinhaMeta, type SituacaoRitmo, type TipoMeta } from "@/lib/crm-metas";
-import { BotaoModal } from "@/components/modal";
-import { AbasOperacao } from "../abas";
-import { acaoConcluirTarefa, acaoExcluirMeta, acaoNovaAtividade, acaoSalvarMeta } from "../acoes";
+import { listarMetas, NOMES_META, painelMetas, ritmoMeta, type LinhaMeta, type PeriodoMeta, type SituacaoRitmo, type TipoMeta } from "@/lib/crm-metas";
+import { triagem } from "@/lib/crm-triagem";
+import { foneBonito } from "@/lib/prospeccao-ia";
 import { atividadesDaEquipe } from "@/lib/crm-agenda";
+import { AbasOperacao } from "../abas";
+import { acaoConcluirTarefa, acaoDistribuir, acaoNovaAtividade, acaoPuxar, acaoSalvarMetasGrade } from "../acoes";
+import { Triagem } from "./triagem";
 
+const texto = (v: unknown) => (typeof v === "string" ? v : "");
+const primeiro = (n: string) => n.trim().split(/\s+/)[0];
 const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
 
-/** Cor do ritmo (04/12/2026): verde = batida ou no ritmo; amarelo = um pouco atrás; vermelho = bem atrás. */
-const COR_RITMO: Record<SituacaoRitmo, { barra: string; texto: string }> = {
-  batida: { barra: "bg-ok", texto: "text-ok" },
-  no_ritmo: { barra: "bg-ok", texto: "text-ok" },
-  atras: { barra: "bg-atencao", texto: "text-atencao" },
-  muito_atras: { barra: "bg-falha", texto: "text-falha" },
+/** O que dá para medir na grade (os mais usados; o resto continua no banco). */
+const TIPOS_GRADE: TipoMeta[] = ["contatos", "whatsapp", "ligacoes", "respostas", "reunioes", "leads_novos", "fechados"];
+const TITULO_PERIODO: Record<PeriodoMeta, string> = { dia: "Hoje", semana: "Esta semana", mes: "Este mês" };
+const COR: Record<SituacaoRitmo, { barra: string; texto: string; selo: string }> = {
+  batida: { barra: "bg-ok", texto: "text-ok", selo: "✓ batida" },
+  no_ritmo: { barra: "bg-ok", texto: "text-ok", selo: "no ritmo" },
+  atras: { barra: "bg-atencao", texto: "text-atencao", selo: "um pouco atrás" },
+  muito_atras: { barra: "bg-falha", texto: "text-falha", selo: "atrasada" },
 };
 
-/** Barra de uma meta: feito / alvo, o ritmo esperado agora e quanto falta. */
-function BarraMeta({ m, apagar, agora }: { m: LinhaMeta; apagar?: boolean; agora: Date }) {
-  const pct = Math.min(100, Math.round((m.feito / m.alvo) * 100));
+/** Uma meta: número feito / alvo, barra colorida pelo ritmo e o que falta. */
+function Meta({ m, agora, grande = false }: { m: LinhaMeta; agora: Date; grande?: boolean }) {
   const r = ritmoMeta(m, agora);
-  const cor = COR_RITMO[r.situacao];
-  const marca = Math.min(100, Math.round((r.esperado / m.alvo) * 100));
+  const c = COR[r.situacao];
+  const pct = Math.min(100, Math.round((m.feito / m.alvo) * 100));
   return (
-    <li className="space-y-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
-        <span className="font-bold">
-          {NOMES_META[m.tipo]} <span className="font-normal text-tinta-suave">{NOMES_PERIODO_META[m.periodo]}</span>
-        </span>
-        <span className={`tabular-nums ${cor.texto}`}>
-          <b>{m.feito}</b> de {m.alvo}
-          {r.situacao === "batida" ? <span className="font-bold"> ✓ batida</span> : <span className="text-tinta-suave"> · esperado agora: {r.esperado} · faltam {r.faltam}</span>}
+    <li>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={`font-bold ${grande ? "" : "text-sm"}`}>{NOMES_META[m.tipo]}</span>
+        <span className={`tabular-nums ${c.texto}`}>
+          <b className={grande ? "font-titulo text-2xl" : "text-base"}>{m.feito}</b>
+          <span className="text-sm text-tinta-suave"> / {m.alvo}</span>
         </span>
       </div>
-      <div className="flex items-center gap-2">
-        <div className="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" role="progressbar" aria-valuenow={m.feito} aria-valuemax={m.alvo} aria-label={NOMES_META[m.tipo]}>
-          <div className={`h-full ${cor.barra}`} style={{ width: `${pct}%` }} />
-          {/* onde devia estar agora */}
-          {r.situacao !== "batida" && marca > 0 && <span className="absolute inset-y-0 w-0.5 bg-tinta" style={{ left: `${marca}%` }} aria-hidden />}
-        </div>
-        {apagar && (
-          <Formulario acao={acaoExcluirMeta.bind(null, m.id)} textoBotao="Tirar" textoEnviando="…" variante="discreto" className="[&_button]:px-2 [&_button]:py-0.5 [&_button]:text-xs" confirmar={`Tirar a meta "${NOMES_META[m.tipo]} ${NOMES_PERIODO_META[m.periodo]}"?`} />
-        )}
+      <div className={`mt-1 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2 ${grande ? "h-4" : "h-2.5"}`} role="progressbar" aria-valuenow={m.feito} aria-valuemax={m.alvo} aria-label={NOMES_META[m.tipo]}>
+        <div className={`h-full ${c.barra}`} style={{ width: `${pct}%` }} />
       </div>
+      <p className={`mt-0.5 text-xs ${c.texto}`}>
+        {c.selo}
+        {r.situacao !== "batida" && <span className="text-tinta-suave"> · faltam {r.faltam}</span>}
+      </p>
     </li>
   );
 }
 
 /**
- * Operação → Metas: metas da equipe e de cada pessoa (dia, semana, mês) com o andamento contado
- * sozinho, e a divisão de trabalho (o que cada um fez hoje e na semana, leads e tarefas de cada um).
+ * Operação → Metas (refeita em 09/12/2026, pedido do Matheus). Duas partes:
+ * - METAS: o placar de hoje, da semana e do mês (equipe e cada um) e uma grade simples para definir;
+ * - TRIAGEM: o monte de leads sem dono (o que todo mundo trouxe com a IA); cada um puxa os seus.
  */
 export default async function Metas({ searchParams }: PageProps<"/operacao/metas">) {
-  await exigirAdmin();
+  const eu = await exigirAdmin();
   const sp = await searchParams;
+  const aba = sp.aba === "triagem" ? "triagem" : "metas";
   const banco = await db();
   const agora = new Date();
-  const [p, atividades] = await Promise.all([painelMetas(banco), atividadesDaEquipe(banco, agora)]);
-  const resumo: [string, TipoMeta, (x: (typeof p.pessoas)[number]["hoje"]) => number][] = [
-    ["Contatos", "contatos", (x) => x.contatos],
-    ["Ligações", "ligacoes", (x) => x.ligacoes],
-    ["Atendidas", "atendidas", (x) => x.atendidas],
-    ["WhatsApp", "whatsapp", (x) => x.whatsapp],
-    ["DMs", "dm", (x) => x.dm],
-    ["Respostas", "respostas", (x) => x.respostas],
-    ["Reuniões", "reunioes", (x) => x.reunioes],
-    ["Fechados", "fechados", (x) => x.fechados],
-  ];
-  // 04/12/2026: a tabela mostra só as colunas com meta ativa (o resto com "ver todas as colunas")
-  const todasMetas = [...p.equipe.metas, ...p.pessoas.flatMap((a) => a.metas)];
-  const comMeta = new Set(todasMetas.map((m) => m.tipo));
-  const verTodas = sp.colunas === "todas" || comMeta.size === 0;
-  const colunas = verTodas ? resumo : resumo.filter(([, tipo]) => comMeta.has(tipo));
-  const atrasados = p.pessoas.filter((a) => a.atrasadas > 0);
-  const primeiro = (nome: string) => nome.trim().split(/\s+/)[0];
-
-  // modelos de um clique + formulário (o mesmo de antes), agora dentro da janela "+ Nova meta"
-  const novaMeta = (
-    <BotaoModal rotulo="+ Nova meta" titulo="Nova meta">
-      <p className="mb-2 text-sm font-bold">Metas prontas (um clique):</p>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {(
-          [
-            ["cada", "contatos", 30, "dia", "30 contatos por dia (cada pessoa)"],
-            ["", "reunioes", 5, "semana", "5 reuniões por semana (equipe)"],
-            ["", "leads_novos", 50, "semana", "50 leads novos por semana (equipe)"],
-            ["", "fechados", 4, "mes", "4 fechados por mês (equipe)"],
-            ["cada", "whatsapp", 20, "dia", "20 WhatsApps por dia (cada pessoa)"],
-          ] as const
-        ).map(([pessoa, tipo, alvo, periodo, rotulo]) => (
-          <Formulario key={rotulo} acao={acaoSalvarMeta} textoBotao={`+ ${rotulo}`} textoEnviando="…" variante="secundario" className="[&_button]:px-3 [&_button]:py-1 [&_button]:text-xs">
-            <input type="hidden" name="pessoa" value={pessoa} />
-            <input type="hidden" name="tipo" value={tipo} />
-            <input type="hidden" name="alvo" value={alvo} />
-            <input type="hidden" name="periodo" value={periodo} />
-          </Formulario>
-        ))}
-      </div>
-      <p className="mb-2 text-sm font-bold">Ou monte a sua:</p>
-      <Formulario acao={acaoSalvarMeta} textoBotao="Salvar meta" className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-bold">
-          De quem
-          <select name="pessoa" defaultValue="" className={`${campo} block`}>
-            <option value="">Equipe toda</option>
-            <option value="cada">Cada pessoa (a mesma para todos)</option>
-            {p.pessoas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-bold">
-          O quê
-          <select name="tipo" defaultValue="contatos" className={`${campo} block`}>
-            {TIPOS_META.map((t) => (
-              <option key={t} value={t}>
-                {NOMES_META[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-bold">
-          Quanto
-          <input name="alvo" type="number" min={1} max={100000} required defaultValue={10} className={`${campo} block w-28`} />
-        </label>
-        <label className="text-sm font-bold">
-          Período
-          <select name="periodo" defaultValue="dia" className={`${campo} block`}>
-            {PERIODOS_META.map((x) => (
-              <option key={x} value={x}>
-                {NOMES_PERIODO_META[x]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </Formulario>
-    </BotaoModal>
+  const abas = (
+    <nav aria-label="Metas ou triagem" className="mb-4 flex gap-2">
+      {(
+        [
+          ["metas", "Metas", Target],
+          ["triagem", "Triagem", Inbox],
+        ] as const
+      ).map(([k, nome, Icone]) => (
+        <Link
+          key={k}
+          href={k === "metas" ? "/operacao/metas" : "/operacao/metas?aba=triagem"}
+          aria-current={aba === k ? "page" : undefined}
+          className={`flex items-center gap-2 rounded-2xl border-2 px-5 py-2.5 font-titulo text-lg font-extrabold ${aba === k ? "border-contorno bg-acao text-acao-texto shadow-[3px_3px_0_var(--sombra)]" : "border-linha bg-superficie"}`}
+        >
+          <Icone aria-hidden className="size-5" /> {nome}
+        </Link>
+      ))}
+    </nav>
   );
 
-  return (
-    <>
-      <Cabecalho titulo="Operação" descricao="Metas: quanto a equipe e cada pessoa precisa fazer, e quanto já fez. Conta sozinho pelo que é registrado nos leads." acoes={novaMeta} />
-      <AbasOperacao atual="/operacao/metas" />
-      <div className="space-y-4">
-        {/* tarefas atrasadas de qualquer pessoa: alerta no topo (04/12/2026) */}
-        {atrasados.length > 0 && (
-          <div role="alert" className="flex flex-wrap gap-2">
-            {atrasados.map((a) => (
-              <a key={a.id} href={`#atividades-${a.id}`} className="rounded-full border-2 border-falha/60 bg-falha/15 px-3 py-1 text-sm font-bold">
-                {primeiro(a.nome)} tem {a.atrasadas} {a.atrasadas === 1 ? "tarefa atrasada" : "tarefas atrasadas"} → ver
-              </a>
+  if (aba === "triagem") {
+    const grupo = texto(sp.grupo);
+    const nicho = texto(sp.nicho);
+    const t = await triagem(banco, { grupo: grupo || undefined, nicho: nicho || undefined });
+    const filtroLink = (troca: Record<string, string>) => {
+      const p = new URLSearchParams(Object.entries({ aba: "triagem", grupo, nicho, ...troca }).filter(([, v]) => v));
+      return `/operacao/metas?${p}`;
+    };
+    return (
+      <>
+        <Cabecalho titulo="Operação" descricao="Triagem: todo lead que vocês trazem com a IA cai no monte. Puxe os seus (ou passe para alguém) e trabalhe em Prospectar." />
+        <AbasOperacao atual="/operacao/metas" />
+        {abas}
+        {t.total > 0 && (
+          <div className="mb-3 space-y-2 text-sm">
+            {(
+              [
+                ["grupo", "Grupo", t.grupos, grupo],
+                ["nicho", "Nicho", t.nichos, nicho],
+              ] as const
+            ).map(([k, rotulo, itens, atual]) => (
+              <div key={k} className="flex flex-wrap items-center gap-1.5">
+                <span className="w-14 font-bold text-tinta-suave">{rotulo}</span>
+                <Link href={filtroLink({ [k]: "" })} className={`rounded-full border-2 px-3 py-0.5 font-bold ${!atual ? "border-contorno bg-acao text-acao-texto" : "border-linha"}`}>
+                  Todos
+                </Link>
+                {itens.map((g) => (
+                  <Link key={g.nome} href={filtroLink({ [k]: g.nome })} className={`rounded-full border-2 px-3 py-0.5 font-bold ${atual === g.nome ? "border-contorno bg-acao text-acao-texto" : "border-linha"}`}>
+                    {g.nome} ({g.n})
+                  </Link>
+                ))}
+              </div>
             ))}
           </div>
         )}
+        <Triagem
+          leads={t.lista.slice(0, 600).map((l) => ({
+            id: l.id,
+            empresa: l.empresa,
+            nicho: l.nicho,
+            cidade: l.cidade,
+            bairro: l.bairro,
+            porque: l.porque,
+            origem: l.origem,
+            fone: foneBonito((l.whatsapp || l.telefone || "").replace(/\D/g, "").replace(/^55(\d{10,11})$/, "$1")),
+          }))}
+          pessoas={t.pessoas}
+          euId={eu.id}
+          grupo={grupo}
+          nicho={nicho}
+          puxar={acaoPuxar}
+          distribuir={acaoDistribuir}
+        />
+      </>
+    );
+  }
 
-        {/* o andamento fica em cima (04/12/2026); a explicação só aparece sem nenhuma meta */}
-        {todasMetas.length > 0 ? (
-          <>
-            <Painel faixa="amarelo" titulo="Metas da equipe" descricao="Somando todo mundo. A risca na barra mostra onde devia estar agora.">
-              {p.equipe.metas.length === 0 ? (
-                <p className="text-sm text-tinta-suave">Nenhuma meta da equipe ainda.</p>
-              ) : (
-                <ul className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-                  {p.equipe.metas.map((m) => (
-                    <BarraMeta key={m.id} m={m} apagar agora={agora} />
-                  ))}
-                </ul>
-              )}
-            </Painel>
-            <div className="grid gap-4 md:grid-cols-2">
-              {p.pessoas
-                .filter((a) => a.metas.length)
-                .map((a) => (
-                  <Painel key={a.id} titulo={`Metas de ${primeiro(a.nome)}`}>
-                    <ul className="space-y-3">
-                      {a.metas.map((m) => (
-                        <BarraMeta key={m.id} m={m} apagar agora={agora} />
-                      ))}
-                    </ul>
-                  </Painel>
-                ))}
-            </div>
-          </>
-        ) : (
-        <Painel faixa="verde" titulo="Criar uma meta" descricao="Em 3 passos: de quem é, o que contar e quanto. O andamento conta sozinho. Use o botão “+ Nova meta”.">
-          <ol className="grid gap-2 text-sm sm:grid-cols-3">
-            <li className="rounded-xl border-2 border-linha p-3">
-              <b>1. De quem</b>
-              <span className="block text-tinta-suave">A equipe toda (soma de todo mundo), uma pessoa, ou &quot;Cada pessoa&quot; para dar a mesma meta a todos de uma vez.</span>
-            </li>
-            <li className="rounded-xl border-2 border-linha p-3">
-              <b>2. O quê e quanto</b>
-              <span className="block text-tinta-suave">Ex.: 30 contatos por dia. Conta o que for registrado nos leads: Registrar contato, mudança de etapa, fechamento.</span>
-            </li>
-            <li className="rounded-xl border-2 border-linha p-3">
-              <b>3. Pronto</b>
-              <span className="block text-tinta-suave">Aparece aqui, no Início e no Hoje de cada um. Fica verde quando bate. Criar de novo a mesma meta só troca o número.</span>
-            </li>
-          </ol>
-        </Painel>
-        )}
+  // ── METAS ──
+  const [p, metas, atividades] = await Promise.all([painelMetas(banco, agora), listarMetas(banco), atividadesDaEquipe(banco, agora)]);
+  const quem = texto(sp.quem);
+  const quemId = p.pessoas.some((a) => a.id === quem) ? quem : null;
+  const daGrade = metas.filter((m) => m.pessoaId === quemId);
+  const valor = (tipo: TipoMeta, periodo: PeriodoMeta) => daGrade.find((m) => m.tipo === tipo && m.periodo === periodo)?.alvo ?? "";
+  const nenhuma = p.equipe.metas.length === 0 && p.pessoas.every((a) => a.metas.length === 0);
 
-        <Painel
-          titulo="Quem fez o quê"
-          descricao={verTodas ? "Hoje e nesta semana, por pessoa. Clique no nome para ver o relatório completo dela." : "Hoje e nesta semana, só o que tem meta ativa. Clique no nome para ver o relatório completo."}
-          acoes={
-            comMeta.size > 0 ? (
-              <Link href={verTodas ? "/operacao/metas" : "/operacao/metas?colunas=todas"} scroll={false} className="text-sm font-bold underline">
-                {verTodas ? "só as colunas com meta" : "ver todas as colunas"}
+  return (
+    <>
+      <Cabecalho titulo="Operação" descricao="Metas: o placar de hoje, da semana e do mês. Conta sozinho pelo que vocês registram nos leads." />
+      <AbasOperacao atual="/operacao/metas" />
+      {abas}
+
+      {nenhuma && (
+        <p className="mb-4 rounded-2xl border-2 border-dashed border-linha p-4 text-center">
+          Nenhuma meta ainda. Preencha a grade <b>Definir metas</b> lá embaixo (ex.: 30 contatos por dia) e salve.
+        </p>
+      )}
+
+      {/* o placar da equipe: hoje, semana, mês lado a lado */}
+      {!nenhuma && (
+        <section aria-label="Placar da equipe" className="grid gap-3 lg:grid-cols-3">
+          {PERIODOS_META.map((periodo) => {
+            const minhas = p.equipe.metas.filter((m) => m.periodo === periodo);
+            return (
+              <div key={periodo} className="rounded-2xl border-2 border-contorno bg-superficie p-4 shadow-[4px_4px_0_var(--sombra)]">
+                <h2 className="mb-3 font-titulo text-xl font-extrabold">{TITULO_PERIODO[periodo]} · equipe</h2>
+                {minhas.length ? (
+                  <ul className="space-y-3">
+                    {minhas.map((m) => (
+                      <Meta key={m.id} m={m} agora={agora} grande />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-tinta-suave">Sem meta da equipe para {TITULO_PERIODO[periodo].toLowerCase()}.</p>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* cada pessoa */}
+      <section aria-label="Cada pessoa" className="mt-4 grid gap-3 md:grid-cols-2">
+        {p.pessoas.map((a) => (
+          <div key={a.id} className="rounded-2xl border-2 border-linha bg-superficie p-4">
+            <div className="mb-3 flex items-center gap-3">
+              <Avatar nome={a.nome} foto={a.fotoUrl} tamanho="size-10" />
+              <div className="min-w-0 flex-1">
+                <p className="font-titulo text-lg font-extrabold">{primeiro(a.nome)}</p>
+                <p className="text-xs text-tinta-suave">
+                  Hoje: <b>{a.hoje.contatos}</b> contatos · <b>{a.hoje.respostas}</b> respostas · <b>{a.hoje.reunioes}</b> reuniões · {a.leadsAtivos} leads ativos
+                </p>
+              </div>
+              <Link href={`/operacao/relatorios?periodo=semana&pessoa=${a.id}`} className="text-xs font-bold underline">
+                relatório
               </Link>
-            ) : undefined
-          }
-        >
-          <div className="-mx-1 overflow-x-auto">
-            <table className={`w-full text-sm ${colunas.length > 4 ? "min-w-[640px]" : ""}`}>
+            </div>
+            {a.metas.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {a.metas.map((m) => (
+                  <Meta key={m.id} m={m} agora={agora} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-tinta-suave">Sem metas próprias.</p>
+            )}
+          </div>
+        ))}
+      </section>
+
+      {/* definir: uma grade simples */}
+      <section id="definir" aria-label="Definir metas" className="mt-6 scroll-mt-4 rounded-2xl border-2 border-contorno bg-superficie p-4">
+        <h2 className="font-titulo text-xl font-extrabold">Definir metas</h2>
+        <p className="mb-3 text-sm text-tinta-suave">Escolha de quem, escreva os números e salve. Deixe vazio para não ter meta.</p>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {[{ id: "", nome: "Equipe toda" }, ...p.pessoas].map((a) => (
+            <Link
+              key={a.id || "equipe"}
+              href={`/operacao/metas${a.id ? `?quem=${a.id}` : ""}#definir`}
+              scroll={false}
+              className={`rounded-full border-2 px-4 py-1.5 text-sm font-bold ${(a.id || null) === quemId ? "border-contorno bg-acao text-acao-texto" : "border-linha"}`}
+            >
+              {a.id ? primeiro(a.nome) : a.nome}
+            </Link>
+          ))}
+        </div>
+        <Formulario key={quemId ?? "equipe"} acao={acaoSalvarMetasGrade} textoBotao="Salvar metas" manterCampos className="space-y-3">
+          <input type="hidden" name="quem" value={quemId ?? ""} />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-tinta-suave uppercase">
-                  <th className="px-1 py-1">Pessoa</th>
-                  {colunas.map(([n]) => (
-                    <th key={n} className="px-1 py-1 text-right">
-                      {n}
-                    </th>
-                  ))}
-                  <th className="px-1 py-1 text-right">Leads</th>
-                  <th className="px-1 py-1 text-right">Tarefas hoje</th>
+                  <th className="py-1">O quê</th>
+                  <th className="py-1">Por dia</th>
+                  <th className="py-1">Por semana</th>
+                  <th className="py-1">Por mês</th>
                 </tr>
               </thead>
-              <tbody className="divide-y-2 divide-dashed divide-linha tabular-nums">
-                {p.pessoas.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-1 py-2">
-                      <Link href={`/operacao/relatorios?periodo=semana&pessoa=${a.id}`} className="flex items-center gap-2 font-bold hover:underline">
-                        <Avatar nome={a.nome} foto={a.fotoUrl} tamanho="size-7 text-xs" />
-                        {a.nome.trim().split(/\s+/)[0]}
-                      </Link>
-                    </td>
-                    {colunas.map(([n, , f]) => (
-                      <td key={n} className="px-1 py-2 text-right">
-                        <b>{f(a.hoje)}</b> <span className="text-xs text-tinta-suave">/ {f(a.semana)} sem.</span>
+              <tbody className="divide-y divide-linha">
+                {TIPOS_GRADE.map((tipo) => (
+                  <tr key={tipo}>
+                    <td className="py-1.5 pr-2 font-bold">{NOMES_META[tipo]}</td>
+                    {PERIODOS_META.map((periodo) => (
+                      <td key={periodo} className="py-1.5 pr-2">
+                        <input
+                          name={`m:${tipo}:${periodo}`}
+                          type="number"
+                          min={0}
+                          max={100000}
+                          defaultValue={valor(tipo, periodo)}
+                          placeholder="—"
+                          aria-label={`${NOMES_META[tipo]} ${periodo}`}
+                          className={`${campo} w-24 tabular-nums`}
+                        />
                       </td>
                     ))}
-                    <td className="px-1 py-2 text-right">{a.leadsAtivos}</td>
-                    <td className="px-1 py-2 text-right">
-                      {a.tarefasHoje}
-                      {a.atrasadas > 0 && <span className="ml-1 rounded-full bg-falha/20 px-1.5 text-xs font-bold text-falha">{a.atrasadas} atrasadas</span>}
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {p.semDono > 0 && (
-            <p className="mt-2 text-sm text-tinta-suave">
-              {p.semDono} {p.semDono === 1 ? "lead ativo está" : "leads ativos estão"} sem responsável.{" "}
-              <Link href="/operacao/followups" className="font-bold underline">
-                Dividir em Follow-ups
-              </Link>
-            </p>
-          )}
-        </Painel>
+        </Formulario>
+      </section>
 
-        <Painel faixa="roxo" titulo="Atividades de cada pessoa" descricao="O que cada um precisa fazer, para a equipe se organizar (fora dos leads). Aparece também no Hoje e na Agenda de quem recebeu. As feitas ficam aqui por 7 dias.">
-          <Formulario acao={acaoNovaAtividade} textoBotao="Criar atividade" className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="min-w-0 flex-1 basis-64 text-sm font-bold">
-              O que fazer
-              <input name="titulo" required maxLength={200} placeholder="Ex.: Gravar vídeo de apresentação da SYN" className={`${campo} block w-full`} />
-            </label>
-            <label className="text-sm font-bold">
-              Quem
-              <select name="pessoa" defaultValue="" className={`${campo} block`}>
-                <option value="">Eu</option>
-                {p.pessoas.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-bold">
-              Até quando
-              <input name="ate" type="date" className={`${campo} block`} />
-            </label>
-          </Formulario>
-          <div className="grid gap-3 md:grid-cols-2">
-            {p.pessoas.map((a) => {
-              const minhas = atividades.filter((t) => t.usuarioId === a.id);
-              return (
-                <div key={a.id} id={`atividades-${a.id}`} className="scroll-mt-24 rounded-xl border-2 border-linha p-3">
-                  <p className="font-bold">
-                    {a.nome.trim().split(/\s+/)[0]} <span className="text-xs font-normal text-tinta-suave">({minhas.filter((t) => !t.concluida).length} abertas)</span>
-                  </p>
-                  {minhas.length === 0 && <p className="text-sm text-tinta-suave">Nada por enquanto.</p>}
-                  <ul className="mt-1 space-y-1">
-                    {minhas.map((t) => (
-                      <li key={t.id} className="flex items-center gap-2 text-sm">
-                        {t.concluida ? (
-                          <span className="text-ok" aria-label="Feita">✓</span>
-                        ) : (
-                          <Formulario acao={acaoConcluirTarefa.bind(null, t.id)} textoBotao="Feito" textoEnviando="…" variante="discreto" />
-                        )}
-                        <span className={`min-w-0 flex-1 ${t.concluida ? "text-tinta-suave line-through" : ""}`}>{t.titulo}</span>
-                        <span className={`shrink-0 text-xs ${!t.concluida && t.inicio < agora ? "font-bold text-falha" : "text-tinta-suave"}`}>
-                          {t.inicio.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </Painel>
-
-      </div>
+      {/* tarefas da equipe (fora dos leads) ficam guardadas aqui embaixo, fechadas */}
+      <details className="mt-4 rounded-2xl border-2 border-linha bg-superficie p-4">
+        <summary className="cursor-pointer font-extrabold">Tarefas da equipe ({atividades.filter((t) => !t.concluida).length} abertas)</summary>
+        <Formulario acao={acaoNovaAtividade} textoBotao="Criar tarefa" className="my-3 flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 basis-64 text-sm font-bold">
+            O que fazer
+            <input name="titulo" required maxLength={200} placeholder="Ex.: Gravar vídeo de apresentação da SYN" className={`${campo} block w-full`} />
+          </label>
+          <label className="text-sm font-bold">
+            Quem
+            <select name="pessoa" defaultValue="" className={`${campo} block`}>
+              <option value="">Eu</option>
+              {p.pessoas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-bold">
+            Até quando
+            <input name="ate" type="date" className={`${campo} block`} />
+          </label>
+        </Formulario>
+        <ul className="space-y-1">
+          {atividades.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 text-sm">
+              {t.concluida ? <span className="text-ok">✓</span> : <Formulario acao={acaoConcluirTarefa.bind(null, t.id)} textoBotao="Feito" textoEnviando="…" variante="discreto" />}
+              <span className={`min-w-0 flex-1 ${t.concluida ? "text-tinta-suave line-through" : ""}`}>{t.titulo}</span>
+              <span className="text-xs text-tinta-suave">{primeiro(p.pessoas.find((a) => a.id === t.usuarioId)?.nome ?? "")}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   );
 }

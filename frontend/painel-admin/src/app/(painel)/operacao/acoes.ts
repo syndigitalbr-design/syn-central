@@ -555,3 +555,53 @@ export async function acaoResultadoRapido(contatoId: string, canal: string, resu
   atualizarOperacao();
   return r;
 }
+
+// ── Metas refeitas e triagem (09/12/2026) ──
+/** Grade de metas de uma pessoa (ou da equipe): um número por "o quê × período"; vazio tira a meta. */
+export async function acaoSalvarMetasGrade(_: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarMeta, listarMetas, excluirMeta } = await import("@/lib/crm-metas");
+  const banco = await db();
+  const quem = String(form.get("quem") ?? "");
+  const pessoaId = /^[0-9a-f-]{36}$/i.test(quem) ? quem : null;
+  const r = await tentar("Metas salvas.", async () => {
+    const atuais = (await listarMetas(banco)).filter((m) => m.pessoaId === pessoaId);
+    for (const [k, v] of form.entries()) {
+      if (!k.startsWith("m:")) continue;
+      const [, tipo, periodo] = k.split(":");
+      const alvo = Number(String(v).trim() || 0);
+      const ja = atuais.find((m) => m.tipo === tipo && m.periodo === periodo);
+      if (!alvo) {
+        if (ja) await excluirMeta(banco, admin.id, ja.id);
+      } else if (!ja || ja.alvo !== alvo) await salvarMeta(banco, admin.id, { pessoaId, periodo, tipo, alvo });
+    }
+  });
+  atualizarOperacao();
+  revalidatePath("/inicio");
+  return r;
+}
+
+/** Triagem: passa os leads marcados para alguém ("" = devolve ao monte). */
+export async function acaoDistribuir(ids: string[], para: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { distribuir } = await import("@/lib/crm-triagem");
+  const destino = para === "eu" ? admin.id : /^[0-9a-f-]{36}$/i.test(para) ? para : null;
+  const r = await tentar(destino ? "Leads passados." : "Leads devolvidos ao monte.", async () => {
+    await distribuir(await db(), admin.id, ids, destino);
+  });
+  atualizarOperacao();
+  return r;
+}
+
+/** Triagem: puxa os próximos N do monte para alguém (padrão: quem clicou). */
+export async function acaoPuxar(para: string, n: number, grupo: string, nicho: string): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { puxarDoMonte } = await import("@/lib/crm-triagem");
+  const destino = /^[0-9a-f-]{36}$/i.test(para) ? para : admin.id;
+  let feitos = 0;
+  const r = await tentar("", async () => {
+    feitos = await puxarDoMonte(await db(), admin.id, destino, n, { grupo: grupo || undefined, nicho: nicho || undefined });
+  });
+  atualizarOperacao();
+  return r?.erro ? r : { ok: `${feitos} ${feitos === 1 ? "lead puxado" : "leads puxados"}. Eles aparecem em Prospectar.` };
+}

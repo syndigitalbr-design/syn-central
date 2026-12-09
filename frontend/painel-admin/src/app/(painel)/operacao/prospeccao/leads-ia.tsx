@@ -97,7 +97,10 @@ export function LeadsComIa({
         grupoFinal,
       );
       setAviso(r);
-      if (r?.ok) setColado("");
+      if (r?.ok) {
+        setColado("");
+        setAviso({ ok: `${r.ok} Eles estão na Triagem (Metas → Triagem), esperando alguém puxar.` });
+      }
     });
 
   return (
@@ -161,13 +164,16 @@ export function LeadsComIa({
             placeholder="Campolim, Jd. Vergueiro…"
           />
         </label>
-        <textarea
-          readOnly
-          value={prompt}
-          rows={7}
-          className={`${campo} font-mono text-xs text-tinta-suave`}
-          aria-label="Prompt pronto"
-        />
+        <details className="text-sm">
+          <summary className="cursor-pointer text-tinta-suave">Ver o pedido que vai para a IA</summary>
+          <textarea
+            readOnly
+            value={prompt}
+            rows={7}
+            className={`${campo} mt-2 font-mono text-xs text-tinta-suave`}
+            aria-label="Prompt pronto"
+          />
+        </details>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -183,8 +189,7 @@ export function LeadsComIa({
             {copiado ? "Copiado!" : "Copiar prompt"}
           </button>
           <span className="text-xs text-tinta-suave">
-            Cole no ChatGPT (com a pesquisa na internet ligada) ou no Claude. O
-            prompt já pede para não repetir quem você tem.
+            Cole no ChatGPT (com a pesquisa na internet ligada) ou no Claude.
           </span>
         </div>
       </section>
@@ -267,7 +272,7 @@ export function LeadsComIa({
             <div className="flex flex-wrap items-end gap-3">
               <label className="min-w-56 flex-1 text-sm">
                 <span className="mb-1 block font-bold">
-                  Grupo (para achar depois)
+                  Nome do grupo (para achar na Triagem)
                 </span>
                 <input
                   className={campo}
