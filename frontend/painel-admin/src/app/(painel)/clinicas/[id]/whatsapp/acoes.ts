@@ -120,13 +120,22 @@ const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || "Alguém";
 // ── Pareamento (QR Code / código): um só por cliente, todos veem o mesmo ──
 export type { EstadoPareamento } from "@/lib/whatsapp-qr";
 
-/** Gera o QR Code ou o código (se alguém já gerou, devolve o mesmo). */
+/**
+ * Gera o QR Code ou o código (se alguém já gerou, devolve o mesmo). Por código, dá para mandar o
+ * número da empresa junto (09/12/2026): ele é conferido e salvo antes de pedir o código.
+ */
 export async function acaoIniciarPareamento(
   id: string,
   modo: Modo,
+  numero?: string,
 ): Promise<EstadoPareamento> {
   const admin = await exigirEscrita();
   try {
+    if (modo === "codigo" && numero?.trim()) {
+      const { trocarNumero } = await import("@/lib/numero-clinica");
+      await trocarNumero(await db(), await evolution().catch(() => null), admin.id, id, numero);
+      revalidatePath(`/clinicas/${id}/whatsapp`);
+    }
     return await iniciarPareamento(
       await db(),
       await evolution(),

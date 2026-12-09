@@ -15,10 +15,15 @@ const COOKIE_PULOU = "syn_pulou_whatsapp";
  * O cliente reconecta o PRÓPRIO WhatsApp (QR Code ou código). A clínica vem SEMPRE da sessão do
  * cliente, nunca da tela. Mesma lógica do admin (lib/whatsapp-qr.ts).
  */
-export async function acaoIniciarPareamentoCliente(modo: Modo): Promise<EstadoPareamento> {
+export async function acaoIniciarPareamentoCliente(modo: Modo, numero?: string): Promise<EstadoPareamento> {
   const c = await exigirCliente();
   try {
     const banco = await db();
+    // por código (09/12/2026): o cliente pode digitar o número do WhatsApp dele aqui mesmo
+    if (modo === "codigo" && numero?.trim()) {
+      const { trocarNumero } = await import("@/lib/numero-clinica");
+      await trocarNumero(banco, await evolution().catch(() => null), null, c.clinicaId, numero);
+    }
     const quem = c.nome.split(/\s+/)[0];
     let r = await iniciarPareamento(banco, await evolution(), c.clinicaId, modo, quem);
     if (r.status === "sem_instancia") {

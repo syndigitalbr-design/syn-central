@@ -27,9 +27,10 @@ export function QrCodeWhatsapp({
   estado,
   cancelar,
   textoParado = "O WhatsApp deste cliente está desconectado. Gere o QR Code e escaneie com o celular da empresa em até 1 minuto.",
-  textoSemNumero = "Para conectar por código (sem câmera), cadastre antes o número da empresa, logo abaixo.",
+  textoSemNumero = "Digite o número do WhatsApp da empresa (com DDD) para receber o código.",
 }: {
-  iniciar: (modo: Modo) => Promise<EstadoPareamento>;
+  /** `numero`: só no modo código, quando a pessoa digitou o número da empresa na hora. */
+  iniciar: (modo: Modo, numero?: string) => Promise<EstadoPareamento>;
   estado: () => Promise<EstadoPareamento>;
   cancelar: () => Promise<void>;
   textoParado?: string;
@@ -42,6 +43,9 @@ export function QrCodeWhatsapp({
   const [pedindo, setPedindo] = useState<Modo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [restante, setRestante] = useState(0);
+  // 09/12/2026: conectar por código sem precisar cadastrar o número antes (digita aqui mesmo)
+  const [pedeNumero, setPedeNumero] = useState(false);
+  const [numero, setNumero] = useState("");
   const prazo = useRef(0);
   const jaAtualizou = useRef(false);
   const fns = useRef({ iniciar, estado, cancelar });
@@ -95,14 +99,51 @@ export function QrCodeWhatsapp({
     return () => clearInterval(t);
   }, [ativo]);
 
-  async function gerar(modo: Modo) {
+  async function gerar(modo: Modo, comNumero?: string) {
     setErro(null);
     setPedindo(modo);
-    const r = await fns.current.iniciar(modo);
+    const r = await fns.current.iniciar(modo, comNumero);
     setPedindo(null);
     if (r.erro) setErro(r.erro);
+    else if (modo === "codigo") setPedeNumero(false);
     aplicar(r);
   }
+
+  /** "Conectar por código": com o número já salvo vai direto; sem ele, abre o campo do número. */
+  function porCodigo() {
+    if (e?.temNumero) return gerar("codigo");
+    setPedeNumero(true);
+  }
+
+  const campoNumero = pedeNumero && (
+    <form
+      className="flex w-full flex-wrap items-end gap-2 rounded-2xl border-2 border-contorno bg-superficie-2 p-3"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        if (numero.trim()) void gerar("codigo", numero);
+      }}
+    >
+      <label className="min-w-0 flex-1 basis-56 text-sm font-bold">
+        Número do WhatsApp da empresa (com DDD)
+        <input
+          value={numero}
+          onChange={(ev) => setNumero(ev.target.value)}
+          inputMode="tel"
+          autoFocus
+          required
+          placeholder="11 99999-0000"
+          className="mt-1 w-full rounded-campo border-2 border-contorno bg-superficie px-3 py-2 font-normal"
+        />
+      </label>
+      <button type="submit" className="botao botao-primario" disabled={!!pedindo || somenteLeitura}>
+        <KeyRound aria-hidden className="size-4" /> {pedindo === "codigo" ? "Pedindo…" : "Gerar código"}
+      </button>
+      <button type="button" className="text-sm font-bold text-tinta-suave underline" onClick={() => setPedeNumero(false)}>
+        Cancelar
+      </button>
+      <p className="w-full text-xs text-tinta-suave">É o número do celular que vai atender. O código chega aqui e você digita no WhatsApp desse celular, sem precisar de câmera.</p>
+    </form>
+  );
 
   async function fechar() {
     await fns.current.cancelar();
@@ -164,8 +205,8 @@ export function QrCodeWhatsapp({
           <p className="text-sm text-tinta-suave">Quando conectar, esta tela muda sozinha (para todos).</p>
           {erro && <Aviso tipo="erro">{erro}</Aviso>}
           <div className="flex flex-wrap gap-2">
-            {e.modo === "qr" && e.temNumero && (
-              <button type="button" className="botao botao-secundario px-3 py-1.5 text-sm" onClick={() => gerar("codigo")} disabled={!!pedindo || somenteLeitura}>
+            {e.modo === "qr" && (
+              <button type="button" className="botao botao-secundario px-3 py-1.5 text-sm" onClick={porCodigo} disabled={!!pedindo || somenteLeitura}>
                 <KeyRound aria-hidden className="size-4" /> {pedindo === "codigo" ? "Pedindo…" : "Sem câmera? Usar código"}
               </button>
             )}
@@ -183,6 +224,7 @@ export function QrCodeWhatsapp({
               <X aria-hidden className="size-4" /> Cancelar (para todos)
             </button>
           </div>
+          {campoNumero}
         </div>
       </div>
     );
@@ -201,17 +243,16 @@ export function QrCodeWhatsapp({
         <button
           type="button"
           className="botao botao-secundario"
-          onClick={() => gerar("codigo")}
-          disabled={!!pedindo || somenteLeitura || !e?.temNumero}
-          title={e && !e.temNumero ? textoSemNumero : undefined}
+          onClick={porCodigo}
+          disabled={!!pedindo || somenteLeitura || !e}
+          title="Sem câmera ou sem outro aparelho para ler o QR: receba um código de 8 letras e digite no celular"
         >
           <KeyRound aria-hidden className="size-4" />
           {pedindo === "codigo" ? "Pedindo…" : "Conectar por código"}
         </button>
       </div>
-      {e && !e.temNumero && (
-        <p className="text-xs text-tinta-suave">{textoSemNumero}</p>
-      )}
+      {campoNumero}
+      {!pedeNumero && e && !e.temNumero && <p className="text-xs text-tinta-suave">Sem câmera ou sem outro aparelho? Use &quot;Conectar por código&quot;: {textoSemNumero.charAt(0).toLowerCase() + textoSemNumero.slice(1)}</p>}
     </div>
   );
 }

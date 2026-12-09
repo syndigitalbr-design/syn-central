@@ -11,7 +11,7 @@ import {
 export function QrWhatsapp({ id }: { id: string }) {
   return (
     <QrCodeWhatsapp
-      iniciar={(modo) => acaoIniciarPareamento(id, modo)}
+      iniciar={(modo, numero) => acaoIniciarPareamento(id, modo, numero)}
       estado={() => acaoEstadoPareamento(id)}
       cancelar={() => acaoCancelarPareamento(id)}
     />
