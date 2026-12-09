@@ -15,7 +15,9 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 import { FotoContato, IconeWhatsapp, NomeContato } from "../ui";
 import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
-import { acaoDevolverIa, acaoPausarIa, acaoResolver } from "./acoes";
+import { acaoDevolverIa, acaoIaDoContato, acaoPausarIa, acaoResolver } from "./acoes";
+import { acaoLigarIa } from "../configuracoes/acoes";
+import { Interruptor } from "../configuracoes/interruptor";
 
 type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas" | "antigas";
 const FILTROS: Filtro[] = ["todas", "nao_lidas", "ia", "equipe", "resolvidas", "antigas"];
@@ -71,9 +73,9 @@ export default async function ConversasCliente({
     : "todas";
   const busca = texto(sp.busca);
   const banco = await db();
-  if (
-    travadoSemWhatsapp(await configuracaoCliente(banco, c.clinicaId), c.admin)
-  )
+  const cfg = await configuracaoCliente(banco, c.clinicaId);
+  const iaLigada = cfg?.modo === "ia";
+  if (travadoSemWhatsapp(cfg, c.admin))
     return (
       <WhatsappPrimeiro oQue="as suas conversas" clinicaNome={c.clinicaNome} />
     );
@@ -169,6 +171,16 @@ export default async function ConversasCliente({
         <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">
           Conversas
         </h1>
+        {/* 09/12/2026 (pedido do Matheus): ligar/desligar a IA bem à vista, aqui mesmo */}
+        <div
+          className={`flex items-center gap-3 rounded-xl border px-3 py-1.5 ${iaLigada ? "border-[#2f7d57]/40 bg-[#2f7d57]/10" : "border-[#b4403a]/40 bg-[#b4403a]/10"}`}
+        >
+          <Bot className={`size-5 ${iaLigada ? "text-[#2f7d57]" : "text-vermelho-suave"}`} />
+          <span className="text-[13px] font-semibold text-tinta">
+            {iaLigada ? "IA atendendo todo mundo" : "IA desligada"}
+          </span>
+          <Interruptor ligado={iaLigada} mudar={acaoLigarIa} rotulo="Ligar ou desligar a IA" />
+        </div>
         <nav
           aria-label="Filtrar"
           className="flex flex-wrap gap-1 rounded-lg border border-linha bg-superficie p-1"
@@ -314,9 +326,9 @@ export default async function ConversasCliente({
                     </span>
                   </p>
                 </div>
-                {estado.aberta && (
+                {(estado.aberta || !aberta.telefone.endsWith("@g.us")) && (
                   <span className="syn-acoes flex shrink-0 flex-wrap items-center justify-end gap-1.5 max-sm:basis-full max-sm:justify-start">
-                    {estado.pausadaAte ? (
+                    {!estado.aberta ? null : estado.pausadaAte ? (
                       <Formulario
                         acao={acaoDevolverIa.bind(null, aberta.id)}
                         textoBotao="Devolver para a IA"
@@ -333,14 +345,26 @@ export default async function ConversasCliente({
                         className="flex flex-col gap-1"
                       />
                     )}
-                    <Formulario
-                      acao={acaoResolver.bind(null, aberta.id)}
-                      textoBotao="Resolver"
-                      textoEnviando="Salvando…"
-                      variante="discreto"
-                      className="flex flex-col gap-1"
-                      confirmar="Marcar esta conversa como resolvida? Se a pessoa escrever de novo, abre uma conversa nova."
-                    />
+                    {!aberta.telefone.endsWith("@g.us") && (
+                      <span className="flex items-center gap-2 rounded-full bg-black/5 px-2.5 py-1 text-[12px] font-semibold">
+                        IA neste contato
+                        <Interruptor
+                          ligado={estado.iaDoContato}
+                          mudar={acaoIaDoContato.bind(null, aberta.id)}
+                          rotulo="IA neste contato"
+                        />
+                      </span>
+                    )}
+                    {estado.aberta && (
+                      <Formulario
+                        acao={acaoResolver.bind(null, aberta.id)}
+                        textoBotao="Resolver"
+                        textoEnviando="Salvando…"
+                        variante="discreto"
+                        className="flex flex-col gap-1"
+                        confirmar="Marcar esta conversa como resolvida? Se a pessoa escrever de novo, abre uma conversa nova."
+                      />
+                    )}
                   </span>
                 )}
               </header>
@@ -393,6 +417,12 @@ export default async function ConversasCliente({
                 </p>
               )}
 
+              {!estado.iaDoContato && (
+                <p className="flex items-center gap-2 bg-[#b4403a] px-4 py-2 text-[13px] font-medium text-white">
+                  <Bot className="size-4 shrink-0" /> A IA está desligada para este contato: ela não responde
+                  nada para ele até você ligar de novo.
+                </p>
+              )}
               {estado.pausadaAte && (
                 <p className="flex items-center gap-2 bg-[#a9701f] px-4 py-2 text-[13px] font-medium text-[#1f1400]">
                   <PauseCircle className="size-4 shrink-0" /> Sua equipe está
