@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEquipe } from "./equipe-ao-vivo";
 import { Building2, ContactRound, FileSignature, House, LayoutDashboard, ScrollText, Server, Settings } from "lucide-react";
 
@@ -20,6 +21,27 @@ const itens = [
 /** selos: número vermelho (ex.: leads atrasados). urgentes: 🔥 piscando (ex.: pedidos do site sem ninguém chamar). */
 export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloqueadas = [] }: { vertical?: boolean; selos?: Record<string, number>; urgentes?: Record<string, number>; bloqueadas?: string[] }) {
   const caminho = usePathname();
+  const busca = useSearchParams();
+  // 09/12/2026 (pedido do Matheus: "faz eu voltar pra mesma tela de onde eu estava, isso pra TUDO"):
+  // cada seção lembra a última tela aberta nela (com abas e filtros). Clicar no menu de outra seção
+  // volta para lá; clicar de novo na seção em que você já está leva para o começo dela.
+  const [ultima, setUltima] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const item = itens.find(({ href }) => caminho === href || caminho.startsWith(`${href}/`));
+    const lidas: Record<string, string> = {};
+    for (const { href } of itens) {
+      const v = localStorage.getItem(`syn-ultima:${href}`);
+      if (v) lidas[href] = v;
+    }
+    if (item) {
+      const q = busca.toString();
+      const aqui = q ? `${caminho}?${q}` : caminho;
+      localStorage.setItem(`syn-ultima:${item.href}`, aqui);
+      lidas[item.href] = aqui;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o navegador (localStorage) só depois de montar
+    setUltima(lidas);
+  }, [caminho, busca]);
   // onde os sócios estão agora (24/11/2026): borda na cor deles + a foto no item do menu
   const equipe = useEquipe();
   return (
@@ -33,7 +55,7 @@ export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloquea
         return (
           <Link
             key={href}
-            href={href}
+            href={ativo ? href : (ultima[href] ?? href)}
             aria-current={ativo ? "page" : undefined}
             title={aqui.length ? `${aqui.map((p) => p.nome).join(" e ")} ${aqui.length > 1 ? "estão" : "está"} aqui` : undefined}
             style={aqui.length ? { boxShadow: aqui.map((p, i) => `0 0 0 ${2 + i * 3}px ${p.cor}`).join(", ") } : undefined}

@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useActionState, useContext, useState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useRef, useState, type ReactNode } from "react";
 import { PerguntaNaLinha } from "./pergunta-na-linha";
 import { Aviso, Botao } from "./ui";
+import { useRascunho } from "./rascunho";
 
 export type Resultado = { ok?: string; erro?: string } | null;
 export type AcaoFormulario = (anterior: Resultado, form: FormData) => Promise<Resultado>;
@@ -28,6 +29,7 @@ export function Formulario({
   confirmar,
   versao,
   manterCampos,
+  semRascunho,
 }: {
   acao: AcaoFormulario;
   textoBotao: string;
@@ -49,15 +51,22 @@ export function Formulario({
    * deixava tudo desmarcado na aparência, mesmo salvo certo.
    */
   manterCampos?: boolean;
+  /** Não guardar rascunho do que foi digitado (o padrão é guardar até salvar). */
+  semRascunho?: boolean;
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
   const [abertoEm] = useState(versao);
   const [perguntando, setPerguntando] = useState(false);
   const somenteLeitura = useContext(SomenteLeitura);
+  const ref = useRef<HTMLFormElement>(null);
+  const rascunho = useRascunho(ref, r?.ok ? r : null, semRascunho || somenteLeitura);
   const rotulo = somenteLeitura ? `${textoBotao} (só leitura)` : enviando ? textoEnviando : textoBotao;
   return (
     <form
+      ref={ref}
       action={enviar}
+      onInput={rascunho.guardar}
+      onChange={rascunho.guardar}
       className={className}
       onReset={manterCampos ? (e) => e.preventDefault() : undefined}
       onSubmit={(e) => {
@@ -71,6 +80,14 @@ export function Formulario({
       }}
     >
       {abertoEm !== undefined && <input type="hidden" name="_aberto_em" value={abertoEm} />}
+      {rascunho.recuperado && (
+        <p className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-atencao bg-atencao/10 px-3 py-1.5 text-xs">
+          <b>Rascunho recuperado:</b> o que você tinha digitado e ainda não salvou voltou para os campos.
+          <button type="button" onClick={rascunho.descartar} className="font-bold underline">
+            Descartar
+          </button>
+        </p>
+      )}
       {children}
       {r?.erro && <Aviso tipo="erro">{r.erro}</Aviso>}
       {r?.ok && <Aviso tipo="ok">{r.ok}</Aviso>}

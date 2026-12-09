@@ -80,6 +80,15 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   return (
     <div>
       <CabecalhoTela titulo="Configurações" subtitulo="Tudo o que você liga, desliga e ajusta fica aqui." />
+      {/* 09/12/2026 (pedido do Matheus): sair da conta logo na primeira tela, em qualquer aba */}
+      <form action={sairDoPainelCliente} className="cartao mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <p className="min-w-0 text-[13px] text-tinta-media">
+          Você entrou como <b className="text-tinta">{c.admin ? `administrador (${c.email})` : `${c.nome} · ${c.email}`}</b>
+        </p>
+        <button type="submit" className="inline-flex items-center gap-2 rounded-full border border-linha px-4 py-1.5 text-sm font-semibold text-vermelho-suave hover:bg-vermelho-suave/10">
+          <LogOut className="size-4" /> Sair da conta
+        </button>
+      </form>
       <nav aria-label="Partes das configurações" className="mb-5 flex flex-wrap gap-2">
         {ABAS.map(([k, nome]) => (
           <Link
