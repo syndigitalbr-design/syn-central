@@ -46,7 +46,7 @@ import {
   type Lista,
 } from "@/lib/opcoes";
 import { EditorCores } from "./cores";
-import { AbaPainelCliente, CartaoAdminPainelCliente } from "./painel-cliente";
+import { AbaAcessosClientes } from "./painel-cliente";
 import {
   lerCores,
   lerPaletas,
@@ -65,7 +65,6 @@ const ABAS = [
   ["apis", "APIs"],
   ["acessos", "Acessos"],
   ["aparencia", "Aparência"],
-  ["painel-cliente", "Painel do cliente"],
   ["listas", "Nichos e categorias"],
   ["comportamento", "Comportamento da IA"],
   ["meta-passos", "WhatsApp oficial: passo a passo"],
@@ -85,7 +84,8 @@ export default async function Configuracoes({
     .from(admins)
     .where(eq(admins.id, admin.id));
   const sp = await searchParams;
-  const abaUrl = sp.aba;
+  // 09/12/2026: "Painel do cliente" virou parte de Acessos (lado Clientes); o endereço antigo continua valendo
+  const abaUrl = sp.aba === "painel-cliente" ? "acessos" : sp.aba;
   const texto = (v: string | string[] | undefined) =>
     typeof v === "string" ? v : undefined;
   // volta da conexão com o Google (?google=ok|erro&email=…&motivo=…&foto=1)
@@ -250,10 +250,23 @@ export default async function Configuracoes({
           <AbaApis />
         </>
       )}
-      {aba === "acessos" && <AbaAcessos eu={admin} />}
+      {aba === "acessos" && (
+        <Acessos
+          eu={admin}
+          lado={
+            sp.aba === "painel-cliente" || texto(sp.lado) !== "admin"
+              ? "clientes"
+              : "admin"
+          }
+          cliente={
+            /^[0-9a-f-]{36}$/i.test(texto(sp.cliente) ?? "")
+              ? texto(sp.cliente)
+              : undefined
+          }
+        />
+      )}
 
       {aba === "aparencia" && <AbaAparencia />}
-      {aba === "painel-cliente" && <AbaPainelCliente />}
       {aba === "listas" && <AbaListas />}
       {aba === "comportamento" && <AbaComportamento />}
       {aba === "meta-passos" && <AbaPassosMeta />}
@@ -466,6 +479,49 @@ async function AbaApis() {
   );
 }
 
+/**
+ * Configurações → Acessos (09/12/2026, pedido do Matheus: "tudo em uma aba só"). Dois lados:
+ * CLIENTES (quem entra em clientes.syngroup.online, com Gerenciar de cada cliente) e ADMIN
+ * (quem entra aqui na SYN Central).
+ */
+async function Acessos({
+  eu,
+  lado,
+  cliente,
+}: {
+  eu: { id: string; email: string };
+  lado: "clientes" | "admin";
+  cliente?: string;
+}) {
+  const opcoes: [typeof lado, string, string][] = [
+    ["clientes", "Clientes", "Quem entra no painel do cliente (clientes.syngroup.online)"],
+    ["admin", "Admin (SYN Central)", "Quem entra aqui, no admin.syngroup.online"],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2" role="tablist" aria-label="De quem é o acesso">
+        {opcoes.map(([k, nome, ajuda]) => (
+          <Link
+            key={k}
+            href={`?aba=acessos&lado=${k}`}
+            role="tab"
+            aria-selected={lado === k}
+            className={`rounded-2xl border-2 border-contorno p-4 transition-colors ${lado === k ? "bg-acao text-[#211d3a] shadow-[4px_4px_0_var(--sombra)]" : "bg-superficie hover:bg-superficie-2"}`}
+          >
+            <p className="font-titulo text-xl font-extrabold">{nome}</p>
+            <p className={`text-sm ${lado === k ? "" : "text-tinta-suave"}`}>{ajuda}</p>
+          </Link>
+        ))}
+      </div>
+      {lado === "clientes" ? (
+        <AbaAcessosClientes clienteId={cliente} souDono={ehDono(eu.email)} />
+      ) : (
+        <AbaAcessos eu={eu} />
+      )}
+    </div>
+  );
+}
+
 async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
   const pessoas = await listarAcessos(await db());
   const souDono = ehDono(eu.email);
@@ -555,7 +611,6 @@ async function AbaAcessos({ eu }: { eu: { id: string; email: string } }) {
         >
           <ListaOnline />
         </Painel>
-        <CartaoAdminPainelCliente souDono={souDono} />
       </div>
 
       <div className="space-y-4">

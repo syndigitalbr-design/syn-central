@@ -17,6 +17,7 @@ export async function acaoCriarAcessoCliente(clinicaId: string, _: Resultado, fo
     }),
   );
   revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
   return r;
 }
 
@@ -26,6 +27,7 @@ export async function acaoRedefinirSenhaCliente(clinicaId: string, usuarioId: st
     redefinirSenhaCliente(await db(), admin.id, clinicaId, usuarioId, String(form.get("senha") ?? "")),
   );
   revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
   return r;
 }
 

@@ -48,7 +48,7 @@ export function SemAcesso() {
     <div className="cartao flex items-center gap-3 p-6">
       <Lock aria-hidden className="size-6 shrink-0" />
       <p>
-        Os contratos são restritos. Só o dono e quem ele liberar em <b>Configurações → Acessos</b> veem esta área (quem é só leitura nunca vê).
+        Os contratos são restritos. Só o dono e quem ele liberar em <b>Configurações → Acessos → Admin</b> veem esta área (quem é só leitura nunca vê).
       </p>
     </div>
   );

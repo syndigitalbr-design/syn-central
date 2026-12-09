@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, ShieldCheck } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
@@ -10,12 +10,12 @@ import {
 import { SENHA_MINIMA_ADMIN_PAINEL } from "@/lib/cliente/admin-painel";
 import { suporteSyn } from "@/lib/cliente/recursos";
 import { dataHora, telefone } from "@/lib/formato";
-import { asc, isNull } from "drizzle-orm";
-import { clinicas } from "@/db/schema";
+import { asc, eq, isNull, max } from "drizzle-orm";
+import { clinicas, clinicaWhatsapp, sessoesCliente, usuariosCliente } from "@/db/schema";
 import { BuscaInteligente } from "@/components/busca-inteligente";
-import { NOME_PAINEL, nivelDoPlano, PLANOS_PAINEL } from "@/lib/cliente/planos";
+import { NOME_PAINEL, nivelDoPlano } from "@/lib/cliente/planos";
 import { nomeStatus } from "@/lib/rotulos";
-import { acaoPlanoDoCliente, acaoRemoverAcessoCliente } from "../clinicas/[id]/acesso/acoes";
+import { DetalheAcessoCliente } from "../clinicas/[id]/acesso/detalhe";
 import {
   acaoCriarAdminPainel,
   acaoLoginAdminPainel,
@@ -25,14 +25,60 @@ import {
 } from "./acoes-painel-cliente";
 
 const ENDERECO = "https://clientes.syngroup.online";
+const DIA = 86_400_000;
+
+function haQuanto(d: Date | null, agora: Date) {
+  if (!d) return null;
+  const dias = Math.floor((agora.getTime() - d.getTime()) / DIA);
+  return dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`;
+}
 
 /**
- * Configurações → Painel do cliente (26/11/2026): o WhatsApp de suporte da SYN e a lista de quem
- * tem login. Login de cliente se cria SÓ dentro do cliente (Clientes → cliente → Acesso do cliente).
+ * Configurações → Acessos → CLIENTES (09/12/2026, pedido do Matheus: "ver com mais detalhes,
+ * clicar em gerenciar e ver como tá o acesso de cada cliente"). Sem cliente escolhido: os números
+ * gerais e um cartão por cliente (logins, último acesso, plano, WhatsApp) com **Gerenciar**. Com
+ * `?cliente=<id>`: o acesso completo daquele cliente (mesma tela da aba "Acesso do cliente").
  */
-export async function AbaPainelCliente() {
+export async function AbaAcessosClientes({
+  clienteId,
+  souDono,
+}: {
+  clienteId?: string;
+  souDono: boolean;
+}) {
+  if (clienteId) {
+    const banco = await db();
+    const [c] = await banco
+      .select({ nome: clinicas.nome })
+      .from(clinicas)
+      .where(eq(clinicas.id, clienteId));
+    if (c) {
+      return (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/configuracoes?aba=acessos&lado=clientes"
+              className="botao botao-secundario px-3 py-1.5 text-sm"
+            >
+              <ArrowLeft aria-hidden className="size-4" /> Todos os clientes
+            </Link>
+            <h2 className="font-titulo text-2xl font-extrabold">{c.nome}</h2>
+            <Link
+              href={`/clinicas/${clienteId}`}
+              className="ml-auto text-sm font-bold underline"
+            >
+              Abrir o cadastro do cliente
+            </Link>
+          </div>
+          <DetalheAcessoCliente id={clienteId} />
+        </div>
+      );
+    }
+  }
+
   const banco = await db();
-  const [logins, suporte, todos] = await Promise.all([
+  const agora = new Date();
+  const [logins, suporte, todos, whats, usos] = await Promise.all([
     listarTodosAcessosCliente(banco),
     suporteSyn(banco),
     banco
@@ -42,162 +88,139 @@ export async function AbaPainelCliente() {
         nicho: clinicas.nicho,
         status: clinicas.status,
         plano: clinicas.plano,
-        mensalidade: clinicas.mensalidadeCentavos,
       })
       .from(clinicas)
-      // 03/12/2026: os da lixeira (excluídos) não aparecem
       .where(isNull(clinicas.excluidaEm))
       .orderBy(asc(clinicas.nome)),
+    banco
+      .select({ id: clinicaWhatsapp.clinicaId, status: clinicaWhatsapp.status })
+      .from(clinicaWhatsapp),
+    banco
+      .select({
+        id: usuariosCliente.clinicaId,
+        ultimoUso: max(sessoesCliente.ultimoUso),
+      })
+      .from(sessoesCliente)
+      .innerJoin(usuariosCliente, eq(usuariosCliente.id, sessoesCliente.usuarioId))
+      .groupBy(usuariosCliente.clinicaId),
   ]);
-  const comLogin = new Set(logins.map((l) => l.clinicaId));
-  const reais = (c: number) =>
-    (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const cartoes = todos.map((c) => {
+    const meus = logins.filter((l) => l.clinicaId === c.id);
+    const ultimoLogin = meus.reduce<Date | null>(
+      (m, l) => (l.ultimoLoginEm && (!m || l.ultimoLoginEm > m) ? l.ultimoLoginEm : m),
+      null,
+    );
+    const uso = usos.find((u) => u.id === c.id)?.ultimoUso ?? null;
+    const ultimo = uso && (!ultimoLogin || uso > ultimoLogin) ? uso : ultimoLogin;
+    return {
+      ...c,
+      logins: meus,
+      ultimo,
+      whats: whats.find((w) => w.id === c.id)?.status ?? "sem_instancia",
+    };
+  });
+  const semana = agora.getTime() - 7 * DIA;
+  const numeros: [string, number, string][] = [
+    ["Clientes", cartoes.length, "ativos no painel"],
+    ["Com login", cartoes.filter((c) => c.logins.length).length, "podem entrar"],
+    ["Entraram na semana", cartoes.filter((c) => c.ultimo && c.ultimo.getTime() >= semana).length, "últimos 7 dias"],
+    ["Nunca entraram", cartoes.filter((c) => c.logins.length && !c.ultimo).length, "têm login, nunca usaram"],
+    ["Sem login", cartoes.filter((c) => !c.logins.length).length, "crie em Gerenciar"],
+  ];
+
   return (
     <div className="space-y-4">
-      {/* 03/12/2026: o painel de cada cliente editável daqui (plano = o que ele libera), com busca */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {numeros.map(([nome, n, sub]) => (
+          <div key={nome} className="cartao p-3">
+            <p className="text-xs font-bold text-tinta-suave uppercase">{nome}</p>
+            <p className="font-titulo text-3xl font-extrabold tabular-nums">{n}</p>
+            <p className="text-xs text-tinta-suave">{sub}</p>
+          </div>
+        ))}
+      </div>
+
       <Painel
-        titulo={`Painel de cada cliente (${todos.length})`}
+        titulo="Cada cliente"
         faixa="amarelo"
-        descricao="Troque o plano de qualquer cliente aqui mesmo (o plano define o que o painel dele libera). Para login e senha, use Gerenciar. A mesma troca também existe dentro do cliente, na aba Acesso do cliente."
+        descricao="Como está o acesso de cada cliente ao painel dele. Clique em Gerenciar para ver tudo: logins, aparelhos, plano, o que o painel mostra e o limite da IA."
+        acoes={
+          <a
+            href={ENDERECO}
+            target="_blank"
+            rel="noreferrer"
+            className="botao botao-secundario px-3 py-1.5 text-sm"
+          >
+            <ExternalLink aria-hidden className="size-4" /> Abrir clientes.syngroup.online
+          </a>
+        }
       >
-        <div id="painel-clientes" className="space-y-3">
+        <div id="acesso-clientes" className="space-y-3">
           <BuscaInteligente
-            placeholder="Buscar cliente por nome, nicho, plano, situação ou valor…"
-            area="#painel-clientes"
+            placeholder="Buscar cliente por nome, nicho, plano, e-mail ou situação…"
+            area="#acesso-clientes"
           />
-          <ul className="divide-y-2 divide-dashed divide-linha">
-            {todos.map((c) => (
-              <li
-                key={c.id}
-                data-busca={`${c.nome} ${c.nicho} ${c.plano ?? "sem plano"} ${nomeStatus(c.status)} ${reais(c.mensalidade)} ${c.mensalidade / 100} ${comLogin.has(c.id) ? "com login" : "sem login"}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <Link
-                    href={`/clinicas/${c.id}`}
-                    className="font-bold hover:underline"
-                  >
-                    {c.nome}
-                  </Link>
-                  <p className="text-xs text-tinta-suave">
-                    {c.nicho} · {nomeStatus(c.status)}
-                    {c.mensalidade > 0 ? ` · ${reais(c.mensalidade)}/mês` : ""}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-bold ${comLogin.has(c.id) ? "bg-ok/15 text-ok" : "bg-atencao/15 text-atencao"}`}
-                >
-                  {comLogin.has(c.id) ? "Tem login" : "Sem login"}
-                </span>
-                <Formulario
-                  acao={acaoPlanoDoCliente.bind(null, c.id)}
-                  textoBotao="Salvar"
-                  textoEnviando="…"
-                  variante="secundario"
-                  className="flex items-center gap-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-xs"
-                >
-                  <select
-                    name="plano"
-                    defaultValue={c.plano ?? ""}
-                    aria-label={`Plano de ${c.nome}`}
-                    className="rounded-full border-2 border-contorno bg-superficie px-2 py-1 text-xs font-bold"
-                  >
-                    <option value="">Sem plano (tudo liberado)</option>
-                    {PLANOS_PAINEL.map((p) => (
-                      <option key={p} value={p}>
-                        {p} · {NOME_PAINEL[nivelDoPlano(p)].toLowerCase()}
-                      </option>
-                    ))}
-                    {c.plano &&
-                      !(PLANOS_PAINEL as readonly string[]).includes(
-                        c.plano,
-                      ) && (
-                        <option value={c.plano}>{c.plano} (nome antigo)</option>
-                      )}
-                  </select>
-                </Formulario>
-                <Link
-                  href={`/clinicas/${c.id}/acesso`}
-                  className="botao botao-secundario px-3 py-1 text-xs"
-                >
-                  Gerenciar
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Painel>
-      <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
-        <Painel
-          titulo="Quem tem login no painel do cliente"
-          faixa="verde"
-          descricao="Para criar, trocar a senha ou remover um login, abra o cliente em Clientes → aba “Acesso do cliente”. Cada login vê só o próprio cliente."
-          acoes={
-            <a
-              href={ENDERECO}
-              target="_blank"
-              rel="noreferrer"
-              className="botao botao-secundario px-3 py-1.5 text-sm"
-            >
-              <ExternalLink aria-hidden className="size-4" /> Abrir
-            </a>
-          }
-        >
-          {logins.length === 0 ? (
-            <p className="text-sm text-tinta-suave">
-              Nenhum login ainda. Crie dentro do cliente, em{" "}
-              <Link href="/clinicas" className="font-bold underline">
-                Clientes
-              </Link>
-              .
-            </p>
-          ) : (
-            <ul className="divide-y-2 divide-dashed divide-linha">
-              {logins.map((l) => (
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {cartoes.map((c) => {
+              const quando = haQuanto(c.ultimo, agora);
+              const [cor, situacao] = !c.logins.length
+                ? ["bg-atencao/15 text-atencao", "Sem login"]
+                : !c.ultimo
+                  ? ["bg-falha/15 text-falha", "Nunca entrou"]
+                  : c.ultimo.getTime() >= semana
+                    ? ["bg-ok/15 text-ok", `Entrou ${quando}`]
+                    : ["bg-atencao/15 text-atencao", `Entrou ${quando}`];
+              return (
                 <li
-                  key={l.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
+                  key={c.id}
+                  data-busca={`${c.nome} ${c.nicho} ${c.plano ?? "sem plano"} ${nomeStatus(c.status)} ${situacao} ${c.logins.map((l) => `${l.nome} ${l.email}`).join(" ")}`}
+                  className="flex flex-col gap-2 rounded-2xl border-2 border-contorno bg-superficie p-3"
                 >
-                  <div className="min-w-0 flex-1 basis-56">
-                    <p className="font-bold">
-                      {l.nome}{" "}
-                      <span className="ml-1 rounded-full border-2 border-linha px-2 py-0.5 text-xs font-bold">
-                        {l.clinicaNome}
-                      </span>
-                    </p>
-                    <p className="text-sm break-all text-tinta-suave">
-                      {l.email}
-                    </p>
-                    <p className="text-xs text-tinta-suave">
-                      {l.ultimoLoginEm
-                        ? `Último acesso: ${dataHora(l.ultimoLoginEm)}`
-                        : "Ainda não entrou"}
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{c.nome}</p>
+                      <p className="truncate text-xs text-tinta-suave">
+                        {c.nicho} · {nomeStatus(c.status)}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${cor}`}>
+                      {situacao}
+                    </span>
                   </div>
+                  <ul className="space-y-0.5 text-xs text-tinta-suave">
+                    <li>
+                      <b className="text-tinta">Plano:</b>{" "}
+                      {c.plano ? `${c.plano} (${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})` : "sem plano (tudo liberado)"}
+                    </li>
+                    <li>
+                      <b className="text-tinta">Logins:</b>{" "}
+                      {c.logins.length ? c.logins.map((l) => l.email).join(", ") : "nenhum"}
+                    </li>
+                    <li>
+                      <b className="text-tinta">WhatsApp:</b>{" "}
+                      <span className={c.whats === "conectado" ? "font-bold text-ok" : "font-bold text-falha"}>
+                        {c.whats === "conectado" ? "conectado" : c.whats === "conectando" ? "conectando" : c.whats === "desconectado" ? "desconectado" : "não criado"}
+                      </span>
+                    </li>
+                  </ul>
                   <Link
-                    href={`/clinicas/${l.clinicaId}/acesso`}
-                    className="botao botao-secundario px-3 py-1.5 text-sm"
+                    href={`/configuracoes?aba=acessos&lado=clientes&cliente=${c.id}`}
+                    className="botao botao-primario mt-auto justify-center px-3 py-1.5 text-sm"
                   >
                     Gerenciar
                   </Link>
-                  {/* 03/12/2026: remover o login direto daqui */}
-                  <Formulario
-                    acao={acaoRemoverAcessoCliente.bind(null, l.clinicaId, l.id)}
-                    textoBotao="Remover login"
-                    textoEnviando="Removendo…"
-                    variante="discreto"
-                    className="[&_button]:px-3 [&_button]:py-1.5 [&_button]:text-sm"
-                    confirmar={`Remover o login de ${l.nome} (${l.email})? A pessoa não consegue mais entrar no painel do cliente.`}
-                  />
                 </li>
-              ))}
-            </ul>
-          )}
-        </Painel>
+              );
+            })}
+          </ul>
+        </div>
+      </Painel>
 
+      <div className="grid gap-4 xl:grid-cols-2">
+        <CartaoAdminPainelCliente souDono={souDono} />
         <Painel
           titulo="WhatsApp de suporte da SYN"
-          faixa="amarelo"
+          faixa="verde"
           className="self-start"
           descricao="Os botões “Falar com a SYN” e “Esqueci minha senha” do painel do cliente abrem este WhatsApp, com a mensagem já escrita. Vazio = só mostra o texto."
         >
