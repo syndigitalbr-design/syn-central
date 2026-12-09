@@ -5,13 +5,13 @@ const ABAS: [string, string | null][] = [
   ["Hoje", "/operacao/hoje"],
   ["Pipeline", "/operacao"],
   ["Prospecção", "/operacao/prospeccao"],
+  ["Metas e Triagem", "/operacao/metas"],
   ["Prospectar", "/operacao/prospectar"],
   ["Follow-ups", "/operacao/followups"],
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", "/operacao/reunioes"],
   // Cadências saiu do menu em 03/12/2026 (pedido do Matheus); a página e os dados continuam guardados
   ["Relatórios", "/operacao/relatorios"],
-  ["Metas", "/operacao/metas"],
 ];
 
 export function AbasOperacao({ atual }: { atual: string }) {

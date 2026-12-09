@@ -6,6 +6,7 @@
 
 ## 09/12/2026
 
+- **Operação (CRM)** — **Os Relatórios ficaram mais bonitos e mais completos: mostram o caminho contato → resposta → reunião → fechado, comparam com o período anterior e dizem qual canal e qual nicho respondem mais (link: admin.syngroup.online → Operação → Relatórios).** Também tem ranking da equipe, metas, o monte da Triagem, contatos por dia com média e por que perdemos.
 - **Operação (CRM)** — **A Operação ficou bem mais simples: trazer leads com a IA, puxar da Triagem, prospectar um por um e bater as metas (link: admin.syngroup.online → Operação).** Prospecção agora só tem o "Leads com IA" (saíram colar números, cadastro rápido, planilha, minerar e as tabelas do funil). Os leads trazidos caem num monte sem dono.
 - **Operação (CRM)** — **Metas foi refeita do zero e ganhou a Triagem (link: admin.syngroup.online → Operação → Metas).** Metas: placar de hoje, da semana e do mês, da equipe e de cada um, e uma grade simples para definir os números. Triagem: o monte de leads sem dono; cada um puxa os seus (ex.: "Puxar 10 para mim") ou marca e passa para outra pessoa.
 - **Operação (CRM)** — **Prospectar agora mostra um lead por vez, com botões grandes: 1. fale com ele (WhatsApp, ligar, Instagram, e-mail, mensagem com IA), 2. como foi (link: admin.syngroup.online → Operação → Prospectar).** Marcou, vem o próximo. A fila padrão é "Meus leads"; dá para devolver um lead ao monte.

@@ -47,7 +47,7 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
       .from(crmContatos)
       .where(and(gte(crmContatos.criadoEm, de), lt(crmContatos.criadoEm, ate))),
     db.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
-    db.select({ id: crmContatos.id, etapa: crmContatos.etapa, valor: crmContatos.valorMensalCentavos, motivo: crmContatos.motivoPerda }).from(crmContatos),
+    db.select({ id: crmContatos.id, etapa: crmContatos.etapa, valor: crmContatos.valorMensalCentavos, motivo: crmContatos.motivoPerda, nicho: crmContatos.nicho }).from(crmContatos),
   ]);
   const doPeriodo = pessoa ? linhas.filter((l) => l.usuarioId === pessoa) : linhas;
   const contatos = doPeriodo.filter((l) => l.tipo !== "nota");
@@ -108,6 +108,21 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
     if (i !== undefined) porDia[i].n++;
   }
 
+  // por nicho (09/12/2026): em que ramo a gente mais fala e mais tem resposta
+  const nichos = new Map<string, { leads: Set<string>; contatos: number; respostas: number; reunioes: number }>();
+  for (const l of contatos) {
+    const nome = porId.get(l.contatoId)?.nicho?.trim() || "Sem nicho";
+    const x = nichos.get(nome) ?? { leads: new Set<string>(), contatos: 0, respostas: 0, reunioes: 0 };
+    x.leads.add(l.contatoId);
+    x.contatos++;
+    if (l.resultado && RESPOSTAS.has(l.resultado)) x.respostas++;
+    if (l.resultado === "agendou") x.reunioes++;
+    nichos.set(nome, x);
+  }
+  const porNicho = [...nichos]
+    .map(([nicho, x]) => ({ nicho, leads: x.leads.size, contatos: x.contatos, respostas: x.respostas, reunioes: x.reunioes }))
+    .sort((a, b) => b.contatos - a.contatos);
+
   const motivos = new Map<string, number>();
   for (const id of perdidos) {
     const m = porId.get(id)?.motivo?.trim() || "Sem motivo anotado";
@@ -117,6 +132,7 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
   return {
     totais: {
       contatos: contatos.length,
+      leadsContatados: new Set(contatos.map((l) => l.contatoId)).size,
       respostas: respostas.length,
       taxaResposta: contatos.length ? Math.round((respostas.length / contatos.length) * 100) : null,
       reunioes: reunioes.length,
@@ -135,6 +151,7 @@ export async function relatorio(db: Db, p: Periodo, pessoa: string | null = null
     porCanal,
     porPessoa,
     porDia,
+    porNicho,
     motivosPerda: [...motivos].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n),
     // funil de agora (não depende do período)
     funil: ETAPAS_CRM.map((etapa) => ({ etapa, n: todos.filter((t) => t.etapa === etapa).length })),
