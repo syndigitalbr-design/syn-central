@@ -1,3 +1,4 @@
+import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { DetalheAcessoCliente } from "./detalhe";
 
 /**
@@ -6,5 +7,6 @@ import { DetalheAcessoCliente } from "./detalhe";
  */
 export default async function AbaAcessoCliente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await clinicaDaRota(id); // confere o login (e se o cliente existe)
   return <DetalheAcessoCliente id={id} />;
 }
