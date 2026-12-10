@@ -16,9 +16,11 @@ permissions:
   contents: read
   packages: write
 
+# 10/12/2026 (pedido do Matheus): um envio novo NÃO cancela o que já está subindo; ele espera na fila
+# e sobe logo depois (o GitHub guarda só o último da fila, que já tem todas as mudanças anteriores)
 concurrency:
   group: painel-admin
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   testar:
