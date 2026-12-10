@@ -18,20 +18,36 @@ const itens = [
   { href: "/configuracoes", texto: "Configurações", Icone: Settings, cor: "bg-[#9d8cf0]" },
 ] as const;
 
+/**
+ * Tem trabalho pela metade nesta tela? (10/12/2026) Tela de criar algo (…/nova, …/novo) ou um
+ * formulário com coisa digitada e ainda não salva (o rascunho automático, components/rascunho.ts).
+ */
+function trabalhoPelaMetade(rota: string) {
+  if (/\/nov[oa](?:[/?]|$)/.test(rota)) return true;
+  const inicio = `syn-rascunho:${rota}|`;
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(inicio)) return true;
+  } catch {
+    /* sem acesso ao navegador */
+  }
+  return false;
+}
+
 /** selos: número vermelho (ex.: leads atrasados). urgentes: 🔥 piscando (ex.: pedidos do site sem ninguém chamar). */
 export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloqueadas = [] }: { vertical?: boolean; selos?: Record<string, number>; urgentes?: Record<string, number>; bloqueadas?: string[] }) {
   const caminho = usePathname();
   const busca = useSearchParams();
-  // 09/12/2026 (pedido do Matheus: "faz eu voltar pra mesma tela de onde eu estava, isso pra TUDO"):
-  // cada seção lembra a última tela aberta nela (com abas e filtros). Clicar no menu de outra seção
-  // volta para lá; clicar de novo na seção em que você já está leva para o começo dela.
+  // 09/12/2026: cada seção lembrava a última tela aberta e sempre voltava para ela.
+  // 10/12/2026 (pedido do Matheus: "muito ao pé da letra"): ao voltar para uma seção, vai para a tela
+  // PRINCIPAL dela (ex.: a lista de clientes); só volta para a última tela se ficou trabalho pela metade
+  // lá (criando algo ou formulário digitado e não salvo). Clicar na seção em que você já está: o começo dela.
   const [ultima, setUltima] = useState<Record<string, string>>({});
   useEffect(() => {
     const item = itens.find(({ href }) => caminho === href || caminho.startsWith(`${href}/`));
     const lidas: Record<string, string> = {};
     for (const { href } of itens) {
       const v = localStorage.getItem(`syn-ultima:${href}`);
-      if (v) lidas[href] = v;
+      if (v && trabalhoPelaMetade(v)) lidas[href] = v;
     }
     if (item) {
       const q = busca.toString();
