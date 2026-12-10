@@ -6,8 +6,6 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { BASE_MAX_CARACTERES, listarBase } from "@/lib/ia-contexto";
 import { acaoAdicionarTexto, acaoEditarItem, acaoRemoverItem } from "./acoes";
 import { Anexar } from "./anexar";
-import { PainelFollowup } from "./followup";
-import { resumoFollowups } from "@/lib/ia-followup";
 
 /**
  * Base de dados do cliente (24/11/2026): cardápio, catálogo de preços, nomes da equipe… A IA usa
@@ -16,11 +14,10 @@ import { resumoFollowups } from "@/lib/ia-followup";
 export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const [itens, resumo] = await Promise.all([listarBase(await db(), id), resumoFollowups(await db(), id)]);
+  const itens = await listarBase(await db(), id);
   const total = itens.filter((i) => i.ativo).reduce((t, i) => t + i.texto.length, 0);
   return (
     <div className="space-y-6">
-      <PainelFollowup id={id} ia={c.ia} resumo={resumo} />
       <Painel
         titulo="Base de dados"
         faixa="verde"

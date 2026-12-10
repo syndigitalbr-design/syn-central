@@ -16,7 +16,7 @@ import { BuscaInteligente } from "@/components/busca-inteligente";
 import { NOME_PAINEL, nivelDoPlano } from "@/lib/cliente/planos";
 import { nomeStatus } from "@/lib/rotulos";
 import { DetalheAcessoCliente } from "../clinicas/[id]/acesso/detalhe";
-import { ehTeste, lerTeste, situacaoTeste } from "@/lib/teste-gratis";
+import { ehTeste, lerDiasTestePadrao, lerTeste, nomeDoPlano, situacaoTeste } from "@/lib/teste-gratis";
 import {
   acaoCriarAdminPainel,
   acaoLoginAdminPainel,
@@ -110,6 +110,7 @@ export async function AbaAcessosClientes({
       todos.filter((c) => ehTeste(c.plano)).map(async (c) => [c.id, await lerTeste(banco, c.id)] as const),
     ),
   );
+  const diasPadrao = await lerDiasTestePadrao(banco);
   const cartoes = todos.map((c) => {
     const meus = logins.filter((l) => l.clinicaId === c.id);
     const ultimoLogin = meus.reduce<Date | null>(
@@ -196,7 +197,7 @@ export async function AbaAcessosClientes({
                   <ul className="space-y-0.5 text-xs text-tinta-suave">
                     <li>
                       <b className="text-tinta">Plano:</b>{" "}
-                      {c.plano ? `${c.plano} (${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})` : "sem plano (tudo liberado)"}
+                      {c.plano ? `${nomeDoPlano(c.plano, testes.get(c.id)?.dias ?? diasPadrao)} (${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})` : "sem plano (tudo liberado)"}
                       {ehTeste(c.plano) && (() => {
                         const t = testes.get(c.id);
                         const s = t ? situacaoTeste(t, agora) : null;

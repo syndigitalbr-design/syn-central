@@ -9,8 +9,20 @@ import type { Resposta } from "@/lib/formulario-base";
 export async function acaoResponderFormulario(respostas: Record<string, Resposta>, finalizar: boolean): Promise<string | null> {
   const c = await exigirCliente();
   try {
-    const { responder } = await import("@/lib/formulario-cliente");
-    await responder(await db(), c.clinicaId, respostas, { finalizar, quem: c.admin ? `${c.nome} (administrador)` : c.nome });
+    const { lerFormulario, progresso, responder } = await import("@/lib/formulario-cliente");
+    const banco = await db();
+    const quem = c.admin ? `${c.nome} (administrador)` : c.nome;
+    await responder(banco, c.clinicaId, respostas, { finalizar, quem });
+    if (finalizar) {
+      // 09/12/2026: avisa o grupo da SYN "Formulários respondidos" (por fora: nunca atrapalha o envio)
+      void (async () => {
+        const f = await lerFormulario(banco, c.clinicaId);
+        if (!f) return;
+        const { avisarFormularioRespondido } = await import("@/lib/avisos-grupo");
+        const { depsAvisos } = await import("@/lib/avisos-grupo-deps");
+        await avisarFormularioRespondido(banco, await depsAvisos(banco), c.clinicaId, { quem, ...progresso(f), quando: f.respondidoEm ?? new Date().toISOString() });
+      })().catch((e) => console.error("[formulário] aviso no grupo", e instanceof Error ? e.message : e));
+    }
     if (finalizar) revalidatePath("/portal", "layout");
     return null;
   } catch (e) {

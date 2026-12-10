@@ -31,6 +31,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     fotoDoContato: vi.fn(async () => null),
     enviarMidia: vi.fn(async () => null),
     criarGrupo: vi.fn(async () => "1203@g.us"),
+    promoverAdmin: vi.fn(async () => {}),
     listarGrupos: vi.fn(async () => []),
     enviarTexto: vi.fn(async () => "WA-OUT"),
     testar: vi.fn(async () => 1),

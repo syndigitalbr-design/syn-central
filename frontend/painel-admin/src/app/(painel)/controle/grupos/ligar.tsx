@@ -29,7 +29,7 @@ export function LigarGrupo({
   const [clinicaId, setClinicaId] = useState("");
   const [r, setR] = useState<Resultado>(null);
   const [ocupado, setOcupado] = useState(false);
-  const obrigatorio = funcao === "alerta_humano" || funcao === "avisos";
+  const obrigatorio = funcao === "alerta_humano" || funcao === "avisos" || funcao === "ia_dono";
   const campo = "rounded-xl border-2 border-contorno bg-superficie px-3 py-2";
 
   if (!origens.length) return <p className="text-sm text-tinta-suave">Conecte o número da SYN (aba Número da SYN) ou o WhatsApp de um cliente primeiro.</p>;

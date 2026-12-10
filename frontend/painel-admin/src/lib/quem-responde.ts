@@ -1,0 +1,116 @@
+import { and, desc, eq, like, notLike } from "drizzle-orm";
+import type { Db } from "@/db";
+import { clinicaRegras, clinicaWhatsapp, contatos, preferencias } from "@/db/schema";
+import { registrarAuditoria } from "./auditoria";
+import { mesmoNumero } from "./numero-clinica";
+import { normalizarNumero } from "./regras";
+
+/**
+ * QUEM A IA RESPONDE (09/12/2026, pedido do Matheus: "muita gente usa o número pessoal e o
+ * profissional junto, até em grupo de família").
+ *  - GRUPOS: nenhum (padrão, como sempre foi), todos, ou só os escolhidos. Em "todos", dá para
+ *    desligar um grupo; em "escolhidos", liga um por um. Fica em `preferencias` (`ia-grupos:<id>`).
+ *  - CONTATOS PESSOAIS: a IA nunca responde (é a lista "números ignorados" das Regras, agora com
+ *    tela visual: escolhe dos contatos ou digita o número).
+ */
+export const MODOS_GRUPO = ["nenhum", "todos", "escolhidos"] as const;
+export type ModoGrupo = (typeof MODOS_GRUPO)[number];
+export type ConfigGrupos = { modo: ModoGrupo; liberados: string[]; bloqueados: string[] };
+const chave = (clinicaId: string) => `ia-grupos:${clinicaId}`;
+const ehGrupo = (id: string) => /^[\w-]+@g\.us$/.test(id);
+
+export async function lerGrupos(db: Db, clinicaId: string): Promise<ConfigGrupos> {
+  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chave(clinicaId)));
+  const v = p?.v as Partial<ConfigGrupos> | undefined;
+  return {
+    modo: MODOS_GRUPO.includes(v?.modo as ModoGrupo) ? (v!.modo as ModoGrupo) : "nenhum",
+    liberados: Array.isArray(v?.liberados) ? v.liberados.filter(ehGrupo) : [],
+    bloqueados: Array.isArray(v?.bloqueados) ? v.bloqueados.filter(ehGrupo) : [],
+  };
+}
+
+/** A IA pode responder neste grupo? */
+export function grupoLiberado(cfg: ConfigGrupos, grupoId: string) {
+  if (cfg.modo === "todos") return !cfg.bloqueados.includes(grupoId);
+  if (cfg.modo === "escolhidos") return cfg.liberados.includes(grupoId);
+  return false;
+}
+
+async function gravar(db: Db, adminId: string | null, clinicaId: string, antes: ConfigGrupos, cfg: ConfigGrupos) {
+  await db
+    .insert(preferencias)
+    .values({ chave: chave(clinicaId), valor: cfg, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: cfg, atualizadoEm: new Date(), atualizadoPor: adminId } });
+  await registrarAuditoria(db, { adminId, acao: "ia.grupos", alvo: clinicaId, antes, depois: cfg, sucesso: true });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+}
+
+export async function definirModoGrupos(db: Db, adminId: string | null, clinicaId: string, modo: string) {
+  if (!MODOS_GRUPO.includes(modo as ModoGrupo)) throw new Error("Escolha: nenhum, todos ou só os escolhidos.");
+  const antes = await lerGrupos(db, clinicaId);
+  await gravar(db, adminId, clinicaId, antes, { ...antes, modo: modo as ModoGrupo });
+}
+
+/** Liga/desliga um grupo (vale para o modo atual: em "todos" desligar bloqueia; em "escolhidos" ligar libera). */
+export async function alternarGrupo(db: Db, adminId: string | null, clinicaId: string, grupoId: string, ligar: boolean) {
+  if (!ehGrupo(grupoId)) throw new Error("Grupo inválido.");
+  const antes = await lerGrupos(db, clinicaId);
+  const tira = (xs: string[]) => xs.filter((x) => x !== grupoId);
+  const cfg: ConfigGrupos = {
+    ...antes,
+    liberados: ligar ? [...tira(antes.liberados), grupoId] : tira(antes.liberados),
+    bloqueados: ligar ? tira(antes.bloqueados) : [...tira(antes.bloqueados), grupoId],
+  };
+  await gravar(db, adminId, clinicaId, antes, cfg);
+}
+
+/** Os grupos do cliente: os que o número participa (pela Evolution, se conectado) + os que já mandaram mensagem. */
+export async function gruposDoCliente(db: Db, clinicaId: string): Promise<{ id: string; nome: string; membros: number | null }[]> {
+  const doBanco = await db
+    .select({ id: contatos.telefone, nome: contatos.nome })
+    .from(contatos)
+    .where(and(eq(contatos.clinicaId, clinicaId), like(contatos.telefone, "%@g.us")));
+  const mapa = new Map<string, { id: string; nome: string; membros: number | null }>(doBanco.map((g) => [g.id, { id: g.id, nome: g.nome?.trim() || "Grupo sem nome", membros: null }]));
+  try {
+    const [w] = await db.select({ instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+    if (w?.instancia && w.status === "conectado") {
+      const { evolution } = await import("./integracoes/evolution");
+      for (const g of await (await evolution()).listarGrupos(w.instancia)) mapa.set(g.id, g);
+    }
+  } catch {
+    // WhatsApp fora do ar: mostra só os que já mandaram mensagem
+  }
+  return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// ── contatos pessoais (a IA nunca responde) ──
+export async function lerIgnorados(db: Db, clinicaId: string): Promise<string[]> {
+  const [r] = await db.select({ n: clinicaRegras.numerosIgnorados }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  return r?.n ?? [];
+}
+
+/** Põe (ou tira) um número da lista "a IA nunca responde". */
+export async function ignorarNumero(db: Db, adminId: string | null, clinicaId: string, texto: string, ignorar: boolean) {
+  const numero = normalizarNumero(texto);
+  if (!numero) throw new Error("Digite o número com DDD, por exemplo (11) 99999-0000.");
+  const antes = await lerIgnorados(db, clinicaId);
+  const sem = antes.filter((n) => !mesmoNumero(n, numero));
+  const depois = ignorar ? [...sem, numero] : sem;
+  const [existe] = await db.select({ id: clinicaRegras.clinicaId }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  if (existe) await db.update(clinicaRegras).set({ numerosIgnorados: depois }).where(eq(clinicaRegras.clinicaId, clinicaId));
+  else await db.insert(clinicaRegras).values({ clinicaId, numerosIgnorados: depois });
+  await registrarAuditoria(db, { adminId, acao: ignorar ? "ia.contato_pessoal.bloquear" : "ia.contato_pessoal.liberar", alvo: clinicaId, depois: { numero }, sucesso: true });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+}
+
+/** Contatos (sem grupos) para escolher na tela, os mais novos primeiro. */
+export function contatosParaEscolher(db: Db, clinicaId: string) {
+  return db
+    .select({ telefone: contatos.telefone, nome: contatos.nome })
+    .from(contatos)
+    .where(and(eq(contatos.clinicaId, clinicaId), notLike(contatos.telefone, "%@g.us")))
+    .orderBy(desc(contatos.criadoEm))
+    .limit(500);
+}

@@ -107,4 +107,21 @@ describe("formulário do cliente", () => {
     expect(e.secoes).toHaveLength(2);
     expect(e.secoes[1].perguntas[1].sugestao).toBe("O alicate custa R$ ___.");
   });
+
+  it("não obriga a ferramenta (o Sonnet 5.5 recusa) e aceita o formulário vindo em texto", async () => {
+    let pedido: { tool_choice?: { type: string } } = {};
+    const cliente = {
+      beta: {
+        messages: {
+          create: async (p: typeof pedido) => {
+            pedido = p;
+            return { stop_reason: "end_turn", content: [{ type: "text", text: `Aqui está:\n${JSON.stringify(ESTRUTURA)}` }] };
+          },
+        },
+      },
+    } as unknown as ClienteIa;
+    const e = await gerarFormularioIa(cliente, "afiação", { nome: "Afiação Silva" });
+    expect(pedido.tool_choice?.type).toBe("auto");
+    expect(e.secoes).toHaveLength(2);
+  });
 });

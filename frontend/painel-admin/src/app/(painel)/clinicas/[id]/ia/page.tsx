@@ -52,6 +52,8 @@ import { EspelharComportamento } from "./espelhar";
 import { BateriaIa } from "./bateria";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
+import { QuemResponde } from "./quem-responde";
+import { contatosParaEscolher, grupoLiberado, gruposDoCliente, lerGrupos, lerIgnorados } from "@/lib/quem-responde";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
 /** Um número do ritmo dentro de uma frase ("Esperar [10] segundos depois…"), para ficar claro o que ele faz. */
@@ -491,6 +493,15 @@ export default async function AbaIa({
         </Painel>
       </div>
 
+      {/* 09/12/2026: grupos e contatos pessoais, de forma visual */}
+      <Painel
+        titulo="Quem a IA responde"
+        faixa="amarelo"
+        descricao="Para quem usa o mesmo número no pessoal e no trabalho: escolha em quais grupos a IA responde e quem ela nunca responde."
+      >
+        <QuemRespondeDados clinicaId={id} />
+      </Painel>
+
       <Painel
         titulo="Números que a IA responde"
         descricao="Vazio = a IA responde todo mundo que mandar mensagem. Com números aqui, ela responde SÓ esses e não responde os outros (as mensagens deles continuam aparecendo em Conversas)."
@@ -880,5 +891,21 @@ export default async function AbaIa({
         <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId: id })} />
       </Painel>
     </div>
+  );
+}
+
+/** Carrega grupos, contatos pessoais e contatos para escolher (09/12/2026). */
+async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
+  const banco = await db();
+  const [cfg, grupos, ignorados, lista] = await Promise.all([lerGrupos(banco, clinicaId), gruposDoCliente(banco, clinicaId), lerIgnorados(banco, clinicaId), contatosParaEscolher(banco, clinicaId)]);
+  const nomeDe = (n: string) => lista.find((c) => c.telefone.replace(/\D/g, "").slice(-8) === n.replace(/\D/g, "").slice(-8))?.nome ?? null;
+  return (
+    <QuemResponde
+      clinicaId={clinicaId}
+      modo={cfg.modo}
+      grupos={grupos.map((g) => ({ ...g, ligado: grupoLiberado(cfg, g.id) }))}
+      pessoais={ignorados.map((n) => ({ numero: n, nome: nomeDe(n) }))}
+      contatos={lista}
+    />
   );
 }

@@ -18,6 +18,31 @@ const DIA_MS = 86_400_000;
 
 export const ehTeste = (plano: string | null | undefined) => /teste/i.test(plano ?? "");
 
+/**
+ * O NOME muda com os dias (09/12/2026, pedido do Matheus): 7 dias → "SYN TESTE GRÁTIS DE 7 DIAS".
+ * No banco o plano continua "SYN TESTE GRÁTIS"; só o que aparece na tela muda.
+ */
+export const nomeDoTeste = (dias: number) => `${PLANO_TESTE} DE ${dias} ${dias === 1 ? "DIA" : "DIAS"}`;
+/** O nome do plano para mostrar: o do teste com os dias; os outros, como estão. */
+export const nomeDoPlano = (plano: string | null | undefined, diasTeste: number) => (ehTeste(plano) ? nomeDoTeste(diasTeste) : (plano ?? ""));
+
+const CHAVE_PADRAO = "teste-gratis.padrao";
+/** Quantos dias o teste grátis tem ao ligar num cliente (Configurações → Planos e limites). */
+export async function lerDiasTestePadrao(db: Db): Promise<number> {
+  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, CHAVE_PADRAO));
+  const d = (p?.v as { dias?: number } | undefined)?.dias;
+  return Number.isInteger(d) && d! >= 1 && d! <= 365 ? d! : DIAS_TESTE_PADRAO;
+}
+export async function salvarDiasTestePadrao(db: Db, adminId: string | null, dias: number) {
+  if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw new Error("Os dias do teste grátis vão de 1 a 365.");
+  const valor = { dias };
+  await db
+    .insert(preferencias)
+    .values({ chave: CHAVE_PADRAO, valor, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: new Date(), atualizadoPor: adminId } });
+  await registrarAuditoria(db, { adminId, acao: "planos.teste_dias", alvo: null, depois: valor, sucesso: true });
+}
+
 export type Teste = { ate: Date; dias: number; hora: string; inicio: Date };
 const chave = (clinicaId: string) => `teste-gratis:${clinicaId}`;
 
@@ -65,5 +90,5 @@ export async function garantirTeste(db: Db, adminId: string | null, clinicaId: s
   if (await lerTeste(db, clinicaId)) return;
   const h = new Date(agora.getTime() - FUSO_MS);
   const hora = `${String(h.getUTCHours()).padStart(2, "0")}:${String(h.getUTCMinutes()).padStart(2, "0")}`;
-  await salvarTeste(db, adminId, clinicaId, DIAS_TESTE_PADRAO, hora, agora);
+  await salvarTeste(db, adminId, clinicaId, await lerDiasTestePadrao(db), hora, agora);
 }

@@ -90,7 +90,9 @@ Regras de escrita (o dono não é técnico, responde pelo celular):
 - Adapte TUDO ao ramo e ao que foi pedido: nunca fale de algo que não existe naquele negócio.
 - Se o pedido trouxer um formulário pronto (colado), CONVERTA fielmente para o formato, mantendo as perguntas, a ordem e as opções (A), B)… viram opções; "marque todas" vira "varias"; "___" continua "___"), corrigindo só erros óbvios.
 - Não numere as perguntas no texto (o painel numera sozinho). Não repita a letra da opção ("A)").
-- Entre 6 e 12 seções, cada uma com 2 a 8 perguntas, salvo se o pedido disser outra coisa.`;
+- Entre 6 e 12 seções, cada uma com 2 a 8 perguntas, salvo se o pedido disser outra coisa.
+
+Entregue o formulário SEMPRE chamando a ferramenta salvar_formulario, uma vez, com o formulário inteiro. Não escreva nada fora dela.`;
 
 const FERRAMENTA = {
   name: "salvar_formulario",
@@ -140,14 +142,26 @@ export async function gerarFormularioIa(cliente: ClienteIa, pedido: string, empr
     max_tokens: 16_000,
     system: SISTEMA_FORMULARIO,
     tools: [FERRAMENTA],
-    tool_choice: { type: "tool", name: FERRAMENTA.name },
+    // 09/12/2026: o Sonnet 5.5 não aceita obrigar a ferramenta (erro 400 com type "tool"): pede no prompt
+    tool_choice: { type: "auto" },
     messages: [{ role: "user", content: `${contexto}\n\nPedido da SYN:\n${texto || "Monte o formulário completo para este negócio."}` }],
   });
   if (r.stop_reason === "refusal") throw new Error("A IA não quis montar esse formulário. Mude o pedido e tente de novo.");
   if (r.stop_reason === "max_tokens") throw new Error("O formulário ficou grande demais para a IA. Peça menos seções ou divida em partes.");
   const bloco = r.content.find((b) => b.type === "tool_use");
-  if (!bloco || bloco.type !== "tool_use") throw new Error("A IA não devolveu o formulário. Tente de novo.");
-  const e = normalizarEstrutura(bloco.input);
+  let bruto: unknown = bloco && bloco.type === "tool_use" ? bloco.input : null;
+  if (!bruto) {
+    // respondeu em texto: aproveita o JSON, se veio
+    const texto = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const m = texto.match(/\{[\s\S]*\}/);
+    try {
+      bruto = m ? JSON.parse(m[0]) : null;
+    } catch {
+      bruto = null;
+    }
+  }
+  if (!bruto) throw new Error("A IA não devolveu o formulário. Tente de novo.");
+  const e = normalizarEstrutura(bruto);
   if (!e.secoes.some((s) => s.perguntas.length)) throw new Error("A IA devolveu um formulário vazio. Tente de novo.");
   return e;
 }

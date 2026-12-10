@@ -1,0 +1,242 @@
+import { and, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import type { Db } from "@/db";
+import { avisosGrupo, clinicas, preferencias, recursosControle } from "@/db/schema";
+import { avisarTelaMudou } from "./ao-vivo";
+import { registrarAuditoria } from "./auditoria";
+import { TIPOS_AVISO, configAvisos, salvarConfigAvisos, type TipoAviso } from "./avisos-grupo";
+import { criarGrupoWhatsapp, numeroDaSyn } from "./controle-whatsapp";
+import type { Evolution } from "./integracoes/evolution";
+import { mesmoNumero } from "./numero-clinica";
+import { normalizarNumero } from "./regras";
+
+/**
+ * GRUPOS DE CADA CLIENTE (09/12/2026, pedido do Matheus). Uma aba só de grupos em cada cliente:
+ *  - EQUIPE: o RESPONSÁVEL do cliente (entra em todo grupo e vira administrador) e as pessoas que
+ *    acompanham (entram em todo grupo para olhar). Fica em `preferencias` (`grupos-equipe:<id>`).
+ *  - MODELOS: cada grupo segue um padrão (nome, descrição e quais avisos recebe), para todos os
+ *    clientes ficarem iguais. Por enquanto: "Aviso de agenda" e "Alertas de atendimento". Outros entram aqui depois.
+ *  - O grupo é criado pelo NÚMERO DA SYN (como no Controle) e é um grupo de "avisos" do cliente:
+ *    os avisos saem pelo mesmo motor de `avisos-grupo.ts`, só com os tipos do modelo ligados.
+ */
+
+export type Pessoa = { nome: string; numero: string };
+export type Equipe = { responsavel: Pessoa | null; observadores: Pessoa[]; vendedores: Pessoa[] };
+export type ListaEquipe = "observadores" | "vendedores";
+
+export const MODELOS_GRUPO = {
+  agenda: {
+    titulo: "Aviso de agenda",
+    emoji: "📅",
+    explica: "Toda vez que a IA combinar um dia e horário com alguém, chega um aviso aqui com o nome do contato, o dia e o serviço.",
+    nome: (cliente: string) => `📅 Agenda | ${cliente}`,
+    descricao: (cliente: string) =>
+      `Grupo de avisos de agenda de ${cliente}, criado pela SYN.\nAqui chega cada horário que a IA combinar com um contato: nome, dia e serviço.\nConfira e coloque na agenda.`,
+    tipos: ["agendado"] as TipoAviso[],
+    funcao: "avisos",
+    quem: "observadores",
+  },
+  alertas: {
+    titulo: "Alertas de atendimento",
+    emoji: "🙋",
+    explica: "Avisa quando um contato pede uma pessoa, quando alguém da empresa assume a conversa (a IA para) e quando alguém fica esperando resposta. Para a IA voltar, é só responder aqui \"IA\" + o código.",
+    nome: (cliente: string) => `🙋 Alertas | ${cliente}`,
+    descricao: (cliente: string) =>
+      `Grupo de alertas do atendimento de ${cliente}, criado pela SYN.\nAqui chega quando um contato pede uma pessoa, quando alguém da empresa assume a conversa (a IA para) e quando alguém espera resposta.\nPara a IA voltar numa conversa, responda aqui: IA + o código (ex.: IA 4215).`,
+    tipos: ["pediu_humano", "humano_assumiu", "sem_resposta", "ia_erro"] as TipoAviso[],
+    funcao: "avisos",
+    quem: "observadores",
+  },
+  ia: {
+    titulo: "Fale com a IA",
+    emoji: "🤖",
+    explica: "O dono conversa com a IA da SYN, que responde com um jeito próprio (não usa o prompt de nenhum cliente). Entram o dono, os vendedores escolhidos abaixo e o número padrão da SYN. Quando um vendedor escreve, a IA fica quieta.",
+    nome: (cliente: string) => `🤖 SYN | ${cliente}`,
+    descricao: (cliente: string) =>
+      `Grupo de ${cliente} com a SYN.\nPode perguntar à vontade: a IA da SYN responde aqui, e a equipe da SYN também acompanha e responde quando precisar.`,
+    tipos: [] as TipoAviso[],
+    funcao: "ia_dono",
+    quem: "vendedores",
+  },
+} as const;
+export type ModeloGrupo = keyof typeof MODELOS_GRUPO;
+const ehModelo = (m: string): m is ModeloGrupo => m in MODELOS_GRUPO;
+
+const chave = (clinicaId: string) => `grupos-equipe:${clinicaId}`;
+
+function pessoa(v: unknown): Pessoa | null {
+  const p = v as Partial<Pessoa> | null;
+  const numero = typeof p?.numero === "string" ? normalizarNumero(p.numero) : null;
+  return numero ? { nome: typeof p?.nome === "string" ? p.nome.trim().slice(0, 80) : "", numero } : null;
+}
+
+/** A equipe do cliente. Sem nada salvo, o responsável vem do cadastro do cliente (nome e telefone). */
+export async function lerEquipe(db: Db, clinicaId: string): Promise<Equipe> {
+  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chave(clinicaId)));
+  const v = p?.v as { responsavel?: unknown; observadores?: unknown; vendedores?: unknown } | undefined;
+  const lista = (x: unknown) => (Array.isArray(x) ? x : []).map(pessoa).filter((y): y is Pessoa => !!y);
+  if (v) return { responsavel: pessoa(v.responsavel), observadores: lista(v.observadores), vendedores: lista(v.vendedores) };
+  const [c] = await db.select({ nome: clinicas.responsavel, telefone: clinicas.telefone }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  return { responsavel: pessoa({ nome: c?.nome ?? "", numero: c?.telefone ?? "" }), observadores: [], vendedores: [] };
+}
+
+async function gravarEquipe(db: Db, adminId: string | null, clinicaId: string, antes: Equipe, e: Equipe) {
+  await db
+    .insert(preferencias)
+    .values({ chave: chave(clinicaId), valor: e, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor: e, atualizadoEm: new Date(), atualizadoPor: adminId } });
+  await registrarAuditoria(db, { adminId, acao: "grupos.equipe", alvo: clinicaId, antes, depois: e, sucesso: true });
+  avisarTelaMudou();
+}
+
+function lerPessoa(nome: string, numero: string): Pessoa {
+  const n = normalizarNumero(numero);
+  if (!n) throw new Error("Digite o número com DDD, por exemplo (11) 99999-0000.");
+  return { nome: nome.trim().slice(0, 80), numero: n };
+}
+
+export async function salvarResponsavel(db: Db, adminId: string | null, clinicaId: string, nome: string, numero: string) {
+  const antes = await lerEquipe(db, clinicaId);
+  const r = lerPessoa(nome, numero);
+  // quem vira responsável sai da lista de quem acompanha (não entra duas vezes)
+  const sem = (l: Pessoa[]) => l.filter((o) => !mesmoNumero(o.numero, r.numero));
+  await gravarEquipe(db, adminId, clinicaId, antes, { responsavel: r, observadores: sem(antes.observadores), vendedores: sem(antes.vendedores) });
+}
+
+/** Põe alguém em "quem acompanha" (grupos de aviso) ou em "vendedores da SYN" (grupo Fale com a IA). */
+export async function adicionarPessoa(db: Db, adminId: string | null, clinicaId: string, lista: ListaEquipe, nome: string, numero: string) {
+  const antes = await lerEquipe(db, clinicaId);
+  const o = lerPessoa(nome, numero);
+  if (antes.responsavel && mesmoNumero(antes.responsavel.numero, o.numero)) throw new Error("Esse número é o do responsável: ele já entra em todos os grupos.");
+  if (antes[lista].some((x) => mesmoNumero(x.numero, o.numero))) throw new Error("Esse número já está na lista.");
+  if (antes[lista].length >= 30) throw new Error("No máximo 30 pessoas na lista.");
+  await gravarEquipe(db, adminId, clinicaId, antes, { ...antes, [lista]: [...antes[lista], o] });
+}
+
+export async function removerPessoa(db: Db, adminId: string | null, clinicaId: string, lista: ListaEquipe, numero: string) {
+  const antes = await lerEquipe(db, clinicaId);
+  await gravarEquipe(db, adminId, clinicaId, antes, { ...antes, [lista]: antes[lista].filter((x) => !mesmoNumero(x.numero, numero)) });
+}
+
+// ── grupos do cliente ──
+
+export type GrupoDoCliente = {
+  id: string;
+  nome: string;
+  jid: string | null;
+  modelo: ModeloGrupo | null;
+  avisos: string[];
+  ligado: boolean;
+  /** Recebe os alertas de humano (é onde "IA 1234" faz a IA voltar). */
+  alertas: boolean;
+  enviados: number;
+  ultimo: Date | null;
+  criadoEm: Date;
+};
+
+/** Todos os grupos de aviso deste cliente (os criados aqui e os ligados no Controle). */
+export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoCliente[]> {
+  const todos = await db
+    .select()
+    .from(recursosControle)
+    .where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)))
+    .orderBy(desc(recursosControle.criadoEm));
+  const meus = todos.filter((r) => {
+    const c = r.config as { clinicaId?: string; funcao?: string };
+    return c.clinicaId === clinicaId && (c.funcao === "avisos" || c.funcao === "alerta_humano" || c.funcao === "ia_dono");
+  });
+  const ids = meus.map((r) => r.id);
+  const estat = ids.length
+    ? await db
+        .select({ id: avisosGrupo.recursoId, n: count(), ultimo: max(avisosGrupo.criadoEm) })
+        .from(avisosGrupo)
+        .where(and(inArray(avisosGrupo.recursoId, ids), eq(avisosGrupo.status, "enviado")))
+        .groupBy(avisosGrupo.recursoId)
+    : [];
+  return meus.map((r) => {
+    const c = r.config as { funcao?: string; modelo?: string };
+    const a = configAvisos(r);
+    const ligados = c.funcao === "ia_dono" ? ["Conversa do dono com a IA da SYN"] : c.funcao === "alerta_humano" ? ["Equipe assumiu a conversa"] : (Object.keys(a.tipos) as TipoAviso[]).filter((t) => a.tipos[t]).map((t) => TIPOS_AVISO[t].nome);
+    const e = estat.find((x) => x.id === r.id);
+    return {
+      id: r.id,
+      nome: r.nome,
+      jid: r.whatsappGrupoId,
+      modelo: c.modelo && ehModelo(c.modelo) ? c.modelo : null,
+      avisos: ligados,
+      ligado: c.funcao === "alerta_humano" || c.funcao === "ia_dono" || !!a.desde,
+      alertas: c.funcao === "alerta_humano" || (c.funcao === "avisos" && !!a.desde && (a.tipos.humano_assumiu || a.tipos.pediu_humano)),
+      enviados: e?.n ?? 0,
+      ultimo: e?.ultimo ?? null,
+      criadoEm: r.criadoEm,
+    };
+  });
+}
+
+/** Os avisos que foram para os grupos deste cliente (a "conversa" dos grupos), do mais velho ao mais novo. */
+export async function conversaDosGrupos(db: Db, clinicaId: string, recursoId?: string, limite = 200) {
+  const grupos = await gruposDeAviso(db, clinicaId);
+  const ids = (recursoId ? grupos.filter((g) => g.id === recursoId) : grupos).map((g) => g.id);
+  if (!ids.length) return { grupos, avisos: [] };
+  const l = await db
+    .select({ id: avisosGrupo.id, recursoId: avisosGrupo.recursoId, tipo: avisosGrupo.tipo, texto: avisosGrupo.texto, status: avisosGrupo.status, detalhe: avisosGrupo.detalhe, criadoEm: avisosGrupo.criadoEm })
+    .from(avisosGrupo)
+    .where(inArray(avisosGrupo.recursoId, ids))
+    .orderBy(desc(avisosGrupo.criadoEm))
+    .limit(limite);
+  return { grupos, avisos: l.reverse() };
+}
+
+/** O cliente tem grupo de alertas (onde "IA 1234" faz a IA voltar)? */
+export async function temGrupoDeAlertas(db: Db, clinicaId: string) {
+  return (await gruposDeAviso(db, clinicaId)).some((g) => g.alertas);
+}
+
+/**
+ * Cria o grupo de um modelo. Grupos de aviso: pelo número da SYN, com o responsável (vira
+ * administrador) e quem acompanha, só com os avisos do modelo. "Fale com a IA": pelo número padrão
+ * da SYN (Configurações → Grupos), com o responsável e os vendedores. Um grupo de cada modelo por cliente.
+ */
+export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, modelo: string) {
+  if (!ehModelo(modelo)) throw new Error("Escolha um modelo de grupo.");
+  const m = MODELOS_GRUPO[modelo];
+  const [cli] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  if (!cli) throw new Error("Cliente não encontrado.");
+  if ((await gruposDeAviso(db, clinicaId)).some((g) => g.modelo === modelo)) throw new Error(`Este cliente já tem o grupo "${m.titulo}".`);
+  const equipe = await lerEquipe(db, clinicaId);
+  if (!equipe.responsavel) throw new Error("Coloque primeiro o número do responsável do cliente (ele entra no grupo e vira administrador).");
+  let origem = "syn";
+  let instancia: string | null = null;
+  if (m.funcao === "ia_dono") {
+    const { numeroPadraoSyn } = await import("./ia-grupo-dono");
+    const n = await numeroPadraoSyn(db);
+    if (!n) throw new Error("Nenhum número da SYN conectado. Conecte em Operação → Controle e escolha o padrão em Configurações → Grupos.");
+    origem = `recurso:${n.id}`;
+    instancia = n.instancia;
+  } else {
+    const syn = await numeroDaSyn(db);
+    if (!syn?.instancia) throw new Error("O número da SYN não está conectado. Conecte em Operação → Controle.");
+    instancia = syn.instancia;
+  }
+  const numeros = [equipe.responsavel.numero, ...equipe[m.quem].map((o) => o.numero)];
+  const id = await criarGrupoWhatsapp(db, evo, adminId, {
+    nome: m.nome(cli.nome).slice(0, 100),
+    origem,
+    funcao: m.funcao,
+    clinicaId,
+    participantes: numeros.join("\n"),
+    descricao: m.descricao(cli.nome),
+  });
+  // padrão do modelo: só os avisos dele
+  if (m.funcao === "avisos") await salvarConfigAvisos(db, adminId, id, { tipos: m.tipos, minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+  const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+  await db.update(recursosControle).set({ config: { ...r.config, modelo } }).where(eq(recursosControle.id, id));
+  // o responsável vira administrador (se o WhatsApp recusar, o grupo continua funcionando)
+  let aviso: string | null = null;
+  try {
+    await evo.promoverAdmin(instancia, r.whatsappGrupoId!, [equipe.responsavel.numero]);
+  } catch (e) {
+    aviso = e instanceof Error ? e.message : "Não deu para tornar o responsável administrador.";
+  }
+  avisarTelaMudou();
+  return { id, aviso, funcao: m.funcao };
+}

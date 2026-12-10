@@ -540,6 +540,14 @@ async function gravarUma(
     // "IA 4821" no grupo de alertas: a IA volta naquela conversa
     if (grupo && dono.recursoId)
       await codigoNoGrupo(db, dono.recursoId, texto, enviar);
+    // grupo "Fale com a IA" (09/12/2026): a IA da SYN responde o dono, por fora, sem segurar a entrada
+    if (grupo && dono.recursoId && !deMim && enviar) {
+      const recursoId = dono.recursoId;
+      const autorNumero = k.participant ? k.participant.split("@")[0].replace(/\D/g, "") || null : null;
+      void import("./ia-grupo-dono")
+        .then(({ responderNoGrupoDono }) => responderNoGrupoDono(db, { recursoId, conversaId: conversa.id, autorNumero, deMim }, { enviar }))
+        .catch((e) => console.error("[ia do grupo]", e instanceof Error ? e.message : e));
+    }
   } catch (e) {
     console.error(
       "[entrada whatsapp] pausa humana",

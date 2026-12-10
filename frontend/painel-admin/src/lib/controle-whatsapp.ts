@@ -39,6 +39,16 @@ export const FUNCOES_GRUPO = {
     explica:
       "Grupo interno da SYN: recebe na hora cada pedido de contato feito pelo site (nome, ramo, WhatsApp e o link para chamar) e um lembrete se ninguém chamar em 30 minutos. Não precisa escolher cliente.",
   },
+  formularios_syn: {
+    nome: "Formulários respondidos (SYN)",
+    explica:
+      "Grupo interno da SYN: recebe na hora quando um cliente envia as respostas do Formulário (quem respondeu, quantas perguntas e o link para ver). Não precisa escolher cliente.",
+  },
+  ia_dono: {
+    nome: "Fale com a IA (dono do cliente)",
+    explica:
+      "Grupo do dono de um cliente com a SYN: a IA da SYN responde o dono aqui, com um jeito próprio (não usa o prompt de nenhum cliente). Quando alguém da SYN escreve, a IA fica quieta. Prompt e número em Configurações → Grupos.",
+  },
   relatorios: {
     nome: "Relatórios",
     explica: "Resumos e números (fluxo no n8n depois).",
@@ -243,6 +253,21 @@ export async function origensDeGrupo(db: Db) {
 }
 
 async function resolverOrigem(db: Db, origem: string) {
+  // 09/12/2026: qualquer número do Controle ("recurso:<id>"), para o grupo "Fale com a IA"
+  if (origem.startsWith("recurso:")) {
+    const [r] = await db
+      .select()
+      .from(recursosControle)
+      .where(
+        and(
+          eq(recursosControle.id, origem.slice(8)),
+          eq(recursosControle.tipo, "instancia"),
+          isNull(recursosControle.excluidoEm),
+        ),
+      );
+    if (!r?.instancia) throw new Error("O número da SYN escolhido não existe mais. Escolha outro em Configurações → Grupos.");
+    return { instancia: r.instancia, recursoInstanciaId: r.id };
+  }
   const o = (await origensDeGrupo(db)).find((x) => x.valor === origem);
   if (!o)
     throw new Error(
@@ -261,7 +286,7 @@ export type DadosGrupo = {
 
 /** Alertas e avisos são sempre de UM cliente (nada de um cliente cai no grupo de outro). */
 function exigirCliente(d: { funcao: string; clinicaId?: string }) {
-  if ((d.funcao === "alerta_humano" || d.funcao === "avisos") && !d.clinicaId)
+  if ((d.funcao === "alerta_humano" || d.funcao === "avisos" || d.funcao === "ia_dono") && !d.clinicaId)
     throw new Error("Escolha de qual cliente é este grupo.");
 }
 
@@ -333,7 +358,7 @@ export async function criarGrupoWhatsapp(
   db: Db,
   evo: Evolution,
   adminId: string | null,
-  d: DadosGrupo & { participantes: string },
+  d: DadosGrupo & { participantes: string; descricao?: string },
 ) {
   conferir(d);
   const { numeros, invalidos } = lerListaNumeros(d.participantes);
@@ -356,7 +381,7 @@ export async function criarGrupoWhatsapp(
     throw new Error(
       "Esse é o próprio número que cria o grupo: ele já entra sozinho, como administrador. Coloque pelo menos outra pessoa.",
     );
-  const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), outros);
+  const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), outros, d.descricao);
   return gravarGrupo(db, adminId, d, jid, origem, true);
 }
 

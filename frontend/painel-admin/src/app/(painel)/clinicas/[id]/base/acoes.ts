@@ -51,6 +51,6 @@ export async function acaoSalvarFollowup(id: string, _: Resultado, form: FormDat
       instrucao: String(form.get("instrucao") ?? ""),
     }),
   );
-  revalidatePath(`/clinicas/${id}/base`);
+  revalidatePath(`/clinicas/${id}/followup`);
   return r;
 }

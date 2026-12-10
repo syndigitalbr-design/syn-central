@@ -17,15 +17,18 @@ export async function acaoSalvarLimites(_: Resultado, form: FormData): Promise<R
   const admin = await exigirEscrita();
   const { salvarConfigLimites } = await import("@/lib/limites-plano");
   const plano = (n: NivelPlano) => ({ contatosDia: inteiro(form.get(`${n}_contatos`)), respostasPorContato: inteiro(form.get(`${n}_respostas`)) });
-  const r = await tentar("Limites salvos. Já valem para as próximas mensagens.", async () =>
-    salvarConfigLimites(await db(), admin.id, {
+  const r = await tentar("Limites salvos. Já valem para as próximas mensagens.", async () => {
+    const { salvarDiasTestePadrao } = await import("@/lib/teste-gratis");
+    await salvarDiasTestePadrao(await db(), admin.id, inteiro(form.get("teste_dias")));
+    await salvarConfigLimites(await db(), admin.id, {
       planos: { start: plano("start"), pro: plano("pro"), elite: plano("elite") },
+      teste: { contatosDia: inteiro(form.get("teste_contatos")), respostasPorContato: inteiro(form.get("teste_respostas")) },
       avisarEm: inteiro(form.get("avisarEm")),
       recado: String(form.get("recado") ?? ""),
       textoPerto: String(form.get("textoPerto") ?? ""),
       textoAtingido: String(form.get("textoAtingido") ?? ""),
-    }),
-  );
+    });
+  });
   revalidatePath("/configuracoes");
   return r;
 }

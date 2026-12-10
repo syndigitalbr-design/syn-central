@@ -210,6 +210,23 @@ export function criarEvolution(cfg: Config) {
       return id;
     },
 
+    /** Torna estes números administradores do grupo (09/12/2026: o responsável do cliente). */
+    async promoverAdmin(
+      instancia: string,
+      grupoId: string,
+      numeros: string[],
+    ): Promise<void> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/group/updateParticipant/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`,
+        { action: "promote", participants: numeros },
+      );
+      if (status >= 400)
+        throw new Error(
+          `O WhatsApp não tornou o responsável administrador (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
+        );
+    },
+
     /** Baixa a mídia de uma mensagem (áudio do contato) em base64. */
     async baixarMidia(
       instancia: string,

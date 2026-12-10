@@ -59,6 +59,7 @@ import { AbaComportamento } from "./comportamento";
 import { AbaModelosWhatsapp } from "./modelos-whatsapp";
 import { AbaPassosMeta } from "./passos-meta";
 import { AbaPlanosLimites } from "./planos-limites";
+import { AbaGrupos } from "./grupos";
 
 const ABAS = [
   ["perfil", "Perfil e senha"],
@@ -70,6 +71,7 @@ const ABAS = [
   ["meta-passos", "WhatsApp oficial: passo a passo"],
   ["modelos-whatsapp", "Modelos do WhatsApp"],
   ["planos", "Planos e limites"],
+  ["grupos", "Grupos"],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
@@ -272,6 +274,7 @@ export default async function Configuracoes({
       {aba === "meta-passos" && <AbaPassosMeta />}
       {aba === "modelos-whatsapp" && <AbaModelosWhatsapp />}
       {aba === "planos" && <AbaPlanosLimites />}
+      {aba === "grupos" && <AbaGrupos />}
     </>
   );
 }

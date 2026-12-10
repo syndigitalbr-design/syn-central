@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { temGrupoDeAlertas } from "@/lib/grupos-cliente";
 import type { ReactNode } from "react";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
@@ -129,6 +130,11 @@ export async function PainelConversas({
           atual ? gastoIaConversas(banco, dono.id, atual.id) : null,
         ])
       : [null, null];
+  // grupo de alertas: sem ele, o aviso de "humano assumiu" manda criar (09/12/2026)
+  const temAlertas =
+    dono.tipo === "clinica"
+      ? await temGrupoDeAlertas(banco, dono.id).catch(() => true)
+      : true;
   // humano assumiu: a IA está parada nesta conversa até esta hora
   const [aberta] = atual
     ? await banco
@@ -366,10 +372,23 @@ export async function PainelConversas({
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
-                      {aberta.codigo
+                      {aberta.codigo && temAlertas
                         ? ` ou com “IA ${aberta.codigo}” no grupo de alertas`
                         : ""}
                       .
+                      {/* 09/12/2026: sem grupo de alertas o código não serve para nada: mostra o que falta */}
+                      {!temAlertas && dono.tipo === "clinica" && (
+                        <>
+                          {" "}
+                          Falta criar o grupo de alertas (é nele que vocês ficam sabendo e fazem a IA voltar).{" "}
+                          <Link
+                            href={`/clinicas/${dono.id}/conversas?visao=config-grupos`}
+                            className="font-bold underline"
+                          >
+                            Criar o grupo →
+                          </Link>
+                        </>
+                      )}
                     </p>
                     <Formulario
                       acao={acaoVoltarIa.bind(null, dono, aberta.id)}

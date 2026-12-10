@@ -80,6 +80,14 @@ describe("salvar IA e regras", () => {
     expect(c?.regras.pausaHumanaMinutos).toBe(60);
   });
 
+  it("salvar só o horário mantém os números ignorados (eles se editam na aba IA)", async () => {
+    await salvarRegras(db, null, id, { horarios: {}, numerosIgnorados: "11 99999-9999", pausaHumanaMinutos: "60" });
+    await salvarRegras(db, null, id, { horarios: { seg: [["09:00", "17:00"]] }, pausaHumanaMinutos: "30" });
+    const c = await obterClinica(db, id);
+    expect(c?.regras.numerosIgnorados).toEqual(["5511999999999"]);
+    expect(c?.regras.pausaHumanaMinutos).toBe(30);
+  });
+
   it("número ignorado inválido é apontado pelo texto", async () => {
     await expect(
       salvarRegras(db, null, id, { horarios: {}, numerosIgnorados: "123", pausaHumanaMinutos: "60" }),

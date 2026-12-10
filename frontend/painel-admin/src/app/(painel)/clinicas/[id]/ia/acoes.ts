@@ -343,3 +343,43 @@ export async function acaoAvaliarTeste(
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
+
+// ── Quem a IA responde: grupos e contatos pessoais (09/12/2026) ──
+const erroQuem = (e: unknown) => (e instanceof Error ? e.message : "Não deu para salvar agora. Tente de novo.");
+
+export async function acaoModoGrupos(id: string, modo: string): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { definirModoGrupos } = await import("@/lib/quem-responde");
+    await definirModoGrupos(await db(), admin.id, id, modo);
+    revalidatePath(`/clinicas/${id}/ia`);
+    return null;
+  } catch (e) {
+    return erroQuem(e);
+  }
+}
+
+export async function acaoAlternarGrupo(id: string, grupoId: string, ligar: boolean): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { alternarGrupo } = await import("@/lib/quem-responde");
+    await alternarGrupo(await db(), admin.id, id, grupoId, ligar);
+    revalidatePath(`/clinicas/${id}/ia`);
+    return null;
+  } catch (e) {
+    return erroQuem(e);
+  }
+}
+
+export async function acaoContatoPessoal(id: string, numero: string, bloquear: boolean): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { ignorarNumero } = await import("@/lib/quem-responde");
+    await ignorarNumero(await db(), admin.id, id, numero, bloquear);
+    revalidatePath(`/clinicas/${id}/ia`);
+    revalidatePath(`/clinicas/${id}/regras`);
+    return null;
+  } catch (e) {
+    return erroQuem(e);
+  }
+}

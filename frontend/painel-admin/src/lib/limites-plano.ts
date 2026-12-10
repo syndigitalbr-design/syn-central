@@ -20,6 +20,8 @@ import { NOME_PLANO, nivelDoPlano, type NivelPlano } from "./cliente/planos";
 export type LimitePlano = { contatosDia: number; respostasPorContato: number };
 export type ConfigLimites = {
   planos: Record<NivelPlano, LimitePlano>;
+  /** Teste grátis (09/12/2026): limites próprios, separados do ELITE. */
+  teste: LimitePlano;
   /** Avisar o grupo quando o dia chegar a esta porcentagem do limite de pessoas (ex.: 80). */
   avisarEm: number;
   /** O recado que a pessoa recebe quando o limite acaba. */
@@ -38,6 +40,7 @@ export const PADRAO_LIMITES: ConfigLimites = {
     pro: { contatosDia: 25, respostasPorContato: 30 },
     elite: { contatosDia: 0, respostasPorContato: 0 },
   },
+  teste: { contatosDia: 0, respostasPorContato: 0 },
   avisarEm: 80,
   recado: "Obrigado pela mensagem! 😊 Agora quem continua o seu atendimento é a nossa equipe. Já já alguém te responde por aqui.",
   textoPerto: "⚠️ *Limite do plano quase no fim* | {cliente}\nHoje a IA já atendeu *{usados} de {limite}* pessoas do plano {plano}.\nQuando acabar, as próximas ficam para a equipe responder.",
@@ -54,6 +57,8 @@ export async function lerConfigLimites(db: Db): Promise<ConfigLimites> {
   const v = (p?.v ?? {}) as Partial<ConfigLimites>;
   return {
     planos: Object.fromEntries(NIVEIS.map((n) => [n, { ...PADRAO_LIMITES.planos[n], ...v.planos?.[n] }])) as Record<NivelPlano, LimitePlano>,
+    // sem nada salvo, o teste segue o ELITE (como era antes de ter limite próprio)
+    teste: { ...PADRAO_LIMITES.planos.elite, ...v.planos?.elite, ...v.teste },
     avisarEm: v.avisarEm ?? PADRAO_LIMITES.avisarEm,
     recado: v.recado?.trim() || PADRAO_LIMITES.recado,
     textoPerto: v.textoPerto?.trim() || PADRAO_LIMITES.textoPerto,
@@ -77,6 +82,7 @@ export async function salvarConfigLimites(db: Db, adminId: string | null, c: Con
   const planos = Object.fromEntries(
     NIVEIS.map((n) => [n, { contatosDia: numero(c.planos[n].contatosDia, `${NOME_PLANO[n]}, pessoas por dia`), respostasPorContato: numero(c.planos[n].respostasPorContato, `${NOME_PLANO[n]}, respostas por pessoa`) }]),
   );
+  const teste = { contatosDia: numero(c.teste.contatosDia, "Teste grátis, pessoas por dia"), respostasPorContato: numero(c.teste.respostasPorContato, "Teste grátis, respostas por pessoa") };
   if (!Number.isInteger(c.avisarEm) || c.avisarEm < 1 || c.avisarEm > 99) throw new Error("O aviso de “está acabando” vai de 1% a 99%.");
   for (const [t, nome] of [
     [c.recado, "O recado para a pessoa"],
@@ -86,7 +92,7 @@ export async function salvarConfigLimites(db: Db, adminId: string | null, c: Con
     if (!t.trim()) throw new Error(`${nome} não pode ficar vazio.`);
     if (t.length > 1_000) throw new Error(`${nome} passou de 1.000 letras.`);
   }
-  const valor = { planos, avisarEm: c.avisarEm, recado: c.recado.trim(), textoPerto: c.textoPerto.trim(), textoAtingido: c.textoAtingido.trim() };
+  const valor = { planos, teste, avisarEm: c.avisarEm, recado: c.recado.trim(), textoPerto: c.textoPerto.trim(), textoAtingido: c.textoAtingido.trim() };
   await gravar(db, adminId, CHAVE, valor);
   await registrarAuditoria(db, { adminId, acao: "limites.planos", alvo: null, depois: valor, sucesso: true });
   avisarTelaMudou();
@@ -117,7 +123,7 @@ export async function limitesDoCliente(db: Db, clinicaId: string, cfg?: ConfigLi
   const c = cfg ?? (await lerConfigLimites(db));
   const [cl] = await db.select({ plano: clinicas.plano }).from(clinicas).where(eq(clinicas.id, clinicaId));
   const nivel = nivelDoPlano(cl?.plano ?? "");
-  const base = c.planos[nivel];
+  const base = /teste/i.test(cl?.plano ?? "") ? c.teste : c.planos[nivel];
   const a = await lerLimitesSalvosDoCliente(db, clinicaId);
   const contatosDia = a.contatosDia ?? base.contatosDia;
   const respostasPorContato = a.respostasPorContato ?? base.respostasPorContato;

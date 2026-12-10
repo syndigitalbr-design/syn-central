@@ -42,9 +42,10 @@ export async function acaoRemoverAcessoCliente(clinicaId: string, usuarioId: str
 export async function acaoPlanoDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   const { definirPlanoCliente } = await import("@/lib/cliente/painel");
-  const { ehTeste, garantirTeste } = await import("@/lib/teste-gratis");
+  const { ehTeste, garantirTeste, lerDiasTestePadrao } = await import("@/lib/teste-gratis");
   const plano = String(form.get("plano") ?? "");
-  const r = await tentar(ehTeste(plano) ? "Teste grátis ligado: começou hoje, com 3 dias. Ajuste os dias e a hora logo abaixo." : "Plano salvo. Já aparece no painel do cliente.", async () => {
+  const dias = await lerDiasTestePadrao(await db());
+  const r = await tentar(ehTeste(plano) ? `Teste grátis ligado: começou hoje, com ${dias} ${dias === 1 ? "dia" : "dias"}. Ajuste os dias e a hora logo abaixo.` : "Plano salvo. Já aparece no painel do cliente.", async () => {
     await definirPlanoCliente(await db(), clinicaId, plano);
     if (ehTeste(plano)) await garantirTeste(await db(), admin.id, clinicaId);
   });

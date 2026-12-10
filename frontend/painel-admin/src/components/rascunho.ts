@@ -64,6 +64,17 @@ function preencher(c: Campo, valor: string | boolean) {
   c.dispatchEvent(new Event(c instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
 }
 
+/** Existe algum rascunho guardado nesta tela? (barato: só olha os nomes guardados no navegador) */
+function temRascunhoNaTela() {
+  const inicio = `${PREFIXO}${location.pathname}${location.search}|`;
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(inicio)) return true;
+  } catch {
+    /* sem acesso ao navegador */
+  }
+  return false;
+}
+
 export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSucesso: unknown, desligado = false) {
   const [recuperado, setRecuperado] = useState(false);
   const chave = useRef<string | null>(null);
@@ -73,9 +84,12 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
   useEffect(() => {
     const form = ref.current;
     if (!form || desligado) return;
+    original.current = ler(form);
+    // 09/12/2026: a chave compara com todos os formulários da tela (caro com centenas, como no
+    // Comportamento da IA). Só calcula agora se há rascunho guardado aqui; senão, na 1ª tecla.
+    if (!temRascunhoNaTela()) return;
     const k = chaveDo(form);
     chave.current = k;
-    original.current = ler(form);
     if (!k) return;
     try {
       const g = JSON.parse(localStorage.getItem(k) ?? "null") as Guardado | null;
@@ -113,8 +127,10 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
   /** Chamado a cada tecla/mudança no formulário. */
   function guardar() {
     const form = ref.current;
+    if (!form || desligado) return;
+    if (!chave.current) chave.current = chaveDo(form);
     const k = chave.current;
-    if (!form || !k || desligado) return;
+    if (!k) return;
     const campos = ler(form);
     // igual ao que veio do servidor: nada a guardar
     if (JSON.stringify(campos) === JSON.stringify(original.current)) return localStorage.removeItem(k);

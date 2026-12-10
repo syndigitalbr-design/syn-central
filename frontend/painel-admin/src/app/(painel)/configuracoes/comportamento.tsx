@@ -1,5 +1,6 @@
 import { BuscaInteligente } from "@/components/busca-inteligente";
 import { Recolhivel } from "@/components/recolhivel";
+import { DetalhesSobDemanda } from "@/components/detalhes-sob-demanda";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel, Selecao } from "@/components/ui";
 import { db } from "@/db";
@@ -161,10 +162,14 @@ function CartaoNicho({
           : "Ainda sem subnichos"
       }
     >
-      <details className="rounded-xl border-2 border-linha p-3">
-        <summary className="cursor-pointer text-sm font-bold">
-          Editar o nicho
-        </summary>
+      <DetalhesSobDemanda
+        className="rounded-xl border-2 border-linha p-3"
+        resumo={
+          <summary className="cursor-pointer text-sm font-bold">
+            Editar o nicho
+          </summary>
+        }
+      >
         <div className="mt-3 space-y-2">
           <Formulario
             key={`${n.nome}|${n.escolha}`}
@@ -195,7 +200,7 @@ function CartaoNicho({
             }
           />
         </div>
-      </details>
+      </DetalhesSobDemanda>
 
       <details className="mt-2 rounded-xl border-2 border-linha p-3">
         <summary className="cursor-pointer text-sm font-bold">
@@ -207,20 +212,22 @@ function CartaoNicho({
               key={s.id}
               data-busca={`${n.nome} ${s.nome} ${s.descricao ?? ""} ${s.texto}`}
             >
-              <details
+              <DetalhesSobDemanda
                 className={`rounded-xl border-2 p-3 ${s.texto.trim() ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
-              >
-                <summary className="cursor-pointer">
-                  <span className="inline-flex flex-wrap items-center gap-2 font-bold">
-                    {s.nome} <Situacao c={s} />{" "}
-                    <span className="text-sm underline">Editar</span>
-                  </span>
-                  {(s.descricao || s.texto.trim()) && (
-                    <span className="mt-0.5 line-clamp-1 block text-xs text-tinta-suave">
-                      {s.descricao || s.texto}
+                resumo={
+                  <summary className="cursor-pointer">
+                    <span className="inline-flex flex-wrap items-center gap-2 font-bold">
+                      {s.nome} <Situacao c={s} />{" "}
+                      <span className="text-sm underline">Editar</span>
                     </span>
-                  )}
-                </summary>
+                    {(s.descricao || s.texto.trim()) && (
+                      <span className="mt-0.5 line-clamp-1 block text-xs text-tinta-suave">
+                        {s.descricao || s.texto}
+                      </span>
+                    )}
+                  </summary>
+                }
+              >
                 <div className="mt-3 space-y-2">
                   <Editar c={s} />
                   <Acoes
@@ -231,15 +238,19 @@ function CartaoNicho({
                     confirmar={`Remover o subnicho “${s.nome}”? O prompt dele deixa de ir para a IA.`}
                   />
                 </div>
-              </details>
+              </DetalhesSobDemanda>
             </li>
           ))}
         </ul>
       </details>
-      <details className="mt-2 rounded-xl border-2 border-dashed border-linha p-3">
-        <summary className="cursor-pointer text-sm font-bold">
-          Adicionar subnicho
-        </summary>
+      <DetalhesSobDemanda
+        className="mt-2 rounded-xl border-2 border-dashed border-linha p-3"
+        resumo={
+          <summary className="cursor-pointer text-sm font-bold">
+            Adicionar subnicho
+          </summary>
+        }
+      >
         <div className="mt-3">
           {/* a chave limpa os campos depois de criar */}
           <Formulario
@@ -276,7 +287,7 @@ function CartaoNicho({
             </label>
           </Formulario>
         </div>
-      </details>
+      </DetalhesSobDemanda>
     </Painel>
   );
 }

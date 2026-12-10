@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import { clinicas } from "@/db/schema";
-import { ehTeste, fimDoTeste, garantirTeste, lerTeste, salvarTeste, situacaoTeste } from "./teste-gratis";
+import { ehTeste, fimDoTeste, garantirTeste, lerDiasTestePadrao, lerTeste, nomeDoPlano, nomeDoTeste, salvarDiasTestePadrao, salvarTeste, situacaoTeste } from "./teste-gratis";
 
 describe("teste grátis", () => {
   it("termina no último dia, na hora escolhida (Brasília)", () => {
@@ -11,6 +11,20 @@ describe("teste grátis", () => {
     // 23h em Brasília já é o dia seguinte em UTC: continua contando o dia de Brasília
     const noite = new Date("2026-12-10T02:00:00Z"); // 09/12 23:00 em Brasília
     expect(fimDoTeste(1, "08:30", noite).toISOString()).toBe("2026-12-10T11:30:00.000Z");
+  });
+
+  it("o nome muda com os dias e o padrão vale para o próximo teste", async () => {
+    expect(nomeDoTeste(7)).toBe("SYN TESTE GRÁTIS DE 7 DIAS");
+    expect(nomeDoTeste(1)).toBe("SYN TESTE GRÁTIS DE 1 DIA");
+    expect(nomeDoPlano("SYN TESTE GRÁTIS", 7)).toBe("SYN TESTE GRÁTIS DE 7 DIAS");
+    expect(nomeDoPlano("SYN PRO", 7)).toBe("SYN PRO");
+    const db = await criarDbTeste();
+    expect(await lerDiasTestePadrao(db)).toBe(3);
+    await salvarDiasTestePadrao(db, null, 7);
+    await expect(salvarDiasTestePadrao(db, null, 0)).rejects.toThrow(/1 a 365/);
+    const [c] = await db.insert(clinicas).values({ nome: "Teste", slug: "teste-dias", nicho: "outro" }).returning();
+    await garantirTeste(db, null, c.id);
+    expect((await lerTeste(db, c.id))?.dias).toBe(7);
   });
 
   it("recusa hora ou dias errados", () => {

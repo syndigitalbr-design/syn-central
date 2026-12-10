@@ -153,7 +153,7 @@ export function criarPassarPeloN8n(base: string, buscar: typeof fetch = fetch): 
 
 export type DepsAvisos = { enviar: (instancia: string, para: string, texto: string) => Promise<unknown>; n8n: PassarPeloN8n | null; agora: () => Date };
 /** lead_site*: avisos do grupo "Leads do site" (só da SYN, não aparecem na escolha do grupo do cliente). */
-type Aviso = { tipo: TipoAviso | "lead_site" | "lead_site_lembrete"; chave: string; texto: string; dados: Record<string, unknown> };
+type Aviso = { tipo: TipoAviso | "lead_site" | "lead_site_lembrete" | "formulario"; chave: string; texto: string; dados: Record<string, unknown> };
 
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
 const hora = (d: Date) => d.toLocaleString("pt-BR", { ...FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -461,6 +461,35 @@ async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, i
     await fechar({ status: "erro", via, texto, detalhe: (e instanceof Error ? e.message : "erro ao enviar").slice(0, 300) });
     return "erro";
   }
+}
+
+/**
+ * Formulário respondido (09/12/2026, pedido do Matheus): quando o cliente envia as respostas, os
+ * grupos da SYN com a função "Formulários respondidos" recebem o aviso, uma vez por envio.
+ */
+export async function avisarFormularioRespondido(db: Db, deps: DepsAvisos, clinicaId: string, d: { quem: string; feitas: number; total: number; quando: string }) {
+  const [cli] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  if (!cli) return 0;
+  const grupos = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  let enviados = 0;
+  for (const g of grupos) {
+    const c = bruta(g);
+    if (c.funcao !== "formularios_syn" || !c.instancia || !g.whatsappGrupoId) continue;
+    const r = await mandar(db, deps, g, configAvisos(g), c.instancia, clinicaId, cli.nome, {
+      tipo: "formulario",
+      chave: `formulario:${clinicaId}:${d.quando}`,
+      dados: { ...d },
+      texto: juntar(
+        `📝 *Formulário respondido* | ${cli.nome}`,
+        `Respondido por: *${d.quem}*`,
+        `Perguntas respondidas: *${d.feitas} de ${d.total}*`,
+        `Ver as respostas: https://admin.syngroup.online/clinicas/${clinicaId}/formulario`,
+      ),
+    });
+    if (r === "enviado") enviados++;
+  }
+  if (enviados) avisarTelaMudou();
+  return enviados;
 }
 
 /** Manda um aviso de teste no grupo, pelo mesmo caminho dos de verdade (n8n e WhatsApp). */

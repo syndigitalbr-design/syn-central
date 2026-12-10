@@ -29,13 +29,13 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   const bloqueados = [...(temAcesso(cfg?.plano, "bi") ? [] : ["/bi"]), ...(temAcesso(cfg?.plano, "crm") ? [] : ["/crm"])];
   // rodapé do menu: cartão do plano (o tema fica só em Configurações)
   // teste grátis (09/12/2026): o cartão mostra quantos dias faltam
-  const { ehTeste, lerTeste, situacaoTeste } = await import("@/lib/teste-gratis");
+  const { ehTeste, lerDiasTestePadrao, lerTeste, nomeDoPlano, situacaoTeste } = await import("@/lib/teste-gratis");
   const teste = ehTeste(cfg?.plano) ? await lerTeste(banco, c.clinicaId) : null;
   // formulário da SYN (09/12/2026): o item só aparece quando a SYN enviou um
   const { lerFormulario } = await import("@/lib/formulario-cliente");
   const form = await lerFormulario(banco, c.clinicaId);
   const formulario = !form || form.status === "rascunho" ? null : form.status === "enviado" ? ("pendente" as const) : ("ok" as const);
-  const plano = <CartaoPlano plano={cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
+  const plano = <CartaoPlano plano={ehTeste(cfg?.plano) ? nomeDoPlano(cfg?.plano, teste?.dias ?? (await lerDiasTestePadrao(banco))) : cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}

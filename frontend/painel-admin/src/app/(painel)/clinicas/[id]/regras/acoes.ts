@@ -10,11 +10,10 @@ import { horariosDoFormulario, salvarRegras } from "@/lib/regras";
 
 export async function acaoSalvarRegras(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("Regras salvas.", async () => {
+  const r = await tentar("Horário da IA salvo.", async () => {
     await conferirEdicao(await db(), admin.id, id, ["regras.salvar"], form);
     return salvarRegras(await db(), admin.id, id, {
       horarios: horariosDoFormulario(form),
-      numerosIgnorados: String(form.get("numerosIgnorados") ?? ""),
       pausaHumanaMinutos: String(form.get("pausaHumanaMinutos") ?? ""),
     });
   });

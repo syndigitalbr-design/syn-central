@@ -78,6 +78,16 @@ describe("limites dos planos", () => {
     expect((await limitesDoCliente(db, cli)).ajustado).toBe(false);
   });
 
+  it("teste grátis tem limite próprio, separado do ELITE", async () => {
+    await plano("SYN TESTE GRÁTIS");
+    expect((await limitesDoCliente(db, cli)).semLimite).toBe(true);
+    const c = await lerConfigLimites(db);
+    await salvarConfigLimites(db, null, { ...c, teste: { contatosDia: 5, respostasPorContato: 10 } });
+    expect(await limitesDoCliente(db, cli)).toMatchObject({ contatosDia: 5, respostasPorContato: 10 });
+    await plano("SYN ELITE");
+    expect((await limitesDoCliente(db, cli)).semLimite).toBe(true);
+  });
+
   it("recusa número inválido e texto vazio", async () => {
     const c = await lerConfigLimites(db);
     await expect(salvarConfigLimites(db, null, { ...c, planos: { ...c.planos, pro: { contatosDia: -1, respostasPorContato: 1 } } })).rejects.toThrow(/SYN PRO/);

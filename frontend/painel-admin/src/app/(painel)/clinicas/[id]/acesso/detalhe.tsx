@@ -10,7 +10,7 @@ import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { dataHora, telefone } from "@/lib/formato";
 import { lerConfigLimites, lerLimitesSalvosDoCliente, usoDeHoje } from "@/lib/limites-plano";
 import { AreaTexto } from "@/components/ui";
-import { ehTeste, lerTeste, situacaoTeste } from "@/lib/teste-gratis";
+import { ehTeste, lerDiasTestePadrao, lerTeste, nomeDoPlano, nomeDoTeste, PLANO_TESTE, situacaoTeste } from "@/lib/teste-gratis";
 import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoTesteGratis, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
 
 const ENDERECO_CLIENTE = "https://clientes.syngroup.online";
@@ -74,8 +74,10 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
     lerTeste(banco, id),
   ]);
   const emTeste = ehTeste(c.plano);
+  const diasPadrao = await lerDiasTestePadrao(banco);
+  const nomePlano = c.plano ? nomeDoPlano(c.plano, teste?.dias ?? diasPadrao) : null;
   const sitTeste = teste ? situacaoTeste(teste, agora) : null;
-  const doPlano = cfgLimites.planos[uso.nivel];
+  const doPlano = emTeste ? cfgLimites.teste : cfgLimites.planos[uso.nivel];
   const qtd = (n: number, s: string) => (n ? `${n} ${s}` : "sem limite");
   const sessaoDe = (u: string) => sessoes.find((s) => s.usuarioId === u);
   const bloqueioDe = (u: string) => bloqueios.find((b) => b.id === u);
@@ -87,7 +89,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
     ["Logins", String(acessos.length), acessos.length ? (acessos.length === 1 ? "pessoa com login" : "pessoas com login") : "crie um abaixo"],
     ["Último acesso", haQuanto(ultimo, agora), ultimo ? dataHora(ultimo) : "ainda não entrou"],
     ["Usou o painel", haQuanto(usoMaisRecente, agora), `${aparelhos} ${aparelhos === 1 ? "aparelho conectado" : "aparelhos conectados"}`],
-    ["Plano", c.plano ?? "Sem plano", emTeste && sitTeste ? sitTeste.texto : c.plano ? NOME_PAINEL[nivel] : "tudo liberado"],
+    ["Plano", nomePlano ?? "Sem plano", emTeste && sitTeste ? sitTeste.texto : c.plano ? NOME_PAINEL[nivel] : "tudo liberado"],
     ["WhatsApp", NOME_WHATS[whats?.status ?? "sem_instancia"], whats?.numero ? telefone(whats.numero) : "sem número"],
     ["IA hoje", uso.semLimite ? String(uso.pessoas) : `${uso.pessoas}${uso.contatosDia ? ` / ${uso.contatosDia}` : ""}`, uso.barradas ? `${uso.barradas} ficaram para a equipe` : "pessoas atendidas"],
   ];
@@ -107,7 +109,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
         ))}
       </div>
 
-      <Painel titulo="O que o painel dele mostra" descricao={`Pelo plano ${c.plano ?? "(sem plano: tudo liberado)"}. Com cadeado, o cliente vê o convite para mudar de plano.`}>
+      <Painel titulo="O que o painel dele mostra" descricao={`Pelo plano ${nomePlano ?? "(sem plano: tudo liberado)"}. Com cadeado, o cliente vê o convite para mudar de plano.`}>
         <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
           {PARTES.map((p) => {
             const ok = !p.recurso || temAcesso(c.plano, p.recurso);
@@ -188,7 +190,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
             defaultValue={c.plano ?? ""}
             opcoes={[
               ["", "Sem plano (tudo liberado)"],
-              ...PLANOS_PAINEL.map((p): [string, string] => [p, `${p} · ${NOME_PAINEL[nivelDoPlano(p)].toLowerCase()}`]),
+              ...PLANOS_PAINEL.map((p): [string, string] => [p, `${p === PLANO_TESTE ? nomeDoTeste(teste?.dias ?? diasPadrao) : p} · ${NOME_PAINEL[nivelDoPlano(p)].toLowerCase()}`]),
               // nome antigo, digitado à mão antes da lista (ex.: "Professional"): continua aparecendo
               ...(c.plano && !(PLANOS_PAINEL as readonly string[]).includes(c.plano) ? [[c.plano, `${c.plano} (nome antigo · ${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})`] as [string, string]] : []),
             ]}
@@ -211,7 +213,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
               semRascunho
               className="mt-3 flex flex-wrap items-end gap-2"
             >
-              <Campo rotulo="Quantos dias" name="dias" type="number" min={1} max={365} required defaultValue={teste?.dias ?? 3} />
+              <Campo rotulo="Quantos dias" name="dias" type="number" min={1} max={365} required defaultValue={teste?.dias ?? diasPadrao} />
               <Campo rotulo="Termina às (hora de Brasília)" name="hora" type="time" required defaultValue={teste?.hora ?? "18:00"} />
             </Formulario>
             <p className="mt-2 text-xs text-tinta-suave">

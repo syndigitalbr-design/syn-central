@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { criarDbTeste } from "@/db/teste";
+import type { Db } from "@/db";
+import { clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
+import { configAvisos } from "./avisos-grupo";
+import { criarClinica } from "./clinicas";
+import { adicionarPessoa, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas } from "./grupos-cliente";
+import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
+import type { Evolution } from "./integracoes/evolution";
+
+let db: Db;
+let cli: string;
+let n = 0;
+const evoFalsa = () =>
+  ({
+    criarGrupo: vi.fn(async () => `12036300${++n}@g.us`),
+    promoverAdmin: vi.fn(async () => undefined),
+    perfil: vi.fn(async () => null),
+  }) as unknown as Evolution;
+
+beforeEach(async () => {
+  db = await criarDbTeste();
+  cli = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
+  await db.update(clinicas).set({ responsavel: "Ana", telefone: "11 98888-7777" }).where(eq(clinicas.id, cli));
+});
+
+describe("grupos do cliente", () => {
+  it("equipe: responsável vem do cadastro; listas sem repetir", async () => {
+    let e = await lerEquipe(db, cli);
+    expect(e.responsavel).toEqual({ nome: "Ana", numero: "5511988887777" });
+    await adicionarPessoa(db, null, cli, "observadores", "Recepção", "(11) 97777-6666");
+    await adicionarPessoa(db, null, cli, "vendedores", "Breno", "11 96666-5555");
+    await expect(adicionarPessoa(db, null, cli, "observadores", "X", "11977776666")).rejects.toThrow(/já está/);
+    await expect(adicionarPessoa(db, null, cli, "vendedores", "X", "11988887777")).rejects.toThrow(/responsável/);
+    e = await lerEquipe(db, cli);
+    expect(e.observadores.map((p) => p.nome)).toEqual(["Recepção"]);
+    expect(e.vendedores.map((p) => p.nome)).toEqual(["Breno"]);
+    // o vendedor virou responsável: sai da lista de vendedores
+    await salvarResponsavel(db, null, cli, "Breno", "11966665555");
+    expect((await lerEquipe(db, cli)).vendedores).toEqual([]);
+    await removerPessoa(db, null, cli, "observadores", "5511977776666");
+    expect((await lerEquipe(db, cli)).observadores).toEqual([]);
+  });
+
+  it("aviso de agenda e alertas: criados no padrão, com o responsável administrador", async () => {
+    await adicionarPessoa(db, null, cli, "observadores", "Recepção", "11977776666");
+    await adicionarPessoa(db, null, cli, "vendedores", "Breno", "11966665555");
+    expect(await temGrupoDeAlertas(db, cli)).toBe(false);
+    const evo = evoFalsa();
+    const { id } = await criarGrupoDoModelo(db, evo, null, cli, "agenda");
+    expect(evo.criarGrupo).toHaveBeenCalledWith(expect.any(String), "📅 Agenda | Bella", ["5511988887777", "5511977776666"], expect.stringContaining("agenda"));
+    expect(evo.promoverAdmin).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/@g\.us$/), ["5511988887777"]);
+    const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+    const ligados = Object.entries(configAvisos(r).tipos).filter(([, v]) => v).map(([k]) => k);
+    expect(ligados).toEqual(["agendado"]);
+    await expect(criarGrupoDoModelo(db, evo, null, cli, "agenda")).rejects.toThrow(/já tem/);
+    expect(await temGrupoDeAlertas(db, cli)).toBe(false);
+    await criarGrupoDoModelo(db, evo, null, cli, "alertas");
+    expect(await temGrupoDeAlertas(db, cli)).toBe(true);
+    expect((await gruposDeAviso(db, cli)).map((g) => g.modelo).sort()).toEqual(["agenda", "alertas"]);
+  });
+
+  it("sem responsável não cria", async () => {
+    await db.update(clinicas).set({ telefone: null }).where(eq(clinicas.id, cli));
+    await expect(criarGrupoDoModelo(db, evoFalsa(), null, cli, "agenda")).rejects.toThrow(/responsável/);
+  });
+});
+
+describe("formulário respondido", () => {
+  it("avisa os grupos da SYN com a função Formulários respondidos, uma vez por envio", async () => {
+    const { criarGrupoWhatsapp } = await import("./controle-whatsapp");
+    const { avisarFormularioRespondido } = await import("./avisos-grupo");
+    await criarGrupoWhatsapp(db, evoFalsa(), null, { nome: "SYN formulários", origem: "syn", funcao: "formularios_syn", participantes: "11977776666" });
+    const enviar = vi.fn(async () => "WA");
+    const deps = { enviar, n8n: null, agora: () => new Date() };
+    const d = { quem: "Ana", feitas: 9, total: 10, quando: "2026-12-09T20:00:00.000Z" };
+    expect(await avisarFormularioRespondido(db, deps, cli, d)).toBe(1);
+    expect(await avisarFormularioRespondido(db, deps, cli, d)).toBe(0);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect((enviar.mock.calls[0] as unknown as string[])[2]).toContain("Formulário respondido* | Bella");
+  });
+});
+
+describe("grupo Fale com a IA", () => {
+  async function grupoIa() {
+    await adicionarPessoa(db, null, cli, "vendedores", "Breno", "11966665555");
+    await adicionarPessoa(db, null, cli, "observadores", "Recepção", "11977776666");
+    const evo = evoFalsa();
+    const { id } = await criarGrupoDoModelo(db, evo, null, cli, "ia");
+    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+    const [ct] = await db.insert(contatos).values({ recursoId: id, telefone: g.whatsappGrupoId! }).returning();
+    const [cv] = await db.insert(conversas).values({ recursoId: id, contatoId: ct.id }).returning();
+    return { evo, g, cv };
+  }
+  const fala = (recursoId: string, conversaId: string, texto: string, autorNumero: string, autorNome: string) =>
+    db.insert(mensagens).values({ recursoId, conversaId, direcao: "entrada", origem: "paciente", texto, autorNumero, autorNome });
+
+  it("entra o dono e os vendedores (não quem acompanha); a IA responde o dono com o prompt próprio", async () => {
+    const { evo, g, cv } = await grupoIa();
+    expect(evo.criarGrupo).toHaveBeenCalledWith(expect.any(String), "🤖 SYN | Bella", ["5511988887777", "5511966665555"], expect.any(String));
+    await fala(g.id, cv.id, "Quantas pessoas a IA atendeu hoje?", "5511988887777", "Ana");
+    const gerar = vi.fn(async () => "Oi, Ana! Já vejo isso para você.");
+    const enviar = vi.fn(async () => "WA-1");
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false }, { enviar, gerar })).toBe("respondida");
+    const [sistema, conversa] = gerar.mock.calls[0] as unknown as [string, { role: string; content: string }[]];
+    expect(sistema.startsWith(PROMPT_PADRAO_IA_GRUPO)).toBe(true);
+    expect(sistema).toContain("Empresa: Bella");
+    expect(conversa).toEqual([{ role: "user", content: "[Ana] Quantas pessoas a IA atendeu hoje?" }]);
+    expect(enviar).toHaveBeenCalledWith(expect.any(String), g.whatsappGrupoId, "Oi, Ana! Já vejo isso para você.");
+    const ia = await db.select().from(mensagens).where(eq(mensagens.origem, "ia"));
+    expect(ia.map((m) => m.texto)).toEqual(["Oi, Ana! Já vejo isso para você."]);
+  });
+
+  it("vendedor ou o próprio número da SYN escrevendo: a IA fica quieta; desligada: não responde", async () => {
+    const { g, cv } = await grupoIa();
+    const gerar = vi.fn(async () => "x");
+    const enviar = vi.fn(async () => null);
+    await fala(g.id, cv.id, "Ana, vou te ligar", "5511966665555", "Breno");
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511966665555", deMim: false }, { enviar, gerar })).toBe("ignorada");
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: null, deMim: true }, { enviar, gerar })).toBe("ignorada");
+    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "Seja breve.", ligada: false });
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false }, { enviar, gerar })).toBe("ignorada");
+    expect(gerar).not.toHaveBeenCalled();
+  });
+
+  it("grupo de avisos não é grupo de IA", async () => {
+    const { id } = await criarGrupoDoModelo(db, evoFalsa(), null, cli, "agenda");
+    const [ct] = await db.insert(contatos).values({ recursoId: id, telefone: "120363999@g.us" }).returning();
+    const [cv] = await db.insert(conversas).values({ recursoId: id, contatoId: ct.id }).returning();
+    expect(await responderNoGrupoDono(db, { recursoId: id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false }, { enviar: vi.fn(), gerar: vi.fn() })).toBe("ignorada");
+  });
+});

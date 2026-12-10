@@ -47,7 +47,7 @@ describe("grupos do Controle", () => {
     const origens = await origensDeGrupo(db);
     expect(origens.map((o) => o.valor)).toContain(clinica);
     await criarGrupoWhatsapp(db, evo, null, { nome: "Alertas Bella", origem: clinica, funcao: "alerta_humano", clinicaId: clinica, participantes: "(11) 98888-7777" });
-    expect(evo.criarGrupo).toHaveBeenCalledWith("syn-bella", "Alertas Bella", ["5511988887777"]);
+    expect(evo.criarGrupo).toHaveBeenCalledWith("syn-bella", "Alertas Bella", ["5511988887777"], undefined);
     const [g] = await db.select().from(recursosControle).where(eq(recursosControle.whatsappGrupoId, "120363111@g.us"));
     expect(g.config).toMatchObject({ funcao: "alerta_humano", clinicaId: clinica, instancia: "syn-bella" });
   });

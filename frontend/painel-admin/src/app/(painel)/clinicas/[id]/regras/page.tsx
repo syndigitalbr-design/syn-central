@@ -1,25 +1,19 @@
 import { abertoAgora } from "@/lib/edicao";
 import { Formulario } from "@/components/formulario";
-import { AreaTexto, Campo, Painel } from "@/components/ui";
+import Link from "next/link";
+import { Campo, Painel } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { DIAS } from "@/lib/regras";
 import { acaoSalvarRegras } from "./acoes";
-
-/** 5511999999999 → (11) 99999-9999 */
-function formatarNumero(n: string) {
-  const d = n.slice(2);
-  const meio = d.length === 11 ? 7 : 6;
-  return `(${d.slice(0, 2)}) ${d.slice(2, meio)}-${d.slice(meio)}`;
-}
 
 export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/regras">) {
   const { id } = await params;
   const { regras } = await clinicaDaRota(id);
 
   return (
-    <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar regras" className="space-y-6" versao={abertoAgora()}>
+    <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar horário da IA" className="space-y-6" versao={abertoAgora()}>
       <Painel
-        titulo="Horário de atendimento"
+        titulo="Horário de atendimento da IA"
         descricao="Fora deste horário, a IA avisa que a empresa está fechada e anota o pedido. Dia sem horário fica fechado."
       >
         <div className="divide-y-2 divide-dashed divide-linha">
@@ -65,18 +59,13 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
         />
       </Painel>
 
-      <Painel
-        titulo="Números ignorados"
-        descricao="A IA nunca responde estes números: equipe, fornecedores, familiares. Um por linha, com DDD."
-      >
-        <AreaTexto
-          rotulo="Números"
-          name="numerosIgnorados"
-          rows={5}
-          defaultValue={regras.numerosIgnorados.map(formatarNumero).join("\n")}
-          placeholder={"(11) 99999-9999\n(11) 3333-4444"}
-        />
-      </Painel>
+      <p className="text-sm text-tinta-suave">
+        Contatos que a IA nunca responde (pessoais, família) e os grupos ficam na aba{" "}
+        <Link href={`/clinicas/${id}/ia`} className="font-bold underline">
+          IA → Quem a IA responde
+        </Link>
+        .
+      </p>
     </Formulario>
   );
 }

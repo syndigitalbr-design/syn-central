@@ -46,7 +46,8 @@ export function horariosDoFormulario(f: FormData): Partial<Horarios> {
 
 const esquema = z.object({
   horarios: z.record(z.string(), z.array(z.tuple([z.string(), z.string()]))),
-  numerosIgnorados: z.string(),
+  /** Sem este campo, a lista fica como está (09/12/2026: os números ignorados agora se editam na aba IA). */
+  numerosIgnorados: z.string().optional(),
   pausaHumanaMinutos: z.coerce
     .number({ message: "Pausa precisa ser um número de minutos." })
     .int()
@@ -61,8 +62,9 @@ export async function salvarRegras(
   dados: z.input<typeof esquema>,
 ) {
   const d = esquema.parse(dados);
-  const numeros: string[] = [];
-  for (const linha of d.numerosIgnorados.split(/[\n,;]+/).map((l) => l.trim()).filter(Boolean)) {
+  const [antes] = await db.select().from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  const numeros: string[] = d.numerosIgnorados === undefined ? [...(antes?.numerosIgnorados ?? [])] : [];
+  for (const linha of (d.numerosIgnorados ?? "").split(/[\n,;]+/).map((l) => l.trim()).filter(Boolean)) {
     const n = normalizarNumero(linha);
     if (!n) throw new Error(`Número ignorado inválido: "${linha}". Use DDD + número.`);
     if (!numeros.includes(n)) numeros.push(n);
@@ -72,7 +74,6 @@ export async function salvarRegras(
     numerosIgnorados: numeros,
     pausaHumanaMinutos: d.pausaHumanaMinutos,
   };
-  const [antes] = await db.select().from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   await db.update(clinicaRegras).set(novo).where(eq(clinicaRegras.clinicaId, clinicaId));
   await registrarAuditoria(db, {
     adminId, acao: "regras.salvar", alvo: clinicaId,

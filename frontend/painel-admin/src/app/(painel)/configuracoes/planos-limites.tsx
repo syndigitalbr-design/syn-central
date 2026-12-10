@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { clinicas } from "@/db/schema";
 import { NOME_PLANO, type NivelPlano } from "@/lib/cliente/planos";
 import { lerConfigLimites, usoDeHoje } from "@/lib/limites-plano";
+import { lerDiasTestePadrao, nomeDoTeste } from "@/lib/teste-gratis";
 import { acaoSalvarLimites } from "./acoes-limites";
 
 const NIVEIS: NivelPlano[] = ["start", "pro", "elite"];
@@ -16,7 +17,7 @@ const NIVEIS: NivelPlano[] = ["start", "pro", "elite"];
  */
 export async function AbaPlanosLimites() {
   const banco = await db();
-  const cfg = await lerConfigLimites(banco);
+  const [cfg, diasTeste] = await Promise.all([lerConfigLimites(banco), lerDiasTestePadrao(banco)]);
   const cls = await banco.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas).where(isNull(clinicas.excluidaEm));
   const usos = (await Promise.all(cls.map(async (c) => ({ ...c, uso: await usoDeHoje(banco, c.id) })))).filter((c) => !c.uso.semLimite).sort((a, b) => b.uso.pessoas / (b.uso.contatosDia || 1) - a.uso.pessoas / (a.uso.contatosDia || 1));
 
@@ -36,6 +37,14 @@ export async function AbaPlanosLimites() {
                 <Campo rotulo="Respostas por pessoa" name={`${n}_respostas`} type="number" min={0} defaultValue={cfg.planos[n].respostasPorContato} />
               </fieldset>
             ))}
+            {/* 09/12/2026: o teste grátis separado do ELITE, com os dias (o nome muda com eles) */}
+            <fieldset className="grid grid-cols-2 gap-2 rounded-xl border-2 border-dashed border-acao p-3">
+              <legend className="px-1 font-extrabold">{nomeDoTeste(diasTeste)}</legend>
+              <Campo rotulo="Dias do teste" name="teste_dias" type="number" min={1} max={365} defaultValue={diasTeste} ajuda="Vale para o próximo cliente que entrar no teste. O nome do plano muda junto." className="col-span-2 sm:col-span-1" />
+              <span className="hidden sm:block" />
+              <Campo rotulo="Pessoas por dia" name="teste_contatos" type="number" min={0} defaultValue={cfg.teste.contatosDia} />
+              <Campo rotulo="Respostas por pessoa" name="teste_respostas" type="number" min={0} defaultValue={cfg.teste.respostasPorContato} />
+            </fieldset>
           </div>
           <Campo rotulo="Avisar o grupo quando chegar a (%)" name="avisarEm" type="number" min={1} max={99} defaultValue={cfg.avisarEm} ajuda="Ex.: 80 = com 8 de 10 pessoas atendidas, o grupo recebe “quase no fim”." />
           <AreaTexto rotulo="Recado para a pessoa quando o limite acaba" name="recado" rows={3} defaultValue={cfg.recado} ajuda="Vai uma vez só por pessoa por dia. Dá para trocar por cliente em Clínicas → Acesso." />
