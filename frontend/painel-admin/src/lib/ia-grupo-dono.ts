@@ -87,15 +87,13 @@ export type DepsIaGrupo = {
 };
 
 /**
- * MODO TESTE (10/12/2026, pedido do Matheus): com o cliente em "Só em grupos (teste)" (aba Grupos,
- * passo 3), o número da SYN deste grupo responde com o PROMPT PUBLICADO DO CLIENTE (o mesmo do
- * simulador: a agenda confere, mas não marca nada de verdade). Assim o dono testa a IA dele antes de
- * ligar o WhatsApp dele. Fora do modo teste, responde a IA da SYN (prompt próprio, abaixo).
+ * IA DO CLIENTE NO GRUPO (10/12/2026, pedido do Matheus: "coisa independente"). Cada grupo "Fale com a
+ * IA" tem um botão próprio (`config.iaCliente`). Ligado: o número da SYN responde ali com o PROMPT e o
+ * COMPORTAMENTO da aba IA daquele cliente (o que está escrito no prompt, mesmo sem publicar), pelo
+ * simulador (a agenda confere, mas não marca de verdade). Não depende da IA do cliente estar ligada no
+ * WhatsApp, do modo teste nem de nenhum outro cliente. Desligado: responde a IA da SYN (prompt próprio).
  */
-export async function emModoTeste(db: Db, clinicaId: string) {
-  const { lerGrupos, ondeResponde } = await import("./quem-responde");
-  return ondeResponde(await lerGrupos(db, clinicaId)) === "so_grupos";
-}
+export const usaIaDoCliente = (config: unknown) => (config as { iaCliente?: boolean } | null)?.iaCliente === true;
 
 const respondendo = new Set<string>();
 const deNovo = new Set<string>();
@@ -141,7 +139,7 @@ export async function responderNoGrupoDono(
   // dois números da SYN no grupo: a mesma mensagem chega pelos dois. Só o número da IA responde.
   if (m.instancia && m.instancia !== c.instancia) return "ignorada";
   const cfg = await lerConfigIaGrupo(db);
-  const teste = await emModoTeste(db, c.clinicaId);
+  const teste = usaIaDoCliente(g.config);
   if (!cfg.ligada && !teste) return "ignorada";
   const { lerEquipe } = await import("./grupos-cliente");
   const equipe = await lerEquipe(db, c.clinicaId);
@@ -189,7 +187,7 @@ async function responderUmaVez(
     const role = h.origem === "ia" ? "assistant" : "user";
     const daSyn = h.origem === "humano" || (!!h.autorNumero && vendedores.some((v) => mesmoNumero(v.numero, h.autorNumero!)));
     const quem = h.origem === "ia" ? "" : daSyn ? `[Equipe SYN${h.autorNome ? `: ${h.autorNome}` : ""}] ` : `[${h.autorNome || "Dono"}] `;
-    // modo teste: a IA do cliente vê só o texto, como no WhatsApp dele
+    // IA do cliente: vê só o texto, como no WhatsApp dele
     const texto = teste ? h.texto : `${quem}${h.texto}`;
     const ultima = conversa[conversa.length - 1];
     if (ultima?.role === role) ultima.content += `\n${texto}`;
@@ -205,10 +203,10 @@ async function responderUmaVez(
     const ultima = falas.pop()!;
     const r = deps.simular
       ? await deps.simular(clinicaId, falas, ultima.texto)
-      : await (await import("./simulador")).simular(db, clinicaId, { prompt: await promptPublicado(db, clinicaId), versaoPrompt: "publicado", historico: falas, mensagem: ultima.texto });
+      : await (await import("./simulador")).simular(db, clinicaId, { ...(await promptDoCliente(db, clinicaId)), historico: falas, mensagem: ultima.texto });
     if (!r.ok) {
-      console.error("[ia do grupo] modo teste", r.erro);
-      texto = `⚠️ (modo teste) A IA do cliente não respondeu: ${r.erro}`;
+      console.error("[ia do grupo] IA do cliente", r.erro);
+      texto = `⚠️ A IA do cliente não respondeu: ${r.erro}`;
     } else texto = r.resposta;
   } else {
   const sistema = `${prompt}\n\nDados da empresa deste grupo:\n- Empresa: ${cli?.nome ?? "?"}${cli?.nicho ? `\n- Ramo: ${cli.nicho}` : ""}${cli?.plano ? `\n- Plano na SYN: ${cli.plano}` : ""}${cli?.responsavel ? `\n- Dono/responsável: ${cli.responsavel}` : ""}\n\nNas mensagens, [Nome] mostra quem escreveu; [Equipe SYN] é gente da SYN.`;
@@ -226,7 +224,8 @@ async function responderUmaVez(
   avisarTelaMudou();
 }
 
-async function promptPublicado(db: Db, clinicaId: string) {
-  const [ia] = await db.select({ prompt: clinicaIa.prompt }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  return ia?.prompt ?? "";
+/** O prompt do cliente como está na aba IA: o que está escrito (rascunho), senão o publicado. */
+async function promptDoCliente(db: Db, clinicaId: string): Promise<{ prompt: string; versaoPrompt: "rascunho" | "publicado" }> {
+  const [ia] = await db.select({ prompt: clinicaIa.prompt, rascunho: clinicaIa.promptRascunho }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  return ia?.rascunho?.trim() ? { prompt: ia.rascunho, versaoPrompt: "rascunho" } : { prompt: ia?.prompt ?? "", versaoPrompt: "publicado" };
 }

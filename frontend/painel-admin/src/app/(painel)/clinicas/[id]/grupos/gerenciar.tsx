@@ -12,7 +12,7 @@ import { QuemResponde } from "../ia/quem-responde";
 import { inArray } from "drizzle-orm";
 import { contatos } from "@/db/schema";
 import { CriarGrupo, EscolherNumeroSyn } from "./criar";
-import { acaoAdicionarPessoa, acaoApagarGrupo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
+import { acaoAdicionarPessoa, acaoApagarGrupo, acaoIaDoClienteNoGrupo, acaoNumeroPadraoSyn, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
 
 const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string; id: string }) => (
   <div id={id} className="flex scroll-mt-24 items-start gap-3">
@@ -72,6 +72,28 @@ export async function PaginaGrupos({ id }: { id: string }) {
       {/* 1. OS GRUPOS */}
       <section className="space-y-3">
         <Passo n={1} id="criar" titulo="Os grupos do cliente" sub="Clique num grupo para criar ou abrir." />
+        {/* 10/12/2026: o número da SYN que responde como IA no grupo do dono, bem à vista */}
+        <div className="cartao flex flex-wrap items-center gap-x-4 gap-y-2 border-[#6d5bd0] p-4 text-sm">
+          <div className="min-w-0 flex-1">
+            <p className="font-extrabold">🤖 Número da SYN que responde no grupo do dono</p>
+            {numerosSyn.length ? (
+              <p className="text-tinta-suave">
+                É o contato da SYN que entra no grupo &quot;Fale com a IA&quot; e responde (com a IA da SYN ou com a IA deste cliente, no botão do grupo). Agora:{" "}
+                <b className="text-tinta">{(numerosSyn.find((n) => n.instancia === grupos.find((g) => g.modelo === "ia")?.instancia) ?? padraoSyn)?.nome ?? "nenhum"}</b>.
+              </p>
+            ) : (
+              <p className="font-bold text-falha">Nenhum número da SYN conectado ainda.</p>
+            )}
+          </div>
+          {numerosSyn.length > 0 && !grupos.some((g) => g.modelo === "ia") && (
+            <Formulario acao={acaoNumeroPadraoSyn.bind(null, id)} textoBotao="Usar este número" variante="secundario" semRascunho>
+              <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn?.id ?? null} rotulo="Escolher o número" />
+            </Formulario>
+          )}
+          <a href="/controle/numero" className="botao botao-secundario px-3 py-1.5 text-sm">
+            {numerosSyn.length ? "Ver ou trocar o número (QR Code)" : "Conectar o número da SYN (QR Code)"}
+          </a>
+        </div>
         {!equipe.responsavel && <p className="rounded-xl bg-[#b4403a] px-3 py-2 text-sm font-bold text-white">Antes de criar: coloque o número do responsável no passo 2.</p>}
         <div className="grid gap-3 md:grid-cols-3">
           {modelos.map(([chave, m]) => {
@@ -108,7 +130,7 @@ export async function PaginaGrupos({ id }: { id: string }) {
                               Ler a conversa do grupo (Conversas) →
                             </a>
                           </div>
-                          {m.funcao === "ia_dono" && <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} teste={onde === "so_grupos"} />}
+                          {m.funcao === "ia_dono" && <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} iaCliente={existe.iaCliente} />}
                           <div className="border-t-2 border-dashed border-linha pt-3">
                             <p className="mb-2 text-xs text-tinta-suave">Apagar: o número da SYN tira todo mundo e sai do grupo, e ele some do painel. As mensagens antigas ficam guardadas. Depois dá para criar de novo.</p>
                             <Formulario
@@ -244,15 +266,29 @@ function ListaPessoas({ clinicaId, lista, titulo, vazio, pessoas, exemplo }: { c
 }
 
 /** No grupo "Fale com a IA" criado: qual número da SYN é a IA, quem responde agora e trocar o número. */
-function NumeroDaIa({ clinicaId, grupoId, atual, numeros, teste }: { clinicaId: string; grupoId: string; atual: { id: string; nome: string } | null; numeros: { id: string; nome: string; principal: boolean }[]; teste: boolean }) {
+function NumeroDaIa({ clinicaId, grupoId, atual, numeros, iaCliente }: { clinicaId: string; grupoId: string; atual: { id: string; nome: string } | null; numeros: { id: string; nome: string; principal: boolean }[]; iaCliente: boolean }) {
   return (
     <div className="mt-2 space-y-2 rounded-xl border-2 border-contorno px-3 py-2 text-sm">
       <p>
         🤖 A IA responde pelo número: <b>{atual ? `${atual.nome} (SYN)` : "não achei (conecte em Operação → Controle)"}</b>
       </p>
-      <p className={`text-xs ${teste ? "rounded-lg bg-[#b4403a] px-2 py-1 font-bold text-white" : "text-tinta-suave"}`}>
-        {teste ? "🧪 Modo teste ligado: aqui responde a IA DO CLIENTE, com o prompt publicado dele." : "Agora responde a IA da SYN. Para o dono testar a IA dele aqui, escolha \"Só em grupos (teste)\" no passo 3."}
-      </p>
+      {/* 10/12/2026: botão próprio deste grupo, independente da IA do cliente no WhatsApp e do modo teste */}
+      <div className={`rounded-xl px-3 py-2 ${iaCliente ? "bg-ok text-white" : "bg-superficie-2"}`}>
+        <p className="font-bold">{iaCliente ? "✅ Respondendo com a IA DESTE CLIENTE" : "Respondendo com a IA da SYN"}</p>
+        <p className={`text-xs ${iaCliente ? "" : "text-tinta-suave"}`}>
+          {iaCliente
+            ? "Usa o prompt e o comportamento da aba IA deste cliente (o que está escrito, mesmo sem publicar), mesmo com a IA dele desligada no WhatsApp. Agenda: só confere, não marca."
+            : "Ligue para o dono testar aqui a IA dele, com o prompt e o comportamento da aba IA. Não muda nada no WhatsApp do cliente."}
+        </p>
+        <div className="mt-2">
+          <Formulario
+            acao={acaoIaDoClienteNoGrupo.bind(null, clinicaId, grupoId, !iaCliente)}
+            textoBotao={iaCliente ? "Voltar para a IA da SYN" : "Responder com a IA deste cliente"}
+            variante={iaCliente ? "secundario" : "primario"}
+            semRascunho
+          />
+        </div>
+      </div>
       {numeros.length > 1 && (
         <Formulario acao={acaoTrocarNumeroIa.bind(null, clinicaId, grupoId)} textoBotao="Trocar o número da IA" textoEnviando="Colocando no grupo…" variante="secundario" semRascunho>
           <EscolherNumeroSyn numeros={numeros.filter((n) => n.id !== atual?.id)} padrao={null} rotulo="Outro número da SYN (entra no grupo e passa a responder)" />

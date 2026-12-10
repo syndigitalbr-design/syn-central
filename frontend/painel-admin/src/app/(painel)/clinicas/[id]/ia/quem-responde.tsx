@@ -42,7 +42,7 @@ const OPCOES: {
     id: "so_grupos",
     nome: "Só em grupos (teste)",
     ajuda:
-      "Ninguém no privado recebe resposta. Só os grupos marcados e o grupo Fale com a IA, onde o número da SYN responde com o prompt deste cliente. Para o dono testar.",
+      "Ninguém no privado recebe resposta. Só os grupos marcados. Para testar com a equipe.",
     Icone: FlaskConical,
     teste: true,
   },

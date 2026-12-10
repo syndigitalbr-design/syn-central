@@ -178,22 +178,30 @@ describe("grupo Fale com a IA", () => {
     expect(gerar).not.toHaveBeenCalled();
   });
 
-  it("modo teste (só em grupos): o número da SYN responde com a IA DO CLIENTE; outro número no grupo não responde junto", async () => {
-    const { definirOnde } = await import("./quem-responde");
+  it("botão do grupo: responde com a IA DESTE cliente (rascunho do prompt), mesmo com a IA do cliente e a da SYN desligadas; outro número no grupo não responde junto", async () => {
+    const { clinicaIa } = await import("@/db/schema");
+    const { definirIaDoClienteNoGrupo } = await import("./grupos-cliente");
     const { g, cv } = await grupoIa();
-    await definirOnde(db, null, cli, "so_grupos");
-    // mesmo com a IA da SYN desligada, o modo teste responde
+    await db.update(clinicaIa).set({ ligada: false, prompt: "publicado", promptRascunho: "rascunho novo" }).where(eq(clinicaIa.clinicaId, cli));
     await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "x", ligada: false });
     await fala(g.id, cv.id, "Vocês abrem sábado?", "5511988887777", "Ana");
     const gerar = vi.fn(async () => "não era para usar");
     const simular = vi.fn(async () => ({ ok: true as const, resposta: "Abrimos sim, das 8h às 12h!", modelo: "m", custoUsd: 0, tokensEntrada: 1, tokensSaida: 1 }));
     const enviar = vi.fn(async () => "WA-T");
     const inst = (g.config as { instancia: string }).instancia;
-    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: "outro-numero" }, { enviar, gerar, simular })).toBe("ignorada");
-    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: inst }, { enviar, gerar, simular })).toBe("respondida");
+    const m = { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: inst };
+    // botão desligado e IA da SYN desligada: ninguém responde
+    expect(await responderNoGrupoDono(db, m, { enviar, gerar, simular })).toBe("ignorada");
+    await definirIaDoClienteNoGrupo(db, null, cli, g.id, true);
+    expect((await gruposDeAviso(db, cli)).find((x) => x.id === g.id)?.iaCliente).toBe(true);
+    expect(await responderNoGrupoDono(db, { ...m, instancia: "outro-numero" }, { enviar, gerar, simular })).toBe("ignorada");
+    expect(await responderNoGrupoDono(db, m, { enviar, gerar, simular })).toBe("respondida");
     expect(gerar).not.toHaveBeenCalled();
     expect(simular).toHaveBeenCalledWith(cli, [], "Vocês abrem sábado?");
     expect(enviar).toHaveBeenCalledWith(inst, g.whatsappGrupoId, "Abrimos sim, das 8h às 12h!");
+    // outro cliente não mexe no grupo deste
+    const outro = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
+    await expect(definirIaDoClienteNoGrupo(db, null, outro, g.id, false)).rejects.toThrow(/não encontrado/);
   });
 
   it("a conversa do grupo aparece em Conversas do cliente (admin e painel do cliente), com quem escreveu", async () => {

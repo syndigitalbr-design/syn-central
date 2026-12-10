@@ -55,7 +55,7 @@ export const MODELOS_GRUPO = {
     titulo: "Fale com a IA",
     curto: "O dono conversa com a IA pelo número da SYN.",
     emoji: "🤖",
-    explica: "O dono conversa com a IA pelo número da SYN que você escolher. Normal: responde a IA da SYN (jeito próprio). Com o cliente no modo \"Só em grupos (teste)\" (passo 3): responde a IA DO CLIENTE, com o prompt dele, para o dono testar. Quando um vendedor escreve, a IA fica quieta.",
+    explica: "O dono conversa com a IA pelo número da SYN que você escolher. Com o botão \"Responder com a IA deste cliente\" ligado, ela responde com o prompt e o comportamento da aba IA do cliente (mesmo com a IA dele desligada no WhatsApp); desligado, responde a IA da SYN. Quando um vendedor escreve, a IA fica quieta.",
     nome: (cliente: string) => `🤖 SYN | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de ${cliente} com a SYN.\nPode perguntar à vontade: a IA da SYN responde aqui, e a equipe da SYN também acompanha e responde quando precisar.`,
@@ -133,6 +133,8 @@ export type GrupoDoCliente = {
   modelo: ModeloGrupo | null;
   /** A conexão (número) que fala neste grupo; no "Fale com a IA", é o número da SYN que é a IA. */
   instancia: string | null;
+  /** Fale com a IA: responde com a IA DESTE cliente (prompt e comportamento da aba IA)? */
+  iaCliente: boolean;
   avisos: string[];
   ligado: boolean;
   /** Recebe os alertas de humano (é onde "IA 1234" faz a IA voltar). */
@@ -162,7 +164,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
         .groupBy(avisosGrupo.recursoId)
     : [];
   return meus.map((r) => {
-    const c = r.config as { funcao?: string; modelo?: string; instancia?: string };
+    const c = r.config as { funcao?: string; modelo?: string; instancia?: string; iaCliente?: boolean };
     const a = configAvisos(r);
     const ligados = c.funcao === "ia_dono" ? ["Conversa do dono com a IA da SYN"] : c.funcao === "alerta_humano" ? ["Equipe assumiu a conversa"] : (Object.keys(a.tipos) as TipoAviso[]).filter((t) => a.tipos[t]).map((t) => TIPOS_AVISO[t].nome);
     const e = estat.find((x) => x.id === r.id);
@@ -172,6 +174,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
       jid: r.whatsappGrupoId,
       modelo: c.modelo && ehModelo(c.modelo) ? c.modelo : null,
       instancia: c.instancia ?? null,
+      iaCliente: c.iaCliente === true,
       avisos: ligados,
       ligado: c.funcao === "alerta_humano" || c.funcao === "ia_dono" || !!a.desde,
       alertas: c.funcao === "alerta_humano" || (c.funcao === "avisos" && !!a.desde && (a.tipos.humano_assumiu || a.tipos.pediu_humano)),
@@ -341,4 +344,14 @@ export async function apagarGrupoDoCliente(db: Db, evo: Evolution, adminId: stri
   await registrarAuditoria(db, { adminId, acao: "grupos.apagar", alvo: g.id, depois: { nome: g.nome, jid: g.whatsappGrupoId, aviso }, sucesso: true });
   avisarTelaMudou();
   return aviso;
+}
+
+/** Liga/desliga o botão "Responder com a IA deste cliente" no grupo Fale com a IA (ver ia-grupo-dono.ts). */
+export async function definirIaDoClienteNoGrupo(db: Db, adminId: string | null, clinicaId: string, grupoId: string, ligado: boolean) {
+  const [g] = await db.select().from(recursosControle).where(and(eq(recursosControle.id, grupoId), isNull(recursosControle.excluidoEm)));
+  const c = (g?.config ?? {}) as { clinicaId?: string; funcao?: string; iaCliente?: boolean };
+  if (!g || c.clinicaId !== clinicaId || c.funcao !== "ia_dono") throw new Error("Grupo não encontrado.");
+  await db.update(recursosControle).set({ config: { ...g.config, iaCliente: ligado } }).where(eq(recursosControle.id, g.id));
+  await registrarAuditoria(db, { adminId, acao: ligado ? "grupos.ia_cliente.ligar" : "grupos.ia_cliente.desligar", alvo: g.id, antes: { iaCliente: !!c.iaCliente }, depois: { iaCliente: ligado }, sucesso: true });
+  avisarTelaMudou();
 }

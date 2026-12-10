@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
 import { montarN8nDoGrupo } from "@/lib/avisos-grupo";
-import { adicionarPessoa, apagarGrupoDoCliente, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
+import { adicionarPessoa, apagarGrupoDoCliente, definirIaDoClienteNoGrupo, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
 import { normalizarNumero } from "@/lib/regras";
 import { evolution } from "@/lib/integracoes/evolution";
 import { n8n } from "@/lib/integracoes/n8n";
@@ -104,5 +104,29 @@ export async function acaoApagarGrupo(id: string, grupoId: string, _: Resultado,
   });
   if (r?.ok && aviso) r.ok = `Grupo tirado do painel. Atenção: ${aviso}`;
   atualizar(id);
+  return r;
+}
+
+export async function acaoIaDoClienteNoGrupo(id: string, grupoId: string, ligado: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar(
+    ligado ? "Ligado: neste grupo a IA responde com o prompt e o comportamento deste cliente." : "Desligado: neste grupo volta a responder a IA da SYN.",
+    async () => definirIaDoClienteNoGrupo(await db(), admin.id, id, grupoId, ligado),
+  );
+  atualizar(id);
+  return r;
+}
+
+/** O número da SYN padrão dos grupos "Fale com a IA" (o mesmo de Configurações → Grupos). */
+export async function acaoNumeroPadraoSyn(id: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Pronto: os próximos grupos Fale com a IA saem por esse número da SYN.", async () => {
+    const { lerConfigIaGrupo, salvarConfigIaGrupo } = await import("@/lib/ia-grupo-dono");
+    const banco = await db();
+    const cfg = await lerConfigIaGrupo(banco);
+    await salvarConfigIaGrupo(banco, admin.id, { ...cfg, recursoInstanciaId: texto(f, "numeroSyn") || null });
+  });
+  atualizar(id);
+  revalidatePath("/configuracoes");
   return r;
 }
