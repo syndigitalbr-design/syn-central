@@ -7,7 +7,7 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { db } from "@/db";
 import { nomesDasOpcoes } from "@/lib/opcoes";
-import { concluirImplantacaoSePronta, pendenciasDoCliente } from "@/lib/pendencias-cliente";
+import { concluirImplantacaoSePronta, ficaVermelha, pendenciasDoCliente } from "@/lib/pendencias-cliente";
 
 const ABAS: [string, string][] = [
   ["", "Visão geral"],
@@ -45,12 +45,12 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   const nomeNicho = nomesOpcoes.area;
   // abas com borda vermelha: o que o cliente ainda não fez
   const alertas: Record<string, string> = {};
-  // 10/12/2026: o que já foi enviado e espera o cliente NÃO fica vermelho (a vez é dele)
-  const nossas = pendencias.filter((p) => !p.esperandoCliente);
+  // 10/12/2026: vermelho só o que é a vez da SYN; o que espera o cliente e o que nem foi enviado, não
+  const nossas = pendencias.filter(ficaVermelha);
   const doCliente = pendencias.filter((p) => p.esperandoCliente);
   for (const p of nossas) alertas[p.aba] = alertas[p.aba] ? `${alertas[p.aba]}; ${p.texto}` : p.texto;
   // tudo pronto e ainda "Em implantação": vira "Ativa" sozinho
-  if (c.status === "implantacao" && !pendencias.length) {
+  if (c.status === "implantacao" && !pendencias.some((p) => !p.naoBloqueia)) {
     after(async () => {
       try {
         await concluirImplantacaoSePronta(await db(), id);
@@ -91,12 +91,6 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
           <Sinal estado={sinalModo[c.ia.modoResposta][0]} rotulo={sinalModo[c.ia.modoResposta][1]} />
         </span>
       </header>
-      {nossas.length > 0 && (
-        <p className="mb-2 rounded-xl border-2 border-[#b4403a] bg-[#b4403a] px-3 py-1.5 text-sm font-semibold text-white">
-          Falta para a implantação ficar pronta: {nossas.map((p) => p.texto).join(" · ")}. Quando tudo estiver feito, o
-          cliente passa para <b>Ativa</b> sozinho.
-        </p>
-      )}
       {doCliente.length > 0 && (
         <p className="mb-2 text-sm text-tinta-suave">⏳ Esperando o cliente responder: {doCliente.map((p) => p.texto).join(" · ")}.</p>
       )}

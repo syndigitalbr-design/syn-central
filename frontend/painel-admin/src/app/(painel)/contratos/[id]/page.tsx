@@ -5,6 +5,7 @@ import { Formulario } from "@/components/formulario";
 import { AreaTexto, Cabecalho, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
+import { marcarContratosVistos } from "@/lib/pendencias-cliente";
 import { abrirContrato, CAMPOS_CLIENTE, camposDaSyn, contratoEmHtml, podeContratos } from "@/lib/contratos/contratos";
 import { acaoCamposContrato, acaoCancelarContrato, acaoLiberarContrato } from "../acoes";
 import { dataHora, Etapas, SeloStatus, SemAcesso, tamanho, TextoContrato } from "../comum";
@@ -18,6 +19,8 @@ export default async function Contrato({ params }: PageProps<"/contratos/[id]">)
   if (!(await podeContratos(banco, admin.id))) return <SemAcesso />;
   const { id } = await params;
   const c = await abrirContrato(banco, id);
+  // 10/12/2026: abriu o contrato assinado → a aba Contrato do cliente deixa de ficar vermelha
+  if (c.status === "assinado") await marcarContratosVistos(banco, admin.id, [id]).catch(() => undefined);
   const campos = camposDaSyn(c.modelo);
   const editavel = c.status === "rascunho" || c.status === "aguardando_cliente";
 

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
@@ -28,17 +28,30 @@ const foraDaLista = (lista: string[], telefone: string) => lista.length > 0 && !
 
 export type Dono = { tipo: "clinica" | "recurso"; id: string };
 
-const contatoDoDonoSql = (dono: Dono) =>
+/**
+ * Os grupos que a SYN criou para o cliente (agenda, alertas, Fale com a IA). 10/12/2026 (pedido do
+ * Matheus: "em conversas tem tanto de clientes quanto de grupos"): a conversa deles aparece junto com a
+ * dos contatos do cliente. Cada grupo é de um cliente só (config.clinicaId).
+ */
+const gruposSynSql = (clinicaId: string) =>
+  sql`(select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`;
+
+const contatoDoDonoSql = (dono: Dono, comGruposSyn = true) =>
   dono.tipo === "clinica"
-    ? eq(contatos.clinicaId, dono.id)
+    ? comGruposSyn
+      ? or(eq(contatos.clinicaId, dono.id), sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`)!
+      : eq(contatos.clinicaId, dono.id)
     : eq(contatos.recursoId, dono.id);
 const mensagemDoDonoSql = (dono: Dono) =>
   dono.tipo === "clinica"
-    ? eq(mensagens.clinicaId, dono.id)
+    ? or(eq(mensagens.clinicaId, dono.id), sql`${mensagens.recursoId} in ${gruposSynSql(dono.id)}`)!
     : eq(mensagens.recursoId, dono.id);
 
-/** Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. */
-export async function listarContatos(db: Db, dono: Dono, limite = 200) {
+/**
+ * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. `comGruposSyn`: junto
+ * vêm os grupos que a SYN criou para o cliente (aba Conversas); o CRM e o painel do cliente não pedem.
+ */
+export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { comGruposSyn?: boolean } = {}) {
   const linhas = await db
     .select({
       id: contatos.id,
@@ -47,6 +60,8 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
       iaLigada: contatos.iaLigada,
       foto: contatos.foto,
       criadoEm: contatos.criadoEm,
+      // grupo da SYN: o nome dele no painel (ex.: "🤖 SYN | Bella")
+      grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = ${contatos.recursoId})`,
       ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) =>
         v ? new Date(v) : null,
       ),
@@ -72,7 +87,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200) {
     .from(contatos)
     .leftJoin(conversas, eq(conversas.contatoId, contatos.id))
     .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
-    .where(contatoDoDonoSql(dono))
+    .where(contatoDoDonoSql(dono, o.comGruposSyn ?? false))
     .groupBy(contatos.id)
     .orderBy(
       sql`max(${mensagens.criadaEm}) desc nulls last`,

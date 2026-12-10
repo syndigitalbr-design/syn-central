@@ -40,9 +40,14 @@ const ehGrupo = (t: string) => t.endsWith("@g.us");
 const ehLid = (t: string) => t.endsWith("@lid");
 const numeroVisivel = (t: string) =>
   ehLid(t) ? "Número escondido pelo WhatsApp" : telefone(t);
-const nomeDoContato = (c: { nome: string | null; telefone: string }) =>
+const nomeDoContato = (c: { nome: string | null; telefone: string; grupoSyn?: string | null }) =>
+  c.grupoSyn ??
   c.nome ??
   (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone));
+
+// em grupo, cada pessoa com a sua cor no nome (como no WhatsApp), sempre a mesma para o mesmo número
+const CORES_AUTOR = ["#2563eb", "#c2410c", "#7c3aed", "#0f766e", "#be185d", "#4d7c0f", "#b45309", "#0369a1"];
+const corDoAutor = (chave: string) => CORES_AUTOR[[...chave].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7) % CORES_AUTOR.length];
 
 // cores leves (item D): balões claros, sem contorno grosso nem sombra
 const QUEM = {
@@ -104,7 +109,7 @@ export async function PainelConversas({
 }) {
   const banco = await db();
   const [lista, geral, modo] = await Promise.all([
-    listarContatos(banco, dono),
+    listarContatos(banco, dono, 200, { comGruposSyn: dono.tipo === "clinica" }),
     iaGeral(banco, dono),
     dono.tipo === "clinica"
       ? banco
@@ -318,9 +323,11 @@ export async function PainelConversas({
                       {nomeDoContato(atual)}
                     </p>
                     <p className="truncate text-xs text-tinta-suave">
-                      {ehGrupo(atual.telefone)
-                        ? atual.telefone
-                        : numeroVisivel(atual.telefone)}{" "}
+                      {atual.grupoSyn
+                        ? "Grupo da SYN"
+                        : ehGrupo(atual.telefone)
+                          ? "Grupo do WhatsApp"
+                          : numeroVisivel(atual.telefone)}{" "}
                       · {atual.total}{" "}
                       {atual.total === 1 ? "mensagem" : "mensagens"}
                     </p>
@@ -426,6 +433,8 @@ export async function PainelConversas({
                         proxima={historico[i + 1]}
                         agora={agora}
                         dono={dono}
+                        grupo={ehGrupo(atual.telefone)}
+                        daSyn={!!atual.grupoSyn}
                       />
                     ))}
                   </ol>
@@ -449,20 +458,35 @@ function Mensagem({
   proxima,
   agora,
   dono,
+  grupo = false,
+  daSyn = false,
 }: {
   m: MensagemDoHistorico;
   anterior?: MensagemDoHistorico;
   proxima?: MensagemDoHistorico;
   agora: Date;
   dono: Dono;
+  grupo?: boolean;
+  daSyn?: boolean;
 }) {
   const quem = QUEM[m.origem];
-  const rotulo = nomeDeQuem(m.origem, dono);
+  // grupo (10/12/2026): mostra QUEM escreveu (nome do WhatsApp e número), não "Contato"; o que sai pelo
+  // número da SYN num grupo da SYN é "SYN"
+  const pessoaNoGrupo = grupo && m.origem === "paciente";
+  const rotulo = pessoaNoGrupo
+    ? m.autorNome?.trim() || (m.autorNumero ? telefone(m.autorNumero) : "Participante")
+    : grupo && daSyn && m.origem === "humano"
+      ? "SYN"
+      : nomeDeQuem(m.origem, dono);
+  const corNome = pessoaNoGrupo ? corDoAutor(m.autorNumero || m.autorNome || "?") : undefined;
   const novoDia = !anterior || diaDe(anterior.criadaEm) !== diaDe(m.criadaEm);
   const direita = quem.lado === "direita";
   // o n8n às vezes grava o autor igual à origem ("IA"): não repetir "IA · IA"
-  const autor =
-    m.autorNome && m.autorNome.trim().toLowerCase() !== rotulo.toLowerCase()
+  const autor = pessoaNoGrupo
+    ? m.autorNome?.trim() && m.autorNumero
+      ? telefone(m.autorNumero)
+      : null
+    : m.autorNome && m.autorNome.trim().toLowerCase() !== rotulo.toLowerCase()
       ? m.autorNome
       : null;
   // mensagem do cliente que ninguém respondeu (a seguinte também é do cliente, ou não veio nada)
@@ -483,7 +507,7 @@ function Mensagem({
         <div
           className={`max-w-[85%] rounded-2xl border border-linha px-3 py-1.5 text-[15px] ${quem.cor}`}
         >
-          <p className="text-xs font-extrabold">
+          <p className="text-xs font-extrabold" style={corNome ? { color: corNome } : undefined}>
             {rotulo}
             {autor && (
               <span className="font-semibold text-tinta-suave"> · {autor}</span>

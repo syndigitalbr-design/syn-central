@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, mensagens, respostasIa, type Horarios } from "@/db/schema";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
@@ -120,9 +120,16 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
       foto: contatos.foto,
       criadoEm: contatos.criadoEm,
       conversaId: sql<string | null>`(select c.id from conversas c where c.contato_id = "contatos"."id" order by c.iniciada_em desc limit 1)`,
+      // 10/12/2026: os grupos que a SYN criou para a empresa entram junto, com o nome do grupo
+      grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = "contatos"."recurso_id")`,
     })
     .from(contatos)
-    .where(eq(contatos.clinicaId, clinicaId));
+    .where(
+      or(
+        eq(contatos.clinicaId, clinicaId),
+        sql`${contatos.recursoId} in (select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`,
+      ),
+    );
   const ids = linhas.map((l) => l.conversaId).filter((x): x is string => !!x);
   if (!ids.length) return { lista: [], totais: { todas: 0, nao_lidas: 0, resolvidas: 0 } };
   const [cvs, ultimas] = await Promise.all([
@@ -130,7 +137,8 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
     db
       .select({ conversaId: mensagens.conversaId, texto: mensagens.texto, origem: mensagens.origem, criadaEm: mensagens.criadaEm, direcao: mensagens.direcao })
       .from(mensagens)
-      .where(and(inArray(mensagens.conversaId, ids), desde ? gte(mensagens.criadaEm, desde) : undefined))
+      // "só o WhatsApp atual" vale para os contatos; os grupos da SYN não dependem do WhatsApp da empresa
+      .where(and(inArray(mensagens.conversaId, ids), desde ? or(gte(mensagens.criadaEm, desde), isNotNull(mensagens.recursoId)) : undefined))
       .orderBy(asc(mensagens.criadaEm)),
   ]);
   const porConversa = new Map<string, typeof ultimas>();

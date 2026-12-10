@@ -3,6 +3,7 @@ import { Formulario } from "@/components/formulario";
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
+import { marcarContratosVistos } from "@/lib/pendencias-cliente";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { contratosDoCliente, listarModelos, podeContratos } from "@/lib/contratos/contratos";
 import { acaoCriarContrato } from "../../../contratos/acoes";
@@ -16,6 +17,9 @@ export default async function AbaContrato({ params }: PageProps<"/clinicas/[id]/
   const banco = await db();
   if (!(await podeContratos(banco, admin.id))) return <SemAcesso />;
   const [lista, modelos] = await Promise.all([contratosDoCliente(banco, id), listarModelos(banco)]);
+  // 10/12/2026: abriu a aba com o contrato assinado → deixa de ficar vermelha
+  const assinados = lista.filter((x) => x.status === "assinado").map((x) => x.id);
+  if (assinados.length) await marcarContratosVistos(banco, admin.id, assinados).catch(() => undefined);
   const ativos = modelos.filter((m) => m.ativo);
   const sugerido = ativos.find((m) => m.plano && m.plano === c.plano) ?? ativos.find((m) => !m.plano) ?? ativos[0];
 

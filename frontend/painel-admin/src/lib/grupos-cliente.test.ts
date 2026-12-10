@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
+import { clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
 import { configAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
-import { adicionarPessoa, colocarNosGrupos, conversaDosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa, apagarGrupoDoCliente } from "./grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa, apagarGrupoDoCliente } from "./grupos-cliente";
 import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
 import type { Evolution } from "./integracoes/evolution";
 
@@ -196,20 +196,25 @@ describe("grupo Fale com a IA", () => {
     expect(enviar).toHaveBeenCalledWith(inst, g.whatsappGrupoId, "Abrimos sim, das 8h às 12h!");
   });
 
-  it("a conversa do grupo junta o que as pessoas escrevem, a IA e os avisos (sem repetir o aviso)", async () => {
+  it("a conversa do grupo aparece em Conversas do cliente (admin e painel do cliente), com quem escreveu", async () => {
+    const { listarContatos, historicoDoContato } = await import("./conversas");
+    const { conversasPainel } = await import("./cliente/painel");
     const { g, cv } = await grupoIa();
-    const t = (s: number) => new Date(Date.UTC(2026, 11, 10, 12, 0, s));
-    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "Oi!", autorNome: "Ana", autorNumero: "5511988887777", criadaEm: t(1) });
-    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "saida", origem: "ia", texto: "Olá, Ana!", criadaEm: t(2) });
-    await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId: cli, tipo: "agendado", chave: "k1", texto: "📅 Novo horário", status: "enviado", criadoEm: t(3) });
-    // a cópia do aviso que volta do WhatsApp
-    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "saida", origem: "humano", texto: "📅 Novo horário", criadaEm: t(4) });
-    const { itens } = await conversaDosGrupos(db, cli);
-    expect(itens.map((i) => [i.lado, i.quem, i.texto])).toEqual([
-      ["pessoa", "Ana", "Oi!"],
-      ["ia", "IA", "Olá, Ana!"],
-      ["syn", "Aviso do painel", "📅 Novo horário"],
-    ]);
+    await fala(g.id, cv.id, "Oi, pessoal!", "5511988887777", "Ana");
+    const dono = { tipo: "clinica" as const, id: cli };
+    const lista = await listarContatos(db, dono, 200, { comGruposSyn: true });
+    const doGrupo = lista.find((c) => c.grupoSyn === "🤖 SYN | Bella")!;
+    expect(doGrupo).toBeTruthy();
+    // o CRM (sem a opção) não vê o grupo
+    expect((await listarContatos(db, dono)).some((c) => c.grupoSyn)).toBe(false);
+    const h = await historicoDoContato(db, dono, doGrupo.id);
+    expect(h.map((m) => [m.autorNome, m.texto])).toEqual([["Ana", "Oi, pessoal!"]]);
+    // outro cliente não vê
+    const outro = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
+    expect(await historicoDoContato(db, { tipo: "clinica", id: outro }, doGrupo.id)).toEqual([]);
+    // painel do cliente
+    const { lista: noPainel } = await conversasPainel(db, cli, "todas");
+    expect(noPainel.some((c) => c.grupoSyn === "🤖 SYN | Bella")).toBe(true);
   });
 
   it("troca o número da SYN que é a IA do grupo (o atual coloca o novo no grupo)", async () => {

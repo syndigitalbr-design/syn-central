@@ -46,6 +46,8 @@ export type Formulario = {
   respostas?: Record<string, Resposta>;
   /** Quem respondeu por último (nome do login do cliente). */
   respondidoPor?: string;
+  /** Quando a SYN abriu as respostas no painel (10/12/2026): até lá, a aba fica vermelha ("é a sua vez"). */
+  lidoEm?: string;
 };
 
 export const LACUNA = /_{3,}/g;

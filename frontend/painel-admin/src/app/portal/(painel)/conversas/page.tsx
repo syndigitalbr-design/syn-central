@@ -55,6 +55,10 @@ const NOME_SITUACAO: Record<string, string> = {
   ia: "Com a IA",
 };
 
+// em grupo, cada pessoa com a sua cor no nome (como no WhatsApp), sempre a mesma para o mesmo número
+const CORES_AUTOR = ["#53bdeb", "#f7a072", "#c39bff", "#5fd4b8", "#ff8fb8", "#a5d86b", "#f5c04f", "#7fb2ff"];
+const corDoAutor = (chave: string) => CORES_AUTOR[[...chave].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7) % CORES_AUTOR.length];
+
 /**
  * CONVERSAS (28/11/2026; enxugada em 29/11/2026: sem rolar a página e só com o que importa): juntou as antigas Atendimentos, Conversas e Clientes. Em cima, os números
  * (que também filtram a lista); embaixo, a lista à esquerda e a conversa aberta ao lado (`?c=`), com
@@ -127,11 +131,13 @@ export default async function ConversasCliente({
           aberta.id,
           quantas,
         ),
-        estadoConversa(banco, c.clinicaId, aberta.id),
+        // grupo da SYN: só leitura (sem "vou atender eu", "resolver" nem IA do contato)
+        aberta.grupoSyn ? { aberta: false, pausadaAte: null, iaDoContato: true, telefone: aberta.telefone } : estadoConversa(banco, c.clinicaId, aberta.id),
       ])
     : [{ mensagens: [], temMais: false }, null];
   // só o WhatsApp atual (04/12/2026): as mensagens de antes da conexão não aparecem
-  const historico = desde ? historicoTodo.filter((m) => m.criadaEm >= desde) : historicoTodo;
+  const historico = desde && !aberta?.grupoSyn ? historicoTodo.filter((m) => m.criadaEm >= desde) : historicoTodo;
+  const ehGrupoAberto = !!aberta?.telefone.endsWith("@g.us");
   const temMais = temMaisTodo && historico.length === historicoTodo.length;
 
   const link = (o: { filtro?: Filtro; c?: string | null }) => {
@@ -247,7 +253,7 @@ export default async function ConversasCliente({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">
-                            <NomeContato nome={x.nome} telefone={x.telefone} />
+                            <NomeContato nome={x.grupoSyn ?? x.nome} telefone={x.telefone} />
                           </span>
                           <span
                             className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}
@@ -312,7 +318,7 @@ export default async function ConversasCliente({
                 <FotoContato foto={aberta.foto} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
-                    <NomeContato nome={aberta.nome} telefone={aberta.telefone} semRotulo />
+                    <NomeContato nome={aberta.grupoSyn ?? aberta.nome} telefone={aberta.telefone} semRotulo />
                   </p>
                   <p className="truncate text-xs text-[var(--wa-suave)]">
                     <span className="font-medium text-[var(--wa-texto)]">
@@ -320,9 +326,11 @@ export default async function ConversasCliente({
                     </span>
                     <span className="max-sm:hidden">
                       {" "}
-                      {aberta.telefone.endsWith("@g.us")
-                        ? "Grupo"
-                        : telefone(aberta.telefone)}
+                      {aberta.grupoSyn
+                        ? "Grupo com a SYN"
+                        : aberta.telefone.endsWith("@g.us")
+                          ? "Grupo"
+                          : telefone(aberta.telefone)}
                     </span>
                   </p>
                 </div>
@@ -457,8 +465,17 @@ export default async function ConversasCliente({
                       diaLongo(m.criadaEm);
                   const deles = m.origem === "paciente";
                   // mensagens seguidas do mesmo lado ficam juntinhas, sem "rabinho" (igual ao WhatsApp)
+                  // em grupo, "seguida" é a mesma pessoa de novo (não só o mesmo lado)
                   const seguida =
-                    i > 0 && !novoDia && historico[i - 1].origem === m.origem;
+                    i > 0 &&
+                    !novoDia &&
+                    historico[i - 1].origem === m.origem &&
+                    (!ehGrupoAberto || historico[i - 1].autorNumero === m.autorNumero);
+                  // grupo (10/12/2026): quem escreveu aparece em cima do balão, com a sua cor
+                  const autorGrupo =
+                    ehGrupoAberto && deles
+                      ? m.autorNome?.trim() || (m.autorNumero ? telefone(m.autorNumero) : "Participante")
+                      : null;
                   return (
                     <li key={m.id} className={seguida ? "mt-0.5" : "mt-2"}>
                       {novoDia && (
@@ -475,6 +492,14 @@ export default async function ConversasCliente({
                           data-lado={deles ? "ela" : "eu"}
                           className={`wa-balao min-w-0 max-w-[85%] rounded-lg px-2.5 pt-1.5 pb-1 text-[14.2px] leading-snug sm:max-w-[65%] ${seguida ? "!rounded-lg before:hidden" : ""}`}
                         >
+                          {autorGrupo && !seguida && (
+                            <p className="mb-0.5 text-[12px] font-semibold" style={{ color: corDoAutor(m.autorNumero || autorGrupo) }}>
+                              {autorGrupo}
+                              {m.autorNome?.trim() && m.autorNumero && (
+                                <span className="ml-1.5 font-normal text-[var(--wa-suave)]">{telefone(m.autorNumero)}</span>
+                              )}
+                            </p>
+                          )}
                           {!deles && !seguida && (
                             <p
                               className={`mb-0.5 flex items-center gap-1 text-[12px] font-semibold ${m.origem === "ia" ? "text-[var(--wa-ia)]" : "text-[var(--wa-equipe)]"}`}
@@ -486,7 +511,7 @@ export default async function ConversasCliente({
                               ) : (
                                 <>
                                   <UserRound className="size-3.5" />{" "}
-                                  {m.autorNome || "Sua equipe"}
+                                  {aberta.grupoSyn ? "SYN" : m.autorNome || "Sua equipe"}
                                 </>
                               )}
                             </p>

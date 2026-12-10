@@ -1,10 +1,11 @@
 import { Painel } from "@/components/ui";
 import { db } from "@/db";
+import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { dataHora } from "@/lib/formato";
 import Link from "next/link";
 import { ResponderFormulario } from "@/components/formulario-cliente/responder";
-import { fichaAgendaEstrutura, lerFormulario, lerFormularioPadrao, progresso, respostasEmTexto, type Formulario } from "@/lib/formulario-cliente";
+import { fichaAgendaEstrutura, lerFormulario, marcarFormularioLido, lerFormularioPadrao, progresso, respostasEmTexto, type Formulario } from "@/lib/formulario-cliente";
 import { FichaAgenda } from "../agenda/ficha";
 import { fichaParaCliente } from "@/lib/agenda-config";
 import { nomesDasOpcoes } from "@/lib/opcoes";
@@ -22,6 +23,11 @@ export default async function AbaFormulario({ params, searchParams }: PageProps<
   const tipo = (await searchParams).tipo === "agenda" ? "agenda" : "geral";
   const c = await clinicaDaRota(id);
   const [f, ficha, padrao, opcoes] = await Promise.all([lerFormulario(await db(), id), lerFormulario(await db(), id, "agenda"), lerFormularioPadrao(await db()), nomesDasOpcoes(await db())]);
+  // 10/12/2026: abriu o formulário respondido → a aba deixa de ficar vermelha (já viu o que o cliente mandou)
+  if (tipo === "geral" && f?.status === "respondido" && !f.lidoEm) {
+    const admin = await exigirAdmin();
+    await marcarFormularioLido(await db(), admin.id, id).catch(() => undefined);
+  }
   // 10/12/2026: escolhe o tipo (Formulário ou Ficha da agenda); cores neutras: enviado = a vez é do cliente
   const seletor = (
     <nav aria-label="Tipo de formulário" className="flex flex-wrap gap-2">

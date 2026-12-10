@@ -78,7 +78,7 @@ export async function responder(db: Db, clinicaId: string, bruto: unknown, o: { 
     ...f,
     respostas,
     respondidoPor: o.quem,
-    ...(o.finalizar ? { status: "respondido", respondidoEm: new Date().toISOString() } : {}),
+    ...(o.finalizar ? { status: "respondido", respondidoEm: new Date().toISOString(), lidoEm: undefined } : {}),
   }, qual);
   if (o.finalizar) await registrarAuditoria(db, { adminId: null, acao: qual === "agenda" ? "agenda.ficha.responder" : "formulario.responder", alvo: clinicaId, depois: { quem: o.quem, ...progresso({ ...f, respostas }) }, sucesso: true });
 }
@@ -263,4 +263,12 @@ export async function gerarFormularioIa(
   const e = normalizarEstrutura(bruto);
   if (!e.secoes.some((s) => s.perguntas.length)) throw new Error("A IA devolveu um formulário vazio. Tente de novo.");
   return e;
+}
+
+/** A SYN abriu as respostas (aba Formulário ou Agenda): a aba deixa de ficar vermelha. Só grava uma vez. */
+export async function marcarFormularioLido(db: Db, adminId: string | null, clinicaId: string, qual: QualFormulario = "geral") {
+  const f = await lerFormulario(db, clinicaId, qual);
+  if (!f || f.status !== "respondido" || f.lidoEm) return false;
+  await gravar(db, adminId, clinicaId, { ...f, lidoEm: new Date().toISOString() }, qual);
+  return true;
 }

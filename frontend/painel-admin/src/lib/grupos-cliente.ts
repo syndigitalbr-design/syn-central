@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicas, mensagens, preferencias, recursosControle } from "@/db/schema";
+import { avisosGrupo, clinicas, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { TIPOS_AVISO, configAvisos, salvarConfigAvisos, type TipoAviso } from "./avisos-grupo";
@@ -180,66 +180,6 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
       criadoEm: r.criadoEm,
     };
   });
-}
-
-export type ItemGrupo = {
-  id: string;
-  recursoId: string;
-  /** syn = o painel/número da SYN mandou (aviso ou equipe); ia = a IA respondeu; pessoa = alguém do grupo escreveu */
-  lado: "syn" | "ia" | "pessoa";
-  quem: string | null;
-  texto: string;
-  status: "enviando" | "enviado" | "silenciado" | "erro" | null;
-  detalhe: string | null;
-  criadoEm: Date;
-};
-
-/**
- * A CONVERSA dos grupos deste cliente, do mais velho ao mais novo (10/12/2026: antes só os avisos do
- * painel; agora também o que as pessoas escrevem e o que a IA responde). O aviso que o painel mandou
- * volta do WhatsApp como mensagem "minha": aparece uma vez só.
- */
-export async function conversaDosGrupos(db: Db, clinicaId: string, recursoId?: string, limite = 200) {
-  const grupos = await gruposDeAviso(db, clinicaId);
-  const ids = (recursoId ? grupos.filter((g) => g.id === recursoId) : grupos).map((g) => g.id);
-  if (!ids.length) return { grupos, itens: [] as ItemGrupo[] };
-  const [avisos, msgs] = await Promise.all([
-    db
-      .select({ id: avisosGrupo.id, recursoId: avisosGrupo.recursoId, texto: avisosGrupo.texto, status: avisosGrupo.status, detalhe: avisosGrupo.detalhe, criadoEm: avisosGrupo.criadoEm })
-      .from(avisosGrupo)
-      .where(inArray(avisosGrupo.recursoId, ids))
-      .orderBy(desc(avisosGrupo.criadoEm))
-      .limit(limite),
-    db
-      .select({ id: mensagens.id, recursoId: mensagens.recursoId, direcao: mensagens.direcao, origem: mensagens.origem, texto: mensagens.texto, autorNome: mensagens.autorNome, autorNumero: mensagens.autorNumero, criadoEm: mensagens.criadaEm })
-      .from(mensagens)
-      .where(inArray(mensagens.recursoId, ids))
-      .orderBy(desc(mensagens.criadaEm))
-      .limit(limite),
-  ]);
-  const igual = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-  const itens: ItemGrupo[] = [
-    ...avisos.map((a) => ({ id: a.id, recursoId: a.recursoId, lado: "syn" as const, quem: "Aviso do painel", texto: a.texto, status: a.status, detalhe: a.detalhe, criadoEm: a.criadoEm })),
-    ...msgs
-      .filter(
-        (m) =>
-          !(m.direcao === "saida" && m.origem === "humano" && avisos.some((a) => a.recursoId === m.recursoId && Math.abs(a.criadoEm.getTime() - m.criadoEm.getTime()) < 10 * 60_000 && igual(a.texto, m.texto ?? ""))),
-      )
-      .map((m) => ({
-        id: m.id,
-        recursoId: m.recursoId!,
-        lado: m.origem === "ia" ? ("ia" as const) : m.direcao === "saida" ? ("syn" as const) : ("pessoa" as const),
-        quem: m.origem === "ia" ? "IA" : m.direcao === "saida" ? "SYN" : m.autorNome || (m.autorNumero ? `+${m.autorNumero}` : "Alguém do grupo"),
-        texto: m.texto ?? "",
-        status: null,
-        detalhe: null,
-        criadoEm: m.criadoEm,
-      })),
-  ]
-    .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
-    .slice(0, limite)
-    .reverse();
-  return { grupos, itens };
 }
 
 /** O cliente tem grupo de alertas (onde "IA 1234" faz a IA voltar)? */

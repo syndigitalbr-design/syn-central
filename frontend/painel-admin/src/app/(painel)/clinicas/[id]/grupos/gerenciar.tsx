@@ -9,7 +9,8 @@ import { gruposDeAviso, lerEquipe, MODELOS_GRUPO, type ModeloGrupo, type Pessoa 
 import { numeroPadraoSyn, numerosDaSyn } from "@/lib/ia-grupo-dono";
 import { grupoLiberado, gruposDoCliente, lerGrupos, ondeResponde } from "@/lib/quem-responde";
 import { QuemResponde } from "../ia/quem-responde";
-import { ConversaDosGrupos } from "./mensagens";
+import { inArray } from "drizzle-orm";
+import { contatos } from "@/db/schema";
 import { acaoAdicionarPessoa, acaoApagarGrupo, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
 
 const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string; id: string }) => (
@@ -25,7 +26,7 @@ const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string;
 /**
  * Cliente → GRUPOS (10/12/2026, tudo num lugar só). Ver lib/grupos-cliente.ts e lib/quem-responde.ts.
  */
-export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: string }) {
+export async function PaginaGrupos({ id }: { id: string }) {
   const c = await clinicaDaRota(id);
   const banco = await db();
   const [equipe, grupos, padraoSyn, cfgIa, numerosSyn] = await Promise.all([lerEquipe(banco, id), gruposDeAviso(banco, id), numeroPadraoSyn(banco), lerGrupos(banco, id), numerosDaSyn(banco)]);
@@ -33,6 +34,12 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
   const outros = grupos.filter((g) => !g.modelo);
   const criados = modelos.filter(([k]) => grupos.some((g) => g.modelo === k)).length;
   const onde = ondeResponde(cfgIa);
+  // o contato de cada grupo (para abrir a conversa dele direto em Conversas)
+  const contatoDoGrupo = new Map(
+    grupos.length
+      ? (await banco.select({ id: contatos.id, recursoId: contatos.recursoId }).from(contatos).where(inArray(contatos.recursoId, grupos.map((g) => g.id)))).map((x) => [x.recursoId!, x.id])
+      : [],
+  );
   const textoIa = onde === "privado" ? "não responde em grupo" : onde === "privado_grupos" ? "responde no privado e nos grupos marcados" : "MODO TESTE: responde só nos grupos marcados";
 
   return (
@@ -53,7 +60,6 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
             ["#criar", "1. Grupos"],
             ["#quem", "2. Quem entra"],
             ["#ia", "3. IA nos grupos"],
-            ["#mensagens", "4. Mensagens"],
           ].map(([h, t]) => (
             <a key={h} href={h} className="pilula px-3 text-sm">
               {t}
@@ -97,8 +103,8 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
                             <p className="text-xs text-tinta-suave">
                               {existe.enviados} aviso(s) do painel{existe.ultimo ? ` · último em ${dataHora(existe.ultimo)}` : ""} · criado em {dataHora(existe.criadoEm)}
                             </p>
-                            <a href={`/clinicas/${id}/grupos?g=${existe.id}#mensagens`} className="text-xs font-bold underline">
-                              Ler a conversa do grupo ↓
+                            <a href={contatoDoGrupo.get(existe.id) ? `/clinicas/${id}/conversas?c=${contatoDoGrupo.get(existe.id)}` : `/clinicas/${id}/conversas`} className="text-xs font-bold underline">
+                              Ler a conversa do grupo (Conversas) →
                             </a>
                           </div>
                           {m.funcao === "ia_dono" && <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} teste={onde === "so_grupos"} />}
@@ -200,13 +206,13 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
         </Suspense>
       </section>
 
-      {/* 4. MENSAGENS */}
-      <section className="space-y-3">
-        <Passo n={4} id="mensagens" titulo="Mensagens dos grupos" sub="A conversa de cada grupo: o que as pessoas escrevem, o que a IA responde e os avisos do painel." />
-        <div className="lg:h-[34rem]">
-          <ConversaDosGrupos clinicaId={id} grupoId={grupoId} />
-        </div>
-      </section>
+      {/* as mensagens dos grupos ficam em Conversas, junto com as dos contatos (10/12/2026) */}
+      <p id="mensagens" className="cartao scroll-mt-24 p-4 text-sm">
+        💬 As mensagens dos grupos ficam em <b>Conversas</b>, junto com as dos contatos, mostrando quem escreveu.{" "}
+        <a href={`/clinicas/${id}/conversas`} className="font-bold underline">
+          Abrir Conversas →
+        </a>
+      </p>
     </div>
   );
 }
