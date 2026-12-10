@@ -31,18 +31,22 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // teste grátis (09/12/2026): o cartão mostra quantos dias faltam
   const { ehTeste, lerTeste, situacaoTeste } = await import("@/lib/teste-gratis");
   const teste = ehTeste(cfg?.plano) ? await lerTeste(banco, c.clinicaId) : null;
+  // formulário da SYN (09/12/2026): o item só aparece quando a SYN enviou um
+  const { lerFormulario } = await import("@/lib/formulario-cliente");
+  const form = await lerFormulario(banco, c.clinicaId);
+  const formulario = !form || form.status === "rascunho" ? null : form.status === "enviado" ? ("pendente" as const) : ("ok" as const);
   const plano = <CartaoPlano plano={cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
-      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} />
+      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} formulario={formulario} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
         <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 overflow-y-auto rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
           <Link href="/" className="px-3">
             <LogoSyn />
           </Link>
-          <ItensMenu bloqueados={bloqueados} />
+          <ItensMenu bloqueados={bloqueados} formulario={formulario} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-2">

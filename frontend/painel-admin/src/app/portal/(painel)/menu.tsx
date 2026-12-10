@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Bot, CalendarDays, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
+import { Bot, CalendarDays, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -12,6 +12,7 @@ const ITENS: [string, string, typeof House][] = [
   ["/agenda", "Agenda", CalendarDays],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/minha-ia", "Minha IA", Bot],
+  ["/formulario", "Formulário", ClipboardList],
   ["/whatsapp", "WhatsApp", Smartphone],
   ["/contrato", "Contrato", FileSignature],
   ["/configuracoes", "Configurações", Settings],
@@ -22,11 +23,12 @@ const ITENS: [string, string, typeof House][] = [
  * caminhos que o plano do cliente não libera: continuam no menu, com cadeado (ao abrir, a tela
  * mostra o convite para mudar de plano).
  */
-export function ItensMenu({ aoClicar, bloqueados = [] }: { aoClicar?: () => void; bloqueados?: string[] }) {
+/** `formulario`: a SYN enviou um formulário (pendente = falta responder). Sem formulário, o item não aparece. */
+export function ItensMenu({ aoClicar, bloqueados = [], formulario }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null }) {
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
-      {ITENS.map(([href, nome, Icone]) => {
+      {ITENS.filter(([href]) => href !== "/formulario" || formulario).map(([href, nome, Icone]) => {
         const atual = href === "/" ? caminho === "/" : caminho.startsWith(href);
         return (
           <Link
@@ -41,6 +43,11 @@ export function ItensMenu({ aoClicar, bloqueados = [] }: { aoClicar?: () => void
             {atual && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-marca" />}
             <Icone className={`size-[18px] transition-transform duration-200 group-hover:scale-110 ${atual ? "text-azul" : "text-tinta-suave group-hover:text-azul"}`} strokeWidth={1.9} />
             {nome}
+            {href === "/formulario" && formulario === "pendente" && (
+              <span title="A SYN está esperando as suas respostas" className="ml-auto rounded-full bg-[#b4403a] px-1.5 text-[10.5px] font-bold text-white">
+                responder
+              </span>
+            )}
             {bloqueados.includes(href) && (
               <span title="Não incluso no seu plano" className="ml-auto grid size-5 place-items-center rounded-full bg-[#a9701f]/15 text-laranja-suave">
                 <Lock className="size-3" strokeWidth={2.4} aria-label="(não incluso no seu plano)" />
@@ -54,7 +61,7 @@ export function ItensMenu({ aoClicar, bloqueados = [] }: { aoClicar?: () => void
 }
 
 /** No celular: barra do topo com o logo e o botão do menu (abre por cima). */
-export function MenuCelular({ logo, rodape, bloqueados = [] }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[] }) {
+export function MenuCelular({ logo, rodape, bloqueados = [], formulario }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null }) {
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
@@ -75,7 +82,7 @@ export function MenuCelular({ logo, rodape, bloqueados = [] }: { logo: ReactNode
                 <X className="size-5" />
               </button>
             </div>
-            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} />
+            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} formulario={formulario} />
             <div className="mt-auto">{rodape}</div>
           </aside>
         </div>
