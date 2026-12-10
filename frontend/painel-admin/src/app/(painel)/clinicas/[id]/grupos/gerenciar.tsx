@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Formulario } from "@/components/formulario";
+import { BotaoModal } from "@/components/modal";
 import { Campo } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
@@ -9,7 +10,7 @@ import { numeroPadraoSyn, numerosDaSyn } from "@/lib/ia-grupo-dono";
 import { grupoLiberado, gruposDoCliente, lerGrupos, ondeResponde } from "@/lib/quem-responde";
 import { QuemResponde } from "../ia/quem-responde";
 import { ConversaDosGrupos } from "./mensagens";
-import { acaoAdicionarPessoa, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
+import { acaoAdicionarPessoa, acaoApagarGrupo, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
 
 const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string; id: string }) => (
   <div id={id} className="flex scroll-mt-24 items-start gap-3">
@@ -44,7 +45,7 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
         <p>
           <b>{(equipe.responsavel ? 1 : 0) + equipe.observadores.length + equipe.vendedores.length}</b> pessoas cadastradas
         </p>
-        <p className={onde === "so_grupos" ? "font-bold text-[#b4403a]" : ""}>
+        <p className={onde === "so_grupos" ? "rounded-full bg-[#b4403a] px-3 py-0.5 font-bold text-white" : ""}>
           IA: <b>{textoIa}</b>
         </p>
         <nav className="flex flex-wrap gap-1.5 lg:ml-auto" aria-label="Partes da aba Grupos">
@@ -63,51 +64,83 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
 
       {/* 1. OS GRUPOS */}
       <section className="space-y-3">
-        <Passo n={1} id="criar" titulo="Os grupos do cliente" sub={`Cada grupo nasce sempre igual (nome, descrição e o que recebe), já com as pessoas do passo 2. 5 segundos depois de criar, chega "Grupo criado!" lá dentro.`} />
-        {!equipe.responsavel && <p className="rounded-xl border-2 border-[#b4403a] bg-[#b4403a]/10 px-3 py-2 text-sm font-bold text-[#8f2f2a]">Antes de criar: coloque o número do responsável no passo 2.</p>}
+        <Passo n={1} id="criar" titulo="Os grupos do cliente" sub="Clique num grupo para criar ou abrir." />
+        {!equipe.responsavel && <p className="rounded-xl bg-[#b4403a] px-3 py-2 text-sm font-bold text-white">Antes de criar: coloque o número do responsável no passo 2.</p>}
         <div className="grid gap-3 md:grid-cols-3">
           {modelos.map(([chave, m]) => {
             const existe = grupos.find((g) => g.modelo === chave);
-            const entram = (equipe.responsavel ? 1 : 0) + equipe[m.quem].length;
+            const pessoas = [...(equipe.responsavel ? [`👑 ${equipe.responsavel.nome || "Responsável"}`] : []), ...equipe[m.quem].map((p) => p.nome || telefone(p.numero))];
             return (
-              <div key={chave} className={`cartao flex flex-col p-4 ${existe ? "border-ok" : ""}`}>
-                <p className="text-lg font-extrabold">
-                  {m.emoji} {m.titulo}
+              <div key={chave} className={`cartao flex flex-col gap-3 p-4 ${existe ? "border-ok" : ""}`}>
+                <div className="flex items-start gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl border-2 border-contorno bg-superficie-2 text-2xl">{m.emoji}</span>
+                  <div className="min-w-0">
+                    <p className="font-extrabold leading-tight">{m.titulo}</p>
+                    <p className="text-sm text-tinta-suave">{m.curto}</p>
+                  </div>
+                </div>
+                <p className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${existe ? "bg-ok text-white" : "bg-superficie-2 text-tinta-suave"}`}>
+                  {existe ? `✓ Criado · ${existe.enviados} aviso(s)` : "Ainda não criado"}
                 </p>
-                <p className="mt-1 flex-1 text-sm text-tinta-suave">{m.explica}</p>
-                {existe ? (
-                  <div className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm">
-                    <p className="font-bold text-ok">✅ Criado: {existe.nome}</p>
-                    <p className="text-xs text-tinta-suave">
-                      {existe.enviados} mensagens{existe.ultimo ? ` · última em ${dataHora(existe.ultimo)}` : ""}
-                    </p>
-                    <a href={`/clinicas/${id}/grupos?g=${existe.id}#mensagens`} className="text-xs font-bold underline">
-                      Ver mensagens ↓
-                    </a>
-                  </div>
-                ) : null}
-                {existe && m.funcao === "ia_dono" && (
-                  <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} teste={onde === "so_grupos"} />
-                )}
-                {!existe && (
-                  <div className="mt-3 space-y-2">
-                    <p className="text-xs">
-                      Vai entrar: o responsável
-                      {m.quem === "vendedores"
-                        ? ` + ${equipe.vendedores.length} vendedor(es) + ${numerosSyn.length ? "o número da SYN escolhido abaixo (é a IA)" : "o número da SYN (nenhum conectado!)"}`
-                        : ` + ${equipe.observadores.length} pessoa(s) que acompanham + o número da SYN`}
-                    </p>
-                    <Formulario
-                      acao={acaoCriarGrupoModelo.bind(null, id, chave)}
-                      textoBotao={`Criar "${m.titulo}"`}
-                      textoEnviando="Criando no WhatsApp…"
-                      confirmar={`Criar o grupo "${m.nome(c.nome)}" no WhatsApp com ${entram} pessoa(s)?`}
-                      semRascunho
-                    >
-                      {m.funcao === "ia_dono" && numerosSyn.length > 0 && <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn?.id ?? null} rotulo="🤖 Número da SYN que vai ser a IA (cria o grupo e responde)" />}
-                    </Formulario>
-                  </div>
-                )}
+                <div className="mt-auto">
+                  <BotaoModal
+                    rotulo={existe ? "Abrir" : "Criar grupo"}
+                    titulo={`${m.emoji} ${m.titulo}`}
+                    className={`botao w-full ${existe ? "botao-secundario" : "botao-primario"}`}
+                  >
+                    <div className="space-y-4 text-sm">
+                      <p className="text-tinta-suave">{m.explica}</p>
+                      {existe ? (
+                        <>
+                          <div className="rounded-xl bg-ok/10 px-3 py-2">
+                            <p className="font-bold">{existe.nome}</p>
+                            <p className="text-xs text-tinta-suave">
+                              {existe.enviados} aviso(s) do painel{existe.ultimo ? ` · último em ${dataHora(existe.ultimo)}` : ""} · criado em {dataHora(existe.criadoEm)}
+                            </p>
+                            <a href={`/clinicas/${id}/grupos?g=${existe.id}#mensagens`} className="text-xs font-bold underline">
+                              Ler a conversa do grupo ↓
+                            </a>
+                          </div>
+                          {m.funcao === "ia_dono" && <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} teste={onde === "so_grupos"} />}
+                          <div className="border-t-2 border-dashed border-linha pt-3">
+                            <p className="mb-2 text-xs text-tinta-suave">Apagar: o número da SYN tira todo mundo e sai do grupo, e ele some do painel. As mensagens antigas ficam guardadas. Depois dá para criar de novo.</p>
+                            <Formulario
+                              acao={acaoApagarGrupo.bind(null, id, existe.id)}
+                              textoBotao="Apagar grupo"
+                              textoEnviando="Apagando no WhatsApp…"
+                              variante="perigo"
+                              confirmar={`Apagar o grupo "${existe.nome}"? Todo mundo sai dele no WhatsApp.`}
+                              semRascunho
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <p className="font-bold">Nome no WhatsApp</p>
+                            <p>{m.nome(c.nome)}</p>
+                          </div>
+                          <div>
+                            <p className="font-bold">Quem entra ({pessoas.length + 1})</p>
+                            <p>{[...pessoas, m.funcao === "ia_dono" ? "🤖 o número da SYN escolhido abaixo" : "o número da SYN"].join(" · ")}</p>
+                            <a href="#quem" className="text-xs font-bold underline">
+                              Mudar quem entra (passo 2)
+                            </a>
+                          </div>
+                          <Formulario acao={acaoCriarGrupoModelo.bind(null, id, chave)} textoBotao="Criar no WhatsApp" textoEnviando="Criando no WhatsApp…" semRascunho>
+                            {m.funcao === "ia_dono" &&
+                              (numerosSyn.length > 0 ? (
+                                <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn?.id ?? null} rotulo="🤖 Número da SYN que vai ser a IA" />
+                              ) : (
+                                <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">Nenhum número da SYN conectado. Conecte em Operação → Controle.</p>
+                              ))}
+                          </Formulario>
+                          <p className="text-xs text-tinta-suave">5 segundos depois de criar, chega &quot;✅ Grupo criado!&quot; lá dentro.</p>
+                        </>
+                      )}
+                    </div>
+                  </BotaoModal>
+                </div>
               </div>
             );
           })}
@@ -245,7 +278,7 @@ function NumeroDaIa({ clinicaId, grupoId, atual, numeros, teste }: { clinicaId: 
       <p>
         🤖 A IA responde pelo número: <b>{atual ? `${atual.nome} (SYN)` : "não achei (conecte em Operação → Controle)"}</b>
       </p>
-      <p className={`text-xs ${teste ? "font-bold text-[#b4403a]" : "text-tinta-suave"}`}>
+      <p className={`text-xs ${teste ? "rounded-lg bg-[#b4403a] px-2 py-1 font-bold text-white" : "text-tinta-suave"}`}>
         {teste ? "🧪 Modo teste ligado: aqui responde a IA DO CLIENTE, com o prompt publicado dele." : "Agora responde a IA da SYN. Para o dono testar a IA dele aqui, escolha \"Só em grupos (teste)\" no passo 3."}
       </p>
       {numeros.length > 1 && (

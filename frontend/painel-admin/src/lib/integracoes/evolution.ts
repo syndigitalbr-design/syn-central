@@ -244,6 +244,26 @@ export function criarEvolution(cfg: Config) {
         );
     },
 
+    /** Quem está no grupo (ids do WhatsApp, ex.: 5511…@s.whatsapp.net) — 10/12/2026, para apagar o grupo. */
+    async participantesDoGrupo(instancia: string, grupoId: string): Promise<string[]> {
+      const { status, dados } = await chamar("GET", `/group/participants/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`);
+      if (status >= 400) throw new Error(`O WhatsApp não mostrou quem está no grupo (erro ${status}).`);
+      const lista = (Array.isArray(dados.participants) ? dados.participants : []) as { id?: unknown }[];
+      return lista.map((p) => p.id).filter((id): id is string => typeof id === "string");
+    },
+
+    /** Tira estas pessoas do grupo (o número precisa ser administrador). */
+    async removerDoGrupo(instancia: string, grupoId: string, participantes: string[]): Promise<void> {
+      const { status, dados } = await chamar("POST", `/group/updateParticipant/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`, { action: "remove", participants: participantes });
+      if (status >= 400) throw new Error(`O WhatsApp não tirou a pessoa do grupo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+    },
+
+    /** Este número sai do grupo. */
+    async sairDoGrupo(instancia: string, grupoId: string): Promise<void> {
+      const { status, dados } = await chamar("DELETE", `/group/leaveGroup/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`);
+      if (status >= 400) throw new Error(`O número não saiu do grupo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+    },
+
     /** Baixa a mídia de uma mensagem (áudio do contato) em base64. */
     async baixarMidia(
       instancia: string,

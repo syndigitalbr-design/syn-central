@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
 import { montarN8nDoGrupo } from "@/lib/avisos-grupo";
-import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
+import { adicionarPessoa, apagarGrupoDoCliente, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
 import { normalizarNumero } from "@/lib/regras";
 import { evolution } from "@/lib/integracoes/evolution";
 import { n8n } from "@/lib/integracoes/n8n";
@@ -92,6 +92,17 @@ export async function acaoTrocarNumeroIa(id: string, grupoId: string, _: Resulta
     nome = await trocarNumeroDaIa(await db(), await evolution(), admin.id, id, grupoId, texto(f, "numeroSyn"));
   });
   if (r?.ok !== undefined) r.ok = `Pronto: agora a IA responde neste grupo pelo ${nome}.`;
+  atualizar(id);
+  return r;
+}
+
+export async function acaoApagarGrupo(id: string, grupoId: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  let aviso: string | null = null;
+  const r = await tentar("Grupo apagado: todos saíram e ele sumiu do painel.", async () => {
+    aviso = await apagarGrupoDoCliente(await db(), await evolution(), admin.id, id, grupoId);
+  });
+  if (r?.ok && aviso) r.ok = `Grupo tirado do painel. Atenção: ${aviso}`;
   atualizar(id);
   return r;
 }

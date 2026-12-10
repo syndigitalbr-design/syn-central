@@ -92,7 +92,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
         </span>
       </header>
       {nossas.length > 0 && (
-        <p className="mb-2 rounded-xl border-2 border-[#b4403a] bg-[#b4403a]/10 px-3 py-1.5 text-sm font-semibold text-[#8f2f2a]">
+        <p className="mb-2 rounded-xl border-2 border-[#b4403a] bg-[#b4403a] px-3 py-1.5 text-sm font-semibold text-white">
           Falta para a implantação ficar pronta: {nossas.map((p) => p.texto).join(" · ")}. Quando tudo estiver feito, o
           cliente passa para <b>Ativa</b> sozinho.
         </p>

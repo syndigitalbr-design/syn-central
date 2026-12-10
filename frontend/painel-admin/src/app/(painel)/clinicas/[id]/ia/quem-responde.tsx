@@ -180,7 +180,7 @@ export function QuemResponde({
       {parte === "grupos" && (
         <>
           <p
-            className={`rounded-xl border-2 px-3 py-2 text-sm font-bold ${onde === "so_grupos" ? "border-[#b4403a] bg-[#b4403a]/10 text-[#8f2f2a]" : "border-ok bg-ok/10"}`}
+            className={`rounded-xl border-2 px-3 py-2 text-sm font-bold ${onde === "so_grupos" ? "border-[#b4403a] bg-[#b4403a] text-white" : "border-ok bg-ok/10"}`}
           >
             Agora: {resumo}
           </p>

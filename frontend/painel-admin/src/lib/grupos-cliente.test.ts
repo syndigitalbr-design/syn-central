@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { avisosGrupo, clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
 import { configAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
-import { adicionarPessoa, colocarNosGrupos, conversaDosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa } from "./grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, conversaDosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa, apagarGrupoDoCliente } from "./grupos-cliente";
 import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
 import type { Evolution } from "./integracoes/evolution";
 
@@ -19,6 +19,9 @@ const evoFalsa = () =>
     adicionarAoGrupo: vi.fn(async () => undefined),
     enviarTexto: vi.fn(async () => "msg1"),
     perfil: vi.fn(async () => null),
+    participantesDoGrupo: vi.fn(async () => ["5511988887777@s.whatsapp.net", "5511977776666@s.whatsapp.net"]),
+    removerDoGrupo: vi.fn(async () => undefined),
+    sairDoGrupo: vi.fn(async () => undefined),
   }) as unknown as Evolution;
 
 beforeEach(async () => {
@@ -96,6 +99,20 @@ describe("grupos do cliente", () => {
     const falhas = await colocarNosGrupos(db, evo, cli, "observadores", "5511933332222");
     expect(falhas).toHaveLength(1);
     expect(falhas[0]).toContain("privacidade");
+  });
+
+  it("apagar o grupo: tira todo mundo, sai e some do painel; dá para criar de novo", async () => {
+    const evo = evoFalsa();
+    const { id } = await criarGrupoDoModelo(db, evo, null, cli, "agenda", { boasVindasMs: 0 });
+    expect(await apagarGrupoDoCliente(db, evo, null, cli, id)).toBeNull();
+    expect(evo.removerDoGrupo).toHaveBeenCalledTimes(2);
+    expect(evo.sairDoGrupo).toHaveBeenCalledTimes(1);
+    expect(await gruposDeAviso(db, cli)).toEqual([]);
+    // WhatsApp fora do ar: sai do painel mesmo assim, com o aviso
+    const { id: id2 } = await criarGrupoDoModelo(db, evo, null, cli, "agenda", { boasVindasMs: 0 });
+    vi.mocked(evo.participantesDoGrupo).mockRejectedValueOnce(new Error("fora do ar"));
+    expect(await apagarGrupoDoCliente(db, evo, null, cli, id2)).toContain("fora do ar");
+    await expect(apagarGrupoDoCliente(db, evo, null, "00000000-0000-0000-0000-000000000000", id2)).rejects.toThrow(/não encontrado/);
   });
 
   it("sem responsável não cria", async () => {

@@ -26,6 +26,7 @@ export type ListaEquipe = "observadores" | "vendedores";
 export const MODELOS_GRUPO = {
   agenda: {
     titulo: "Aviso de agenda",
+    curto: "Chega cada horário que a IA marcar.",
     emoji: "📅",
     explica: "Toda vez que a IA combinar um dia e horário com alguém, chega um aviso aqui com o nome do contato, o dia e o serviço.",
     nome: (cliente: string) => `📅 Agenda | ${cliente}`,
@@ -38,6 +39,7 @@ export const MODELOS_GRUPO = {
   },
   alertas: {
     titulo: "Alertas de atendimento",
+    curto: "Avisa quando pedem uma pessoa ou a equipe assume.",
     emoji: "🙋",
     explica: "Avisa quando um contato pede uma pessoa, quando alguém da empresa assume a conversa (a IA para) e quando alguém fica esperando resposta. Para a IA voltar, é só responder aqui \"IA\" + o código.",
     nome: (cliente: string) => `🙋 Alertas | ${cliente}`,
@@ -51,6 +53,7 @@ export const MODELOS_GRUPO = {
   },
   ia: {
     titulo: "Fale com a IA",
+    curto: "O dono conversa com a IA pelo número da SYN.",
     emoji: "🤖",
     explica: "O dono conversa com a IA pelo número da SYN que você escolher. Normal: responde a IA da SYN (jeito próprio). Com o cliente no modo \"Só em grupos (teste)\" (passo 3): responde a IA DO CLIENTE, com o prompt dele, para o dono testar. Quando um vendedor escreve, a IA fica quieta.",
     nome: (cliente: string) => `🤖 SYN | ${cliente}`,
@@ -367,4 +370,35 @@ export async function numeroDaIaDoGrupo(db: Db, grupoId: string) {
   const inst = (g?.config as { instancia?: string } | undefined)?.instancia;
   const { numerosDaSyn } = await import("./ia-grupo-dono");
   return (await numerosDaSyn(db)).find((n) => n.instancia === inst) ?? null;
+}
+
+/**
+ * APAGAR um grupo do cliente (10/12/2026, pedido do Matheus). O WhatsApp não tem "apagar grupo": o
+ * número que fala no grupo tira todo mundo e sai, e o grupo some do painel (o histórico fica guardado).
+ * Se o WhatsApp falhar, o grupo sai do painel do mesmo jeito e a resposta diz o que fazer pelo celular.
+ */
+export async function apagarGrupoDoCliente(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, grupoId: string): Promise<string | null> {
+  const [g] = await db.select().from(recursosControle).where(and(eq(recursosControle.id, grupoId), isNull(recursosControle.excluidoEm)));
+  const c = (g?.config ?? {}) as { clinicaId?: string; instancia?: string };
+  if (!g || g.tipo !== "grupo_whatsapp" || c.clinicaId !== clinicaId) throw new Error("Grupo não encontrado.");
+  let aviso: string | null = null;
+  if (g.whatsappGrupoId && c.instancia) {
+    try {
+      const eu = (await evo.perfil(c.instancia).catch(() => null))?.numero ?? null;
+      const todos = await evo.participantesDoGrupo(c.instancia, g.whatsappGrupoId);
+      const outros = todos.filter((id) => !(eu && mesmoNumero(id.split("@")[0], eu)));
+      let falhou = 0;
+      for (const p of outros) await evo.removerDoGrupo(c.instancia, g.whatsappGrupoId, [p]).catch(() => falhou++);
+      await evo.sairDoGrupo(c.instancia, g.whatsappGrupoId);
+      if (falhou) aviso = `${falhou} pessoa(s) continuaram no grupo; o número da SYN já saiu.`;
+    } catch (e) {
+      aviso = `${e instanceof Error ? e.message : "O WhatsApp não respondeu."} Apague pelo celular, se quiser.`;
+    }
+  }
+  // o nome é único no banco: o apagado ganha um final, para dar para criar o mesmo grupo de novo
+  const agora = new Date();
+  await db.update(recursosControle).set({ excluidoEm: agora, nome: `${g.nome} (apagado ${agora.getTime()})` }).where(eq(recursosControle.id, g.id));
+  await registrarAuditoria(db, { adminId, acao: "grupos.apagar", alvo: g.id, depois: { nome: g.nome, jid: g.whatsappGrupoId, aviso }, sucesso: true });
+  avisarTelaMudou();
+  return aviso;
 }
