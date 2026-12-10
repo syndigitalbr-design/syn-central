@@ -158,6 +158,7 @@ export async function acaoEnviarFichaAgenda(id: string): Promise<string | null> 
     const { enviarFichaAgenda } = await import("@/lib/formulario-cliente");
     await enviarFichaAgenda(await db(), admin.id, id, c.nome);
     revalidatePath(`/clinicas/${id}/agenda`);
+    revalidatePath(`/clinicas/${id}/formulario`);
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : "Não deu para enviar agora. Tente de novo.";
@@ -170,6 +171,7 @@ export async function acaoRecolherFichaAgenda(id: string): Promise<string | null
     const { recolherFichaAgenda } = await import("@/lib/formulario-cliente");
     await recolherFichaAgenda(await db(), admin.id, id);
     revalidatePath(`/clinicas/${id}/agenda`);
+    revalidatePath(`/clinicas/${id}/formulario`);
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : "Não deu para tirar agora. Tente de novo.";

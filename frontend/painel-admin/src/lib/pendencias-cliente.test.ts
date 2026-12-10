@@ -37,6 +37,14 @@ describe("pendências do cliente (borda vermelha + implantação pronta)", () =>
     expect(await status()).toBe("ativa");
   });
 
+  it("enviado ao cliente: continua faltando, mas como \"esperando o cliente\" (não fica vermelho)", async () => {
+    await db.insert(preferencias).values({ chave: `formulario:${cli}`, valor: { secoes: [], status: "enviado" } });
+    await db.insert(contratos).values({ clinicaId: cli, clienteNome: "Bella", numero: "C-2", status: "aguardando_cliente", modeloCifrado: "x", camposSynCifrado: "x" });
+    const p = await pendenciasDoCliente(db, cli);
+    expect(p.filter((x) => x.esperandoCliente).map((x) => x.aba)).toEqual(["formulario", "contrato"]);
+    expect(p.filter((x) => !x.esperandoCliente).map((x) => x.aba)).toEqual(["whatsapp", "agenda", "acesso", "ia"]);
+  });
+
   it("IA com prompt mas desligada aparece como pendência; pausada nunca muda", async () => {
     await db.update(clinicaIa).set({ prompt: "x", ligada: false }).where(eq(clinicaIa.clinicaId, cli));
     expect((await pendenciasDoCliente(db, cli)).find((p) => p.aba === "ia")?.texto).toBe("IA desligada");

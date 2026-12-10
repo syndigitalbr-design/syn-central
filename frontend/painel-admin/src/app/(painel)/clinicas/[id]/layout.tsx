@@ -45,7 +45,10 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   const nomeNicho = nomesOpcoes.area;
   // abas com borda vermelha: o que o cliente ainda não fez
   const alertas: Record<string, string> = {};
-  for (const p of pendencias) alertas[p.aba] = alertas[p.aba] ? `${alertas[p.aba]}; ${p.texto}` : p.texto;
+  // 10/12/2026: o que já foi enviado e espera o cliente NÃO fica vermelho (a vez é dele)
+  const nossas = pendencias.filter((p) => !p.esperandoCliente);
+  const doCliente = pendencias.filter((p) => p.esperandoCliente);
+  for (const p of nossas) alertas[p.aba] = alertas[p.aba] ? `${alertas[p.aba]}; ${p.texto}` : p.texto;
   // tudo pronto e ainda "Em implantação": vira "Ativa" sozinho
   if (c.status === "implantacao" && !pendencias.length) {
     after(async () => {
@@ -88,11 +91,14 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
           <Sinal estado={sinalModo[c.ia.modoResposta][0]} rotulo={sinalModo[c.ia.modoResposta][1]} />
         </span>
       </header>
-      {pendencias.length > 0 && (
+      {nossas.length > 0 && (
         <p className="mb-2 rounded-xl border-2 border-[#b4403a] bg-[#b4403a]/10 px-3 py-1.5 text-sm font-semibold text-[#8f2f2a]">
-          Falta para a implantação ficar pronta: {pendencias.map((p) => p.texto).join(" · ")}. Quando tudo estiver feito, o
+          Falta para a implantação ficar pronta: {nossas.map((p) => p.texto).join(" · ")}. Quando tudo estiver feito, o
           cliente passa para <b>Ativa</b> sozinho.
         </p>
+      )}
+      {doCliente.length > 0 && (
+        <p className="mb-2 text-sm text-tinta-suave">⏳ Esperando o cliente responder: {doCliente.map((p) => p.texto).join(" · ")}.</p>
       )}
       <Abas base={`/clinicas/${id}`} itens={ABAS} alertas={alertas} />
       {children}

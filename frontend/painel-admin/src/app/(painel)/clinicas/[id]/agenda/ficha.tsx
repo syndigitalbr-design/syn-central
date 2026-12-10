@@ -55,7 +55,7 @@ export function FichaAgenda({
 
   return (
     <div
-      className={`mt-3 rounded-xl border-2 p-3 ${status === "respondido" ? "border-ok bg-ok/10" : status === "enviado" ? "border-[#b4403a] bg-[#b4403a]/10" : "border-dashed border-contorno"}`}
+      className={`mt-3 rounded-xl border-2 p-3 ${status === "respondido" ? "border-ok bg-ok/10" : status === "enviado" ? "border-contorno bg-superficie-2" : "border-dashed border-contorno"}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
