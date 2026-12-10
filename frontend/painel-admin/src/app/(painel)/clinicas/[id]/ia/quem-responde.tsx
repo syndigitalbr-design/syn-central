@@ -2,9 +2,9 @@
 
 import { useContext, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Search, UserX, Users, X } from "lucide-react";
+import { Ban, FlaskConical, Search, UserX, Users, X } from "lucide-react";
 import { SomenteLeitura } from "@/components/formulario";
-import { acaoAlternarGrupo, acaoContatoPessoal, acaoModoGrupos } from "./acoes";
+import { acaoAlternarGrupo, acaoContatoPessoal, acaoModoGrupos, acaoSoGrupos } from "./acoes";
 
 type Modo = "nenhum" | "todos" | "escolhidos";
 const MODOS: [Modo, string, string][] = [
@@ -40,12 +40,14 @@ function Chave({ ligado, mudar, rotulo, travado }: { ligado: boolean; mudar: () 
 export function QuemResponde({
   clinicaId,
   modo,
+  soGrupos,
   grupos,
   pessoais,
   contatos,
 }: {
   clinicaId: string;
   modo: Modo;
+  soGrupos: boolean;
   grupos: { id: string; nome: string; membros: number | null; ligado: boolean }[];
   pessoais: { numero: string; nome: string | null }[];
   contatos: { telefone: string; nome: string | null }[];
@@ -66,6 +68,7 @@ export function QuemResponde({
 
   const gruposVistos = grupos.filter((g) => g.nome.toLowerCase().includes(buscaGrupo.toLowerCase()));
   const ligados = grupos.filter((g) => g.ligado).length;
+  const ligadosTeste = modo === "nenhum" ? 0 : ligados;
   const bloqueadosSet = useMemo(() => new Set(pessoais.map((p) => p.numero.replace(/\D/g, "").slice(-8))), [pessoais]);
   const sugestoes = buscaContato.trim()
     ? contatos
@@ -77,6 +80,32 @@ export function QuemResponde({
   return (
     <div className="space-y-4">
       {erro && <p className="rounded-xl bg-falha/15 px-3 py-2 text-sm font-bold text-falha">{erro}</p>}
+
+      {/* TESTAR SÓ NOS GRUPOS */}
+      <section className={`cartao flex flex-wrap items-center gap-3 p-4 ${soGrupos ? "border-[#b4403a] bg-[#b4403a]/10" : ""}`}>
+        <FlaskConical className="size-6 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-titulo text-lg font-extrabold">Testar a IA só nos grupos</h3>
+          <p className="text-sm text-tinta-suave">
+            Ligado, a IA responde <b>só nos grupos liberados abaixo</b> e <b>ninguém no privado</b> recebe resposta. Bom para testar: crie um
+            grupo com a equipe, libere só ele em &quot;Só os que eu escolher&quot; e converse com a IA lá.
+          </p>
+          {soGrupos && (
+            <p className="mt-1 text-sm font-bold text-[#8f2f2a]">
+              Modo teste ligado: {ligadosTeste === 0 ? "nenhum grupo liberado, então a IA não responde ninguém." : `a IA responde só em ${ligadosTeste} grupo${ligadosTeste > 1 ? "s" : ""}; clientes no privado ficam sem resposta.`}
+            </p>
+          )}
+        </div>
+        <Chave
+          ligado={soGrupos}
+          rotulo="Testar a IA só nos grupos"
+          travado={ocupado || somenteLeitura}
+          mudar={() => {
+            if (!soGrupos && !confirm("Ligar o modo teste? A IA para de responder TODOS os contatos no privado e responde só nos grupos liberados.")) return;
+            fazer(() => acaoSoGrupos(clinicaId, !soGrupos));
+          }}
+        />
+      </section>
 
       {/* GRUPOS */}
       <section className="cartao space-y-3 p-4">

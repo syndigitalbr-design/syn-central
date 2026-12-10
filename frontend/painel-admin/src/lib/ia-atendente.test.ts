@@ -253,6 +253,18 @@ describe("tempo para responder e histórico limpo", () => {
   });
 });
 
+describe("testar a IA só nos grupos", () => {
+  it("modo teste ligado: no privado ninguém recebe resposta", async () => {
+    const f = deps();
+    const { definirSoGrupos } = await import("./quem-responde");
+    await definirSoGrupos(db, null, clinica, true);
+    await chegou("Oi");
+    await rodarAtendente(db, f.d);
+    expect(await status()).toEqual([["pulada", "modo teste: a IA está respondendo só nos grupos liberados"]]);
+    expect(f.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("números que a IA responde", () => {
   it("com a lista preenchida, responde só esses números (o 9º dígito não importa)", async () => {
     const f = deps();

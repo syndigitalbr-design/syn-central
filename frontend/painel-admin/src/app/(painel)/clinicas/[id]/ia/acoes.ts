@@ -359,6 +359,18 @@ export async function acaoModoGrupos(id: string, modo: string): Promise<string |
   }
 }
 
+export async function acaoSoGrupos(id: string, ligar: boolean): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { definirSoGrupos } = await import("@/lib/quem-responde");
+    await definirSoGrupos(await db(), admin.id, id, ligar);
+    revalidatePath(`/clinicas/${id}/ia`);
+    return null;
+  } catch (e) {
+    return erroQuem(e);
+  }
+}
+
 export async function acaoAlternarGrupo(id: string, grupoId: string, ligar: boolean): Promise<string | null> {
   const admin = await exigirEscrita();
   try {

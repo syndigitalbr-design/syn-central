@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import { clinicas, contatos } from "@/db/schema";
-import { alternarGrupo, contatosParaEscolher, definirModoGrupos, grupoLiberado, gruposDoCliente, ignorarNumero, lerGrupos, lerIgnorados } from "./quem-responde";
+import { alternarGrupo, contatosParaEscolher, definirModoGrupos, definirSoGrupos, grupoLiberado, gruposDoCliente, ignorarNumero, lerGrupos, lerIgnorados } from "./quem-responde";
 
 const G1 = "120363000000000001@g.us";
 const G2 = "120363000000000002@g.us";
@@ -25,6 +25,15 @@ describe("quem a IA responde", () => {
     cfg = await lerGrupos(db, c.id);
     expect(grupoLiberado(cfg, G1)).toBe(true);
     expect(grupoLiberado(cfg, G2)).toBe(false);
+
+    // modo teste "só nos grupos": liga e desliga sem perder os grupos escolhidos
+    expect(cfg.soGrupos).toBe(false);
+    await definirSoGrupos(db, null, c.id, true);
+    cfg = await lerGrupos(db, c.id);
+    expect(cfg.soGrupos).toBe(true);
+    expect(grupoLiberado(cfg, G1)).toBe(true);
+    await definirSoGrupos(db, null, c.id, false);
+    expect((await lerGrupos(db, c.id)).soGrupos).toBe(false);
 
     await expect(definirModoGrupos(db, null, c.id, "talvez")).rejects.toThrow();
     await expect(alternarGrupo(db, null, c.id, "5511999990000", true)).rejects.toThrow(/inválido/);

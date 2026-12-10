@@ -957,6 +957,7 @@ async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
     <QuemResponde
       clinicaId={clinicaId}
       modo={cfg.modo}
+      soGrupos={cfg.soGrupos}
       grupos={grupos.map((g) => ({ ...g, ligado: grupoLiberado(cfg, g.id) }))}
       pessoais={ignorados.map((n) => ({ numero: n, nome: nomeDe(n) }))}
       contatos={lista}

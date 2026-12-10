@@ -438,10 +438,14 @@ async function atenderConversa(
     return pular("o cliente não tem WhatsApp conectado");
   // grupos (09/12/2026): nenhum (padrão), todos ou só os escolhidos (aba IA → Quem a IA responde)
   const ehGrupo = l.contato.telefone.endsWith("@g.us");
-  if (ehGrupo) {
+  {
     const { grupoLiberado, lerGrupos } = await import("./quem-responde");
-    if (!grupoLiberado(await lerGrupos(db, l.c.id), l.contato.telefone))
+    const cfgGrupos = await lerGrupos(db, l.c.id);
+    if (ehGrupo && !grupoLiberado(cfgGrupos, l.contato.telefone))
       return pular("grupo: a IA não responde neste grupo");
+    // modo "testar só nos grupos": no privado ninguém recebe resposta
+    if (!ehGrupo && cfgGrupos.soGrupos)
+      return pular("modo teste: a IA está respondendo só nos grupos liberados");
   }
   if (!l.contato.iaLigada) return pular("resposta desligada para este contato");
   if (

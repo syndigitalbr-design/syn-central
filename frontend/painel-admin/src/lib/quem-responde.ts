@@ -12,10 +12,12 @@ import { normalizarNumero } from "./regras";
  *    desligar um grupo; em "escolhidos", liga um por um. Fica em `preferencias` (`ia-grupos:<id>`).
  *  - CONTATOS PESSOAIS: a IA nunca responde (é a lista "números ignorados" das Regras, agora com
  *    tela visual: escolhe dos contatos ou digita o número).
+ *  - TESTAR SÓ NOS GRUPOS (09/12/2026): ligado, a IA responde só nos grupos liberados e ninguém
+ *    no privado recebe resposta (para testar a IA num grupo com a equipe, sem risco).
  */
 export const MODOS_GRUPO = ["nenhum", "todos", "escolhidos"] as const;
 export type ModoGrupo = (typeof MODOS_GRUPO)[number];
-export type ConfigGrupos = { modo: ModoGrupo; liberados: string[]; bloqueados: string[] };
+export type ConfigGrupos = { modo: ModoGrupo; liberados: string[]; bloqueados: string[]; soGrupos: boolean };
 const chave = (clinicaId: string) => `ia-grupos:${clinicaId}`;
 const ehGrupo = (id: string) => /^[\w-]+@g\.us$/.test(id);
 
@@ -26,6 +28,7 @@ export async function lerGrupos(db: Db, clinicaId: string): Promise<ConfigGrupos
     modo: MODOS_GRUPO.includes(v?.modo as ModoGrupo) ? (v!.modo as ModoGrupo) : "nenhum",
     liberados: Array.isArray(v?.liberados) ? v.liberados.filter(ehGrupo) : [],
     bloqueados: Array.isArray(v?.bloqueados) ? v.bloqueados.filter(ehGrupo) : [],
+    soGrupos: v?.soGrupos === true,
   };
 }
 
@@ -50,6 +53,12 @@ export async function definirModoGrupos(db: Db, adminId: string | null, clinicaI
   if (!MODOS_GRUPO.includes(modo as ModoGrupo)) throw new Error("Escolha: nenhum, todos ou só os escolhidos.");
   const antes = await lerGrupos(db, clinicaId);
   await gravar(db, adminId, clinicaId, antes, { ...antes, modo: modo as ModoGrupo });
+}
+
+/** Liga/desliga o modo "testar só nos grupos": ninguém no privado recebe resposta da IA. */
+export async function definirSoGrupos(db: Db, adminId: string | null, clinicaId: string, ligar: boolean) {
+  const antes = await lerGrupos(db, clinicaId);
+  await gravar(db, adminId, clinicaId, antes, { ...antes, soGrupos: ligar });
 }
 
 /** Liga/desliga um grupo (vale para o modo atual: em "todos" desligar bloqueia; em "escolhidos" ligar libera). */
