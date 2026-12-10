@@ -149,6 +149,8 @@ Abas **Visão geral**, **Lançamentos** e **Por clínica**.
 
 **O que fazer hoje** (04/12/2026): saiu do Dashboard em 09/12/2026 (pedido do Matheus).
 
+**Resultados dos clientes** (`/dashboard/resultados`; filtros refeitos em 10/12/2026, `src/lib/resultados-filtro.ts`): **Período** por atalho (Hoje, Ontem, 7 dias, 30 dias, Este mês, Mês passado, 90 dias, Este ano, Tudo) ou **De/Até** com calendário; **Cliente** (um ou todos), **Situação** (ativos, em implantação, pausados), **Buscar nome** e **Só com movimento**; **Filtrar** e **Limpar tudo**. Os cartões de totais somam só os clientes filtrados e mostram a variação contra o período anterior do mesmo tamanho (seta verde/vermelha; no custo, subir é vermelho). Na tabela, clicar no título da coluna ordena (de novo inverte) e há uma linha de total. O endereço antigo `?mes=AAAA-MM` continua funcionando.
+
 **Visão geral**
 - Períodos prontos: Hoje, 7 dias, 30 dias, Este mês, Mês passado, 90 dias, Este ano;
   ou datas "de / até" + **Aplicar**. Agrupar por dia, semana ou mês.
