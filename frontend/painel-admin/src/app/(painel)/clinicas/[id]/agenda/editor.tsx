@@ -673,24 +673,3 @@ export function EditorAgenda({
     </Formulario>
   );
 }
-
-/** Copia a ficha de perguntas para mandar ao cliente pelo WhatsApp. */
-export function CopiarFicha({ texto }: { texto: string }) {
-  const [copiado, setCopiado] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        await navigator.clipboard.writeText(texto);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 2500);
-      }}
-      className="inline-flex items-center gap-2 rounded-full border-2 border-contorno bg-superficie px-4 py-2 text-sm font-bold transition hover:border-tinta/40"
-    >
-      <ClipboardList aria-hidden className="size-4" />
-      {copiado
-        ? "Copiado! Cole no WhatsApp do cliente"
-        : "Copiar ficha para o cliente preencher"}
-    </button>
-  );
-}

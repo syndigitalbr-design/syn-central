@@ -6,6 +6,7 @@
 
 ## 10/12/2026
 
+- **Clientes (Agenda)** — **A ficha da agenda agora vai direto para o painel do cliente como formulário: clique em "Enviar ficha ao painel do cliente" e ele responde lá, em Formulários → Ficha da agenda (link: admin.syngroup.online → Clientes → cliente → Agenda).** As respostas aparecem na própria aba Agenda (verde quando respondida, vermelho enquanto espera), o grupo "Formulários respondidos" recebe o aviso e o botão de copiar para o WhatsApp continua lá.
 - **Clientes (IA)** — **A parte de grupos da IA de cada cliente ficou simples: 3 passos, "Onde a IA responde?" (só no privado, no privado e em grupos, ou só em grupos para testar), "Em quais grupos?" e "Quem a IA nunca responde" (link: admin.syngroup.online → Clientes → cliente → IA).** Em cima, uma frase diz o que está valendo agora; a lista de grupos só aparece quando a IA responde em grupo, com os ligados em cima. O quadro "Números que a IA responde" virou "Responder só alguns números no privado (opcional)", para não confundir com os grupos.
 
 ## 09/12/2026

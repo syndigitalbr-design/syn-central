@@ -19,7 +19,9 @@ import {
   acaoSalvarBaseAgenda,
   acaoSalvarHorarioAgenda,
 } from "./acoes";
-import { CopiarFicha, EditorAgenda } from "./editor";
+import { EditorAgenda } from "./editor";
+import { FichaAgenda } from "./ficha";
+import { lerFormulario, progresso as progressoFicha, respostasEmTexto } from "@/lib/formulario-cliente";
 import { EditorHorario } from "./horario";
 
 const ANCORA: Record<string, string> = {
@@ -50,7 +52,8 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
   const banco = await db();
   // tudo ao mesmo tempo (04/12/2026, "a agenda trava para entrar"): antes a lista de agendas do Google
   // esperava as outras leituras terminarem; o calendário em si carrega à parte (Suspense, mais abaixo)
-  const [syn, previa, config, [google, agendas]] = await Promise.all([
+  const [ficha, syn, previa, config, [google, agendas]] = await Promise.all([
+    lerFormulario(banco, id, "agenda"),
     contaGoogle(banco, "syn"),
     previaAgenda(banco, id),
     lerConfigAgenda(banco, id),
@@ -90,7 +93,6 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
                 : `Falta${progresso.faltaEssencial.length > 1 ? "m" : ""} ${progresso.faltaEssencial.length} ${progresso.faltaEssencial.length > 1 ? "coisas" : "coisa"} para a IA marcar horários sozinha`}
             </p>
           </div>
-          <CopiarFicha texto={fichaParaCliente(c.nome)} />
         </div>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {essenciais.map((i) => (
@@ -117,7 +119,16 @@ export default async function AbaAgenda({ params, searchParams }: PageProps<"/cl
             </a>
           ))}
         </p>
-        <p className="mt-2 text-xs text-tinta-suave">Dica: copie a ficha, mande no WhatsApp do cliente e, com as respostas, preencha o “Configurar” lá embaixo.</p>
+        <FichaAgenda
+          clinicaId={id}
+          status={ficha?.status ?? null}
+          enviadoEm={ficha?.enviadoEm}
+          respondidoEm={ficha?.respondidoEm}
+          respondidoPor={ficha?.respondidoPor}
+          {...(ficha ? progressoFicha(ficha) : { feitas: 0, total: 0 })}
+          respostas={ficha ? respostasEmTexto(ficha) : ""}
+          textoWhatsapp={fichaParaCliente(c.nome)}
+        />
       </section>
 
       {/* 2. liga e desliga */}

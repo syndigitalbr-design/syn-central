@@ -148,3 +148,30 @@ export async function acaoSalvarHorarioAgenda(id: string, _: Resultado, f: FormD
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }
+
+// ── Ficha da agenda no painel do cliente (10/12/2026) ──
+export async function acaoEnviarFichaAgenda(id: string): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { clinicaDaRota } = await import("@/lib/clinica-da-rota");
+    const c = await clinicaDaRota(id);
+    const { enviarFichaAgenda } = await import("@/lib/formulario-cliente");
+    await enviarFichaAgenda(await db(), admin.id, id, c.nome);
+    revalidatePath(`/clinicas/${id}/agenda`);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Não deu para enviar agora. Tente de novo.";
+  }
+}
+
+export async function acaoRecolherFichaAgenda(id: string): Promise<string | null> {
+  const admin = await exigirEscrita();
+  try {
+    const { recolherFichaAgenda } = await import("@/lib/formulario-cliente");
+    await recolherFichaAgenda(await db(), admin.id, id);
+    revalidatePath(`/clinicas/${id}/agenda`);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Não deu para tirar agora. Tente de novo.";
+  }
+}

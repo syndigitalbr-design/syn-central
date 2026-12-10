@@ -4,7 +4,10 @@ import { admins, clinicas, gastosIa } from "@/db/schema";
 import { comecarGeracao, lerGeracao, limparGeracao } from "./formulario-geracao";
 import {
   enviarAoCliente,
+  enviarFichaAgenda,
+  fichaAgendaEstrutura,
   gerarFormularioIa,
+  recolherFichaAgenda,
   lerFormulario,
   normalizarEstrutura,
   normalizarRespostas,
@@ -168,5 +171,33 @@ describe("formulário do cliente", () => {
     const cliente = { beta: { messages: { create: () => new Promise(() => undefined) } } } as unknown as ClienteIa;
     await comecarGeracao(db, c.id, "", "Matheus", cliente, new Date("2026-12-09T10:00:00Z"));
     expect((await lerGeracao(db, c.id, new Date("2026-12-09T10:13:00Z")))?.status).toBe("erro");
+  });
+});
+
+describe("ficha da agenda (10/12/2026)", () => {
+  it("vira formulário próprio no painel do cliente, separado do formulário geral", async () => {
+    const db = await criarDbTeste();
+    const [a] = await db.insert(admins).values({ nome: "Matheus", email: "m@syn.com", senhaHash: "x", totpSegredoCifrado: "x" }).returning();
+    const [c] = await db.insert(clinicas).values({ nome: "Bella", slug: "bella", nicho: "estetica" }).returning();
+    expect(fichaAgendaEstrutura("Bella").secoes.length).toBe(7);
+
+    await enviarFichaAgenda(db, a.id, c.id, "Bella");
+    let f = await lerFormulario(db, c.id, "agenda");
+    expect(f?.status).toBe("enviado");
+    expect(f?.titulo).toBe("Ficha da agenda");
+    expect(await lerFormulario(db, c.id)).toBeNull(); // o geral não muda
+
+    await responder(db, c.id, { dias: { texto: "Seg a sex, 8h às 18h" } }, { finalizar: true, quem: "Ana", qual: "agenda" });
+    f = await lerFormulario(db, c.id, "agenda");
+    expect(f?.status).toBe("respondido");
+    expect(respostasEmTexto(f!)).toContain("Seg a sex, 8h às 18h");
+
+    // reenviar não apaga as respostas; tirar do painel também não
+    await enviarFichaAgenda(db, a.id, c.id, "Bella");
+    await recolherFichaAgenda(db, a.id, c.id);
+    f = await lerFormulario(db, c.id, "agenda");
+    expect(f?.status).toBe("rascunho");
+    expect(progresso(f!).feitas).toBe(1);
+    await expect(responder(db, c.id, {}, { finalizar: true, quem: "Ana", qual: "agenda" })).rejects.toThrow(/não está disponível/);
   });
 });

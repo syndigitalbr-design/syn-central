@@ -467,7 +467,8 @@ async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, i
  * Formulário respondido (09/12/2026, pedido do Matheus): quando o cliente envia as respostas, os
  * grupos da SYN com a função "Formulários respondidos" recebem o aviso, uma vez por envio.
  */
-export async function avisarFormularioRespondido(db: Db, deps: DepsAvisos, clinicaId: string, d: { quem: string; feitas: number; total: number; quando: string }) {
+export async function avisarFormularioRespondido(db: Db, deps: DepsAvisos, clinicaId: string, d: { quem: string; feitas: number; total: number; quando: string; qual?: "geral" | "agenda" }) {
+  const agenda = d.qual === "agenda";
   const [cli] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
   if (!cli) return 0;
   const grupos = await db.select().from(recursosControle).where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
@@ -477,13 +478,13 @@ export async function avisarFormularioRespondido(db: Db, deps: DepsAvisos, clini
     if (c.funcao !== "formularios_syn" || !c.instancia || !g.whatsappGrupoId) continue;
     const r = await mandar(db, deps, g, configAvisos(g), c.instancia, clinicaId, cli.nome, {
       tipo: "formulario",
-      chave: `formulario:${clinicaId}:${d.quando}`,
+      chave: `${agenda ? "formulario-agenda" : "formulario"}:${clinicaId}:${d.quando}`,
       dados: { ...d },
       texto: juntar(
-        `📝 *Formulário respondido* | ${cli.nome}`,
+        agenda ? `📅 *Ficha da agenda respondida* | ${cli.nome}` : `📝 *Formulário respondido* | ${cli.nome}`,
         `Respondido por: *${d.quem}*`,
         `Perguntas respondidas: *${d.feitas} de ${d.total}*`,
-        `Ver as respostas: https://admin.syngroup.online/clinicas/${clinicaId}/formulario`,
+        `Ver as respostas: https://admin.syngroup.online/clinicas/${clinicaId}/${agenda ? "agenda" : "formulario"}`,
       ),
     });
     if (r === "enviado") enviados++;

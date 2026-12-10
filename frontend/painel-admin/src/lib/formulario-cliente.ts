@@ -21,19 +21,24 @@ export * from "./formulario-base";
  *    (ex.: "Sim, horário: ___", "Alicate: R$ ___  Prazo: ___ dias").
  * Fica em `preferencias` (chave `formulario:<clinicaId>`), sem mudar tabelas.
  */
-const chave = (clinicaId: string) => `formulario:${clinicaId}`;
+/**
+ * Dois formulários por cliente (10/12/2026): o "geral" (o de sempre) e a "agenda" (ficha da agenda:
+ * horários, serviços, quem atende, regras…), que fica em `formulario-agenda:<clinicaId>`.
+ */
+export type QualFormulario = "geral" | "agenda";
+const chave = (clinicaId: string, qual: QualFormulario = "geral") => (qual === "agenda" ? `formulario-agenda:${clinicaId}` : `formulario:${clinicaId}`);
 
-export async function lerFormulario(db: Db, clinicaId: string): Promise<Formulario | null> {
-  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chave(clinicaId)));
+export async function lerFormulario(db: Db, clinicaId: string, qual: QualFormulario = "geral"): Promise<Formulario | null> {
+  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chave(clinicaId, qual)));
   const v = p?.v as Formulario | undefined;
   return v?.secoes ? v : null;
 }
 
-async function gravar(db: Db, adminId: string | null, clinicaId: string, f: Formulario) {
+async function gravar(db: Db, adminId: string | null, clinicaId: string, f: Formulario, qual: QualFormulario = "geral") {
   const valor = { ...f, atualizadoEm: new Date().toISOString() };
   await db
     .insert(preferencias)
-    .values({ chave: chave(clinicaId), valor, atualizadoPor: adminId })
+    .values({ chave: chave(clinicaId, qual), valor, atualizadoPor: adminId })
     .onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: new Date(), atualizadoPor: adminId } });
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();
@@ -64,8 +69,9 @@ export async function apagarFormulario(db: Db, adminId: string, clinicaId: strin
 }
 
 /** O cliente salva (rascunho) ou envia as respostas. Só se o formulário foi enviado a ele. */
-export async function responder(db: Db, clinicaId: string, bruto: unknown, o: { finalizar: boolean; quem: string }) {
-  const f = await lerFormulario(db, clinicaId);
+export async function responder(db: Db, clinicaId: string, bruto: unknown, o: { finalizar: boolean; quem: string; qual?: QualFormulario }) {
+  const qual = o.qual ?? "geral";
+  const f = await lerFormulario(db, clinicaId, qual);
   if (!f || f.status === "rascunho") throw new Error("Este formulário não está disponível.");
   const respostas = normalizarRespostas(f, bruto);
   await gravar(db, null, clinicaId, {
@@ -73,8 +79,67 @@ export async function responder(db: Db, clinicaId: string, bruto: unknown, o: { 
     respostas,
     respondidoPor: o.quem,
     ...(o.finalizar ? { status: "respondido", respondidoEm: new Date().toISOString() } : {}),
+  }, qual);
+  if (o.finalizar) await registrarAuditoria(db, { adminId: null, acao: qual === "agenda" ? "agenda.ficha.responder" : "formulario.responder", alvo: clinicaId, depois: { quem: o.quem, ...progresso({ ...f, respostas }) }, sucesso: true });
+}
+
+// ── Ficha da agenda (10/12/2026): a antiga ficha de copiar e colar virou formulário no painel do cliente ──
+export function fichaAgendaEstrutura(nomeCliente: string): Pick<Formulario, "titulo" | "intro" | "secoes"> {
+  const p = (id: string, texto: string, tipo: Formulario["secoes"][number]["perguntas"][number]["tipo"], extra: Record<string, unknown> = {}) => ({ id, texto, tipo, ...extra });
+  return normalizarEstrutura({
+    titulo: "Ficha da agenda",
+    intro: `Para a IA da ${nomeCliente} marcar horários certinho, responda estas perguntas. Tudo fica salvo e dá para continuar depois.`,
+    secoes: [
+      { id: "horario", titulo: "Horário de atendimento", perguntas: [
+        p("dias", "Quais dias e horários vocês atendem?", "longa", { ajuda: "Ex.: segunda a sexta das 8h às 18h; sábado das 8h às 12h" }),
+        p("almoco", "Tem pausa para almoço?", "unica", { opcoes: ["Não", "Sim, das ___ às ___"] }),
+      ] },
+      { id: "servicos", titulo: "Serviços", perguntas: [
+        p("servicos", "Quais serviços a IA pode agendar? Para cada um: quanto tempo dura e o preço (ou “sob avaliação”).", "longa", { ajuda: "Um por linha. Ex.: Limpeza – 40 min – R$ 150" }),
+      ] },
+      { id: "quem", titulo: "Quem atende", perguntas: [
+        p("profissionais", "Nome de cada profissional, o que faz e em quais dias e horários atende.", "longa", { ajuda: "Se for só uma pessoa, escreva só o nome dela." }),
+      ] },
+      { id: "regras", titulo: "Regras de horário", perguntas: [
+        p("antecedencia", "Com quanta antecedência, no mínimo, dá para marcar?", "unica", { opcoes: ["1 hora antes", "___ horas antes", "Só a partir do dia seguinte"], outra: true }),
+        p("dias_frente", "Até quantos dias para a frente a IA pode marcar?", "unica", { opcoes: ["7 dias", "15 dias", "30 dias"], outra: true }),
+        p("folga", "Precisa de folga entre um atendimento e outro?", "unica", { opcoes: ["Não", "Sim, ___ minutos"] }),
+      ] },
+      { id: "fechados", titulo: "Dias fechados", perguntas: [
+        p("fechados", "Algum feriado, férias ou dia sem atendimento nas próximas semanas?", "longa"),
+      ] },
+      { id: "pedir", titulo: "O que pedir a quem agenda", perguntas: [
+        p("pedir", "O que a IA deve perguntar antes de confirmar o horário?", "varias", { opcoes: ["Nome completo", "Data de nascimento", "CPF", "Convênio", "Se é a primeira vez", "E-mail"], outra: true }),
+      ] },
+      { id: "combinados", titulo: "Combinados", perguntas: [
+        p("confirmar", "Como vocês confirmam o horário?", "curta"),
+        p("cancelar", "Cancelar ou remarcar: com quanta antecedência? Tem taxa?", "curta"),
+        p("atraso", "Atrasos: quanto tempo de tolerância?", "curta"),
+        p("preparo", "Preparo: a pessoa precisa levar ou fazer algo antes?", "longa"),
+        p("pagamento", "Pagamento: formas aceitas e convênios.", "curta"),
+        p("endereco", "Endereço, ponto de referência e estacionamento.", "longa"),
+        p("lembrete", "Querem que a IA mande um lembrete antes do horário?", "unica", { opcoes: ["Não", "Sim, 1 dia antes", "Sim, 2 horas antes", "Sim, ___ antes"] }),
+      ] },
+    ],
   });
-  if (o.finalizar) await registrarAuditoria(db, { adminId: null, acao: "formulario.responder", alvo: clinicaId, depois: { quem: o.quem, ...progresso({ ...f, respostas }) }, sucesso: true });
+}
+
+/** Manda a ficha da agenda para o painel do cliente (cria na 1ª vez; depois só reenvia, sem perder respostas). */
+export async function enviarFichaAgenda(db: Db, adminId: string, clinicaId: string, nomeCliente: string) {
+  const atual = await lerFormulario(db, clinicaId, "agenda");
+  const f: Formulario = atual
+    ? { ...atual, status: atual.respondidoEm ? "respondido" : "enviado" }
+    : { ...fichaAgendaEstrutura(nomeCliente), status: "enviado" };
+  await gravar(db, adminId, clinicaId, { ...f, enviadoEm: new Date().toISOString() }, "agenda");
+  await registrarAuditoria(db, { adminId, acao: "agenda.ficha.enviar", alvo: clinicaId, sucesso: true });
+}
+
+/** Tira a ficha do painel do cliente (as respostas ficam guardadas). */
+export async function recolherFichaAgenda(db: Db, adminId: string, clinicaId: string) {
+  const atual = await lerFormulario(db, clinicaId, "agenda");
+  if (!atual) return;
+  await gravar(db, adminId, clinicaId, { ...atual, status: "rascunho" }, "agenda");
+  await registrarAuditoria(db, { adminId, acao: "agenda.ficha.recolher", alvo: clinicaId, sucesso: true });
 }
 
 // ── Formulário padrão (09/12/2026): o modelo que vale para todos os clientes ──

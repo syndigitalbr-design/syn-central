@@ -33,8 +33,9 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   const teste = ehTeste(cfg?.plano) ? await lerTeste(banco, c.clinicaId) : null;
   // formulário da SYN (09/12/2026): o item só aparece quando a SYN enviou um
   const { lerFormulario } = await import("@/lib/formulario-cliente");
-  const form = await lerFormulario(banco, c.clinicaId);
-  const formulario = !form || form.status === "rascunho" ? null : form.status === "enviado" ? ("pendente" as const) : ("ok" as const);
+  // 10/12/2026: o Formulário e a Ficha da agenda; o selo aparece se qualquer um faltar responder
+  const forms = (await Promise.all([lerFormulario(banco, c.clinicaId), lerFormulario(banco, c.clinicaId, "agenda")])).filter((f) => f && f.status !== "rascunho");
+  const formulario = !forms.length ? null : forms.some((f) => f!.status === "enviado") ? ("pendente" as const) : ("ok" as const);
   const plano = <CartaoPlano plano={ehTeste(cfg?.plano) ? nomeDoPlano(cfg?.plano, teste?.dias ?? (await lerDiasTestePadrao(banco))) : cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
