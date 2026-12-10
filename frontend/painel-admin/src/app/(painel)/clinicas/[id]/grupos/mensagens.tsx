@@ -24,21 +24,18 @@ function TextoWhats({ texto }: { texto: string }) {
 }
 
 /**
- * Conversas → GRUPOS DE AVISO (09/12/2026, pedido do Matheus): só os grupos de aviso do cliente,
+ * Grupos → MENSAGENS DOS GRUPOS (09/12/2026; desde 10/12/2026 na aba Grupos): os grupos do cliente,
  * com tudo o que o painel mandou em cada um, como numa conversa. Atualiza sozinho com a página.
  */
 export async function ConversaDosGrupos({ clinicaId, grupoId }: { clinicaId: string; grupoId?: string }) {
   const { grupos, avisos } = await conversaDosGrupos(await db(), clinicaId, grupoId);
   const atual = grupos.find((g) => g.id === grupoId) ?? null;
-  const base = `/clinicas/${clinicaId}/conversas?visao=grupos`;
+  const base = `/clinicas/${clinicaId}/grupos?ver=mensagens`;
   if (!grupos.length) {
     return (
       <div className="cartao p-6 text-center">
-        <p className="text-lg font-extrabold">Este cliente ainda não tem grupo de aviso.</p>
-        <p className="mt-1 text-sm text-tinta-suave">Crie o grupo de agenda ou o de alertas e os avisos aparecem aqui.</p>
-        <Link href={`/clinicas/${clinicaId}/conversas?visao=config-grupos`} className="botao botao-primario mt-3 inline-flex">
-          Criar grupo →
-        </Link>
+        <p className="text-lg font-extrabold">Ainda não tem grupo.</p>
+        <p className="mt-1 text-sm text-tinta-suave">Crie um grupo no passo 1 e o que for mandado nele aparece aqui.</p>
       </div>
     );
   }
@@ -46,20 +43,17 @@ export async function ConversaDosGrupos({ clinicaId, grupoId }: { clinicaId: str
   return (
     <div className="grid gap-3 lg:h-full lg:grid-cols-[16rem_1fr]">
       <nav className="cartao overflow-y-auto p-2">
-        <Link href={base} className={`block rounded-lg px-3 py-2 text-sm font-bold ${!atual ? "bg-acao" : "hover:bg-superficie-2"}`}>
+        <Link href={`${base}#mensagens`} className={`block rounded-lg px-3 py-2 text-sm font-bold ${!atual ? "bg-acao" : "hover:bg-superficie-2"}`}>
           Todos os grupos ({grupos.length})
         </Link>
         {grupos.map((g) => (
-          <Link key={g.id} href={`${base}&g=${g.id}`} className={`mt-1 block rounded-lg px-3 py-2 text-sm ${atual?.id === g.id ? "bg-acao font-bold" : "hover:bg-superficie-2"}`}>
+          <Link key={g.id} href={`${base}&g=${g.id}#mensagens`} className={`mt-1 block rounded-lg px-3 py-2 text-sm ${atual?.id === g.id ? "bg-acao font-bold" : "hover:bg-superficie-2"}`}>
             <span className="block font-bold">{g.nome}</span>
             <span className="text-xs text-tinta-suave">
               {g.modelo ? MODELOS_GRUPO[g.modelo].titulo : "Grupo de avisos"} · {g.enviados} avisos
             </span>
           </Link>
         ))}
-        <Link href={`/clinicas/${clinicaId}/conversas?visao=config-grupos`} className="mt-2 block px-3 py-2 text-xs font-bold underline">
-          Gerenciar grupos →
-        </Link>
       </nav>
       <section className="cartao flex min-h-[20rem] flex-col overflow-hidden">
         <header className="border-b-2 border-dashed border-linha px-4 py-2.5">

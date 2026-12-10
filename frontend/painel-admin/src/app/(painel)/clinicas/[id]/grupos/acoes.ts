@@ -15,6 +15,7 @@ const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const atualizar = (id: string) => {
   revalidatePath(`/clinicas/${id}/grupos`);
   revalidatePath(`/clinicas/${id}/conversas`);
+  revalidatePath(`/clinicas/${id}/ia`);
   revalidatePath("/controle", "layout");
 };
 

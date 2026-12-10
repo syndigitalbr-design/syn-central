@@ -382,7 +382,7 @@ export async function PainelConversas({
                           {" "}
                           Falta criar o grupo de alertas (é nele que vocês ficam sabendo e fazem a IA voltar).{" "}
                           <Link
-                            href={`/clinicas/${dono.id}/conversas?visao=config-grupos`}
+                            href={`/clinicas/${dono.id}/grupos`}
                             className="font-bold underline"
                           >
                             Criar o grupo →

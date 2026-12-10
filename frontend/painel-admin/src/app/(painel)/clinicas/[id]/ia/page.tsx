@@ -54,14 +54,7 @@ import { BateriaIa } from "./bateria";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
 import { QuemResponde } from "./quem-responde";
-import {
-  contatosParaEscolher,
-  grupoLiberado,
-  gruposDoCliente,
-  lerGrupos,
-  lerIgnorados,
-  ondeResponde,
-} from "@/lib/quem-responde";
+import { contatosParaEscolher, lerIgnorados } from "@/lib/quem-responde";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
 /** Um número do ritmo dentro de uma frase ("Esperar [10] segundos depois…"), para ficar claro o que ele faz. */
@@ -519,15 +512,22 @@ export default async function AbaIa({
 
       {/* 09/12/2026: grupos e contatos pessoais, de forma visual */}
       <Painel
-        titulo="Quem a IA responde"
+        titulo="Quem a IA nunca responde"
         faixa="amarelo"
-        descricao="Três perguntas: onde a IA responde (privado, grupos ou os dois), em quais grupos e quem ela nunca responde."
+        descricao="Contatos pessoais (família, amigos, fornecedores) que a IA nunca responde. Grupos e o modo teste ficam na aba Grupos."
       >
+        <p className="mb-3 text-sm">
+          A IA em grupos (e o modo &quot;testar só no grupo&quot;) fica na aba{" "}
+          <Link href={`/clinicas/${id}/grupos`} className="font-bold underline">
+            Grupos
+          </Link>
+          .
+        </p>
         {/* carrega à parte: a aba abre na hora mesmo se o WhatsApp demorar para listar os grupos */}
         <Suspense
           fallback={
             <p className="animate-pulse text-sm text-tinta-suave">
-              Carregando grupos e contatos…
+              Carregando contatos…
             </p>
           }
         >
@@ -939,12 +939,10 @@ async function GastoDoCliente({ clinicaId }: { clinicaId: string }) {
   return <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId })} />;
 }
 
-/** Carrega grupos, contatos pessoais e contatos para escolher (09/12/2026). */
+/** Carrega os contatos pessoais e os contatos para escolher (os grupos ficam na aba Grupos, 10/12/2026). */
 async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
   const banco = await db();
-  const [cfg, grupos, ignorados, lista] = await Promise.all([
-    lerGrupos(banco, clinicaId),
-    gruposDoCliente(banco, clinicaId),
+  const [ignorados, lista] = await Promise.all([
     lerIgnorados(banco, clinicaId),
     contatosParaEscolher(banco, clinicaId),
   ]);
@@ -957,8 +955,9 @@ async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
   return (
     <QuemResponde
       clinicaId={clinicaId}
-      onde={ondeResponde(cfg)}
-      grupos={grupos.map((g) => ({ ...g, ligado: grupoLiberado(cfg, g.id) }))}
+      parte="pessoais"
+      onde="privado"
+      grupos={[]}
       pessoais={ignorados.map((n) => ({ numero: n, nome: nomeDe(n) }))}
       contatos={lista}
     />
