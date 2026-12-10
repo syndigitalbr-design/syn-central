@@ -16,6 +16,7 @@ import { BuscaInteligente } from "@/components/busca-inteligente";
 import { NOME_PAINEL, nivelDoPlano } from "@/lib/cliente/planos";
 import { nomeStatus } from "@/lib/rotulos";
 import { DetalheAcessoCliente } from "../clinicas/[id]/acesso/detalhe";
+import { ehTeste, lerTeste, situacaoTeste } from "@/lib/teste-gratis";
 import {
   acaoCriarAdminPainel,
   acaoLoginAdminPainel,
@@ -104,6 +105,11 @@ export async function AbaAcessosClientes({
       .innerJoin(usuariosCliente, eq(usuariosCliente.id, sessoesCliente.usuarioId))
       .groupBy(usuariosCliente.clinicaId),
   ]);
+  const testes = new Map(
+    await Promise.all(
+      todos.filter((c) => ehTeste(c.plano)).map(async (c) => [c.id, await lerTeste(banco, c.id)] as const),
+    ),
+  );
   const cartoes = todos.map((c) => {
     const meus = logins.filter((l) => l.clinicaId === c.id);
     const ultimoLogin = meus.reduce<Date | null>(
@@ -191,6 +197,15 @@ export async function AbaAcessosClientes({
                     <li>
                       <b className="text-tinta">Plano:</b>{" "}
                       {c.plano ? `${c.plano} (${NOME_PAINEL[nivelDoPlano(c.plano)].toLowerCase()})` : "sem plano (tudo liberado)"}
+                      {ehTeste(c.plano) && (() => {
+                        const t = testes.get(c.id);
+                        const s = t ? situacaoTeste(t, agora) : null;
+                        return (
+                          <b className={`ml-1 ${s?.terminou ? "text-falha" : "text-ok"}`}>
+                            · {s ? s.texto : "sem data"}
+                          </b>
+                        );
+                      })()}
                     </li>
                     <li>
                       <b className="text-tinta">Logins:</b>{" "}

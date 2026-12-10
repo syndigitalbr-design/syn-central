@@ -10,7 +10,8 @@ import { listarAcessosCliente, SENHA_MINIMA_CLIENTE } from "@/lib/cliente/auth";
 import { dataHora, telefone } from "@/lib/formato";
 import { lerConfigLimites, lerLimitesSalvosDoCliente, usoDeHoje } from "@/lib/limites-plano";
 import { AreaTexto } from "@/components/ui";
-import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { ehTeste, lerTeste, situacaoTeste } from "@/lib/teste-gratis";
+import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoTesteGratis, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
 
 const ENDERECO_CLIENTE = "https://clientes.syngroup.online";
 
@@ -51,7 +52,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
   const agora = new Date();
   const acessos = await listarAcessosCliente(banco, id);
   const ids = acessos.map((a) => a.id);
-  const [uso, salvos, cfgLimites, sessoes, [whats], bloqueios] = await Promise.all([
+  const [uso, salvos, cfgLimites, sessoes, [whats], bloqueios, teste] = await Promise.all([
     usoDeHoje(banco, id),
     lerLimitesSalvosDoCliente(banco, id),
     lerConfigLimites(banco),
@@ -70,7 +71,10 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
           .where(and(eq(usuariosCliente.clinicaId, id), inArray(usuariosCliente.id, ids)))
           .orderBy(desc(usuariosCliente.criadoEm))
       : Promise.resolve([] as { id: string; bloqueadoAte: Date | null; falhas: number }[]),
+    lerTeste(banco, id),
   ]);
+  const emTeste = ehTeste(c.plano);
+  const sitTeste = teste ? situacaoTeste(teste, agora) : null;
   const doPlano = cfgLimites.planos[uso.nivel];
   const qtd = (n: number, s: string) => (n ? `${n} ${s}` : "sem limite");
   const sessaoDe = (u: string) => sessoes.find((s) => s.usuarioId === u);
@@ -83,7 +87,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
     ["Logins", String(acessos.length), acessos.length ? (acessos.length === 1 ? "pessoa com login" : "pessoas com login") : "crie um abaixo"],
     ["Último acesso", haQuanto(ultimo, agora), ultimo ? dataHora(ultimo) : "ainda não entrou"],
     ["Usou o painel", haQuanto(usoMaisRecente, agora), `${aparelhos} ${aparelhos === 1 ? "aparelho conectado" : "aparelhos conectados"}`],
-    ["Plano", c.plano ?? "Sem plano", c.plano ? NOME_PAINEL[nivel] : "tudo liberado"],
+    ["Plano", c.plano ?? "Sem plano", emTeste && sitTeste ? sitTeste.texto : c.plano ? NOME_PAINEL[nivel] : "tudo liberado"],
     ["WhatsApp", NOME_WHATS[whats?.status ?? "sem_instancia"], whats?.numero ? telefone(whats.numero) : "sem número"],
     ["IA hoje", uso.semLimite ? String(uso.pessoas) : `${uso.pessoas}${uso.contatosDia ? ` / ${uso.contatosDia}` : ""}`, uso.barradas ? `${uso.barradas} ficaram para a equipe` : "pessoas atendidas"],
   ];
@@ -190,6 +194,31 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
             ]}
           />
         </Formulario>
+        {emTeste && (
+          <div className={`mt-4 rounded-xl border-2 p-3 ${sitTeste?.terminou ? "border-falha bg-falha/10" : "border-contorno bg-superficie-2"}`}>
+            <p className="font-titulo text-lg font-extrabold">
+              Teste grátis: {sitTeste ? sitTeste.texto : "ainda não começou"}
+            </p>
+            {teste && (
+              <p className="text-sm text-tinta-suave">
+                Começou em {dataHora(teste.inicio)} · {sitTeste?.terminou ? "terminou" : "termina"} em <b className="text-tinta">{dataHora(teste.ate)}</b> ({teste.dias} {teste.dias === 1 ? "dia" : "dias"}, virando às {teste.hora})
+              </p>
+            )}
+            <Formulario
+              acao={acaoTesteGratis.bind(null, id)}
+              textoBotao={teste ? "Salvar e recomeçar a contagem" : "Começar o teste"}
+              variante="secundario"
+              semRascunho
+              className="mt-3 flex flex-wrap items-end gap-2"
+            >
+              <Campo rotulo="Quantos dias" name="dias" type="number" min={1} max={365} required defaultValue={teste?.dias ?? 3} />
+              <Campo rotulo="Termina às (hora de Brasília)" name="hora" type="time" required defaultValue={teste?.hora ?? "18:00"} />
+            </Formulario>
+            <p className="mt-2 text-xs text-tinta-suave">
+              A contagem recomeça a partir de hoje: o teste termina no último dia, na hora escolhida. Ex.: 3 dias e 18:00, salvo hoje, termina daqui a 3 dias às 18h.
+            </p>
+          </div>
+        )}
       </Painel>
 
       <Painel

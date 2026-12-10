@@ -19,7 +19,9 @@ export type NivelPlano = "start" | "pro" | "elite";
 export type RecursoPainel = "relatorioCompleto" | "relatorioElite" | "bi" | "crm" | "followup";
 
 /** As opções que o admin escolhe (o texto é o que aparece no cartão "Plano Atual"). */
-export const PLANOS_PAINEL = ["SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"] as const;
+export const PLANOS_PAINEL = ["SYN TESTE GRÁTIS", "SYN START", "SYN PRO", "SYN ELITE", "SYN PERSONALIZADO"] as const;
+/** Os planos pagos (sem o teste grátis): os que entram em contrato. */
+export const PLANOS_PAGOS = PLANOS_PAINEL.filter((p) => !/teste/i.test(p));
 
 const ORDEM: NivelPlano[] = ["start", "pro", "elite"];
 

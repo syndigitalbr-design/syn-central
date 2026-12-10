@@ -24,7 +24,7 @@ function planoDoSite(nome: string) {
  * a lista do que o plano inclui quebrava em várias linhas e deixava o cartão alto demais; o que o
  * plano inclui está em "Ver meu plano". Com e sem plano, o cartão tem o mesmo formato.
  */
-export function CartaoPlano({ plano }: { plano: string | null | undefined }) {
+export function CartaoPlano({ plano, teste }: { plano: string | null | undefined; teste?: string }) {
   const nome = plano?.trim() ?? "";
   const p = nome ? planoDoSite(nome) : null;
   const { Icone, cor } = p ? (VISUAL[p.id as keyof typeof VISUAL] ?? VISUAL.pro) : { Icone: Crown, cor: "#a9701f" };
@@ -43,6 +43,7 @@ export function CartaoPlano({ plano }: { plano: string | null | undefined }) {
         </div>
         {elite && <Crown aria-hidden className="size-[18px] shrink-0 text-[#e0a100]" fill="#ffd34d" strokeWidth={1.8} />}
       </div>
+      {teste && <p className="mt-2 rounded-lg bg-[#a9701f]/15 px-2 py-1 text-center text-[11.5px] font-semibold text-[#8a5a12]">{teste}</p>}
       <Link
         href="/configuracoes?aba=plano"
         className={`mt-3 flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${p ? "text-white hover:brightness-110" : "border border-linha-forte text-tinta-media hover:border-azul hover:text-azul"}`}

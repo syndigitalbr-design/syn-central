@@ -28,7 +28,10 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // o que o plano não libera fica no menu com cadeado (28/11/2026)
   const bloqueados = [...(temAcesso(cfg?.plano, "bi") ? [] : ["/bi"]), ...(temAcesso(cfg?.plano, "crm") ? [] : ["/crm"])];
   // rodapé do menu: cartão do plano (o tema fica só em Configurações)
-  const plano = <CartaoPlano plano={cfg?.plano} />;
+  // teste grátis (09/12/2026): o cartão mostra quantos dias faltam
+  const { ehTeste, lerTeste, situacaoTeste } = await import("@/lib/teste-gratis");
+  const teste = ehTeste(cfg?.plano) ? await lerTeste(banco, c.clinicaId) : null;
+  const plano = <CartaoPlano plano={cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}

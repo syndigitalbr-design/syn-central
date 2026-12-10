@@ -40,11 +40,29 @@ export async function acaoRemoverAcessoCliente(clinicaId: string, usuarioId: str
 }
 
 export async function acaoPlanoDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
-  await exigirEscrita();
+  const admin = await exigirEscrita();
   const { definirPlanoCliente } = await import("@/lib/cliente/painel");
-  const r = await tentar("Plano salvo. Já aparece no painel do cliente.", async () => definirPlanoCliente(await db(), clinicaId, String(form.get("plano") ?? "")));
+  const { ehTeste, garantirTeste } = await import("@/lib/teste-gratis");
+  const plano = String(form.get("plano") ?? "");
+  const r = await tentar(ehTeste(plano) ? "Teste grátis ligado: começou hoje, com 3 dias. Ajuste os dias e a hora logo abaixo." : "Plano salvo. Já aparece no painel do cliente.", async () => {
+    await definirPlanoCliente(await db(), clinicaId, plano);
+    if (ehTeste(plano)) await garantirTeste(await db(), admin.id, clinicaId);
+  });
   revalidatePath(`/clinicas/${clinicaId}/acesso`);
   revalidatePath("/configuracoes");
+  return r;
+}
+
+/** Teste grátis (09/12/2026): quantos dias e a hora em que termina; conta de novo a partir de hoje. */
+export async function acaoTesteGratis(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarTeste } = await import("@/lib/teste-gratis");
+  const r = await tentar("Teste grátis salvo: a contagem recomeçou a partir de hoje.", async () => {
+    await salvarTeste(await db(), admin.id, clinicaId, Number(form.get("dias")), String(form.get("hora") ?? ""));
+  });
+  revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
+  revalidatePath("/clinicas");
   return r;
 }
 

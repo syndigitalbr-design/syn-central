@@ -3,7 +3,7 @@ import { Formulario } from "@/components/formulario";
 import { AreaTexto, Cabecalho, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
-import { PLANOS_PAINEL } from "@/lib/cliente/planos";
+import { PLANOS_PAGOS } from "@/lib/cliente/planos";
 import { CAMPOS_SYN_FIXOS, lerDadosSyn, listarModelos, podeContratos, todosContratos } from "@/lib/contratos/contratos";
 import { acaoDadosSyn, acaoSalvarModelo } from "./acoes";
 import { dataHora, SeloStatus, SemAcesso } from "./comum";
@@ -14,7 +14,7 @@ function SeletorPlano({ valor }: { valor?: string | null }) {
       Para qual plano
       <select name="plano" defaultValue={valor ?? ""} className="mt-1 block w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2">
         <option value="">Qualquer plano</option>
-        {PLANOS_PAINEL.map((p) => (
+        {PLANOS_PAGOS.map((p) => (
           <option key={p} value={p}>
             {p}
           </option>
