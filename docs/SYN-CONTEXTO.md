@@ -249,7 +249,7 @@ URL: https://n8n.syngroup.online · Credencial: **SYN | Telegram Bot** (id `swMD
 |---|---|
 | Código | Claude do VS Code (Claude Code), pasta `frontend/painel-admin`, branch `main` |
 | Repositório | https://github.com/syndigitalbr-design/syn-central (**privado**, conta syndigitalbr-design = syndigital.br@gmail.com) |
-| CI/CD | GitHub Actions `painel-admin.yml`: job **testar** (typegen + tsc + testes) → job **publicar** (imagem Docker) → job **avisar** (resumo no WhatsApp pelo n8n, WF 08; nunca derruba o Actions). Passo a passo em [deploy.md](painel-admin/deploy.md) |
+| CI/CD | GitHub Actions `painel-admin.yml`: ao mesmo tempo: **tipos** (typegen + tsc), **testar** (testes em 4 máquinas) e **montar** (imagem Docker só com o código da versão) → **liberar** (se tudo passou: a imagem vira `latest` e o Easypanel atualiza) → **avisar** (resumo no WhatsApp pelo n8n, WF 08; nunca derruba o Actions). Passo a passo em [deploy.md](painel-admin/deploy.md) |
 | Documentação completa | Telas, rotas, segurança, integrações, banco, deploy e operação: ver o **Mapa da documentação** (seção 0) |
 | Imagem | `ghcr.io/syndigitalbr-design/syn-painel-admin:latest` |
 | App no Easypanel | `syn-central`, Source = Docker Image (usuário `syndigitalbr-design` + token read:packages), porta 3000, limite de 512 MB |

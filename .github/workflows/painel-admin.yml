@@ -1,8 +1,9 @@
 # Monta o painel admin no GitHub (o servidor só roda o resultado).
 # A cada mudança em frontend/painel-admin na branch main:
-#   1. roda os testes  2. monta a imagem  3. publica no GitHub (ghcr.io)
-#   4. avisa o Easypanel para atualizar (se o segredo EASYPANEL_DEPLOY_URL existir)
-#   5. avisa o n8n (WF 08), que manda o resumo da atualização no WhatsApp dos sócios
+#   1. confere os tipos, roda os testes (em 4 partes) e monta a imagem, tudo ao mesmo tempo
+#   2. se tudo passou, marca a imagem como "latest" no GitHub (ghcr.io)
+#   3. avisa o Easypanel para atualizar (se o segredo EASYPANEL_DEPLOY_URL existir)
+#   4. avisa o n8n (WF 08), que manda o resumo da atualização no WhatsApp dos sócios
 #      (segredo N8N_UPDATE_WEBHOOK; se falhar, não derruba nada)
 name: painel-admin
 
@@ -23,13 +24,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 10/12/2026: tempo limite em cada etapa. Sem ele, uma rodada travada ficava até 6 h presa e, com a
-  # fila (cancel-in-progress: false), segurava todas as outras atrás dela.
-  testar:
+  # 10/12/2026 (pedido do Matheus: "20 minutos é tempo demais"): tudo em paralelo.
+  #   - tipos: confere os tipos (1 máquina)
+  #   - testar: os testes divididos em 4 máquinas ao mesmo tempo (antes: 1 máquina, ~16 min)
+  #   - montar: monta a imagem AO MESMO TEMPO que os testes e guarda só com o código da versão
+  #   - liberar: só se tipos + testes + montagem deram certo, a imagem vira a "latest" e o Easypanel atualiza
+  # Teste falhou → nada vai para o ar (igual a antes). Tempo limite em cada etapa (rodada travada não segura a fila).
+  tipos:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      testes: ${{ steps.testes.outputs.resumo }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend/painel-admin
@@ -44,18 +47,41 @@ jobs:
       # gera os tipos das rotas (PageProps, LayoutProps) antes de checar os tipos
       - run: npx next typegen
       - run: npx tsc --noEmit
-      # roda os testes e guarda "N de N" para o aviso no WhatsApp
-      - id: testes
-        run: |
-          npx vitest run --reporter=default --reporter=json --outputFile=resultado-testes.json --teardownTimeout=20000
-          node -e "const r=require('./resultado-testes.json');console.log('resumo='+r.numPassedTests+' de '+r.numTotalTests)" >> "$GITHUB_OUTPUT"
 
-  publicar:
-    needs: testar
+  testar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        parte: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: frontend/painel-admin
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/painel-admin/package-lock.json
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.parte }}/4 --reporter=default --reporter=json --outputFile=resultado-testes-${{ matrix.parte }}.json --teardownTimeout=20000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resultado-testes-${{ matrix.parte }}
+          path: frontend/painel-admin/resultado-testes-${{ matrix.parte }}.json
+          retention-days: 1
+
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      imagem: ${{ steps.nome.outputs.imagem }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: nome
+        run: echo "imagem=ghcr.io/${{ github.repository_owner }}/syn-painel-admin" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -65,10 +91,10 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/syn-painel-admin
+          images: ${{ steps.nome.outputs.imagem }}
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=sha,format=long
+      # só com o código da versão: a "latest" (a que o Easypanel usa) só muda no liberar
       - uses: docker/build-push-action@v7
         with:
           context: frontend/painel-admin
@@ -77,16 +103,43 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  liberar:
+    needs: [tipos, testar, montar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      testes: ${{ steps.testes.outputs.resumo }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: resultado-testes-*
+          merge-multiple: true
+      # "N de N" (somando as 4 partes) para o aviso no WhatsApp
+      - id: testes
+        run: |
+          node -e "const fs=require('fs');let p=0,t=0;for(const f of fs.readdirSync('.').filter(f=>f.startsWith('resultado-testes-'))){const r=JSON.parse(fs.readFileSync(f,'utf8'));p+=r.numPassedTests;t+=r.numTotalTests}console.log('resumo='+p+' de '+t)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Marcar a imagem testada como a atual (latest)
+        env:
+          IMAGEM: ${{ needs.montar.outputs.imagem }}
+        run: |
+          docker buildx imagetools create -t "$IMAGEM:latest" -t "$IMAGEM:sha-${GITHUB_SHA::7}" "$IMAGEM:sha-$GITHUB_SHA"
       - name: Avisar o Easypanel
         env:
           URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
         if: env.URL != ''
         run: curl -fsS --max-time 60 --retry 2 -X POST "$URL"
 
-  # Resumo da atualização no WhatsApp (n8n, WF 08). Só roda se testar e publicar deram certo
+  # Resumo da atualização no WhatsApp (n8n, WF 08). Só roda se o liberar deu certo
   # na main. continue-on-error: se o n8n estiver fora do ar, o Actions continua verde.
   avisar:
-    needs: [testar, publicar]
+    needs: [liberar]
     if: success() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -106,7 +159,7 @@ jobs:
           ANTES: ${{ github.event.before }}
           DEPOIS: ${{ github.sha }}
           VERSAO: ${{ github.sha }}
-          TESTES: ${{ needs.testar.outputs.testes }}
+          TESTES: ${{ needs.liberar.outputs.testes }}
           AUTOR: ${{ github.event.pusher.name || github.actor }}
           LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMITS: ${{ toJSON(github.event.commits) }}

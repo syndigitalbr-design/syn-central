@@ -18,26 +18,22 @@ O servidor **não monta** nada: só baixa a imagem pronta. Assim a VPS (1 núcle
 
 **Quando roda:** a cada envio para a `main` que mude `frontend/painel-admin/**`, o próprio
 arquivo do fluxo ou `.github/scripts/**`. Também dá para rodar na mão: GitHub → Actions → painel-admin → **Run workflow**.
-Se um envio novo chega enquanto outro roda, o antigo é cancelado.
+Se um envio novo chega enquanto outro roda, ele **espera na fila** (não cancela o que está subindo).
 
-**Job 1 — testar** (máquina Ubuntu do GitHub, pasta `frontend/painel-admin`):
-1. Baixa o código (`actions/checkout@v5`).
-2. Instala o Node 24 (`actions/setup-node@v5`, com cache do npm).
-3. `npm ci` — instala as bibliotecas exatamente nas versões do `package-lock.json`.
-4. `npx next typegen` — gera os tipos das rotas (`PageProps`, `LayoutProps`).
-5. `npx tsc --noEmit` — confere erros de tipo.
-6. Roda os testes (`vitest`) e guarda o placar ("155 de 155") para o aviso no WhatsApp.
+**Desde 10/12/2026 tudo roda em paralelo** (antes eram ~20 min em fila; agora ~6 a 8 min). Cada etapa tem tempo limite.
 
-**Job 2 — publicar** (só roda se o testar passou):
-1. Baixa o código.
-2. Prepara o Docker (`docker/setup-buildx-action@v4`).
-3. Entra no GHCR (`docker/login-action@v4`) com o token automático do próprio GitHub.
-4. Define as etiquetas da imagem (`docker/metadata-action@v6`): `latest` e `sha-<7 letras do commit>`.
-5. Monta e envia a imagem (`docker/build-push-action@v7`), com cache para ficar mais rápido.
-6. **Avisar o Easypanel:** se existir o segredo `EASYPANEL_DEPLOY_URL` no GitHub, chama esse
-   endereço e o Easypanel atualiza sozinho. Se não existir, o passo é pulado.
+**tipos** (1 máquina): `npm ci`, `npx next typegen`, `npx tsc --noEmit`.
 
-**Job 3 — avisar** (só roda se testar **e** publicar deram certo, e só na `main`):
+**testar** (4 máquinas ao mesmo tempo, `vitest run --shard=N/4`): cada uma roda 1/4 dos testes e guarda o placar dela.
+
+**montar** (ao mesmo tempo que os testes): monta a imagem Docker (com cache) e envia ao GHCR **só com a
+etiqueta `sha-<commit inteiro>`**. A `latest`, que é a que o Easypanel usa, ainda não muda.
+
+**liberar** (só se tipos, as 4 partes dos testes e montar deram certo): soma o placar ("713 de 713"),
+marca a imagem testada como `latest` e `sha-<7 letras>` (`docker buildx imagetools create`, sem montar
+de novo) e chama o `EASYPANEL_DEPLOY_URL` (se o segredo existir). Teste falhou → nada vai para o ar.
+
+**avisar** (só roda se o liberar deu certo, e só na `main`):
 1. Baixa o código com o histórico (para comparar o antes e o depois do envio).
 2. `.github/scripts/aviso-atualizacao.mjs` monta o resumo: pega **as linhas que este envio
    acrescentou** no `docs/CHANGELOG.md`, tira a marcação e deixa a primeira frase de cada uma.
