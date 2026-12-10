@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicas, mensagens, preferencias, recursosControle } from "@/db/schema";
+import { clinicas, gastosIa, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { anotarEnvioDaIa } from "./envios-ia";
@@ -87,13 +87,24 @@ export type DepsIaGrupo = {
 const respondendo = new Set<string>();
 const deNovo = new Set<string>();
 
-async function gerarComClaude(db: Db, sistema: string, conversa: { role: "user" | "assistant"; content: string }[]) {
+async function gerarComClaude(db: Db, clinicaId: string, sistema: string, conversa: { role: "user" | "assistant"; content: string }[]) {
   const { lerChave } = await import("./integracoes/chaves");
   const chave = await lerChave(db, "ANTHROPIC_API_KEY");
   if (!chave) throw new Error("falta a chave da Anthropic");
   const { criarClienteIa } = await import("./simulador");
   const cliente: ClienteIa = criarClienteIa(chave);
   const r = await cliente.beta.messages.create({ model: MODELO_IA_GRUPO, max_tokens: 2000, system: sistema, messages: conversa });
+  // gasto real no livro de gastos (Dashboard), sem mexer no limite da IA do cliente
+  const { custoDoUso } = await import("./ia-modelos");
+  const u = r.usage;
+  await db.insert(gastosIa).values({
+    clinicaId,
+    tipo: "outro",
+    modelo: MODELO_IA_GRUPO,
+    tokensEntrada: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    tokensSaida: u.output_tokens ?? 0,
+    custoMicrodolares: Math.round((custoDoUso(MODELO_IA_GRUPO, u) ?? 0) * 1_000_000),
+  });
   return r.content
     .filter((b) => b.type === "text")
     .map((b) => (b as { text: string }).text)
@@ -170,7 +181,7 @@ async function responderUmaVez(
   if (!conversa.length || conversa[conversa.length - 1].role !== "user") return;
 
   const sistema = `${prompt}\n\nDados da empresa deste grupo:\n- Empresa: ${cli?.nome ?? "?"}${cli?.nicho ? `\n- Ramo: ${cli.nicho}` : ""}${cli?.plano ? `\n- Plano na SYN: ${cli.plano}` : ""}${cli?.responsavel ? `\n- Dono/responsável: ${cli.responsavel}` : ""}\n\nNas mensagens, [Nome] mostra quem escreveu; [Equipe SYN] é gente da SYN.`;
-  const texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, sistema, conversa);
+  const texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, clinicaId, sistema, conversa);
   if (!texto) return;
   anotarEnvioDaIa(conversaId, texto);
   const enviada = await deps.enviar(instancia, jid, texto);

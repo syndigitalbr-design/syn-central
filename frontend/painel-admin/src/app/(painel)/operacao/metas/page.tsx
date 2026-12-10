@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Inbox, Target } from "lucide-react";
+import { redirect } from "next/navigation";
 import { Formulario } from "@/components/formulario";
 import { Avatar } from "@/components/avatar";
 import { Cabecalho } from "@/components/ui";
@@ -7,12 +7,9 @@ import { db } from "@/db";
 import { PERIODOS_META } from "@/db/schema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { listarMetas, NOMES_META, painelMetas, ritmoMeta, type LinhaMeta, type PeriodoMeta, type SituacaoRitmo, type TipoMeta } from "@/lib/crm-metas";
-import { triagem } from "@/lib/crm-triagem";
-import { foneBonito } from "@/lib/prospeccao-ia";
 import { atividadesDaEquipe } from "@/lib/crm-agenda";
 import { AbasOperacao } from "../abas";
-import { acaoConcluirTarefa, acaoDistribuir, acaoNovaAtividade, acaoPuxar, acaoSalvarMetasGrade } from "../acoes";
-import { Triagem } from "./triagem";
+import { acaoConcluirTarefa, acaoNovaAtividade, acaoSalvarMetasGrade } from "../acoes";
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
 const primeiro = (n: string) => n.trim().split(/\s+/)[0];
@@ -54,92 +51,18 @@ function Meta({ m, agora, grande = false }: { m: LinhaMeta; agora: Date; grande?
 }
 
 /**
- * Operação → Metas (refeita em 09/12/2026, pedido do Matheus). Duas partes:
- * - METAS: o placar de hoje, da semana e do mês (equipe e cada um) e uma grade simples para definir;
- * - TRIAGEM: o monte de leads sem dono (o que todo mundo trouxe com a IA); cada um puxa os seus.
+ * Operação → Metas (refeita em 09/12/2026, pedido do Matheus): o placar de hoje, da semana e do mês
+ * (equipe e cada um) e uma grade simples para definir. A Triagem foi para Prospecção → 2. Triagem.
  */
 export default async function Metas({ searchParams }: PageProps<"/operacao/metas">) {
-  const eu = await exigirAdmin();
+  await exigirAdmin();
   const sp = await searchParams;
   const aba = sp.aba === "triagem" ? "triagem" : "metas";
   const banco = await db();
   const agora = new Date();
-  const abas = (
-    <nav aria-label="Metas ou triagem" className="mb-4 flex gap-2">
-      {(
-        [
-          ["metas", "Metas", Target],
-          ["triagem", "Triagem", Inbox],
-        ] as const
-      ).map(([k, nome, Icone]) => (
-        <Link
-          key={k}
-          href={k === "metas" ? "/operacao/metas" : "/operacao/metas?aba=triagem"}
-          aria-current={aba === k ? "page" : undefined}
-          className={`flex items-center gap-2 rounded-2xl border-2 px-5 py-2.5 font-titulo text-lg font-extrabold ${aba === k ? "border-contorno bg-acao text-acao-texto shadow-[3px_3px_0_var(--sombra)]" : "border-linha bg-superficie"}`}
-        >
-          <Icone aria-hidden className="size-5" /> {nome}
-        </Link>
-      ))}
-    </nav>
-  );
 
-  if (aba === "triagem") {
-    const grupo = texto(sp.grupo);
-    const nicho = texto(sp.nicho);
-    const t = await triagem(banco, { grupo: grupo || undefined, nicho: nicho || undefined });
-    const filtroLink = (troca: Record<string, string>) => {
-      const p = new URLSearchParams(Object.entries({ aba: "triagem", grupo, nicho, ...troca }).filter(([, v]) => v));
-      return `/operacao/metas?${p}`;
-    };
-    return (
-      <>
-        <Cabecalho titulo="Operação" descricao="Triagem: todo lead que vocês trazem com a IA cai no monte. Puxe os seus (ou passe para alguém) e trabalhe em Prospectar." />
-        <AbasOperacao atual="/operacao/metas" />
-        {abas}
-        {t.total > 0 && (
-          <div className="mb-3 space-y-2 text-sm">
-            {(
-              [
-                ["grupo", "Grupo", t.grupos, grupo],
-                ["nicho", "Nicho", t.nichos, nicho],
-              ] as const
-            ).map(([k, rotulo, itens, atual]) => (
-              <div key={k} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-14 font-bold text-tinta-suave">{rotulo}</span>
-                <Link href={filtroLink({ [k]: "" })} className={`rounded-full border-2 px-3 py-0.5 font-bold ${!atual ? "border-contorno bg-acao text-acao-texto" : "border-linha"}`}>
-                  Todos
-                </Link>
-                {itens.map((g) => (
-                  <Link key={g.nome} href={filtroLink({ [k]: g.nome })} className={`rounded-full border-2 px-3 py-0.5 font-bold ${atual === g.nome ? "border-contorno bg-acao text-acao-texto" : "border-linha"}`}>
-                    {g.nome} ({g.n})
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-        <Triagem
-          leads={t.lista.slice(0, 600).map((l) => ({
-            id: l.id,
-            empresa: l.empresa,
-            nicho: l.nicho,
-            cidade: l.cidade,
-            bairro: l.bairro,
-            porque: l.porque,
-            origem: l.origem,
-            fone: foneBonito((l.whatsapp || l.telefone || "").replace(/\D/g, "").replace(/^55(\d{10,11})$/, "$1")),
-          }))}
-          pessoas={t.pessoas}
-          euId={eu.id}
-          grupo={grupo}
-          nicho={nicho}
-          puxar={acaoPuxar}
-          distribuir={acaoDistribuir}
-        />
-      </>
-    );
-  }
+  // a triagem foi para Prospecção → 2. Triagem (09/12/2026); o endereço antigo leva para lá
+  if (aba === "triagem") redirect("/operacao/prospeccao/triagem");
 
   // ── METAS ──
   const [p, metas, atividades] = await Promise.all([painelMetas(banco, agora), listarMetas(banco), atividadesDaEquipe(banco, agora)]);
@@ -153,7 +76,6 @@ export default async function Metas({ searchParams }: PageProps<"/operacao/metas
     <>
       <Cabecalho titulo="Operação" descricao="Metas: o placar de hoje, da semana e do mês. Conta sozinho pelo que vocês registram nos leads." />
       <AbasOperacao atual="/operacao/metas" />
-      {abas}
 
       {nenhuma && (
         <p className="mb-4 rounded-2xl border-2 border-dashed border-linha p-4 text-center">

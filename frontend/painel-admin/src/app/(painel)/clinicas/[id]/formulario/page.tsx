@@ -2,7 +2,8 @@ import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { dataHora } from "@/lib/formato";
-import { lerFormulario, progresso, respostasEmTexto } from "@/lib/formulario-cliente";
+import { lerFormulario, lerFormularioPadrao, progresso, respostasEmTexto } from "@/lib/formulario-cliente";
+import { nomesDasOpcoes } from "@/lib/opcoes";
 import { BotoesFormulario } from "./botoes";
 import { EditorFormulario } from "./editor";
 
@@ -15,7 +16,7 @@ const NOME_STATUS = { rascunho: "Rascunho (o cliente ainda não vê)", enviado: 
 export default async function AbaFormulario({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const f = await lerFormulario(await db(), id);
+  const [f, padrao, opcoes] = await Promise.all([lerFormulario(await db(), id), lerFormularioPadrao(await db()), nomesDasOpcoes(await db())]);
   const prog = f ? progresso(f) : null;
   const temRespostas = !!f?.respostas && Object.keys(f.respostas).length > 0;
   return (
@@ -49,7 +50,13 @@ export default async function AbaFormulario({ params }: { params: Promise<{ id: 
           <p className="text-sm text-tinta-suave">Ainda não tem formulário.</p>
         </Painel>
       )}
-      <EditorFormulario clinicaId={id} inicial={f ? { titulo: f.titulo, intro: f.intro, secoes: f.secoes } : null} />
+      <EditorFormulario
+        clinicaId={id}
+        inicial={f ? { titulo: f.titulo, intro: f.intro, secoes: f.secoes } : null}
+        padrao={padrao}
+        nicho={opcoes.area(c.nicho ?? "")}
+        nichos={opcoes.todas.filter((o) => o.lista === "area").map((o) => o.nome)}
+      />
     </div>
   );
 }

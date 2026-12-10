@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ArrowRight, Inbox, PhoneCall } from "lucide-react";
 import { Cabecalho, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { crmContatos } from "@/db/schema";
@@ -9,6 +7,7 @@ import { triagem } from "@/lib/crm-triagem";
 import { AbasOperacao } from "../abas";
 import { acaoSalvarLeadsIa } from "../acoes";
 import { LeadsComIa } from "./leads-ia";
+import { PassosProspeccao } from "../passos";
 
 /**
  * Operação → Prospecção (simplificada em 09/12/2026, pedido do Matheus: "muita coisa, não entendo nada").
@@ -33,30 +32,10 @@ export default async function Prospeccao() {
 
   return (
     <>
-      <Cabecalho titulo="Operação" descricao="Prospecção: traga leads com a IA. Eles caem na Triagem, de onde cada um puxa os seus." />
+      <Cabecalho titulo="Operação" descricao="Prospecção em 3 passos: 1. traga leads com a IA, 2. puxe os seus na Triagem, 3. fale com cada um em Prospectar." />
       <AbasOperacao atual="/operacao/prospeccao" />
+      <PassosProspeccao atual="trazer" naTriagem={t.total} />
       <div className="space-y-4">
-        {/* o caminho, em 3 passos */}
-        <ol className="grid gap-2 sm:grid-cols-3">
-          <li className="rounded-2xl border-2 border-contorno bg-acao/15 p-3">
-            <p className="font-titulo text-lg font-extrabold">1. Trazer leads</p>
-            <p className="text-sm text-tinta-suave">Aqui embaixo, com a IA.</p>
-          </li>
-          <Link href="/operacao/metas?aba=triagem" className="rounded-2xl border-2 border-linha bg-superficie p-3 hover:border-contorno">
-            <p className="flex items-center gap-2 font-titulo text-lg font-extrabold">
-              <Inbox aria-hidden className="size-5" /> 2. Triagem <ArrowRight aria-hidden className="ml-auto size-4" />
-            </p>
-            <p className="text-sm text-tinta-suave">
-              <b className="text-tinta">{t.total}</b> {t.total === 1 ? "lead esperando" : "leads esperando"} alguém puxar.
-            </p>
-          </Link>
-          <Link href="/operacao/prospectar" className="rounded-2xl border-2 border-linha bg-superficie p-3 hover:border-contorno">
-            <p className="flex items-center gap-2 font-titulo text-lg font-extrabold">
-              <PhoneCall aria-hidden className="size-5" /> 3. Prospectar <ArrowRight aria-hidden className="ml-auto size-4" />
-            </p>
-            <p className="text-sm text-tinta-suave">Mandar mensagem, ligar e marcar o que aconteceu.</p>
-          </Link>
-        </ol>
 
         <Painel faixa="amarelo" titulo="Leads com IA" descricao="Escolha o nicho e a cidade, copie o pedido, cole na IA e cole a resposta aqui. O painel arruma tudo e não deixa repetir lead.">
           <LeadsComIa nichos={nichos} cidades={cidades} jaTenho={jaTenho} salvar={acaoSalvarLeadsIa} />

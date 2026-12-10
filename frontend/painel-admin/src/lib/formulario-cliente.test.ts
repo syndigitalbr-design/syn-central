@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
-import { admins, clinicas } from "@/db/schema";
+import { admins, clinicas, gastosIa } from "@/db/schema";
+import { comecarGeracao, lerGeracao, limparGeracao } from "./formulario-geracao";
 import {
   enviarAoCliente,
   gerarFormularioIa,
@@ -123,5 +124,49 @@ describe("formulário do cliente", () => {
     const e = await gerarFormularioIa(cliente, "afiação", { nome: "Afiação Silva" });
     expect(pedido.tool_choice?.type).toBe("auto");
     expect(e.secoes).toHaveLength(2);
+  });
+
+  it("gera em segundo plano: fica 'gerando' até ficar pronto, com os tokens reais no livro de gastos", async () => {
+    const db = await criarDbTeste();
+    const [c] = await db.insert(clinicas).values({ nome: "Afiação Silva", slug: "afiacao2", nicho: "outro" }).returning();
+    let soltar: () => void = () => undefined;
+    const espera = new Promise<void>((r) => (soltar = r));
+    const cliente = {
+      beta: {
+        messages: {
+          create: async () => {
+            await espera;
+            return {
+              stop_reason: "tool_use",
+              usage: { input_tokens: 1200, output_tokens: 3400, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+              content: [{ type: "tool_use", id: "t", name: "salvar_formulario", input: ESTRUTURA }],
+            };
+          },
+        },
+      },
+    } as unknown as ClienteIa;
+    const { pronto } = await comecarGeracao(db, c.id, "afiação", "Matheus", cliente);
+    expect((await lerGeracao(db, c.id))?.status).toBe("gerando");
+    // clicar de novo enquanto gera não começa outra
+    expect((await comecarGeracao(db, c.id, "afiação", "Matheus", cliente)).jaEstava).toBe(true);
+    soltar();
+    await pronto;
+    const g = await lerGeracao(db, c.id);
+    expect(g?.status).toBe("pronto");
+    expect(g?.estrutura?.secoes).toHaveLength(2);
+    expect(g?.tokens).toEqual({ entrada: 1200, saida: 3400, total: 4600 });
+    expect(g?.custoUsd).toBeGreaterThan(0);
+    const [gasto] = await db.select().from(gastosIa);
+    expect(gasto).toMatchObject({ clinicaId: c.id, tokensEntrada: 1200, tokensSaida: 3400 });
+    await limparGeracao(db, c.id);
+    expect(await lerGeracao(db, c.id)).toBeNull();
+  });
+
+  it("gerando há mais de 12 minutos vira erro (o painel reiniciou no meio)", async () => {
+    const db = await criarDbTeste();
+    const [c] = await db.insert(clinicas).values({ nome: "X", slug: "x-gera", nicho: "outro" }).returning();
+    const cliente = { beta: { messages: { create: () => new Promise(() => undefined) } } } as unknown as ClienteIa;
+    await comecarGeracao(db, c.id, "", "Matheus", cliente, new Date("2026-12-09T10:00:00Z"));
+    expect((await lerGeracao(db, c.id, new Date("2026-12-09T10:13:00Z")))?.status).toBe("erro");
   });
 });

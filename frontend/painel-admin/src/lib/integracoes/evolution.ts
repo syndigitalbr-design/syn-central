@@ -272,6 +272,8 @@ export function criarEvolution(cfg: Config) {
       const { status, dados } = await chamar(
         "GET",
         `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`,
+        undefined,
+        8_000,
       );
       if (status >= 400)
         throw new Error(`O WhatsApp não listou os grupos (erro ${status}).`);

@@ -328,6 +328,11 @@ export async function guardarArquivo(
   if (a.papel === "assinado" && c.status !== "assinado") {
     await db.update(contratos).set({ status: "assinado", assinadoEm: new Date() }).where(eq(contratos.id, id));
     if (avisar && c.clinicaId) await avisar(c.clinicaId, `✅ *Contrato ${c.numero}* de ${c.clienteNome} ASSINADO. O PDF assinado está no painel (Contratos).`).catch(() => undefined);
+    if (c.clinicaId) {
+      // era o que faltava? então a implantação fica pronta (Em implantação → Ativa)
+      const { concluirImplantacaoSePronta } = await import("../pendencias-cliente");
+      await concluirImplantacaoSePronta(db, c.clinicaId).catch(() => undefined);
+    }
   }
   await registrarAuditoria(db, { adminId: "adminId" in quem ? quem.adminId : null, acao: "contrato.arquivo", alvo: id, depois: { papel: a.papel, nome: a.nome }, sucesso: true });
   avisarTelaMudou();

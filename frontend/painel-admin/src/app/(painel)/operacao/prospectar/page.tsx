@@ -14,6 +14,7 @@ import { AbasOperacao } from "../abas";
 import { acaoDistribuir, acaoEscreverFollowup, acaoResultadoRapido, acaoSalvarModeloMensagem } from "../acoes";
 import { FichaDoLead, paraWhatsapp } from "../lead";
 import { MesaDoLead } from "./mesa";
+import { PassosProspeccao } from "../passos";
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
 /** Quem ainda está "em prospecção" (o padrão da lista), na ordem de quem precisa de ação primeiro. */
@@ -58,12 +59,13 @@ export default async function Prospectar({ searchParams }: { searchParams: Promi
         titulo="Operação"
         descricao="Prospectar: um lead por vez. 1. fale com ele, 2. marque como foi. Depois vem o próximo."
         acoes={
-          <Link href="/operacao/metas?aba=triagem" className="botao botao-primario">
+          <Link href="/operacao/prospeccao/triagem" className="botao botao-primario">
             <Hand aria-hidden className="size-4" /> Puxar leads da Triagem
           </Link>
         }
       />
-      <AbasOperacao atual="/operacao/prospectar" />
+      <AbasOperacao atual="/operacao/prospeccao" />
+      <PassosProspeccao atual="prospectar" />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         {/* a fila */}
@@ -117,7 +119,7 @@ export default async function Prospectar({ searchParams }: { searchParams: Promi
               <p className="px-3 py-6 text-center text-sm text-tinta-suave">
                 {todos ? "Nenhum lead em prospecção." : "Você não tem leads na fila."}
                 <br />
-                <Link href="/operacao/metas?aba=triagem" className="font-bold underline">
+                <Link href="/operacao/prospeccao/triagem" className="font-bold underline">
                   Puxe leads da Triagem
                 </Link>
               </p>
@@ -158,7 +160,7 @@ export default async function Prospectar({ searchParams }: { searchParams: Promi
                 <Hand aria-hidden className="mx-auto mb-2 size-8" />
                 <b className="font-titulo text-xl">Sua fila está vazia.</b>
                 <br />
-                <Link href="/operacao/metas?aba=triagem" className="botao botao-primario mt-4">
+                <Link href="/operacao/prospeccao/triagem" className="botao botao-primario mt-4">
                   Puxar leads da Triagem
                 </Link>
               </p>

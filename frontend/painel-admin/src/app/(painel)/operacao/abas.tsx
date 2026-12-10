@@ -5,8 +5,7 @@ const ABAS: [string, string | null][] = [
   ["Hoje", "/operacao/hoje"],
   ["Pipeline", "/operacao"],
   ["Prospecção", "/operacao/prospeccao"],
-  ["Metas e Triagem", "/operacao/metas"],
-  ["Prospectar", "/operacao/prospectar"],
+  ["Metas", "/operacao/metas"],
   ["Follow-ups", "/operacao/followups"],
   ["Agenda", "/operacao/agenda"],
   ["Reuniões", "/operacao/reunioes"],
@@ -14,6 +13,7 @@ const ABAS: [string, string | null][] = [
   ["Relatórios", "/operacao/relatorios"],
 ];
 
+/** Prospecção, Triagem e Prospectar ficam numa aba só (09/12/2026): os 3 passos no topo dela. */
 export function AbasOperacao({ atual }: { atual: string }) {
   return (
     <nav aria-label="Partes da Operação" className="mb-3 flex flex-wrap gap-1.5">

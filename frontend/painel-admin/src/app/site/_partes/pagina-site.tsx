@@ -1012,9 +1012,9 @@ const VISUAL_PLANO: Record<
 > = {
   start: {
     icone: Rocket,
-    cor: "#0f9f9a",
-    claro: "#e3f6f5",
-    sombra: "rgb(15 159 154 / 0.35)",
+    cor: "#16a34a",
+    claro: "#e6f6ec",
+    sombra: "rgb(22 163 74 / 0.35)",
     nivel: 1,
   },
   pro: {

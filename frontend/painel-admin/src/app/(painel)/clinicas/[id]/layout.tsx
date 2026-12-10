@@ -7,6 +7,7 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { db } from "@/db";
 import { nomesDasOpcoes } from "@/lib/opcoes";
+import { concluirImplantacaoSePronta, pendenciasDoCliente } from "@/lib/pendencias-cliente";
 
 const ABAS: [string, string][] = [
   ["", "Visão geral"],
@@ -35,7 +36,25 @@ const COR_STATUS: Record<string, string> = {
 export default async function LayoutClinica({ children, params }: LayoutProps<"/clinicas/[id]">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const nomeNicho = (await nomesDasOpcoes(await db())).area;
+  const banco = await db();
+  const [nomesOpcoes, pendencias] = await Promise.all([
+    nomesDasOpcoes(banco),
+    c.status === "pausada" ? Promise.resolve([]) : pendenciasDoCliente(banco, id).catch(() => []),
+  ]);
+  const nomeNicho = nomesOpcoes.area;
+  // abas com borda vermelha: o que o cliente ainda não fez
+  const alertas: Record<string, string> = {};
+  for (const p of pendencias) alertas[p.aba] = alertas[p.aba] ? `${alertas[p.aba]}; ${p.texto}` : p.texto;
+  // tudo pronto e ainda "Em implantação": vira "Ativa" sozinho
+  if (c.status === "implantacao" && !pendencias.length) {
+    after(async () => {
+      try {
+        await concluirImplantacaoSePronta(await db(), id);
+      } catch (e) {
+        console.error("[implantação pronta]", e instanceof Error ? e.message : e);
+      }
+    });
+  }
   const [estadoWa, textoWa] = sinalWhatsapp[c.whatsapp.status];
   // foto do WhatsApp: se tiver mais de 6 h, busca de novo depois de mostrar a tela
   if (c.whatsapp.status === "conectado") {
@@ -68,7 +87,13 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
           <Sinal estado={sinalModo[c.ia.modoResposta][0]} rotulo={sinalModo[c.ia.modoResposta][1]} />
         </span>
       </header>
-      <Abas base={`/clinicas/${id}`} itens={ABAS} />
+      {pendencias.length > 0 && (
+        <p className="mb-2 rounded-xl border-2 border-[#b4403a] bg-[#b4403a]/10 px-3 py-1.5 text-sm font-semibold text-[#8f2f2a]">
+          Falta para a implantação ficar pronta: {pendencias.map((p) => p.texto).join(" · ")}. Quando tudo estiver feito, o
+          cliente passa para <b>Ativa</b> sozinho.
+        </p>
+      )}
+      <Abas base={`/clinicas/${id}`} itens={ABAS} alertas={alertas} />
       {children}
     </>
   );

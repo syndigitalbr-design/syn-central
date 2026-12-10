@@ -981,12 +981,20 @@ html:has(.site-syn) body {
   }
 }
 
-/* planos no computador: cada um com a sua borda (o ELITE já tem a dourada) */
-@media (min-width: 768px) {
-  .plano-card:not(.plano-destaque) {
-    border: 2px solid color-mix(in srgb, var(--plano) 42%, transparent) !important;
-    box-shadow: 0 22px 44px -32px var(--plano-sombra);
-  }
+/* planos (09/12/2026): cada um com a sua cor na borda, no celular e no computador
+   (START verde, PRO azul, ELITE amarelo, PERSONALIZADO roxo) e uma faixa da cor no topo */
+.plano-card:not(.plano-destaque) {
+  border: 2px solid color-mix(in srgb, var(--plano) 70%, transparent) !important;
+  box-shadow: 0 22px 44px -32px var(--plano-sombra);
+}
+.plano-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto;
+  height: 5px;
+  border-radius: 0 0 999px 999px;
+  background: var(--plano);
+  pointer-events: none;
 }
 
 /* ═════════ 27/11/2026 (5ª rodada) ═════════ */

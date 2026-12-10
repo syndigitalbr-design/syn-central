@@ -23,6 +23,11 @@ export async function acaoResponderFormulario(respostas: Record<string, Resposta
         await avisarFormularioRespondido(banco, await depsAvisos(banco), c.clinicaId, { quem, ...progresso(f), quando: f.respondidoEm ?? new Date().toISOString() });
       })().catch((e) => console.error("[formulário] aviso no grupo", e instanceof Error ? e.message : e));
     }
+    if (finalizar) {
+      // era o que faltava? então a implantação fica pronta (Em implantação → Ativa)
+      const { concluirImplantacaoSePronta } = await import("@/lib/pendencias-cliente");
+      await concluirImplantacaoSePronta(banco, c.clinicaId).catch(() => undefined);
+    }
     if (finalizar) revalidatePath("/portal", "layout");
     return null;
   } catch (e) {

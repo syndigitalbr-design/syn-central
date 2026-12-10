@@ -4,7 +4,7 @@ import { PLANOS } from "@/lib/site/conteudo";
 
 /** O mesmo visual de cada plano no site de vendas (ícone e cor). */
 const VISUAL = {
-  start: { Icone: Rocket, cor: "#0f9f9a" },
+  start: { Icone: Rocket, cor: "#16a34a" },
   pro: { Icone: TrendingUp, cor: "#1a5df0" },
   elite: { Icone: Gem, cor: "#d99a00" },
   personalizado: { Icone: SlidersHorizontal, cor: "#6d4aff" },

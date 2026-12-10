@@ -12,7 +12,7 @@ const ITENS: [string, string, typeof House][] = [
   ["/agenda", "Agenda", CalendarDays],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/minha-ia", "Minha IA", Bot],
-  ["/formulario", "Formulário", ClipboardList],
+  ["/formulario", "Formulários", ClipboardList],
   ["/whatsapp", "WhatsApp", Smartphone],
   ["/contrato", "Contrato", FileSignature],
   ["/configuracoes", "Configurações", Settings],
@@ -23,12 +23,12 @@ const ITENS: [string, string, typeof House][] = [
  * caminhos que o plano do cliente não libera: continuam no menu, com cadeado (ao abrir, a tela
  * mostra o convite para mudar de plano).
  */
-/** `formulario`: a SYN enviou um formulário (pendente = falta responder). Sem formulário, o item não aparece. */
+/** `formulario`: pendente = a SYN enviou e falta responder (mostra o selo). O item aparece sempre (09/12/2026). */
 export function ItensMenu({ aoClicar, bloqueados = [], formulario }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null }) {
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
-      {ITENS.filter(([href]) => href !== "/formulario" || formulario).map(([href, nome, Icone]) => {
+      {ITENS.map(([href, nome, Icone]) => {
         const atual = href === "/" ? caminho === "/" : caminho.startsWith(href);
         return (
           <Link

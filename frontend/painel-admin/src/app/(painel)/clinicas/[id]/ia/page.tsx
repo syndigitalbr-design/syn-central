@@ -1,5 +1,6 @@
 import { abertoAgora } from "@/lib/edicao";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Check, X } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { eq } from "drizzle-orm";
@@ -53,7 +54,13 @@ import { BateriaIa } from "./bateria";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
 import { QuemResponde } from "./quem-responde";
-import { contatosParaEscolher, grupoLiberado, gruposDoCliente, lerGrupos, lerIgnorados } from "@/lib/quem-responde";
+import {
+  contatosParaEscolher,
+  grupoLiberado,
+  gruposDoCliente,
+  lerGrupos,
+  lerIgnorados,
+} from "@/lib/quem-responde";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
 /** Um número do ritmo dentro de uma frase ("Esperar [10] segundos depois…"), para ficar claro o que ele faz. */
@@ -188,46 +195,62 @@ export default async function AbaIa({
   const { ia } = c;
   const eu = await exigirAdmin();
   const modo = ia.modoResposta;
-  const rascunhoDeOutro =
-    ia.promptRascunho !== null
-      ? await quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id)
-      : null;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
-  const temChave = chave ? !!(await lerChave(await db(), chave)) : false;
-  const categorias = await lerComportamento(await db());
+  // 09/12/2026: tudo de uma vez (antes era um depois do outro e a aba demorava a abrir)
+  const banco = await db();
+  const [
+    rascunhoDeOutro,
+    temChave,
+    categorias,
+    { rodadasDoCliente },
+    { CATALOGO_TESTES, MAX_POR_RODADA },
+    listaAdmins,
+    diag,
+    outrosBrutos,
+    versoesBrutas,
+  ] = await Promise.all([
+    ia.promptRascunho !== null
+      ? quemEditaAgora(ia.promptRascunhoPor, ia.promptRascunhoEm, eu.id)
+      : null,
+    chave ? lerChave(banco, chave).then((v) => !!v) : false,
+    lerComportamento(banco),
+    import("@/lib/bateria-ia"),
+    import("@/lib/testes-ia-catalogo"),
+    banco.select({ id: admins.id, nome: admins.nome }).from(admins),
+    diagnosticoAudio(banco, id),
+    banco
+      .select({
+        id: clinicas.id,
+        nome: clinicas.nome,
+        ids: clinicaIa.comportamentoIds,
+      })
+      .from(clinicas)
+      .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
+      .where(and(ne(clinicas.id, id), isNull(clinicas.excluidaEm)))
+      .orderBy(clinicas.nome),
+    listarVersoes(banco, id),
+  ]);
   // testes da IA (03/12/2026): histórico das rodadas com quem rodou
-  const { rodadasDoCliente } = await import("@/lib/bateria-ia");
-  const { CATALOGO_TESTES, MAX_POR_RODADA } =
-    await import("@/lib/testes-ia-catalogo");
-  const rodadasBrutas = await rodadasDoCliente(await db(), id);
+  const rodadasBrutas = await rodadasDoCliente(banco, id);
   const nomesAdmins = new Map(
-    (
-      await (
-        await db()
-      )
-        .select({ id: admins.id, nome: admins.nome })
-        .from(admins)
-    ).map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]),
+    listaAdmins.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]),
   );
   const rodadas = rodadasBrutas.map((r) => ({
     ...r,
     quem: (r.adminId && nomesAdmins.get(r.adminId)) || "—",
   }));
-  const diag = await diagnosticoAudio(await db(), id);
   const ritmo = lerRitmo(ia.ritmo);
   const emUso = new Set(
     categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id),
   );
   // "Espelhar de outro cliente" (04/12/2026): o que cada outro cliente tem marcado
-  const outrosClientes = (
-    await (await db())
-      .select({ id: clinicas.id, nome: clinicas.nome, ids: clinicaIa.comportamentoIds })
-      .from(clinicas)
-      .innerJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
-      .where(and(ne(clinicas.id, id), isNull(clinicas.excluidaEm)))
-      .orderBy(clinicas.nome)
-  ).map((o) => ({ id: o.id, nome: o.nome, padrao: o.ids === null, ids: categoriasDoCliente(categorias, o.ids).map((x) => x.id) }));
-  const versoes = (await listarVersoes(await db(), id)).map((v) => ({
+  const outrosClientes = outrosBrutos.map((o) => ({
+    id: o.id,
+    nome: o.nome,
+    padrao: o.ids === null,
+    ids: categoriasDoCliente(categorias, o.ids).map((x) => x.id),
+  }));
+  const versoes = versoesBrutas.map((v) => ({
     ...v,
     publicadoEm: v.publicadoEm.toISOString(),
   }));
@@ -499,7 +522,16 @@ export default async function AbaIa({
         faixa="amarelo"
         descricao="Para quem usa o mesmo número no pessoal e no trabalho: escolha em quais grupos a IA responde e quem ela nunca responde."
       >
-        <QuemRespondeDados clinicaId={id} />
+        {/* carrega à parte: a aba abre na hora mesmo se o WhatsApp demorar para listar os grupos */}
+        <Suspense
+          fallback={
+            <p className="animate-pulse text-sm text-tinta-suave">
+              Carregando grupos e contatos…
+            </p>
+          }
+        >
+          <QuemRespondeDados clinicaId={id} />
+        </Suspense>
       </Painel>
 
       <Painel
@@ -888,17 +920,39 @@ export default async function AbaIa({
         titulo="Gasto da IA no mês"
         descricao="Ao vivo, em dólar (o que a Anthropic e a OpenAI cobram): respostas, follow-ups, áudios, resumos e a conversa de teste. Fica registrado para sempre: apagar conversas não diminui o gasto."
       >
-        <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId: id })} />
+        <Suspense
+          fallback={
+            <p className="animate-pulse text-sm text-tinta-suave">
+              Carregando o gasto…
+            </p>
+          }
+        >
+          <GastoDoCliente clinicaId={id} />
+        </Suspense>
       </Painel>
     </div>
   );
 }
 
+async function GastoDoCliente({ clinicaId }: { clinicaId: string }) {
+  return <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId })} />;
+}
+
 /** Carrega grupos, contatos pessoais e contatos para escolher (09/12/2026). */
 async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
   const banco = await db();
-  const [cfg, grupos, ignorados, lista] = await Promise.all([lerGrupos(banco, clinicaId), gruposDoCliente(banco, clinicaId), lerIgnorados(banco, clinicaId), contatosParaEscolher(banco, clinicaId)]);
-  const nomeDe = (n: string) => lista.find((c) => c.telefone.replace(/\D/g, "").slice(-8) === n.replace(/\D/g, "").slice(-8))?.nome ?? null;
+  const [cfg, grupos, ignorados, lista] = await Promise.all([
+    lerGrupos(banco, clinicaId),
+    gruposDoCliente(banco, clinicaId),
+    lerIgnorados(banco, clinicaId),
+    contatosParaEscolher(banco, clinicaId),
+  ]);
+  const nomeDe = (n: string) =>
+    lista.find(
+      (c) =>
+        c.telefone.replace(/\D/g, "").slice(-8) ===
+        n.replace(/\D/g, "").slice(-8),
+    )?.nome ?? null;
   return (
     <QuemResponde
       clinicaId={clinicaId}

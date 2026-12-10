@@ -177,7 +177,7 @@ export default async function ConversasCliente({
         >
           <Bot className={`size-5 ${iaLigada ? "text-[#2f7d57]" : "text-vermelho-suave"}`} />
           <span className="text-[13px] font-semibold text-tinta">
-            {iaLigada ? "IA atendendo todo mundo" : "IA desligada"}
+            <span className={iaLigada ? "text-[#2f7d57]" : "text-[#b4403a]"}>{iaLigada ? "IA atendendo todo mundo" : "IA desligada"}</span>
           </span>
           <Interruptor ligado={iaLigada} mudar={acaoLigarIa} rotulo="Ligar ou desligar a IA" />
         </div>

@@ -506,6 +506,15 @@ export async function progressoImplantacao(db: Db): Promise<Implantacao[]> {
     .leftJoin(clinicaIa, eq(clinicaIa.clinicaId, clinicas.id))
     .where(and(ne(clinicas.status, "pausada"), isNull(clinicas.excluidaEm)))
     .orderBy(clinicas.nome);
+  // 09/12/2026: quem está "Em implantação" e já tem tudo pronto vira "Ativa" sozinho (por fora, sem atrasar a tela)
+  const emImplantacao = linhas.filter((c) => c.status === "implantacao").map((c) => c.id);
+  if (emImplantacao.length) {
+    void import("./pendencias-cliente")
+      .then(async ({ concluirImplantacaoSePronta }) => {
+        for (const id of emImplantacao) await concluirImplantacaoSePronta(db, id);
+      })
+      .catch((e) => console.error("[implantação pronta]", e instanceof Error ? e.message : e));
+  }
   return linhas.map((c) => ({
     id: c.id,
     nome: c.nome,

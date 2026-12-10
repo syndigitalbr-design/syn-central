@@ -106,7 +106,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
         <div className="grid gap-4 xl:grid-cols-2">
           <Ajuste
             Icone={Bot}
-            cor="bg-superficie-2 text-tinta-media"
+            cor={iaLigada ? "bg-[#2f7d57]/15 text-[#2f7d57]" : "bg-[#b4403a]/15 text-[#b4403a]"}
             titulo={iaLigada ? "A IA está atendendo" : "A IA está desligada"}
             texto={
               <>
@@ -360,7 +360,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               <IconeWhatsapp className="size-12" />
               <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">WhatsApp</p>
-                <p className="text-xs text-tinta-suave">{whatsOk ? `Conectado${cfg?.numero ? ` · ${telefone(cfg.numero)}` : ""}` : "Desconectado"}</p>
+                <p className={`text-xs font-semibold ${whatsOk ? "text-[#2f7d57]" : "text-[#b4403a]"}`}>{whatsOk ? `Conectado${cfg?.numero ? ` · ${telefone(cfg.numero)}` : ""}` : "Desconectado"}</p>
               </div>
               <Link href="/whatsapp" className={botaoPequeno}>
                 {whatsOk ? "Ver" : "Conectar"}
@@ -374,9 +374,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               </span>
               <div className="min-w-0 flex-1 basis-44">
                 <p className="text-[14px] font-semibold text-tinta">Google Agenda</p>
-                <p className="text-xs text-tinta-suave">
+                <p className={`text-xs ${google?.status === "conectado" ? "font-semibold text-[#2f7d57]" : "font-semibold text-[#b4403a]"}`}>
                   {!google
-                    ? "A IA marca os horários direto na sua agenda."
+                    ? "Não conectado. A IA marca os horários direto na sua agenda."
                     : google.status === "revogado"
                       ? "A permissão foi cancelada no Google. Conecte de novo."
                       : `Conectado como ${google.email}`}

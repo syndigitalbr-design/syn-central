@@ -250,13 +250,14 @@ export default async function InicioCliente({
               {frase}
             </p>
             <div className="mt-3 flex flex-wrap gap-2 text-[12.5px] font-semibold">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1">
+              {/* 09/12/2026: positivo/ligado verde, negativo/desligado vermelho */}
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white ${online ? "bg-[#2f7d57]" : "bg-[#b4403a]"}`}>
                 <span
-                  className={`size-2 rounded-full ${online ? "syn-pulso bg-[#25d366]" : "bg-[#f87171]"}`}
+                  className={`size-2 rounded-full ${online ? "syn-pulso bg-[#25d366]" : "bg-[#fecaca]"}`}
                 />
                 {online ? "WhatsApp conectado" : "WhatsApp desconectado"}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white ${iaLigada ? "bg-[#2f7d57]" : "bg-[#b4403a]"}`}>
                 <Bot aria-hidden className="size-3.5" />{" "}
                 {iaLigada ? "IA atendendo" : "IA desligada"}
               </span>

@@ -65,6 +65,10 @@ export async function alternarGrupo(db: Db, adminId: string | null, clinicaId: s
   await gravar(db, adminId, clinicaId, antes, cfg);
 }
 
+/** Grupos que o WhatsApp devolveu há pouco (por instância): abrir a aba IA não espera o WhatsApp toda vez. */
+const gruposGuardados = new Map<string, { em: number; lista: { id: string; nome: string; membros: number | null }[] }>();
+const GUARDA_MS = 2 * 60_000;
+
 /** Os grupos do cliente: os que o número participa (pela Evolution, se conectado) + os que já mandaram mensagem. */
 export async function gruposDoCliente(db: Db, clinicaId: string): Promise<{ id: string; nome: string; membros: number | null }[]> {
   const doBanco = await db
@@ -75,8 +79,14 @@ export async function gruposDoCliente(db: Db, clinicaId: string): Promise<{ id: 
   try {
     const [w] = await db.select({ instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
     if (w?.instancia && w.status === "conectado") {
-      const { evolution } = await import("./integracoes/evolution");
-      for (const g of await (await evolution()).listarGrupos(w.instancia)) mapa.set(g.id, g);
+      const guardado = gruposGuardados.get(w.instancia);
+      let lista = guardado && Date.now() - guardado.em < GUARDA_MS ? guardado.lista : null;
+      if (!lista) {
+        const { evolution } = await import("./integracoes/evolution");
+        lista = await (await evolution()).listarGrupos(w.instancia);
+        gruposGuardados.set(w.instancia, { em: Date.now(), lista });
+      }
+      for (const g of lista) mapa.set(g.id, g);
     }
   } catch {
     // WhatsApp fora do ar: mostra só os que já mandaram mensagem

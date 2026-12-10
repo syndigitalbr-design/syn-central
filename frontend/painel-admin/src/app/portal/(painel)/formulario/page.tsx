@@ -17,12 +17,12 @@ export default async function FormularioCliente() {
   return (
     <div className="mx-auto max-w-3xl">
       <CabecalhoTela
-        titulo={disponivel ? f.titulo : "Formulário"}
+        titulo={disponivel ? f.titulo : "Formulários"}
         subtitulo="Suas respostas ensinam a IA a atender do seu jeito. Responda com calma: tudo fica salvo e dá para continuar depois."
       />
       {!disponivel ? (
         <div className="flex items-center gap-3 rounded-2xl border border-linha bg-superficie p-6 text-sm text-tinta-media">
-          <ClipboardList aria-hidden className="size-6 shrink-0" /> Quando a SYN enviar um formulário para você, ele aparece aqui.
+          <ClipboardList aria-hidden className="size-6 shrink-0" /> Nenhum formulário para responder agora. Quando a SYN enviar um, ele aparece aqui e avisamos no menu.
         </div>
       ) : (
         <>

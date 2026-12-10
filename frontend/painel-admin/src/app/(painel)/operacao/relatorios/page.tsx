@@ -346,7 +346,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
               )}
             </Painel>
             <Painel titulo="Monte da Triagem" descricao="Leads trazidos com IA esperando alguém puxar, e quantos cada um tem para prospectar.">
-              <Link href="/operacao/metas?aba=triagem" className="mb-3 flex items-center gap-3 rounded-xl border-2 border-contorno bg-superficie-2 px-3 py-2 hover:bg-acao/30">
+              <Link href="/operacao/prospeccao/triagem" className="mb-3 flex items-center gap-3 rounded-xl border-2 border-contorno bg-superficie-2 px-3 py-2 hover:bg-acao/30">
                 <Inbox className="size-6" aria-hidden />
                 <span>
                   <b className="font-titulo text-2xl tabular-nums">{monte.total}</b> <span className="text-sm">{monte.total === 1 ? "lead sem dono" : "leads sem dono"}</span>
