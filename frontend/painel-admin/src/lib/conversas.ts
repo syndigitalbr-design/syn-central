@@ -36,11 +36,14 @@ export type Dono = { tipo: "clinica" | "recurso"; id: string };
 const gruposSynSql = (clinicaId: string) =>
   sql`(select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`;
 
-const contatoDoDonoSql = (dono: Dono, comGruposSyn = true) =>
+/** De quem é o contato. `so`: "todos" (contatos + grupos da SYN), "contatos" ou "grupos" (só os da SYN). */
+const contatoDoDonoSql = (dono: Dono, so: "todos" | "contatos" | "grupos" = "todos") =>
   dono.tipo === "clinica"
-    ? comGruposSyn
-      ? or(eq(contatos.clinicaId, dono.id), sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`)!
-      : eq(contatos.clinicaId, dono.id)
+    ? so === "contatos"
+      ? eq(contatos.clinicaId, dono.id)
+      : so === "grupos"
+        ? sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`
+        : or(eq(contatos.clinicaId, dono.id), sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`)!
     : eq(contatos.recursoId, dono.id);
 const mensagemDoDonoSql = (dono: Dono) =>
   dono.tipo === "clinica"
@@ -48,10 +51,10 @@ const mensagemDoDonoSql = (dono: Dono) =>
     : eq(mensagens.recursoId, dono.id);
 
 /**
- * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. `comGruposSyn`: junto
- * vêm os grupos que a SYN criou para o cliente (aba Conversas); o CRM e o painel do cliente não pedem.
+ * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. `so: "grupos"`: só os
+ * grupos que a SYN criou para o cliente (aba Conversas → Grupos da SYN). Padrão: os contatos do cliente.
  */
-export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { comGruposSyn?: boolean } = {}) {
+export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos" } = {}) {
   const linhas = await db
     .select({
       id: contatos.id,
@@ -87,7 +90,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { comG
     .from(contatos)
     .leftJoin(conversas, eq(conversas.contatoId, contatos.id))
     .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
-    .where(contatoDoDonoSql(dono, o.comGruposSyn ?? false))
+    .where(contatoDoDonoSql(dono, o.so ?? "contatos"))
     .groupBy(contatos.id)
     .orderBy(
       sql`max(${mensagens.criadaEm}) desc nulls last`,

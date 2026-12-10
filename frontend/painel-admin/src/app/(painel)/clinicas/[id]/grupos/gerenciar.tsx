@@ -11,7 +11,8 @@ import { grupoLiberado, gruposDoCliente, lerGrupos, ondeResponde } from "@/lib/q
 import { QuemResponde } from "../ia/quem-responde";
 import { inArray } from "drizzle-orm";
 import { contatos } from "@/db/schema";
-import { acaoAdicionarPessoa, acaoApagarGrupo, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
+import { CriarGrupo, EscolherNumeroSyn } from "./criar";
+import { acaoAdicionarPessoa, acaoApagarGrupo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
 
 const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string; id: string }) => (
   <div id={id} className="flex scroll-mt-24 items-start gap-3">
@@ -103,7 +104,7 @@ export async function PaginaGrupos({ id }: { id: string }) {
                             <p className="text-xs text-tinta-suave">
                               {existe.enviados} aviso(s) do painel{existe.ultimo ? ` · último em ${dataHora(existe.ultimo)}` : ""} · criado em {dataHora(existe.criadoEm)}
                             </p>
-                            <a href={contatoDoGrupo.get(existe.id) ? `/clinicas/${id}/conversas?c=${contatoDoGrupo.get(existe.id)}` : `/clinicas/${id}/conversas`} className="text-xs font-bold underline">
+                            <a href={contatoDoGrupo.get(existe.id) ? `/clinicas/${id}/conversas?lista=grupos&c=${contatoDoGrupo.get(existe.id)}` : `/clinicas/${id}/conversas?lista=grupos`} className="text-xs font-bold underline">
                               Ler a conversa do grupo (Conversas) →
                             </a>
                           </div>
@@ -122,26 +123,7 @@ export async function PaginaGrupos({ id }: { id: string }) {
                         </>
                       ) : (
                         <>
-                          <div>
-                            <p className="font-bold">Nome no WhatsApp</p>
-                            <p>{m.nome(c.nome)}</p>
-                          </div>
-                          <div>
-                            <p className="font-bold">Quem entra ({pessoas.length + 1})</p>
-                            <p>{[...pessoas, m.funcao === "ia_dono" ? "🤖 o número da SYN escolhido abaixo" : "o número da SYN"].join(" · ")}</p>
-                            <a href="#quem" className="text-xs font-bold underline">
-                              Mudar quem entra (passo 2)
-                            </a>
-                          </div>
-                          <Formulario acao={acaoCriarGrupoModelo.bind(null, id, chave)} textoBotao="Criar no WhatsApp" textoEnviando="Criando no WhatsApp…" semRascunho>
-                            {m.funcao === "ia_dono" &&
-                              (numerosSyn.length > 0 ? (
-                                <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn?.id ?? null} rotulo="🤖 Número da SYN que vai ser a IA" />
-                              ) : (
-                                <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">Nenhum número da SYN conectado. Conecte em Operação → Controle.</p>
-                              ))}
-                          </Formulario>
-                          <p className="text-xs text-tinta-suave">5 segundos depois de criar, chega &quot;✅ Grupo criado!&quot; lá dentro.</p>
+                          <CriarGrupo clinicaId={id} nomeCliente={c.nome} modelo={chave} pessoas={pessoas} numerosSyn={numerosSyn} padraoSyn={padraoSyn?.id ?? null} linkPessoas="#quem" />
                         </>
                       )}
                     </div>
@@ -208,8 +190,8 @@ export async function PaginaGrupos({ id }: { id: string }) {
 
       {/* as mensagens dos grupos ficam em Conversas, junto com as dos contatos (10/12/2026) */}
       <p id="mensagens" className="cartao scroll-mt-24 p-4 text-sm">
-        💬 As mensagens dos grupos ficam em <b>Conversas</b>, junto com as dos contatos, mostrando quem escreveu.{" "}
-        <a href={`/clinicas/${id}/conversas`} className="font-bold underline">
+        💬 As mensagens dos grupos ficam em <b>Conversas → Grupos da SYN</b>, no mesmo jeito da conversa com os contatos, mostrando quem escreveu.{" "}
+        <a href={`/clinicas/${id}/conversas?lista=grupos`} className="font-bold underline">
           Abrir Conversas →
         </a>
       </p>
@@ -258,22 +240,6 @@ function ListaPessoas({ clinicaId, lista, titulo, vazio, pessoas, exemplo }: { c
         </div>
       </Formulario>
     </div>
-  );
-}
-
-function EscolherNumeroSyn({ numeros, padrao, rotulo }: { numeros: { id: string; nome: string; principal: boolean }[]; padrao: string | null; rotulo: string }) {
-  return (
-    <label className="block text-sm font-bold">
-      {rotulo}
-      <select name="numeroSyn" defaultValue={padrao ?? numeros[0]?.id} className="mt-1 w-full rounded-lg border-2 border-contorno bg-superficie px-2 py-1.5 font-normal">
-        {numeros.map((n) => (
-          <option key={n.id} value={n.id}>
-            {n.nome}
-            {n.principal ? " (principal)" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 

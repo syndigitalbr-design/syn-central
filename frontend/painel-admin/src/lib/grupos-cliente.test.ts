@@ -202,11 +202,12 @@ describe("grupo Fale com a IA", () => {
     const { g, cv } = await grupoIa();
     await fala(g.id, cv.id, "Oi, pessoal!", "5511988887777", "Ana");
     const dono = { tipo: "clinica" as const, id: cli };
-    const lista = await listarContatos(db, dono, 200, { comGruposSyn: true });
+    const lista = await listarContatos(db, dono, 200, { so: "grupos" });
     const doGrupo = lista.find((c) => c.grupoSyn === "🤖 SYN | Bella")!;
     expect(doGrupo).toBeTruthy();
-    // o CRM (sem a opção) não vê o grupo
+    // a lista de contatos (e o CRM) não mostra o grupo
     expect((await listarContatos(db, dono)).some((c) => c.grupoSyn)).toBe(false);
+    expect(lista.every((c) => c.grupoSyn)).toBe(true);
     const h = await historicoDoContato(db, dono, doGrupo.id);
     expect(h.map((m) => [m.autorNome, m.texto])).toEqual([["Ana", "Oi, pessoal!"]]);
     // outro cliente não vê

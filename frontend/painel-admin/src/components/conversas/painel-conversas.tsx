@@ -91,6 +91,8 @@ export async function PainelConversas({
   alturaFixa = false,
   topo,
   ver,
+  so = "contatos",
+  vazio,
 }: {
   dono: Dono;
   nomeDono: string;
@@ -106,10 +108,14 @@ export async function PainelConversas({
   topo?: ReactNode;
   /** Quantas mensagens mostrar (`?ver=`); começa com as 100 mais recentes. */
   ver?: number;
+  /** Cliente: a lista dos contatos ou a dos grupos da SYN (10/12/2026). */
+  so?: "contatos" | "grupos";
+  /** O que mostrar quando a lista está vazia (no lugar do texto padrão). */
+  vazio?: ReactNode;
 }) {
   const banco = await db();
   const [lista, geral, modo] = await Promise.all([
-    listarContatos(banco, dono, 200, { comGruposSyn: dono.tipo === "clinica" }),
+    listarContatos(banco, dono, 200, { so }),
     iaGeral(banco, dono),
     dono.tipo === "clinica"
       ? banco
@@ -177,7 +183,7 @@ export async function PainelConversas({
         {topo ?? null}
         <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
-          {lista.length} {lista.length === 1 ? "contato" : "contatos"}
+          {lista.length} {so === "grupos" ? (lista.length === 1 ? "grupo" : "grupos") : lista.length === 1 ? "contato" : "contatos"}
           {gastoCliente && gastoCliente.respostas > 0 && (
             <span
               className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
@@ -215,7 +221,9 @@ export async function PainelConversas({
         )}
       </div>
 
-      {lista.length === 0 ? (
+      {lista.length === 0 && vazio ? (
+        vazio
+      ) : lista.length === 0 ? (
         <div className="cartao px-4 py-8 text-center">
           <p className="font-titulo text-lg font-semibold">
             Nenhuma conversa ainda
