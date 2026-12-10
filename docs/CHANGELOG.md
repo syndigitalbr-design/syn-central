@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 10/12/2026
+
+- **Clientes (IA)** — **A parte de grupos da IA de cada cliente ficou simples: 3 passos, "Onde a IA responde?" (só no privado, no privado e em grupos, ou só em grupos para testar), "Em quais grupos?" e "Quem a IA nunca responde" (link: admin.syngroup.online → Clientes → cliente → IA).** Em cima, uma frase diz o que está valendo agora; a lista de grupos só aparece quando a IA responde em grupo, com os ligados em cima. O quadro "Números que a IA responde" virou "Responder só alguns números no privado (opcional)", para não confundir com os grupos.
+
 ## 09/12/2026
 
 - **Clientes (IA)** — **Dá para testar a IA só num grupo: ligue "Testar a IA só nos grupos" e ela responde apenas nos grupos liberados, sem responder ninguém no privado (link: admin.syngroup.online → Clientes → cliente → IA → Quem a IA responde).** Como testar: crie um grupo no WhatsApp com a equipe e o número do cliente, escolha "Só os que eu escolher", ligue só esse grupo e ligue o modo teste. O quadro fica vermelho enquanto o modo teste estiver ligado, e quem manda mensagem no privado aparece em Conversas com o motivo "modo teste".

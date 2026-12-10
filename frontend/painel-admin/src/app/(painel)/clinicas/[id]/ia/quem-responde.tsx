@@ -2,15 +2,15 @@
 
 import { useContext, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, FlaskConical, Search, UserX, Users, X } from "lucide-react";
+import { Ban, FlaskConical, MessageCircle, Search, UserX, Users, X } from "lucide-react";
 import { SomenteLeitura } from "@/components/formulario";
-import { acaoAlternarGrupo, acaoContatoPessoal, acaoModoGrupos, acaoSoGrupos } from "./acoes";
+import { acaoAlternarGrupo, acaoContatoPessoal, acaoOndeResponde } from "./acoes";
 
-type Modo = "nenhum" | "todos" | "escolhidos";
-const MODOS: [Modo, string, string][] = [
-  ["nenhum", "Nenhum grupo", "A IA não responde em grupo nenhum (padrão)"],
-  ["todos", "Todos os grupos", "Responde em todos; você desliga os que não quer"],
-  ["escolhidos", "Só os que eu escolher", "Não responde em grupo, menos nos que você ligar"],
+type Onde = "privado" | "privado_grupos" | "so_grupos";
+const OPCOES: { id: Onde; nome: string; ajuda: string; Icone: typeof Users; teste?: boolean }[] = [
+  { id: "privado", nome: "Só no privado", ajuda: "Responde quem chama no privado. Em grupo, nunca. (padrão)", Icone: MessageCircle },
+  { id: "privado_grupos", nome: "No privado e em grupos", ajuda: "Responde no privado e nos grupos que você marcar.", Icone: Users },
+  { id: "so_grupos", nome: "Só em grupos (teste)", ajuda: "Ninguém no privado recebe resposta. Só os grupos marcados. Para testar com a equipe.", Icone: FlaskConical, teste: true },
 ];
 const fone = (n: string) => {
   const d = n.replace(/\D/g, "").replace(/^55/, "");
@@ -33,21 +33,27 @@ function Chave({ ligado, mudar, rotulo, travado }: { ligado: boolean; mudar: () 
   );
 }
 
+const Passo = ({ n, children }: { n: number; children: React.ReactNode }) => (
+  <h3 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
+    <span className="grid size-7 place-items-center rounded-full border-2 border-contorno bg-acao text-sm text-[#211d3a]">{n}</span>
+    {children}
+  </h3>
+);
+
 /**
- * QUEM A IA RESPONDE (09/12/2026): grupos (nenhum / todos / escolhidos, com chave em cada um) e
- * contatos pessoais que a IA nunca responde (escolhe dos contatos ou digita o número).
+ * QUEM A IA RESPONDE (09/12/2026; refeito em 10/12/2026 porque estava confuso): três perguntas
+ * em sequência. 1) Onde a IA responde? 2) Em quais grupos? (só aparece se tiver grupo)
+ * 3) Quem ela nunca responde.
  */
 export function QuemResponde({
   clinicaId,
-  modo,
-  soGrupos,
+  onde,
   grupos,
   pessoais,
   contatos,
 }: {
   clinicaId: string;
-  modo: Modo;
-  soGrupos: boolean;
+  onde: Onde;
   grupos: { id: string; nome: string; membros: number | null; ligado: boolean }[];
   pessoais: { numero: string; nome: string | null }[];
   contatos: { telefone: string; nome: string | null }[];
@@ -66,9 +72,12 @@ export function QuemResponde({
       if (!e) router.refresh();
     });
 
-  const gruposVistos = grupos.filter((g) => g.nome.toLowerCase().includes(buscaGrupo.toLowerCase()));
+  const comGrupos = onde !== "privado";
+  // marcados primeiro, depois por nome
+  const gruposVistos = grupos
+    .filter((g) => g.nome.toLowerCase().includes(buscaGrupo.toLowerCase()))
+    .sort((a, b) => Number(b.ligado) - Number(a.ligado));
   const ligados = grupos.filter((g) => g.ligado).length;
-  const ligadosTeste = modo === "nenhum" ? 0 : ligados;
   const bloqueadosSet = useMemo(() => new Set(pessoais.map((p) => p.numero.replace(/\D/g, "").slice(-8))), [pessoais]);
   const sugestoes = buscaContato.trim()
     ? contatos
@@ -77,98 +86,108 @@ export function QuemResponde({
         .slice(0, 8)
     : [];
 
+  const escolher = (o: (typeof OPCOES)[number]) => {
+    if (o.id === onde) return;
+    if (o.teste && !confirm("Modo teste: a IA para de responder TODO MUNDO no privado e responde só nos grupos marcados. Ligar?")) return;
+    fazer(() => acaoOndeResponde(clinicaId, o.id));
+  };
+
+  // o que acontece agora, numa frase
+  const resumo =
+    onde === "privado"
+      ? "A IA responde quem chama no privado. Em grupo, nunca."
+      : onde === "privado_grupos"
+        ? `A IA responde no privado${ligados ? ` e em ${ligados} grupo${ligados > 1 ? "s" : ""}` : ", mas ainda não tem nenhum grupo marcado"}.`
+        : ligados
+          ? `MODO TESTE: a IA responde só em ${ligados} grupo${ligados > 1 ? "s" : ""}. Ninguém no privado recebe resposta.`
+          : "MODO TESTE sem grupo marcado: a IA não está respondendo ninguém. Marque um grupo no passo 2.";
+
   return (
     <div className="space-y-4">
       {erro && <p className="rounded-xl bg-falha/15 px-3 py-2 text-sm font-bold text-falha">{erro}</p>}
 
-      {/* TESTAR SÓ NOS GRUPOS */}
-      <section className={`cartao flex flex-wrap items-center gap-3 p-4 ${soGrupos ? "border-[#b4403a] bg-[#b4403a]/10" : ""}`}>
-        <FlaskConical className="size-6 shrink-0" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <h3 className="font-titulo text-lg font-extrabold">Testar a IA só nos grupos</h3>
-          <p className="text-sm text-tinta-suave">
-            Ligado, a IA responde <b>só nos grupos liberados abaixo</b> e <b>ninguém no privado</b> recebe resposta. Bom para testar: crie um
-            grupo com a equipe, libere só ele em &quot;Só os que eu escolher&quot; e converse com a IA lá.
-          </p>
-          {soGrupos && (
-            <p className="mt-1 text-sm font-bold text-[#8f2f2a]">
-              Modo teste ligado: {ligadosTeste === 0 ? "nenhum grupo liberado, então a IA não responde ninguém." : `a IA responde só em ${ligadosTeste} grupo${ligadosTeste > 1 ? "s" : ""}; clientes no privado ficam sem resposta.`}
-            </p>
-          )}
+      <p className={`rounded-xl border-2 px-3 py-2 text-sm font-bold ${onde === "so_grupos" ? "border-[#b4403a] bg-[#b4403a]/10 text-[#8f2f2a]" : "border-ok bg-ok/10"}`}>
+        Agora: {resumo}
+      </p>
+
+      {/* 1. ONDE */}
+      <section className="cartao space-y-3 p-4">
+        <Passo n={1}>Onde a IA responde?</Passo>
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Onde a IA responde">
+          {OPCOES.map((o) => {
+            const ativo = onde === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={ativo}
+                disabled={ocupado || somenteLeitura}
+                onClick={() => escolher(o)}
+                className={`rounded-2xl border-2 p-3 text-left transition ${
+                  ativo
+                    ? o.teste
+                      ? "border-[#b4403a] bg-[#b4403a]/15 shadow-[3px_3px_0_var(--sombra)]"
+                      : "border-contorno bg-acao text-[#211d3a] shadow-[3px_3px_0_var(--sombra)]"
+                    : "border-contorno bg-superficie hover:bg-superficie-2"
+                }`}
+              >
+                <p className="flex items-center gap-2 font-bold">
+                  <o.Icone className="size-5" aria-hidden /> {o.nome}
+                </p>
+                <p className={`mt-1 text-xs ${ativo ? "" : "text-tinta-suave"}`}>{o.ajuda}</p>
+              </button>
+            );
+          })}
         </div>
-        <Chave
-          ligado={soGrupos}
-          rotulo="Testar a IA só nos grupos"
-          travado={ocupado || somenteLeitura}
-          mudar={() => {
-            if (!soGrupos && !confirm("Ligar o modo teste? A IA para de responder TODOS os contatos no privado e responde só nos grupos liberados.")) return;
-            fazer(() => acaoSoGrupos(clinicaId, !soGrupos));
-          }}
-        />
       </section>
 
-      {/* GRUPOS */}
-      <section className="cartao space-y-3 p-4">
-        <h3 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
-          <Users className="size-5" aria-hidden /> Grupos do WhatsApp
-        </h3>
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Em quais grupos a IA responde">
-          {MODOS.map(([m, nome, ajuda]) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={modo === m}
-              disabled={ocupado || somenteLeitura}
-              onClick={() => modo !== m && fazer(() => acaoModoGrupos(clinicaId, m))}
-              className={`rounded-2xl border-2 border-contorno p-3 text-left transition ${modo === m ? "bg-acao text-[#211d3a] shadow-[3px_3px_0_var(--sombra)]" : "bg-superficie hover:bg-superficie-2"}`}
-            >
-              <p className="font-bold">{nome}</p>
-              <p className={`text-xs ${modo === m ? "" : "text-tinta-suave"}`}>{ajuda}</p>
-            </button>
-          ))}
-        </div>
-        {grupos.length === 0 ? (
-          <p className="text-sm text-tinta-suave">Nenhum grupo encontrado (o WhatsApp precisa estar conectado para listar os grupos do número).</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm">
-                {modo === "nenhum" ? (
-                  <span className="text-tinta-suave">A IA não responde em nenhum dos {grupos.length} grupos. Escolha &quot;Todos&quot; ou &quot;Só os que eu escolher&quot; para ligar.</span>
-                ) : (
-                  <>
-                    A IA responde em <b>{ligados}</b> de {grupos.length} grupos.
-                  </>
+      {/* 2. QUAIS GRUPOS (só quando a IA responde em grupo) */}
+      {comGrupos && (
+        <section className="cartao space-y-3 p-4">
+          <Passo n={2}>Em quais grupos?</Passo>
+          {grupos.length === 0 ? (
+            <p className="text-sm text-tinta-suave">
+              Nenhum grupo encontrado. O WhatsApp do cliente precisa estar conectado e participar do grupo (crie o grupo no celular e
+              volte aqui).
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm">
+                  Ligue a chave dos grupos onde a IA pode responder. <b>{ligados}</b> de {grupos.length} ligados.
+                </p>
+                {grupos.length > 6 && (
+                  <label className="flex items-center gap-1.5 rounded-full border-2 border-linha px-2.5 py-1 text-sm">
+                    <Search className="size-4 text-tinta-suave" aria-hidden />
+                    <input value={buscaGrupo} onChange={(e) => setBuscaGrupo(e.target.value)} placeholder="Buscar grupo" className="w-36 bg-transparent outline-none" />
+                  </label>
                 )}
-              </p>
-              <label className="flex items-center gap-1.5 rounded-full border-2 border-linha px-2.5 py-1 text-sm">
-                <Search className="size-4 text-tinta-suave" aria-hidden />
-                <input value={buscaGrupo} onChange={(e) => setBuscaGrupo(e.target.value)} placeholder="Buscar grupo" className="w-36 bg-transparent outline-none" />
-              </label>
-            </div>
-            <ul className={`grid max-h-96 gap-2 overflow-y-auto sm:grid-cols-2 ${modo === "nenhum" ? "opacity-50" : ""}`}>
-              {gruposVistos.map((g) => (
-                <li key={g.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${g.ligado ? "border-ok bg-ok/10" : "border-linha"}`}>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{g.nome}</p>
-                    <p className="text-xs text-tinta-suave">
-                      {g.membros ? `${g.membros} participantes · ` : ""}
-                      {g.ligado ? "IA responde" : "IA não responde"}
-                    </p>
-                  </div>
-                  <Chave ligado={g.ligado} rotulo={`IA no grupo ${g.nome}`} travado={modo === "nenhum" || ocupado || somenteLeitura} mudar={() => fazer(() => acaoAlternarGrupo(clinicaId, g.id, !g.ligado))} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+              </div>
+              <ul className="grid max-h-96 gap-2 overflow-y-auto sm:grid-cols-2">
+                {gruposVistos.map((g) => (
+                  <li key={g.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${g.ligado ? "border-ok bg-ok/10" : "border-linha"}`}>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold">{g.nome}</p>
+                      <p className="text-xs text-tinta-suave">
+                        {g.membros ? `${g.membros} participantes · ` : ""}
+                        {g.ligado ? "IA responde aqui" : "IA não responde aqui"}
+                      </p>
+                    </div>
+                    <Chave ligado={g.ligado} rotulo={`IA no grupo ${g.nome}`} travado={ocupado || somenteLeitura} mudar={() => fazer(() => acaoAlternarGrupo(clinicaId, g.id, !g.ligado))} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       {/* CONTATOS PESSOAIS */}
       <section className="cartao space-y-3 p-4">
         <h3 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
-          <UserX className="size-5" aria-hidden /> Contatos pessoais: a IA nunca responde
+          <span className="grid size-7 place-items-center rounded-full border-2 border-contorno bg-acao text-sm text-[#211d3a]">{comGrupos ? 3 : 2}</span>
+          <UserX className="size-5" aria-hidden /> Quem a IA nunca responde (contatos pessoais)
         </h3>
         <p className="text-sm text-tinta-suave">Família, amigos, fornecedores… quem estiver aqui nunca recebe resposta da IA nem follow-up, de jeito nenhum. As mensagens continuam aparecendo em Conversas.</p>
         {pessoais.length > 0 ? (

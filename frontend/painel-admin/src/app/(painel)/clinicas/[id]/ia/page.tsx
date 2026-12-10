@@ -60,6 +60,7 @@ import {
   gruposDoCliente,
   lerGrupos,
   lerIgnorados,
+  ondeResponde,
 } from "@/lib/quem-responde";
 
 /** Campo de número do Ritmo das respostas (aceita decimal: 1,5 s). */
@@ -520,7 +521,7 @@ export default async function AbaIa({
       <Painel
         titulo="Quem a IA responde"
         faixa="amarelo"
-        descricao="Para quem usa o mesmo número no pessoal e no trabalho: escolha em quais grupos a IA responde e quem ela nunca responde."
+        descricao="Três perguntas: onde a IA responde (privado, grupos ou os dois), em quais grupos e quem ela nunca responde."
       >
         {/* carrega à parte: a aba abre na hora mesmo se o WhatsApp demorar para listar os grupos */}
         <Suspense
@@ -535,8 +536,8 @@ export default async function AbaIa({
       </Painel>
 
       <Painel
-        titulo="Números que a IA responde"
-        descricao="Vazio = a IA responde todo mundo que mandar mensagem. Com números aqui, ela responde SÓ esses e não responde os outros (as mensagens deles continuam aparecendo em Conversas)."
+        titulo="Responder só alguns números no privado (opcional)"
+        descricao="Quase sempre fica vazio: assim a IA responde todo mundo no privado. Com números aqui, no privado ela responde SÓ esses (não vale para grupos). As mensagens dos outros continuam aparecendo em Conversas."
       >
         <Formulario
           key={ia.numerosIa.join(",")}
@@ -956,8 +957,7 @@ async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
   return (
     <QuemResponde
       clinicaId={clinicaId}
-      modo={cfg.modo}
-      soGrupos={cfg.soGrupos}
+      onde={ondeResponde(cfg)}
       grupos={grupos.map((g) => ({ ...g, ligado: grupoLiberado(cfg, g.id) }))}
       pessoais={ignorados.map((n) => ({ numero: n, nome: nomeDe(n) }))}
       contatos={lista}

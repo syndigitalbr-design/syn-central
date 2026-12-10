@@ -347,23 +347,11 @@ export async function acaoAvaliarTeste(
 // ── Quem a IA responde: grupos e contatos pessoais (09/12/2026) ──
 const erroQuem = (e: unknown) => (e instanceof Error ? e.message : "Não deu para salvar agora. Tente de novo.");
 
-export async function acaoModoGrupos(id: string, modo: string): Promise<string | null> {
+export async function acaoOndeResponde(id: string, onde: string): Promise<string | null> {
   const admin = await exigirEscrita();
   try {
-    const { definirModoGrupos } = await import("@/lib/quem-responde");
-    await definirModoGrupos(await db(), admin.id, id, modo);
-    revalidatePath(`/clinicas/${id}/ia`);
-    return null;
-  } catch (e) {
-    return erroQuem(e);
-  }
-}
-
-export async function acaoSoGrupos(id: string, ligar: boolean): Promise<string | null> {
-  const admin = await exigirEscrita();
-  try {
-    const { definirSoGrupos } = await import("@/lib/quem-responde");
-    await definirSoGrupos(await db(), admin.id, id, ligar);
+    const { definirOnde } = await import("@/lib/quem-responde");
+    await definirOnde(await db(), admin.id, id, onde);
     revalidatePath(`/clinicas/${id}/ia`);
     return null;
   } catch (e) {

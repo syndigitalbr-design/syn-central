@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import { clinicas, contatos } from "@/db/schema";
-import { alternarGrupo, contatosParaEscolher, definirModoGrupos, definirSoGrupos, grupoLiberado, gruposDoCliente, ignorarNumero, lerGrupos, lerIgnorados } from "./quem-responde";
+import { alternarGrupo, contatosParaEscolher, definirModoGrupos, definirOnde, definirSoGrupos, ondeResponde, grupoLiberado, gruposDoCliente, ignorarNumero, lerGrupos, lerIgnorados } from "./quem-responde";
 
 const G1 = "120363000000000001@g.us";
 const G2 = "120363000000000002@g.us";
@@ -34,6 +34,18 @@ describe("quem a IA responde", () => {
     expect(grupoLiberado(cfg, G1)).toBe(true);
     await definirSoGrupos(db, null, c.id, false);
     expect((await lerGrupos(db, c.id)).soGrupos).toBe(false);
+
+    // a pergunta da tela: onde a IA responde
+    await definirOnde(db, null, c.id, "privado");
+    cfg = await lerGrupos(db, c.id);
+    expect([ondeResponde(cfg), grupoLiberado(cfg, G1)]).toEqual(["privado", false]);
+    await definirOnde(db, null, c.id, "so_grupos");
+    cfg = await lerGrupos(db, c.id);
+    expect([ondeResponde(cfg), cfg.modo, grupoLiberado(cfg, G1)]).toEqual(["so_grupos", "escolhidos", true]); // o grupo marcado continua marcado
+    await definirOnde(db, null, c.id, "privado_grupos");
+    cfg = await lerGrupos(db, c.id);
+    expect([ondeResponde(cfg), cfg.soGrupos]).toEqual(["privado_grupos", false]);
+    await expect(definirOnde(db, null, c.id, "lua")).rejects.toThrow();
 
     await expect(definirModoGrupos(db, null, c.id, "talvez")).rejects.toThrow();
     await expect(alternarGrupo(db, null, c.id, "5511999990000", true)).rejects.toThrow(/inválido/);

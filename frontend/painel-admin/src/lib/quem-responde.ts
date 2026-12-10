@@ -55,6 +55,28 @@ export async function definirModoGrupos(db: Db, adminId: string | null, clinicaI
   await gravar(db, adminId, clinicaId, antes, { ...antes, modo: modo as ModoGrupo });
 }
 
+/**
+ * A pergunta da tela (09/12/2026, 2ª versão, mais simples): ONDE a IA responde?
+ *  - "privado": só nas conversas individuais (grupos nunca) — o padrão;
+ *  - "privado_grupos": no privado e nos grupos marcados;
+ *  - "so_grupos": só nos grupos marcados, ninguém no privado (para testar com a equipe).
+ */
+export const ONDE_RESPONDE = ["privado", "privado_grupos", "so_grupos"] as const;
+export type OndeResponde = (typeof ONDE_RESPONDE)[number];
+
+export function ondeResponde(cfg: ConfigGrupos): OndeResponde {
+  if (cfg.soGrupos) return "so_grupos";
+  return cfg.modo === "nenhum" ? "privado" : "privado_grupos";
+}
+
+export async function definirOnde(db: Db, adminId: string | null, clinicaId: string, onde: string) {
+  if (!ONDE_RESPONDE.includes(onde as OndeResponde)) throw new Error("Escolha onde a IA responde.");
+  const antes = await lerGrupos(db, clinicaId);
+  // com grupos: "todos" continua "todos" (quem já usava); senão, só os marcados
+  const modo: ModoGrupo = onde === "privado" ? "nenhum" : antes.modo === "nenhum" ? "escolhidos" : antes.modo;
+  await gravar(db, adminId, clinicaId, antes, { ...antes, modo, soGrupos: onde === "so_grupos" });
+}
+
 /** Liga/desliga o modo "testar só nos grupos": ninguém no privado recebe resposta da IA. */
 export async function definirSoGrupos(db: Db, adminId: string | null, clinicaId: string, ligar: boolean) {
   const antes = await lerGrupos(db, clinicaId);
