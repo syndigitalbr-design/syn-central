@@ -6,6 +6,7 @@
 
 ## 10/12/2026
 
+- **Infra (atualizações)** — **Se uma atualização do painel travar no GitHub, ela agora é encerrada sozinha em 30 minutos e as próximas seguem a fila, em vez de ficar tudo parado por horas.** O aviso ao Easypanel também ganhou tempo limite e nova tentativa.
 - **Dashboard (Resultados)** — **Os resultados dos clientes ficaram fáceis de filtrar: atalhos de período (Hoje, Ontem, 7 dias, Este mês, Mês passado… Tudo), datas de/até, um cliente ou todos, situação, busca por nome e "só com movimento" (link: admin.syngroup.online → Dashboard → Resultados).** Os totais comparam com o período anterior (seta verde ou vermelha), a tabela ordena ao clicar no título da coluna e ganhou uma linha de total.
 - **Clientes (Formulário)** — **Na aba Formulário dá para escolher o tipo (Formulário ou Ficha da agenda) e, depois que o cliente responde, ler o formulário do jeito que ele viu, com as respostas marcadas (link: admin.syngroup.online → Clientes → cliente → Formulário).** E o que já foi enviado ao cliente não fica mais vermelho: aparece em cinza como "Esperando o cliente responder", porque a vez é dele. Vermelho fica só o que é com a SYN.
 - **Painel do cliente** — **O painel do cliente ganhou um sino 🔔 com bolinha vermelha: quando a SYN manda algo (formulário, ficha da agenda, contrato) aparece um aviso na tela, e a bolinha fica lá até o cliente fazer (link: clientes.syngroup.online).** O sino também avisa quando o WhatsApp está desconectado. O aviso na tela aparece uma vez por novidade; depois fica só no sino.

@@ -245,9 +245,10 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   // grupo já ter conversa e confirmar que as mensagens chegam (por fora: nunca atrapalha a criação)
   const jid = r.whatsappGrupoId!;
   const texto = m.boasVindas(cli.nome);
-  setTimeout(() => {
+  const t = setTimeout(() => {
     evo.enviarTexto(instancia!, jid, texto).catch((e) => console.error("[grupo] boas-vindas", e instanceof Error ? e.message : e));
   }, o.boasVindasMs ?? 5000);
+  t.unref?.(); // não segura o programa aberto (testes e desligamento)
   avisarTelaMudou();
   return { id, aviso, funcao: m.funcao };
 }

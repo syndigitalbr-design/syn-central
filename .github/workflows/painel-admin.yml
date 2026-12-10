@@ -23,8 +23,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 10/12/2026: tempo limite em cada etapa. Sem ele, uma rodada travada ficava até 6 h presa e, com a
+  # fila (cancel-in-progress: false), segurava todas as outras atrás dela.
   testar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       testes: ${{ steps.testes.outputs.resumo }}
     defaults:
@@ -44,12 +47,13 @@ jobs:
       # roda os testes e guarda "N de N" para o aviso no WhatsApp
       - id: testes
         run: |
-          npx vitest run --reporter=default --reporter=json --outputFile=resultado-testes.json
+          npx vitest run --reporter=default --reporter=json --outputFile=resultado-testes.json --teardownTimeout=20000
           node -e "const r=require('./resultado-testes.json');console.log('resumo='+r.numPassedTests+' de '+r.numTotalTests)" >> "$GITHUB_OUTPUT"
 
   publicar:
     needs: testar
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v4
@@ -77,7 +81,7 @@ jobs:
         env:
           URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
         if: env.URL != ''
-        run: curl -fsS -X POST "$URL"
+        run: curl -fsS --max-time 60 --retry 2 -X POST "$URL"
 
   # Resumo da atualização no WhatsApp (n8n, WF 08). Só roda se testar e publicar deram certo
   # na main. continue-on-error: se o n8n estiver fora do ar, o Actions continua verde.
