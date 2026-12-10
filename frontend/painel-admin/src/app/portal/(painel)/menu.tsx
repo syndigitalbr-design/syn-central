@@ -61,16 +61,19 @@ export function ItensMenu({ aoClicar, bloqueados = [], formulario }: { aoClicar?
 }
 
 /** No celular: barra do topo com o logo e o botão do menu (abre por cima). */
-export function MenuCelular({ logo, rodape, bloqueados = [], formulario }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null }) {
+export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; sino?: ReactNode }) {
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
     <div className="lg:hidden">
       <div className="flex items-center justify-between border-b border-linha bg-superficie px-4 py-3">
         {logo}
-        <button type="button" onClick={() => setAberto(true)} aria-label="Abrir o menu" className="rounded-xl p-2 text-tinta hover:bg-realce">
-          <Menu className="size-6" />
-        </button>
+        <div className="flex items-center gap-1">
+          {sino}
+          <button type="button" onClick={() => setAberto(true)} aria-label="Abrir o menu" className="rounded-xl p-2 text-tinta hover:bg-realce">
+            <Menu className="size-6" />
+          </button>
+        </div>
       </div>
       {aberto && (
         <div className="fixed inset-0 z-50 flex">

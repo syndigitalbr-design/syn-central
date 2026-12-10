@@ -12,6 +12,8 @@ import { temAcesso } from "@/lib/cliente/planos";
 import { ItensMenu, MenuCelular } from "./menu";
 import { LogoSyn } from "./ui";
 import { CartaoPlano } from "./cartao-plano";
+import { SinoAvisos } from "./avisos";
+import { avisosDoCliente } from "@/lib/cliente/avisos-cliente";
 
 /**
  * Moldura do painel do cliente: menu lateral com o logo, os itens (Início, Conversas, CRM,
@@ -36,17 +38,22 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // 10/12/2026: o Formulário e a Ficha da agenda; o selo aparece se qualquer um faltar responder
   const forms = (await Promise.all([lerFormulario(banco, c.clinicaId), lerFormulario(banco, c.clinicaId, "agenda")])).filter((f) => f && f.status !== "rascunho");
   const formulario = !forms.length ? null : forms.some((f) => f!.status === "enviado") ? ("pendente" as const) : ("ok" as const);
+  // 10/12/2026: sino de avisos (bolinha vermelha até o cliente fazer; popup quando chega algo novo)
+  const sino = <SinoAvisos avisos={await avisosDoCliente(banco, c.clinicaId)} />;
   const plano = <CartaoPlano plano={ehTeste(cfg?.plano) ? nomeDoPlano(cfg?.plano, teste?.dias ?? (await lerDiasTestePadrao(banco))) : cfg?.plano} teste={teste ? situacaoTeste(teste).texto : undefined} />;
   return (
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
-      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} formulario={formulario} />
+      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} formulario={formulario} sino={sino} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
         <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 overflow-y-auto rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
-          <Link href="/" className="px-3">
-            <LogoSyn />
-          </Link>
+          <div className="flex items-center justify-between gap-2 pl-3">
+            <Link href="/">
+              <LogoSyn />
+            </Link>
+            {sino}
+          </div>
           <ItensMenu bloqueados={bloqueados} formulario={formulario} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
