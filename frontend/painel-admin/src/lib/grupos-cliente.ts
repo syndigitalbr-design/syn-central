@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicas, preferencias, recursosControle } from "@/db/schema";
+import { avisosGrupo, clinicas, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { TIPOS_AVISO, configAvisos, salvarConfigAvisos, type TipoAviso } from "./avisos-grupo";
@@ -52,7 +52,7 @@ export const MODELOS_GRUPO = {
   ia: {
     titulo: "Fale com a IA",
     emoji: "🤖",
-    explica: "O dono conversa com a IA da SYN, que responde com um jeito próprio (não usa o prompt de nenhum cliente). Entram o dono, os vendedores escolhidos abaixo e o número padrão da SYN. Quando um vendedor escreve, a IA fica quieta.",
+    explica: "O dono conversa com a IA pelo número da SYN que você escolher. Normal: responde a IA da SYN (jeito próprio). Com o cliente no modo \"Só em grupos (teste)\" (passo 3): responde a IA DO CLIENTE, com o prompt dele, para o dono testar. Quando um vendedor escreve, a IA fica quieta.",
     nome: (cliente: string) => `🤖 SYN | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de ${cliente} com a SYN.\nPode perguntar à vontade: a IA da SYN responde aqui, e a equipe da SYN também acompanha e responde quando precisar.`,
@@ -128,6 +128,8 @@ export type GrupoDoCliente = {
   nome: string;
   jid: string | null;
   modelo: ModeloGrupo | null;
+  /** A conexão (número) que fala neste grupo; no "Fale com a IA", é o número da SYN que é a IA. */
+  instancia: string | null;
   avisos: string[];
   ligado: boolean;
   /** Recebe os alertas de humano (é onde "IA 1234" faz a IA voltar). */
@@ -157,7 +159,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
         .groupBy(avisosGrupo.recursoId)
     : [];
   return meus.map((r) => {
-    const c = r.config as { funcao?: string; modelo?: string };
+    const c = r.config as { funcao?: string; modelo?: string; instancia?: string };
     const a = configAvisos(r);
     const ligados = c.funcao === "ia_dono" ? ["Conversa do dono com a IA da SYN"] : c.funcao === "alerta_humano" ? ["Equipe assumiu a conversa"] : (Object.keys(a.tipos) as TipoAviso[]).filter((t) => a.tipos[t]).map((t) => TIPOS_AVISO[t].nome);
     const e = estat.find((x) => x.id === r.id);
@@ -166,6 +168,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
       nome: r.nome,
       jid: r.whatsappGrupoId,
       modelo: c.modelo && ehModelo(c.modelo) ? c.modelo : null,
+      instancia: c.instancia ?? null,
       avisos: ligados,
       ligado: c.funcao === "alerta_humano" || c.funcao === "ia_dono" || !!a.desde,
       alertas: c.funcao === "alerta_humano" || (c.funcao === "avisos" && !!a.desde && (a.tipos.humano_assumiu || a.tipos.pediu_humano)),
@@ -176,18 +179,64 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
   });
 }
 
-/** Os avisos que foram para os grupos deste cliente (a "conversa" dos grupos), do mais velho ao mais novo. */
+export type ItemGrupo = {
+  id: string;
+  recursoId: string;
+  /** syn = o painel/número da SYN mandou (aviso ou equipe); ia = a IA respondeu; pessoa = alguém do grupo escreveu */
+  lado: "syn" | "ia" | "pessoa";
+  quem: string | null;
+  texto: string;
+  status: "enviando" | "enviado" | "silenciado" | "erro" | null;
+  detalhe: string | null;
+  criadoEm: Date;
+};
+
+/**
+ * A CONVERSA dos grupos deste cliente, do mais velho ao mais novo (10/12/2026: antes só os avisos do
+ * painel; agora também o que as pessoas escrevem e o que a IA responde). O aviso que o painel mandou
+ * volta do WhatsApp como mensagem "minha": aparece uma vez só.
+ */
 export async function conversaDosGrupos(db: Db, clinicaId: string, recursoId?: string, limite = 200) {
   const grupos = await gruposDeAviso(db, clinicaId);
   const ids = (recursoId ? grupos.filter((g) => g.id === recursoId) : grupos).map((g) => g.id);
-  if (!ids.length) return { grupos, avisos: [] };
-  const l = await db
-    .select({ id: avisosGrupo.id, recursoId: avisosGrupo.recursoId, tipo: avisosGrupo.tipo, texto: avisosGrupo.texto, status: avisosGrupo.status, detalhe: avisosGrupo.detalhe, criadoEm: avisosGrupo.criadoEm })
-    .from(avisosGrupo)
-    .where(inArray(avisosGrupo.recursoId, ids))
-    .orderBy(desc(avisosGrupo.criadoEm))
-    .limit(limite);
-  return { grupos, avisos: l.reverse() };
+  if (!ids.length) return { grupos, itens: [] as ItemGrupo[] };
+  const [avisos, msgs] = await Promise.all([
+    db
+      .select({ id: avisosGrupo.id, recursoId: avisosGrupo.recursoId, texto: avisosGrupo.texto, status: avisosGrupo.status, detalhe: avisosGrupo.detalhe, criadoEm: avisosGrupo.criadoEm })
+      .from(avisosGrupo)
+      .where(inArray(avisosGrupo.recursoId, ids))
+      .orderBy(desc(avisosGrupo.criadoEm))
+      .limit(limite),
+    db
+      .select({ id: mensagens.id, recursoId: mensagens.recursoId, direcao: mensagens.direcao, origem: mensagens.origem, texto: mensagens.texto, autorNome: mensagens.autorNome, autorNumero: mensagens.autorNumero, criadoEm: mensagens.criadaEm })
+      .from(mensagens)
+      .where(inArray(mensagens.recursoId, ids))
+      .orderBy(desc(mensagens.criadaEm))
+      .limit(limite),
+  ]);
+  const igual = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+  const itens: ItemGrupo[] = [
+    ...avisos.map((a) => ({ id: a.id, recursoId: a.recursoId, lado: "syn" as const, quem: "Aviso do painel", texto: a.texto, status: a.status, detalhe: a.detalhe, criadoEm: a.criadoEm })),
+    ...msgs
+      .filter(
+        (m) =>
+          !(m.direcao === "saida" && m.origem === "humano" && avisos.some((a) => a.recursoId === m.recursoId && Math.abs(a.criadoEm.getTime() - m.criadoEm.getTime()) < 10 * 60_000 && igual(a.texto, m.texto ?? ""))),
+      )
+      .map((m) => ({
+        id: m.id,
+        recursoId: m.recursoId!,
+        lado: m.origem === "ia" ? ("ia" as const) : m.direcao === "saida" ? ("syn" as const) : ("pessoa" as const),
+        quem: m.origem === "ia" ? "IA" : m.direcao === "saida" ? "SYN" : m.autorNome || (m.autorNumero ? `+${m.autorNumero}` : "Alguém do grupo"),
+        texto: m.texto ?? "",
+        status: null,
+        detalhe: null,
+        criadoEm: m.criadoEm,
+      })),
+  ]
+    .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
+    .slice(0, limite)
+    .reverse();
+  return { grupos, itens };
 }
 
 /** O cliente tem grupo de alertas (onde "IA 1234" faz a IA voltar)? */
@@ -200,7 +249,7 @@ export async function temGrupoDeAlertas(db: Db, clinicaId: string) {
  * administrador) e quem acompanha, só com os avisos do modelo. "Fale com a IA": pelo número padrão
  * da SYN (Configurações → Grupos), com o responsável e os vendedores. Um grupo de cada modelo por cliente.
  */
-export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, modelo: string, o: { boasVindasMs?: number } = {}) {
+export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, modelo: string, o: { boasVindasMs?: number; numeroSynId?: string } = {}) {
   if (!ehModelo(modelo)) throw new Error("Escolha um modelo de grupo.");
   const m = MODELOS_GRUPO[modelo];
   const [cli] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
@@ -211,8 +260,9 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   let origem = "syn";
   let instancia: string | null = null;
   if (m.funcao === "ia_dono") {
-    const { numeroPadraoSyn } = await import("./ia-grupo-dono");
-    const n = await numeroPadraoSyn(db);
+    const { numeroPadraoSyn, numerosDaSyn } = await import("./ia-grupo-dono");
+    // 10/12/2026: o número da SYN que vai ser a IA é escolhido no card (sem escolha, o padrão)
+    const n = (o.numeroSynId ? (await numerosDaSyn(db)).find((x) => x.id === o.numeroSynId) : null) ?? (await numeroPadraoSyn(db));
     if (!n) throw new Error("Nenhum número da SYN conectado. Conecte em Operação → Controle e escolha o padrão em Configurações → Grupos.");
     origem = `recurso:${n.id}`;
     instancia = n.instancia;
@@ -277,4 +327,44 @@ export async function colocarNosGrupos(db: Db, evo: Evolution, clinicaId: string
     }
   }
   return falhas;
+}
+
+/**
+ * Troca o número da SYN que é a IA no grupo "Fale com a IA" (10/12/2026). O número atual coloca o novo
+ * no grupo (e faz administrador); dali em diante é o novo que responde. Se o WhatsApp não deixar
+ * colocar, mas o novo número já estiver no grupo (posto pelo celular), troca do mesmo jeito.
+ */
+export async function trocarNumeroDaIa(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, grupoId: string, numeroSynId: string) {
+  const [g] = await db.select().from(recursosControle).where(and(eq(recursosControle.id, grupoId), isNull(recursosControle.excluidoEm)));
+  const c = (g?.config ?? {}) as { clinicaId?: string; funcao?: string; instancia?: string };
+  if (!g?.whatsappGrupoId || c.clinicaId !== clinicaId || c.funcao !== "ia_dono") throw new Error("Grupo não encontrado.");
+  const { numerosDaSyn } = await import("./ia-grupo-dono");
+  const novo = (await numerosDaSyn(db)).find((n) => n.id === numeroSynId);
+  if (!novo) throw new Error("Escolha um número da SYN da lista.");
+  if (novo.instancia === c.instancia) throw new Error(`O ${novo.nome} já é o número da IA neste grupo.`);
+  const jid = g.whatsappGrupoId;
+  const jaEsta = async () => (await evo.listarGrupos(novo.instancia).catch(() => [])).some((x) => x.id === jid);
+  if (!(await jaEsta())) {
+    const perfil = await evo.perfil(novo.instancia).catch(() => null);
+    if (!perfil?.numero) throw new Error(`O ${novo.nome} não está conectado. Conecte em Operação → Controle.`);
+    if (!c.instancia) throw new Error(`Coloque o ${novo.nome} no grupo pelo celular e tente de novo.`);
+    try {
+      await evo.adicionarAoGrupo(c.instancia, jid, [perfil.numero]);
+      await evo.promoverAdmin(c.instancia, jid, [perfil.numero]).catch(() => undefined);
+    } catch {
+      throw new Error(`O WhatsApp não deixou colocar o ${novo.nome} no grupo. Coloque pelo celular (como administrador) e clique de novo.`);
+    }
+  }
+  await db.update(recursosControle).set({ recursoInstanciaId: novo.id, config: { ...g.config, instancia: novo.instancia } }).where(eq(recursosControle.id, g.id));
+  await registrarAuditoria(db, { adminId, acao: "grupos.numero_ia", alvo: g.id, antes: { instancia: c.instancia }, depois: { instancia: novo.instancia }, sucesso: true });
+  avisarTelaMudou();
+  return novo.nome;
+}
+
+/** Qual número da SYN responde como IA em cada grupo "Fale com a IA" (pela instância gravada no grupo). */
+export async function numeroDaIaDoGrupo(db: Db, grupoId: string) {
+  const [g] = await db.select({ config: recursosControle.config }).from(recursosControle).where(eq(recursosControle.id, grupoId));
+  const inst = (g?.config as { instancia?: string } | undefined)?.instancia;
+  const { numerosDaSyn } = await import("./ia-grupo-dono");
+  return (await numerosDaSyn(db)).find((n) => n.instancia === inst) ?? null;
 }

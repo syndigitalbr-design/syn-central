@@ -5,11 +5,11 @@ import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { dataHora, telefone } from "@/lib/formato";
 import { gruposDeAviso, lerEquipe, MODELOS_GRUPO, type ModeloGrupo, type Pessoa } from "@/lib/grupos-cliente";
-import { numeroPadraoSyn } from "@/lib/ia-grupo-dono";
+import { numeroPadraoSyn, numerosDaSyn } from "@/lib/ia-grupo-dono";
 import { grupoLiberado, gruposDoCliente, lerGrupos, ondeResponde } from "@/lib/quem-responde";
 import { QuemResponde } from "../ia/quem-responde";
 import { ConversaDosGrupos } from "./mensagens";
-import { acaoAdicionarPessoa, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel } from "./acoes";
+import { acaoAdicionarPessoa, acaoCriarGrupoModelo, acaoRemoverPessoa, acaoResponsavel, acaoTrocarNumeroIa } from "./acoes";
 
 const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string; id: string }) => (
   <div id={id} className="flex scroll-mt-24 items-start gap-3">
@@ -27,7 +27,7 @@ const Passo = ({ n, titulo, sub, id }: { n: number; titulo: string; sub: string;
 export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: string }) {
   const c = await clinicaDaRota(id);
   const banco = await db();
-  const [equipe, grupos, padraoSyn, cfgIa] = await Promise.all([lerEquipe(banco, id), gruposDeAviso(banco, id), numeroPadraoSyn(banco), lerGrupos(banco, id)]);
+  const [equipe, grupos, padraoSyn, cfgIa, numerosSyn] = await Promise.all([lerEquipe(banco, id), gruposDeAviso(banco, id), numeroPadraoSyn(banco), lerGrupos(banco, id), numerosDaSyn(banco)]);
   const modelos = Object.entries(MODELOS_GRUPO) as [ModeloGrupo, (typeof MODELOS_GRUPO)[ModeloGrupo]][];
   const outros = grupos.filter((g) => !g.modelo);
   const criados = modelos.filter(([k]) => grupos.some((g) => g.modelo === k)).length;
@@ -85,12 +85,16 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
                       Ver mensagens ↓
                     </a>
                   </div>
-                ) : (
+                ) : null}
+                {existe && m.funcao === "ia_dono" && (
+                  <NumeroDaIa clinicaId={id} grupoId={existe.id} atual={numerosSyn.find((n) => n.instancia === existe.instancia) ?? null} numeros={numerosSyn} teste={onde === "so_grupos"} />
+                )}
+                {!existe && (
                   <div className="mt-3 space-y-2">
                     <p className="text-xs">
                       Vai entrar: o responsável
                       {m.quem === "vendedores"
-                        ? ` + ${equipe.vendedores.length} vendedor(es) + ${padraoSyn ? `${padraoSyn.nome} (SYN)` : "o número padrão da SYN (nenhum conectado!)"}`
+                        ? ` + ${equipe.vendedores.length} vendedor(es) + ${numerosSyn.length ? "o número da SYN escolhido abaixo (é a IA)" : "o número da SYN (nenhum conectado!)"}`
                         : ` + ${equipe.observadores.length} pessoa(s) que acompanham + o número da SYN`}
                     </p>
                     <Formulario
@@ -99,7 +103,9 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
                       textoEnviando="Criando no WhatsApp…"
                       confirmar={`Criar o grupo "${m.nome(c.nome)}" no WhatsApp com ${entram} pessoa(s)?`}
                       semRascunho
-                    />
+                    >
+                      {m.funcao === "ia_dono" && numerosSyn.length > 0 && <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn?.id ?? null} rotulo="🤖 Número da SYN que vai ser a IA (cria o grupo e responde)" />}
+                    </Formulario>
                   </div>
                 )}
               </div>
@@ -163,7 +169,7 @@ export async function PaginaGrupos({ id, grupoId }: { id: string; grupoId?: stri
 
       {/* 4. MENSAGENS */}
       <section className="space-y-3">
-        <Passo n={4} id="mensagens" titulo="Mensagens dos grupos" sub="Tudo o que o painel mandou nos grupos deste cliente, como numa conversa." />
+        <Passo n={4} id="mensagens" titulo="Mensagens dos grupos" sub="A conversa de cada grupo: o que as pessoas escrevem, o que a IA responde e os avisos do painel." />
         <div className="lg:h-[34rem]">
           <ConversaDosGrupos clinicaId={id} grupoId={grupoId} />
         </div>
@@ -212,6 +218,41 @@ function ListaPessoas({ clinicaId, lista, titulo, vazio, pessoas, exemplo }: { c
           <Campo rotulo="WhatsApp (com DDD)" name="numero" placeholder="(11) 99999-0000" required />
         </div>
       </Formulario>
+    </div>
+  );
+}
+
+function EscolherNumeroSyn({ numeros, padrao, rotulo }: { numeros: { id: string; nome: string; principal: boolean }[]; padrao: string | null; rotulo: string }) {
+  return (
+    <label className="block text-sm font-bold">
+      {rotulo}
+      <select name="numeroSyn" defaultValue={padrao ?? numeros[0]?.id} className="mt-1 w-full rounded-lg border-2 border-contorno bg-superficie px-2 py-1.5 font-normal">
+        {numeros.map((n) => (
+          <option key={n.id} value={n.id}>
+            {n.nome}
+            {n.principal ? " (principal)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** No grupo "Fale com a IA" criado: qual número da SYN é a IA, quem responde agora e trocar o número. */
+function NumeroDaIa({ clinicaId, grupoId, atual, numeros, teste }: { clinicaId: string; grupoId: string; atual: { id: string; nome: string } | null; numeros: { id: string; nome: string; principal: boolean }[]; teste: boolean }) {
+  return (
+    <div className="mt-2 space-y-2 rounded-xl border-2 border-contorno px-3 py-2 text-sm">
+      <p>
+        🤖 A IA responde pelo número: <b>{atual ? `${atual.nome} (SYN)` : "não achei (conecte em Operação → Controle)"}</b>
+      </p>
+      <p className={`text-xs ${teste ? "font-bold text-[#b4403a]" : "text-tinta-suave"}`}>
+        {teste ? "🧪 Modo teste ligado: aqui responde a IA DO CLIENTE, com o prompt publicado dele." : "Agora responde a IA da SYN. Para o dono testar a IA dele aqui, escolha \"Só em grupos (teste)\" no passo 3."}
+      </p>
+      {numeros.length > 1 && (
+        <Formulario acao={acaoTrocarNumeroIa.bind(null, clinicaId, grupoId)} textoBotao="Trocar o número da IA" textoEnviando="Colocando no grupo…" variante="secundario" semRascunho>
+          <EscolherNumeroSyn numeros={numeros.filter((n) => n.id !== atual?.id)} padrao={null} rotulo="Outro número da SYN (entra no grupo e passa a responder)" />
+        </Formulario>
+      )}
     </div>
   );
 }

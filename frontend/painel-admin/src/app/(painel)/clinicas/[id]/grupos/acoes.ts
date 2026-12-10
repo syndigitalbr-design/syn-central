@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
 import { montarN8nDoGrupo } from "@/lib/avisos-grupo";
-import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, type ListaEquipe } from "@/lib/grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
 import { normalizarNumero } from "@/lib/regras";
 import { evolution } from "@/lib/integracoes/evolution";
 import { n8n } from "@/lib/integracoes/n8n";
@@ -66,12 +66,12 @@ export async function acaoRemoverPessoa(id: string, l: string, numero: string, _
   return r;
 }
 
-export async function acaoCriarGrupoModelo(id: string, modelo: string, _: Resultado, _f: FormData): Promise<Resultado> {
+export async function acaoCriarGrupoModelo(id: string, modelo: string, _: Resultado, f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
   let extra = "";
   const r = await tentar("Grupo criado no WhatsApp e já recebendo os avisos.", async () => {
     const banco = await db();
-    const g = await criarGrupoDoModelo(banco, await evolution(), admin.id, id, modelo);
+    const g = await criarGrupoDoModelo(banco, await evolution(), admin.id, id, modelo, { numeroSynId: texto(f, "numeroSyn") || undefined });
     if (g.aviso) extra += ` Atenção: ${g.aviso} Dá para fazer pelo celular.`;
     if (g.funcao !== "avisos") return;
     try {
@@ -81,6 +81,17 @@ export async function acaoCriarGrupoModelo(id: string, modelo: string, _: Result
     }
   });
   if (r?.ok) r.ok += extra;
+  atualizar(id);
+  return r;
+}
+
+export async function acaoTrocarNumeroIa(id: string, grupoId: string, _: Resultado, f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  let nome = "";
+  const r = await tentar("", async () => {
+    nome = await trocarNumeroDaIa(await db(), await evolution(), admin.id, id, grupoId, texto(f, "numeroSyn"));
+  });
+  if (r?.ok !== undefined) r.ok = `Pronto: agora a IA responde neste grupo pelo ${nome}.`;
   atualizar(id);
   return r;
 }

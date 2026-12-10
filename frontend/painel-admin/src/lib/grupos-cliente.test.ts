@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
+import { avisosGrupo, clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
 import { configAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
-import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas } from "./grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, conversaDosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa } from "./grupos-cliente";
 import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
 import type { Evolution } from "./integracoes/evolution";
 
@@ -159,6 +159,52 @@ describe("grupo Fale com a IA", () => {
     await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "Seja breve.", ligada: false });
     expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false }, { enviar, gerar })).toBe("ignorada");
     expect(gerar).not.toHaveBeenCalled();
+  });
+
+  it("modo teste (só em grupos): o número da SYN responde com a IA DO CLIENTE; outro número no grupo não responde junto", async () => {
+    const { definirOnde } = await import("./quem-responde");
+    const { g, cv } = await grupoIa();
+    await definirOnde(db, null, cli, "so_grupos");
+    // mesmo com a IA da SYN desligada, o modo teste responde
+    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "x", ligada: false });
+    await fala(g.id, cv.id, "Vocês abrem sábado?", "5511988887777", "Ana");
+    const gerar = vi.fn(async () => "não era para usar");
+    const simular = vi.fn(async () => ({ ok: true as const, resposta: "Abrimos sim, das 8h às 12h!", modelo: "m", custoUsd: 0, tokensEntrada: 1, tokensSaida: 1 }));
+    const enviar = vi.fn(async () => "WA-T");
+    const inst = (g.config as { instancia: string }).instancia;
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: "outro-numero" }, { enviar, gerar, simular })).toBe("ignorada");
+    expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: inst }, { enviar, gerar, simular })).toBe("respondida");
+    expect(gerar).not.toHaveBeenCalled();
+    expect(simular).toHaveBeenCalledWith(cli, [], "Vocês abrem sábado?");
+    expect(enviar).toHaveBeenCalledWith(inst, g.whatsappGrupoId, "Abrimos sim, das 8h às 12h!");
+  });
+
+  it("a conversa do grupo junta o que as pessoas escrevem, a IA e os avisos (sem repetir o aviso)", async () => {
+    const { g, cv } = await grupoIa();
+    const t = (s: number) => new Date(Date.UTC(2026, 11, 10, 12, 0, s));
+    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "Oi!", autorNome: "Ana", autorNumero: "5511988887777", criadaEm: t(1) });
+    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "saida", origem: "ia", texto: "Olá, Ana!", criadaEm: t(2) });
+    await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId: cli, tipo: "agendado", chave: "k1", texto: "📅 Novo horário", status: "enviado", criadoEm: t(3) });
+    // a cópia do aviso que volta do WhatsApp
+    await db.insert(mensagens).values({ recursoId: g.id, conversaId: cv.id, direcao: "saida", origem: "humano", texto: "📅 Novo horário", criadaEm: t(4) });
+    const { itens } = await conversaDosGrupos(db, cli);
+    expect(itens.map((i) => [i.lado, i.quem, i.texto])).toEqual([
+      ["pessoa", "Ana", "Oi!"],
+      ["ia", "IA", "Olá, Ana!"],
+      ["syn", "Aviso do painel", "📅 Novo horário"],
+    ]);
+  });
+
+  it("troca o número da SYN que é a IA do grupo (o atual coloca o novo no grupo)", async () => {
+    const { evo, g } = await grupoIa();
+    const [novo] = await db.insert(recursosControle).values({ tipo: "instancia", nome: "SYN 2", slug: "syn-2", instancia: "syn-2", config: {} }).returning();
+    vi.mocked(evo.perfil).mockResolvedValueOnce({ numero: "5511944443333" } as never);
+    (evo as unknown as { listarGrupos: unknown }).listarGrupos = vi.fn(async () => []);
+    expect(await trocarNumeroDaIa(db, evo, null, cli, g.id, novo.id)).toBe("SYN 2");
+    expect(evo.adicionarAoGrupo).toHaveBeenCalledWith((g.config as { instancia: string }).instancia, g.whatsappGrupoId, ["5511944443333"]);
+    const [depois] = await db.select().from(recursosControle).where(eq(recursosControle.id, g.id));
+    expect((depois.config as { instancia: string }).instancia).toBe("syn-2");
+    await expect(trocarNumeroDaIa(db, evo, null, cli, g.id, novo.id)).rejects.toThrow(/já é/);
   });
 
   it("grupo de avisos não é grupo de IA", async () => {

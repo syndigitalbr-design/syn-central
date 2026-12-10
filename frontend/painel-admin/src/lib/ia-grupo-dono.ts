@@ -1,11 +1,11 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicas, gastosIa, mensagens, preferencias, recursosControle } from "@/db/schema";
+import { clinicaIa, clinicas, gastosIa, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { anotarEnvioDaIa } from "./envios-ia";
 import { mesmoNumero } from "./numero-clinica";
-import type { ClienteIa } from "./simulador";
+import type { ClienteIa, FalaSimulada, RespostaSimulacao } from "./simulador";
 
 /**
  * GRUPO "FALE COM A IA" (09/12/2026, pedido do Matheus). Um grupo de WhatsApp por cliente com o
@@ -82,7 +82,20 @@ export type DepsIaGrupo = {
   enviar: (instancia: string, para: string, texto: string) => Promise<unknown>;
   /** Para testes: sem isso, usa a chave da Anthropic da SYN. */
   gerar?: (sistema: string, conversa: { role: "user" | "assistant"; content: string }[]) => Promise<string>;
+  /** Para testes do MODO TESTE (prompt do cliente): sem isso, usa o simulador de verdade. */
+  simular?: (clinicaId: string, historico: FalaSimulada[], mensagem: string) => Promise<RespostaSimulacao>;
 };
+
+/**
+ * MODO TESTE (10/12/2026, pedido do Matheus): com o cliente em "Só em grupos (teste)" (aba Grupos,
+ * passo 3), o número da SYN deste grupo responde com o PROMPT PUBLICADO DO CLIENTE (o mesmo do
+ * simulador: a agenda confere, mas não marca nada de verdade). Assim o dono testa a IA dele antes de
+ * ligar o WhatsApp dele. Fora do modo teste, responde a IA da SYN (prompt próprio, abaixo).
+ */
+export async function emModoTeste(db: Db, clinicaId: string) {
+  const { lerGrupos, ondeResponde } = await import("./quem-responde");
+  return ondeResponde(await lerGrupos(db, clinicaId)) === "so_grupos";
+}
 
 const respondendo = new Set<string>();
 const deNovo = new Set<string>();
@@ -118,15 +131,18 @@ async function gerarComClaude(db: Db, clinicaId: string, sistema: string, conver
  */
 export async function responderNoGrupoDono(
   db: Db,
-  m: { recursoId: string; conversaId: string; autorNumero: string | null; deMim: boolean },
+  m: { recursoId: string; conversaId: string; autorNumero: string | null; deMim: boolean; instancia?: string },
   deps: DepsIaGrupo,
 ): Promise<"respondida" | "ignorada" | "fila"> {
   if (m.deMim) return "ignorada";
   const [g] = await db.select().from(recursosControle).where(and(eq(recursosControle.id, m.recursoId), isNull(recursosControle.excluidoEm)));
   const c = (g?.config ?? {}) as { funcao?: string; clinicaId?: string; instancia?: string };
   if (!g?.whatsappGrupoId || c.funcao !== "ia_dono" || !c.clinicaId || !c.instancia) return "ignorada";
+  // dois números da SYN no grupo: a mesma mensagem chega pelos dois. Só o número da IA responde.
+  if (m.instancia && m.instancia !== c.instancia) return "ignorada";
   const cfg = await lerConfigIaGrupo(db);
-  if (!cfg.ligada) return "ignorada";
+  const teste = await emModoTeste(db, c.clinicaId);
+  if (!cfg.ligada && !teste) return "ignorada";
   const { lerEquipe } = await import("./grupos-cliente");
   const equipe = await lerEquipe(db, c.clinicaId);
   if (m.autorNumero && equipe.vendedores.some((v) => mesmoNumero(v.numero, m.autorNumero!))) return "ignorada";
@@ -139,7 +155,7 @@ export async function responderNoGrupoDono(
   try {
     do {
       deNovo.delete(m.conversaId);
-      await responderUmaVez(db, g.whatsappGrupoId, c.instancia, c.clinicaId, m.conversaId, cfg.prompt, equipe.vendedores, deps);
+      await responderUmaVez(db, g.whatsappGrupoId, c.instancia, c.clinicaId, m.conversaId, cfg.prompt, equipe.vendedores, deps, teste);
     } while (deNovo.has(m.conversaId));
   } finally {
     respondendo.delete(m.conversaId);
@@ -156,6 +172,7 @@ async function responderUmaVez(
   prompt: string,
   vendedores: { nome: string; numero: string }[],
   deps: DepsIaGrupo,
+  teste = false,
 ) {
   const [cli] = await db.select({ nome: clinicas.nome, nicho: clinicas.nicho, plano: clinicas.plano, responsavel: clinicas.responsavel }).from(clinicas).where(eq(clinicas.id, clinicaId));
   const historico = (
@@ -172,7 +189,8 @@ async function responderUmaVez(
     const role = h.origem === "ia" ? "assistant" : "user";
     const daSyn = h.origem === "humano" || (!!h.autorNumero && vendedores.some((v) => mesmoNumero(v.numero, h.autorNumero!)));
     const quem = h.origem === "ia" ? "" : daSyn ? `[Equipe SYN${h.autorNome ? `: ${h.autorNome}` : ""}] ` : `[${h.autorNome || "Dono"}] `;
-    const texto = `${quem}${h.texto}`;
+    // modo teste: a IA do cliente vê só o texto, como no WhatsApp dele
+    const texto = teste ? h.texto : `${quem}${h.texto}`;
     const ultima = conversa[conversa.length - 1];
     if (ultima?.role === role) ultima.content += `\n${texto}`;
     else conversa.push({ role, content: texto });
@@ -180,8 +198,22 @@ async function responderUmaVez(
   while (conversa[0]?.role === "assistant") conversa.shift();
   if (!conversa.length || conversa[conversa.length - 1].role !== "user") return;
 
+  let texto: string;
+  if (teste) {
+    // a IA do CLIENTE: a última fala de quem escreveu é a mensagem; o resto, o histórico
+    const falas: FalaSimulada[] = conversa.map((f) => ({ de: f.role === "user" ? "cliente" : "ia", texto: f.content, em: "" }));
+    const ultima = falas.pop()!;
+    const r = deps.simular
+      ? await deps.simular(clinicaId, falas, ultima.texto)
+      : await (await import("./simulador")).simular(db, clinicaId, { prompt: await promptPublicado(db, clinicaId), versaoPrompt: "publicado", historico: falas, mensagem: ultima.texto });
+    if (!r.ok) {
+      console.error("[ia do grupo] modo teste", r.erro);
+      texto = `⚠️ (modo teste) A IA do cliente não respondeu: ${r.erro}`;
+    } else texto = r.resposta;
+  } else {
   const sistema = `${prompt}\n\nDados da empresa deste grupo:\n- Empresa: ${cli?.nome ?? "?"}${cli?.nicho ? `\n- Ramo: ${cli.nicho}` : ""}${cli?.plano ? `\n- Plano na SYN: ${cli.plano}` : ""}${cli?.responsavel ? `\n- Dono/responsável: ${cli.responsavel}` : ""}\n\nNas mensagens, [Nome] mostra quem escreveu; [Equipe SYN] é gente da SYN.`;
-  const texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, clinicaId, sistema, conversa);
+  texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, clinicaId, sistema, conversa);
+  }
   if (!texto) return;
   anotarEnvioDaIa(conversaId, texto);
   const enviada = await deps.enviar(instancia, jid, texto);
@@ -192,4 +224,9 @@ async function responderUmaVez(
     .values({ recursoId: g?.id ?? null, clinicaId: null, conversaId, direcao: "saida", origem: "ia", texto, whatsappId: typeof enviada === "string" ? enviada : null })
     .onConflictDoNothing({ target: mensagens.whatsappId });
   avisarTelaMudou();
+}
+
+async function promptPublicado(db: Db, clinicaId: string) {
+  const [ia] = await db.select({ prompt: clinicaIa.prompt }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  return ia?.prompt ?? "";
 }

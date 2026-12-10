@@ -545,7 +545,7 @@ async function gravarUma(
       const recursoId = dono.recursoId;
       const autorNumero = k.participant ? k.participant.split("@")[0].replace(/\D/g, "") || null : null;
       void import("./ia-grupo-dono")
-        .then(({ responderNoGrupoDono }) => responderNoGrupoDono(db, { recursoId, conversaId: conversa.id, autorNumero, deMim }, { enviar }))
+        .then(({ responderNoGrupoDono }) => responderNoGrupoDono(db, { recursoId, conversaId: conversa.id, autorNumero, deMim, instancia }, { enviar }))
         .catch((e) => console.error("[ia do grupo]", e instanceof Error ? e.message : e));
     }
   } catch (e) {
