@@ -31,6 +31,7 @@ export const MODELOS_GRUPO = {
     nome: (cliente: string) => `📅 Agenda | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de avisos de agenda de ${cliente}, criado pela SYN.\nAqui chega cada horário que a IA combinar com um contato: nome, dia e serviço.\nConfira e coloque na agenda.`,
+    boasVindas: (cliente: string) => `✅ *Grupo criado!*\nAqui vão chegar os avisos de agenda de ${cliente}: cada horário que a IA combinar, com nome, dia e serviço.`,
     tipos: ["agendado"] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",
@@ -42,6 +43,8 @@ export const MODELOS_GRUPO = {
     nome: (cliente: string) => `🙋 Alertas | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de alertas do atendimento de ${cliente}, criado pela SYN.\nAqui chega quando um contato pede uma pessoa, quando alguém da empresa assume a conversa (a IA para) e quando alguém espera resposta.\nPara a IA voltar numa conversa, responda aqui: IA + o código (ex.: IA 4215).`,
+    boasVindas: (cliente: string) =>
+      `✅ *Grupo criado!*\nAqui vão chegar os alertas do atendimento de ${cliente}: quando alguém pedir uma pessoa, quando a equipe assumir uma conversa e quando alguém ficar esperando resposta.`,
     tipos: ["pediu_humano", "humano_assumiu", "sem_resposta", "ia_erro"] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",
@@ -53,6 +56,7 @@ export const MODELOS_GRUPO = {
     nome: (cliente: string) => `🤖 SYN | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de ${cliente} com a SYN.\nPode perguntar à vontade: a IA da SYN responde aqui, e a equipe da SYN também acompanha e responde quando precisar.`,
+    boasVindas: (cliente: string) => `✅ *Grupo criado!*\nOlá, ${cliente}! Este é o seu canal direto com a SYN. Pode mandar sua dúvida aqui a qualquer hora.`,
     tipos: [] as TipoAviso[],
     funcao: "ia_dono",
     quem: "vendedores",
@@ -196,7 +200,7 @@ export async function temGrupoDeAlertas(db: Db, clinicaId: string) {
  * administrador) e quem acompanha, só com os avisos do modelo. "Fale com a IA": pelo número padrão
  * da SYN (Configurações → Grupos), com o responsável e os vendedores. Um grupo de cada modelo por cliente.
  */
-export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, modelo: string) {
+export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string | null, clinicaId: string, modelo: string, o: { boasVindasMs?: number } = {}) {
   if (!ehModelo(modelo)) throw new Error("Escolha um modelo de grupo.");
   const m = MODELOS_GRUPO[modelo];
   const [cli] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
@@ -237,6 +241,39 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   } catch (e) {
     aviso = e instanceof Error ? e.message : "Não deu para tornar o responsável administrador.";
   }
+  // 10/12/2026: 5 s depois de criar, o número que criou manda a 1ª mensagem ("Grupo criado!"), para o
+  // grupo já ter conversa e confirmar que as mensagens chegam (por fora: nunca atrapalha a criação)
+  const jid = r.whatsappGrupoId!;
+  const texto = m.boasVindas(cli.nome);
+  setTimeout(() => {
+    evo.enviarTexto(instancia!, jid, texto).catch((e) => console.error("[grupo] boas-vindas", e instanceof Error ? e.message : e));
+  }, o.boasVindasMs ?? 5000);
   avisarTelaMudou();
   return { id, aviso, funcao: m.funcao };
+}
+
+/**
+ * Quem foi cadastrado DEPOIS de os grupos existirem também entra (10/12/2026):
+ *  - responsável: entra em todos os grupos do cliente e vira administrador;
+ *  - quem acompanha: entra nos grupos de agenda e alertas; vendedores: no Fale com a IA.
+ * Devolve o que não deu certo (o cadastro continua salvo; dá para adicionar pelo celular).
+ */
+export async function colocarNosGrupos(db: Db, evo: Evolution, clinicaId: string, lista: ListaEquipe | "responsavel", numero: string): Promise<string[]> {
+  const grupos = await db
+    .select()
+    .from(recursosControle)
+    .where(and(eq(recursosControle.tipo, "grupo_whatsapp"), isNull(recursosControle.excluidoEm)));
+  const falhas: string[] = [];
+  for (const g of grupos) {
+    const c = g.config as { clinicaId?: string; modelo?: string; instancia?: string };
+    if (c.clinicaId !== clinicaId || !c.modelo || !ehModelo(c.modelo) || !c.instancia || !g.whatsappGrupoId) continue;
+    if (lista !== "responsavel" && MODELOS_GRUPO[c.modelo].quem !== lista) continue;
+    try {
+      await evo.adicionarAoGrupo(c.instancia, g.whatsappGrupoId, [numero]);
+      if (lista === "responsavel") await evo.promoverAdmin(c.instancia, g.whatsappGrupoId, [numero]);
+    } catch (e) {
+      falhas.push(`${g.nome}: ${e instanceof Error ? e.message : "não deu"}`);
+    }
+  }
+  return falhas;
 }

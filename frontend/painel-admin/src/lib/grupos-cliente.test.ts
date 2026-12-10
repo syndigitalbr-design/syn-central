@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
 import { configAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
-import { adicionarPessoa, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas } from "./grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas } from "./grupos-cliente";
 import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
 import type { Evolution } from "./integracoes/evolution";
 
@@ -16,6 +16,8 @@ const evoFalsa = () =>
   ({
     criarGrupo: vi.fn(async () => `12036300${++n}@g.us`),
     promoverAdmin: vi.fn(async () => undefined),
+    adicionarAoGrupo: vi.fn(async () => undefined),
+    enviarTexto: vi.fn(async () => "msg1"),
     perfil: vi.fn(async () => null),
   }) as unknown as Evolution;
 
@@ -59,6 +61,41 @@ describe("grupos do cliente", () => {
     await criarGrupoDoModelo(db, evo, null, cli, "alertas");
     expect(await temGrupoDeAlertas(db, cli)).toBe(true);
     expect((await gruposDeAviso(db, cli)).map((g) => g.modelo).sort()).toEqual(["agenda", "alertas"]);
+  });
+
+  it("5 s depois de criar, o número que criou manda \"Grupo criado!\" no grupo", async () => {
+    vi.useFakeTimers();
+    try {
+      const evo = evoFalsa();
+      await criarGrupoDoModelo(db, evo, null, cli, "agenda");
+      expect(evo.enviarTexto).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(evo.enviarTexto).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/@g\.us$/), expect.stringContaining("Grupo criado"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("quem é cadastrado depois entra nos grupos que já existem (cada um no seu)", async () => {
+    const evo = evoFalsa();
+    await criarGrupoDoModelo(db, evo, null, cli, "agenda", { boasVindasMs: 0 });
+    await criarGrupoDoModelo(db, evo, null, cli, "alertas", { boasVindasMs: 0 });
+    // quem acompanha: entra nos 2 grupos de aviso
+    expect(await colocarNosGrupos(db, evo, cli, "observadores", "5511977776666")).toEqual([]);
+    expect(evo.adicionarAoGrupo).toHaveBeenCalledTimes(2);
+    // vendedor: só no Fale com a IA (que não existe aqui)
+    await colocarNosGrupos(db, evo, cli, "vendedores", "5511966665555");
+    expect(evo.adicionarAoGrupo).toHaveBeenCalledTimes(2);
+    // responsável novo: entra em todos e vira administrador
+    vi.mocked(evo.promoverAdmin).mockClear();
+    await colocarNosGrupos(db, evo, cli, "responsavel", "5511955554444");
+    expect(evo.adicionarAoGrupo).toHaveBeenCalledTimes(4);
+    expect(evo.promoverAdmin).toHaveBeenCalledTimes(2);
+    // o WhatsApp recusou: vira aviso, não erro
+    vi.mocked(evo.adicionarAoGrupo).mockRejectedValueOnce(new Error("privacidade"));
+    const falhas = await colocarNosGrupos(db, evo, cli, "observadores", "5511933332222");
+    expect(falhas).toHaveLength(1);
+    expect(falhas[0]).toContain("privacidade");
   });
 
   it("sem responsável não cria", async () => {

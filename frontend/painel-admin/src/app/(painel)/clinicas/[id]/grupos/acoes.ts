@@ -6,7 +6,8 @@ import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
 import { montarN8nDoGrupo } from "@/lib/avisos-grupo";
-import { adicionarPessoa, criarGrupoDoModelo, removerPessoa, salvarResponsavel, type ListaEquipe } from "@/lib/grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, type ListaEquipe } from "@/lib/grupos-cliente";
+import { normalizarNumero } from "@/lib/regras";
 import { evolution } from "@/lib/integracoes/evolution";
 import { n8n } from "@/lib/integracoes/n8n";
 
@@ -19,16 +20,40 @@ const atualizar = (id: string) => {
 
 export async function acaoResponsavel(id: string, _: Resultado, f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("Responsável salvo. Ele entra nos próximos grupos criados.", async () => salvarResponsavel(await db(), admin.id, id, texto(f, "nome"), texto(f, "numero")));
+  let extra = "";
+  const r = await tentar("Responsável salvo e colocado nos grupos do cliente (como administrador).", async () => {
+    const banco = await db();
+    await salvarResponsavel(banco, admin.id, id, texto(f, "nome"), texto(f, "numero"));
+    extra = await entrarNosGrupos(banco, id, "responsavel", texto(f, "numero"));
+  });
+  if (r?.ok) r.ok += extra;
   atualizar(id);
   return r;
 }
 
 const lista = (l: string): ListaEquipe => (l === "vendedores" ? "vendedores" : "observadores");
 
+/** 10/12/2026: quem é cadastrado entra também nos grupos que já existem. Falha vira aviso, não erro. */
+async function entrarNosGrupos(banco: Awaited<ReturnType<typeof db>>, id: string, l: ListaEquipe | "responsavel", numeroDigitado: string) {
+  const numero = normalizarNumero(numeroDigitado);
+  if (!numero) return "";
+  try {
+    const falhas = await colocarNosGrupos(banco, await evolution(), id, l, numero);
+    return falhas.length ? ` Atenção: não entrou em ${falhas.length} grupo(s): ${falhas.join(" · ")}` : "";
+  } catch {
+    return " (Não deu para colocar nos grupos agora; adicione pelo celular.)";
+  }
+}
+
 export async function acaoAdicionarPessoa(id: string, l: string, _: Resultado, f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar("Pessoa adicionada. Ela entra nos próximos grupos criados.", async () => adicionarPessoa(await db(), admin.id, id, lista(l), texto(f, "nome"), texto(f, "numero")));
+  let extra = "";
+  const r = await tentar("Pessoa adicionada e colocada nos grupos do cliente.", async () => {
+    const banco = await db();
+    await adicionarPessoa(banco, admin.id, id, lista(l), texto(f, "nome"), texto(f, "numero"));
+    extra = await entrarNosGrupos(banco, id, lista(l), texto(f, "numero"));
+  });
+  if (r?.ok) r.ok += extra;
   atualizar(id);
   return r;
 }

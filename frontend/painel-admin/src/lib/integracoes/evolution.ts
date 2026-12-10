@@ -227,6 +227,23 @@ export function criarEvolution(cfg: Config) {
         );
     },
 
+    /** Põe estes números num grupo que já existe (10/12/2026: quem foi cadastrado depois de criar o grupo). */
+    async adicionarAoGrupo(
+      instancia: string,
+      grupoId: string,
+      numeros: string[],
+    ): Promise<void> {
+      const { status, dados } = await chamar(
+        "POST",
+        `/group/updateParticipant/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`,
+        { action: "add", participants: numeros },
+      );
+      if (status >= 400)
+        throw new Error(
+          `O WhatsApp não colocou a pessoa no grupo (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}). Ela precisa ter o número da SYN salvo nos contatos, ou adicione pelo celular.`,
+        );
+    },
+
     /** Baixa a mídia de uma mensagem (áudio do contato) em base64. */
     async baixarMidia(
       instancia: string,
