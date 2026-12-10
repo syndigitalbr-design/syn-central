@@ -26,9 +26,9 @@ export function EscolherNumeroSyn({ numeros, padrao, rotulo }: { numeros: { id: 
 
 /**
  * O "criar grupo" de um modelo (10/12/2026): nome no WhatsApp, quem entra, o número da SYN (Fale com a
- * IA) e o botão. Usado na aba Grupos e no "+ Adicionar grupo" de Conversas → Grupos da SYN.
+ * IA) e o botão. Usado no "+ Adicionar grupo" de Conversas → Grupos.
  */
-export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn, padraoSyn, linkPessoas }: { clinicaId: string; nomeCliente: string; modelo: ModeloGrupo; pessoas: string[]; numerosSyn: NumeroSyn[]; padraoSyn: string | null; linkPessoas: string }) {
+export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn, padraoSyn, linkPessoas }: { clinicaId: string; nomeCliente: string; modelo: ModeloGrupo; pessoas: string[]; numerosSyn: NumeroSyn[]; padraoSyn: string | null; linkPessoas: string | null }) {
   const m = MODELOS_GRUPO[modelo];
   return (
     <>
@@ -39,9 +39,13 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
       <div>
         <p className="font-bold">Quem entra ({pessoas.length + 1})</p>
         <p>{[...pessoas, m.funcao === "ia_dono" ? "🤖 o número da SYN escolhido abaixo" : "o número da SYN"].join(" · ")}</p>
-        <a href={linkPessoas} className="text-xs font-bold underline">
-          Mudar quem entra
-        </a>
+        {linkPessoas ? (
+          <a href={linkPessoas} className="text-xs font-bold underline">
+            Mudar quem entra
+          </a>
+        ) : (
+          <p className="text-xs text-tinta-suave">Para mudar: botão 👥 Quem entra, ao lado de + Adicionar grupo.</p>
+        )}
       </div>
       <Formulario acao={acaoCriarGrupoModelo.bind(null, clinicaId, modelo)} textoBotao="Criar no WhatsApp" textoEnviando="Criando no WhatsApp…" semRascunho>
         {m.funcao === "ia_dono" &&
@@ -69,7 +73,7 @@ export async function AdicionarGrupo({ clinicaId, nomeCliente }: { clinicaId: st
       <div className="space-y-4 text-sm">
         {!equipe.responsavel && (
           <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">
-            Antes: coloque o número do responsável na aba <a href={`/clinicas/${clinicaId}/grupos#quem`} className="underline">Grupos</a>.
+            Antes: coloque o número do responsável em <b>👥 Quem entra</b>, ao lado deste botão.
           </p>
         )}
         {faltam.length === 0 ? (
@@ -86,7 +90,7 @@ export async function AdicionarGrupo({ clinicaId, nomeCliente }: { clinicaId: st
                 </summary>
                 <div className="mt-3 space-y-3">
                   <p className="text-tinta-suave">{m.explica}</p>
-                  <CriarGrupo clinicaId={clinicaId} nomeCliente={nomeCliente} modelo={k} pessoas={pessoas} numerosSyn={numerosSyn} padraoSyn={padraoSyn?.id ?? null} linkPessoas={`/clinicas/${clinicaId}/grupos#quem`} />
+                  <CriarGrupo clinicaId={clinicaId} nomeCliente={nomeCliente} modelo={k} pessoas={pessoas} numerosSyn={numerosSyn} padraoSyn={padraoSyn?.id ?? null} linkPessoas={null} />
                 </div>
               </details>
             );

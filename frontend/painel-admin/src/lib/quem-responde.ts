@@ -96,6 +96,26 @@ export async function alternarGrupo(db: Db, adminId: string | null, clinicaId: s
   await gravar(db, adminId, clinicaId, antes, cfg);
 }
 
+/**
+ * O CONTROLE DE IA DE UM GRUPO DO WHATSAPP DO CLIENTE (10/12/2026): um botão só, em Conversas → Grupos.
+ * Ligar: a IA do cliente responde NESTE grupo (mesmo com a IA do privado desligada) e só nele: não liga o
+ * privado nem outros grupos. Desligar: para neste grupo. Faz sozinho o que antes era preciso ligar em
+ * vários lugares (modo dos grupos, grupo liberado e "resposta neste contato").
+ */
+export async function ligarIaNoGrupo(db: Db, adminId: string | null, clinicaId: string, grupoId: string, ligar: boolean) {
+  if (!ehGrupo(grupoId)) throw new Error("Grupo inválido.");
+  const antes = await lerGrupos(db, clinicaId);
+  const tira = (xs: string[]) => xs.filter((x) => x !== grupoId);
+  const cfg: ConfigGrupos = {
+    ...antes,
+    modo: ligar && antes.modo === "nenhum" ? "escolhidos" : antes.modo,
+    liberados: ligar ? [...tira(antes.liberados), grupoId] : tira(antes.liberados),
+    bloqueados: ligar ? tira(antes.bloqueados) : [...tira(antes.bloqueados), grupoId],
+  };
+  await gravar(db, adminId, clinicaId, antes, cfg);
+  if (ligar) await db.update(contatos).set({ iaLigada: true }).where(and(eq(contatos.clinicaId, clinicaId), eq(contatos.telefone, grupoId)));
+}
+
 /** Grupos que o WhatsApp devolveu há pouco (por instância): abrir a aba IA não espera o WhatsApp toda vez. */
 const gruposGuardados = new Map<string, { em: number; lista: { id: string; nome: string; membros: number | null }[] }>();
 const GUARDA_MS = 2 * 60_000;

@@ -4,11 +4,13 @@ import { quantasVer } from "@/lib/conversas";
 import { PainelConversas } from "@/components/conversas/painel-conversas";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { AdicionarGrupo } from "../grupos/criar";
+import { AjustesDosGrupos, ControleDoGrupo } from "./grupos";
 
 /**
  * Conversas do cliente (10/12/2026, pedido do Matheus): duas listas no mesmo layout, CONTATOS (os
- * clientes do cliente) e GRUPOS DA SYN (agenda, alertas, Fale com a IA…), com "+ Adicionar grupo".
- * Quem entra nos grupos e a IA nos grupos: aba Grupos.
+ * clientes do cliente) e GRUPOS (os da SYN: agenda, alertas, Fale com a IA… e os do WhatsApp do
+ * cliente). TUDO de grupos fica aqui: "+ Adicionar grupo", "Quem entra" e, no topo de cada grupo, o
+ * controle único da IA dele (ver ./grupos.tsx). A antiga aba Grupos manda para cá.
  */
 export default async function AbaConversas({
   params,
@@ -18,7 +20,7 @@ export default async function AbaConversas({
   const { c, ver, visao, lista } = await searchParams;
   const clinica = await clinicaDaRota(id);
   if (visao === "grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
-  if (visao === "config-grupos") redirect(`/clinicas/${id}/grupos`);
+  if (visao === "config-grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
   const grupos = lista === "grupos";
   const base = `/clinicas/${id}/conversas${grupos ? "?lista=grupos" : ""}`;
   const comContato = (contato: string) => `${base}${grupos ? "&" : "?"}c=${contato}`;
@@ -28,7 +30,7 @@ export default async function AbaConversas({
         {(
           [
             [false, "💬 Contatos"],
-            [true, "👥 Grupos da SYN"],
+            [true, "👥 Grupos"],
           ] as const
         ).map(([g, rotulo]) => (
           <Link
@@ -41,7 +43,12 @@ export default async function AbaConversas({
           </Link>
         ))}
       </nav>
-      {grupos && <AdicionarGrupo clinicaId={id} nomeCliente={clinica.nome} />}
+      {grupos && (
+        <>
+          <AdicionarGrupo clinicaId={id} nomeCliente={clinica.nome} />
+          <AjustesDosGrupos clinicaId={id} />
+        </>
+      )}
     </div>
   );
   return (
@@ -58,10 +65,11 @@ export default async function AbaConversas({
         avisoLigarGeral={`Ligar a IA de ${clinica.nome}? Ela passa a responder sozinha os pacientes no WhatsApp.`}
         topo={abas}
         so={grupos ? "grupos" : "contatos"}
+        controle={grupos ? (ct) => <ControleDoGrupo clinicaId={id} contato={ct} /> : undefined}
         vazio={
           grupos ? (
             <div className="cartao px-4 py-8 text-center">
-              <p className="font-titulo text-lg font-semibold">Nenhum grupo da SYN com mensagens ainda</p>
+              <p className="font-titulo text-lg font-semibold">Nenhum grupo com mensagens ainda</p>
               <p className="mx-auto mt-1 max-w-prose text-tinta-suave">
                 Clique em <b>+ Adicionar grupo</b> para criar um. Quando chegar a primeira mensagem nele, a conversa aparece aqui.
               </p>

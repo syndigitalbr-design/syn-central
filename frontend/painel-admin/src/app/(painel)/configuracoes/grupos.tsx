@@ -35,10 +35,10 @@ export async function AbaGrupos() {
                 <span className="mt-1 block text-sm text-tinta-suave">É por ele que o grupo é criado e que a IA responde. Ele sempre está no grupo.</span>
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm font-bold">
-              <input type="checkbox" name="ligada" defaultChecked={cfg.ligada} className="size-5" />
-              IA respondendo nos grupos Fale com a IA
-            </label>
+            {/* 10/12/2026: liga/desliga é por grupo, no topo da conversa dele (Conversas → Grupos) */}
+            <p className="rounded-xl bg-superficie-2 px-3 py-2 text-sm">
+              Ligar ou desligar a IA é <b>em cada grupo</b>: abra o cliente → Conversas → Grupos → o grupo. Grupo novo começa com a IA desligada.
+            </p>
             <AreaTexto rotulo="Prompt da IA do grupo" name="prompt" defaultValue={cfg.prompt} rows={14} ajuda={`Modelo: ${MODELO_IA_GRUPO}. Os dados do cliente (nome, ramo, plano, dono) entram sozinhos no fim.`} />
             {cfg.prompt !== PROMPT_PADRAO_IA_GRUPO && (
               <label className="flex items-center gap-2 text-sm">

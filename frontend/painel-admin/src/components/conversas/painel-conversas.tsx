@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { temGrupoDeAlertas } from "@/lib/grupos-cliente";
 import type { ReactNode } from "react";
+import type { ContatoDaLista } from "@/lib/conversas";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
 import {
@@ -91,8 +92,9 @@ export async function PainelConversas({
   alturaFixa = false,
   topo,
   ver,
-  so = "contatos",
+  so,
   vazio,
+  controle,
 }: {
   dono: Dono;
   nomeDono: string;
@@ -112,6 +114,8 @@ export async function PainelConversas({
   so?: "contatos" | "grupos";
   /** O que mostrar quando a lista está vazia (no lugar do texto padrão). */
   vazio?: ReactNode;
+  /** Grupos (10/12/2026): o controle da IA daquele grupo, logo abaixo do topo da conversa aberta. */
+  controle?: (c: ContatoDaLista) => ReactNode;
 }) {
   const banco = await db();
   const [lista, geral, modo] = await Promise.all([
@@ -197,7 +201,7 @@ export async function PainelConversas({
             </span>
           )}
         </p>
-        {modo ? (
+        {so === "grupos" ? null : modo ? (
           <Link
             href={`/clinicas/${dono.id}/ia`}
             className="botao botao-secundario gap-2.5 px-3.5 py-1.5 text-sm"
@@ -352,7 +356,7 @@ export async function PainelConversas({
                     </p>
                   )}
                   {/* parada por humano assumiu/pediu uma pessoa = desligado; ligar aqui religa e avisa o grupo */}
-                  <BotaoIa
+                  {so !== "grupos" && <BotaoIa
                     tamanho="pequeno"
                     ligada={
                       atual.iaLigada && !(aberta?.ate && aberta.ate > agora)
@@ -368,7 +372,7 @@ export async function PainelConversas({
                             !atual.iaLigada,
                           )
                     }
-                  />
+                  />}
                   <Formulario
                     acao={acaoApagarConversa.bind(null, dono, atual.id)}
                     textoBotao="Apagar conversa"
@@ -377,6 +381,7 @@ export async function PainelConversas({
                     confirmar={`Apagar TODA a conversa com ${nomeDoContato(atual)}? As mensagens somem do painel e a IA esquece tudo o que foi falado. No celular, apague a conversa no próprio WhatsApp. Não dá para desfazer.`}
                   />
                 </header>
+                {controle?.(atual)}
                 {aberta?.ate && aberta.ate > agora && (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha bg-atencao/20 px-3 py-2 text-sm">
                     <p className="min-w-0 flex-1 basis-60">
@@ -397,7 +402,7 @@ export async function PainelConversas({
                           {" "}
                           Falta criar o grupo de alertas (é nele que vocês ficam sabendo e fazem a IA voltar).{" "}
                           <Link
-                            href={`/clinicas/${dono.id}/grupos`}
+                            href={`/clinicas/${dono.id}/conversas?lista=grupos`}
                             className="font-bold underline"
                           >
                             Criar o grupo →

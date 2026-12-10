@@ -87,13 +87,23 @@ export type DepsIaGrupo = {
 };
 
 /**
- * IA DO CLIENTE NO GRUPO (10/12/2026, pedido do Matheus: "coisa independente"). Cada grupo "Fale com a
- * IA" tem um botão próprio (`config.iaCliente`). Ligado: o número da SYN responde ali com o PROMPT e o
- * COMPORTAMENTO da aba IA daquele cliente (o que está escrito no prompt, mesmo sem publicar), pelo
- * simulador (a agenda confere, mas não marca de verdade). Não depende da IA do cliente estar ligada no
- * WhatsApp, do modo teste nem de nenhum outro cliente. Desligado: responde a IA da SYN (prompt próprio).
+ * A IA DE CADA GRUPO "FALE COM A IA" (10/12/2026, pedido do Matheus: "eu configuro e controlo TUDO, num
+ * lugar só"). Um controle por grupo (`config.ia`), em Conversas → Grupos, e é ele que vale:
+ *  - "desligada": ninguém responde (padrão dos grupos novos);
+ *  - "syn": responde a IA da SYN (prompt de Configurações → Grupos);
+ *  - "cliente": responde com o PROMPT e o COMPORTAMENTO da aba IA daquele cliente (o que está escrito,
+ *    mesmo sem publicar), pelo simulador (a agenda confere, não marca). Não depende da IA do cliente
+ *    estar ligada no WhatsApp e não mexe no privado de ninguém.
+ * Grupos antigos sem o controle seguem como eram (botão antigo `iaCliente` ou a chave geral).
  */
-export const usaIaDoCliente = (config: unknown) => (config as { iaCliente?: boolean } | null)?.iaCliente === true;
+export const MODOS_IA_GRUPO = ["desligada", "syn", "cliente"] as const;
+export type ModoIaGrupo = (typeof MODOS_IA_GRUPO)[number];
+export function modoIaDoGrupo(config: unknown, ligadaGeral: boolean): ModoIaGrupo {
+  const c = (config ?? {}) as { ia?: string; iaCliente?: boolean };
+  if (MODOS_IA_GRUPO.includes(c.ia as ModoIaGrupo)) return c.ia as ModoIaGrupo;
+  if (c.iaCliente === true) return "cliente";
+  return ligadaGeral ? "syn" : "desligada";
+}
 
 const respondendo = new Set<string>();
 const deNovo = new Set<string>();
@@ -139,8 +149,9 @@ export async function responderNoGrupoDono(
   // dois números da SYN no grupo: a mesma mensagem chega pelos dois. Só o número da IA responde.
   if (m.instancia && m.instancia !== c.instancia) return "ignorada";
   const cfg = await lerConfigIaGrupo(db);
-  const teste = usaIaDoCliente(g.config);
-  if (!cfg.ligada && !teste) return "ignorada";
+  const modo = modoIaDoGrupo(g.config, cfg.ligada);
+  if (modo === "desligada") return "ignorada";
+  const teste = modo === "cliente";
   const { lerEquipe } = await import("./grupos-cliente");
   const equipe = await lerEquipe(db, c.clinicaId);
   if (m.autorNumero && equipe.vendedores.some((v) => mesmoNumero(v.numero, m.autorNumero!))) return "ignorada";

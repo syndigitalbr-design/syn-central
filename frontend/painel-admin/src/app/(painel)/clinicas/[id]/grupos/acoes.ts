@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
 import { montarN8nDoGrupo } from "@/lib/avisos-grupo";
-import { adicionarPessoa, apagarGrupoDoCliente, definirIaDoClienteNoGrupo, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
+import { adicionarPessoa, apagarGrupoDoCliente, definirIaDoGrupoSyn, colocarNosGrupos, criarGrupoDoModelo, removerPessoa, salvarResponsavel, trocarNumeroDaIa, type ListaEquipe } from "@/lib/grupos-cliente";
 import { normalizarNumero } from "@/lib/regras";
 import { evolution } from "@/lib/integracoes/evolution";
 import { n8n } from "@/lib/integracoes/n8n";
@@ -107,12 +107,38 @@ export async function acaoApagarGrupo(id: string, grupoId: string, _: Resultado,
   return r;
 }
 
-export async function acaoIaDoClienteNoGrupo(id: string, grupoId: string, ligado: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+const FRASE_IA = {
+  desligada: "IA desligada neste grupo: ninguém responde aqui.",
+  syn: "Pronto: neste grupo responde a IA da SYN.",
+  cliente: "Pronto: neste grupo responde a IA deste cliente (prompt e comportamento da aba IA).",
+} as const;
+
+/** Grupo "Fale com a IA": o controle único da IA dele. */
+export async function acaoIaDoGrupoSyn(id: string, grupoId: string, modo: keyof typeof FRASE_IA, _: Resultado, _f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const r = await tentar(
-    ligado ? "Ligado: neste grupo a IA responde com o prompt e o comportamento deste cliente." : "Desligado: neste grupo volta a responder a IA da SYN.",
-    async () => definirIaDoClienteNoGrupo(await db(), admin.id, id, grupoId, ligado),
-  );
+  const r = await tentar(FRASE_IA[modo] ?? "Salvo.", async () => definirIaDoGrupoSyn(await db(), admin.id, id, grupoId, modo));
+  atualizar(id);
+  return r;
+}
+
+/** Grupo do WhatsApp do cliente: liga/desliga a IA só neste grupo (o privado não muda). */
+export async function acaoIaGrupoCliente(id: string, jid: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar(ligar ? "IA ligada só neste grupo. O privado não mudou." : "IA desligada neste grupo.", async () => {
+    const { ligarIaNoGrupo } = await import("@/lib/quem-responde");
+    await ligarIaNoGrupo(await db(), admin.id, id, jid, ligar);
+  });
+  atualizar(id);
+  return r;
+}
+
+/** Desliga o modo teste antigo ("só em grupos"): o privado volta a seguir a IA do cliente. */
+export async function acaoDesligarSoGrupos(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("Modo teste antigo desligado: o privado volta a seguir o modo da IA (aba IA).", async () => {
+    const { definirSoGrupos } = await import("@/lib/quem-responde");
+    await definirSoGrupos(await db(), admin.id, id, false);
+  });
   atualizar(id);
   return r;
 }

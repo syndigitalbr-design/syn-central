@@ -55,7 +55,7 @@ export const MODELOS_GRUPO = {
     titulo: "Fale com a IA",
     curto: "O dono conversa com a IA pelo número da SYN.",
     emoji: "🤖",
-    explica: "O dono conversa com a IA pelo número da SYN que você escolher. Com o botão \"Responder com a IA deste cliente\" ligado, ela responde com o prompt e o comportamento da aba IA do cliente (mesmo com a IA dele desligada no WhatsApp); desligado, responde a IA da SYN. Quando um vendedor escreve, a IA fica quieta.",
+    explica: "O dono conversa com a IA pelo número da SYN que você escolher. Nasce com a IA desligada; no grupo, você escolhe: desligada, IA da SYN ou IA deste cliente (o prompt e o comportamento da aba IA, mesmo com a IA dele desligada no WhatsApp). Quando um vendedor escreve, a IA fica quieta.",
     nome: (cliente: string) => `🤖 SYN | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de ${cliente} com a SYN.\nPode perguntar à vontade: a IA da SYN responde aqui, e a equipe da SYN também acompanha e responde quando precisar.`,
@@ -133,8 +133,8 @@ export type GrupoDoCliente = {
   modelo: ModeloGrupo | null;
   /** A conexão (número) que fala neste grupo; no "Fale com a IA", é o número da SYN que é a IA. */
   instancia: string | null;
-  /** Fale com a IA: responde com a IA DESTE cliente (prompt e comportamento da aba IA)? */
-  iaCliente: boolean;
+  /** Fale com a IA: quem responde (desligada, IA da SYN, IA deste cliente); outros grupos: null. */
+  ia: "desligada" | "syn" | "cliente" | null;
   avisos: string[];
   ligado: boolean;
   /** Recebe os alertas de humano (é onde "IA 1234" faz a IA voltar). */
@@ -155,6 +155,8 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
     const c = r.config as { clinicaId?: string; funcao?: string };
     return c.clinicaId === clinicaId && (c.funcao === "avisos" || c.funcao === "alerta_humano" || c.funcao === "ia_dono");
   });
+  const { lerConfigIaGrupo, modoIaDoGrupo } = await import("./ia-grupo-dono");
+  const ligadaGeral = meus.some((r) => (r.config as { funcao?: string }).funcao === "ia_dono") ? (await lerConfigIaGrupo(db)).ligada : false;
   const ids = meus.map((r) => r.id);
   const estat = ids.length
     ? await db
@@ -164,7 +166,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
         .groupBy(avisosGrupo.recursoId)
     : [];
   return meus.map((r) => {
-    const c = r.config as { funcao?: string; modelo?: string; instancia?: string; iaCliente?: boolean };
+    const c = r.config as { funcao?: string; modelo?: string; instancia?: string };
     const a = configAvisos(r);
     const ligados = c.funcao === "ia_dono" ? ["Conversa do dono com a IA da SYN"] : c.funcao === "alerta_humano" ? ["Equipe assumiu a conversa"] : (Object.keys(a.tipos) as TipoAviso[]).filter((t) => a.tipos[t]).map((t) => TIPOS_AVISO[t].nome);
     const e = estat.find((x) => x.id === r.id);
@@ -174,7 +176,7 @@ export async function gruposDeAviso(db: Db, clinicaId: string): Promise<GrupoDoC
       jid: r.whatsappGrupoId,
       modelo: c.modelo && ehModelo(c.modelo) ? c.modelo : null,
       instancia: c.instancia ?? null,
-      iaCliente: c.iaCliente === true,
+      ia: c.funcao === "ia_dono" ? modoIaDoGrupo(r.config, ligadaGeral) : null,
       avisos: ligados,
       ligado: c.funcao === "alerta_humano" || c.funcao === "ia_dono" || !!a.desde,
       alertas: c.funcao === "alerta_humano" || (c.funcao === "avisos" && !!a.desde && (a.tipos.humano_assumiu || a.tipos.pediu_humano)),
@@ -229,7 +231,8 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   // padrão do modelo: só os avisos dele
   if (m.funcao === "avisos") await salvarConfigAvisos(db, adminId, id, { tipos: m.tipos, minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
   const [r] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
-  await db.update(recursosControle).set({ config: { ...r.config, modelo } }).where(eq(recursosControle.id, id));
+  // grupo novo da IA nasce DESLIGADO: quem liga é você, no controle do grupo (Conversas → Grupos)
+  await db.update(recursosControle).set({ config: { ...r.config, modelo, ...(m.funcao === "ia_dono" ? { ia: "desligada" } : {}) } }).where(eq(recursosControle.id, id));
   // o responsável vira administrador (se o WhatsApp recusar, o grupo continua funcionando)
   let aviso: string | null = null;
   try {
@@ -346,12 +349,16 @@ export async function apagarGrupoDoCliente(db: Db, evo: Evolution, adminId: stri
   return aviso;
 }
 
-/** Liga/desliga o botão "Responder com a IA deste cliente" no grupo Fale com a IA (ver ia-grupo-dono.ts). */
-export async function definirIaDoClienteNoGrupo(db: Db, adminId: string | null, clinicaId: string, grupoId: string, ligado: boolean) {
+/** O controle de IA de um grupo "Fale com a IA": desligada, IA da SYN ou IA deste cliente (ver ia-grupo-dono.ts). */
+export async function definirIaDoGrupoSyn(db: Db, adminId: string | null, clinicaId: string, grupoId: string, modo: string) {
+  const { MODOS_IA_GRUPO, lerConfigIaGrupo, modoIaDoGrupo } = await import("./ia-grupo-dono");
+  if (!MODOS_IA_GRUPO.includes(modo as never)) throw new Error("Escolha: desligada, IA da SYN ou IA deste cliente.");
   const [g] = await db.select().from(recursosControle).where(and(eq(recursosControle.id, grupoId), isNull(recursosControle.excluidoEm)));
-  const c = (g?.config ?? {}) as { clinicaId?: string; funcao?: string; iaCliente?: boolean };
+  const c = (g?.config ?? {}) as { clinicaId?: string; funcao?: string };
   if (!g || c.clinicaId !== clinicaId || c.funcao !== "ia_dono") throw new Error("Grupo não encontrado.");
-  await db.update(recursosControle).set({ config: { ...g.config, iaCliente: ligado } }).where(eq(recursosControle.id, g.id));
-  await registrarAuditoria(db, { adminId, acao: ligado ? "grupos.ia_cliente.ligar" : "grupos.ia_cliente.desligar", alvo: g.id, antes: { iaCliente: !!c.iaCliente }, depois: { iaCliente: ligado }, sucesso: true });
+  const antes = modoIaDoGrupo(g.config, (await lerConfigIaGrupo(db)).ligada);
+  const { iaCliente: _velho, ...resto } = g.config as Record<string, unknown>;
+  await db.update(recursosControle).set({ config: { ...resto, ia: modo } }).where(eq(recursosControle.id, g.id));
+  await registrarAuditoria(db, { adminId, acao: "grupos.ia", alvo: g.id, antes: { ia: antes }, depois: { ia: modo }, sucesso: true });
   avisarTelaMudou();
 }

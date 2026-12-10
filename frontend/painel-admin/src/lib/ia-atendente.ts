@@ -11,6 +11,7 @@ import {
   inArray,
   isNotNull,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 import type { Db } from "@/db";
@@ -263,7 +264,22 @@ export async function rodarAtendente(
         eq(mensagens.direcao, "entrada"),
         eq(mensagens.origem, "paciente"),
         gt(mensagens.criadaEm, desde),
-        eq(clinicaIa.modoResposta, "ia"),
+        // modo IA ligado (privado e grupos liberados) OU um grupo com a IA ligada nele (10/12/2026: o
+        // botão do grupo vale sozinho, mesmo com a IA do privado desligada; nunca liga o privado)
+        or(
+          eq(clinicaIa.modoResposta, "ia"),
+          sql`exists (
+            select 1 from conversas cg
+            join contatos ct on ct.id = cg.contato_id
+            join preferencias pg on pg.chave = 'ia-grupos:' || ct.clinica_id
+            where cg.id = ${mensagens.conversaId}
+              and ct.telefone like '%@g.us'
+              and (
+                (pg.valor->>'modo' = 'todos' and not coalesce(jsonb_exists(pg.valor->'bloqueados', ct.telefone), false))
+                or (pg.valor->>'modo' = 'escolhidos' and coalesce(jsonb_exists(pg.valor->'liberados', ct.telefone), false))
+              )
+          )`,
+        ),
         sql`not exists (select 1 from ${respostasIa} r where r.mensagem_id = ${mensagens.id})`,
       ),
     )
@@ -431,13 +447,14 @@ async function atenderConversa(
     .where(eq(conversas.id, ultima.conversaId));
   if (!l) return pular("conversa não encontrada");
 
-  if (l.ia.modoResposta !== "ia") return pular("o cliente não está no modo IA");
+  // grupos (09/12/2026): nenhum (padrão), todos ou só os escolhidos. 10/12/2026: o grupo com a IA ligada
+  // nele responde mesmo com o modo IA do cliente desligado; o PRIVADO continua exigindo o modo IA.
+  const ehGrupo = l.contato.telefone.endsWith("@g.us");
+  if (l.ia.modoResposta !== "ia" && !ehGrupo) return pular("o cliente não está no modo IA");
   if (l.c.excluidaEm) return pular("cliente na lixeira");
   if (l.c.status === "pausada") return pular("cliente pausado");
   if (!whatsappPronto(l.w))
     return pular("o cliente não tem WhatsApp conectado");
-  // grupos (09/12/2026): nenhum (padrão), todos ou só os escolhidos (aba IA → Quem a IA responde)
-  const ehGrupo = l.contato.telefone.endsWith("@g.us");
   {
     const { grupoLiberado, lerGrupos } = await import("./quem-responde");
     const cfgGrupos = await lerGrupos(db, l.c.id);

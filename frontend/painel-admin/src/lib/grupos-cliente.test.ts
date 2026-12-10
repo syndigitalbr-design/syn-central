@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { clinicas, contatos, conversas, mensagens, recursosControle } from "@/db/schema";
 import { configAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
-import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa, apagarGrupoDoCliente } from "./grupos-cliente";
+import { adicionarPessoa, colocarNosGrupos, criarGrupoDoModelo, gruposDeAviso, lerEquipe, removerPessoa, salvarResponsavel, temGrupoDeAlertas, trocarNumeroDaIa, apagarGrupoDoCliente, definirIaDoGrupoSyn } from "./grupos-cliente";
 import { PROMPT_PADRAO_IA_GRUPO, responderNoGrupoDono, salvarConfigIaGrupo } from "./ia-grupo-dono";
 import type { Evolution } from "./integracoes/evolution";
 
@@ -137,11 +137,14 @@ describe("formulário respondido", () => {
 });
 
 describe("grupo Fale com a IA", () => {
-  async function grupoIa() {
+  async function grupoIa(modo: "desligada" | "syn" | "cliente" = "syn") {
     await adicionarPessoa(db, null, cli, "vendedores", "Breno", "11966665555");
     await adicionarPessoa(db, null, cli, "observadores", "Recepção", "11977776666");
     const evo = evoFalsa();
     const { id } = await criarGrupoDoModelo(db, evo, null, cli, "ia");
+    // grupo novo começa DESLIGADO (10/12/2026); os testes escolhem quem responde
+    expect((await gruposDeAviso(db, cli)).find((x) => x.id === id)?.ia).toBe("desligada");
+    if (modo !== "desligada") await definirIaDoGrupoSyn(db, null, cli, id, modo);
     const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
     const [ct] = await db.insert(contatos).values({ recursoId: id, telefone: g.whatsappGrupoId! }).returning();
     const [cv] = await db.insert(conversas).values({ recursoId: id, contatoId: ct.id }).returning();
@@ -173,35 +176,41 @@ describe("grupo Fale com a IA", () => {
     await fala(g.id, cv.id, "Ana, vou te ligar", "5511966665555", "Breno");
     expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511966665555", deMim: false }, { enviar, gerar })).toBe("ignorada");
     expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: null, deMim: true }, { enviar, gerar })).toBe("ignorada");
-    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "Seja breve.", ligada: false });
+    await definirIaDoGrupoSyn(db, null, cli, g.id, "desligada");
     expect(await responderNoGrupoDono(db, { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false }, { enviar, gerar })).toBe("ignorada");
     expect(gerar).not.toHaveBeenCalled();
   });
 
-  it("botão do grupo: responde com a IA DESTE cliente (rascunho do prompt), mesmo com a IA do cliente e a da SYN desligadas; outro número no grupo não responde junto", async () => {
+  it("controle único do grupo: desligada / IA da SYN / IA DESTE cliente (rascunho), independente da IA do cliente e do ajuste antigo; outro número no grupo não responde junto", async () => {
     const { clinicaIa } = await import("@/db/schema");
-    const { definirIaDoClienteNoGrupo } = await import("./grupos-cliente");
-    const { g, cv } = await grupoIa();
+    const { g, cv } = await grupoIa("desligada");
     await db.update(clinicaIa).set({ ligada: false, prompt: "publicado", promptRascunho: "rascunho novo" }).where(eq(clinicaIa.clinicaId, cli));
-    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "x", ligada: false });
+    // o ajuste antigo "IA ligada nos grupos" não religa um grupo desligado
+    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "x", ligada: true });
     await fala(g.id, cv.id, "Vocês abrem sábado?", "5511988887777", "Ana");
-    const gerar = vi.fn(async () => "não era para usar");
+    const gerar = vi.fn(async () => "Oi da SYN");
     const simular = vi.fn(async () => ({ ok: true as const, resposta: "Abrimos sim, das 8h às 12h!", modelo: "m", custoUsd: 0, tokensEntrada: 1, tokensSaida: 1 }));
     const enviar = vi.fn(async () => "WA-T");
     const inst = (g.config as { instancia: string }).instancia;
     const m = { recursoId: g.id, conversaId: cv.id, autorNumero: "5511988887777", deMim: false, instancia: inst };
-    // botão desligado e IA da SYN desligada: ninguém responde
     expect(await responderNoGrupoDono(db, m, { enviar, gerar, simular })).toBe("ignorada");
-    await definirIaDoClienteNoGrupo(db, null, cli, g.id, true);
-    expect((await gruposDeAviso(db, cli)).find((x) => x.id === g.id)?.iaCliente).toBe(true);
+    await definirIaDoGrupoSyn(db, null, cli, g.id, "cliente");
+    expect((await gruposDeAviso(db, cli)).find((x) => x.id === g.id)?.ia).toBe("cliente");
     expect(await responderNoGrupoDono(db, { ...m, instancia: "outro-numero" }, { enviar, gerar, simular })).toBe("ignorada");
     expect(await responderNoGrupoDono(db, m, { enviar, gerar, simular })).toBe("respondida");
     expect(gerar).not.toHaveBeenCalled();
     expect(simular).toHaveBeenCalledWith(cli, [], "Vocês abrem sábado?");
     expect(enviar).toHaveBeenCalledWith(inst, g.whatsappGrupoId, "Abrimos sim, das 8h às 12h!");
-    // outro cliente não mexe no grupo deste
+    // IA da SYN: usa o prompt da SYN, não o do cliente
+    await definirIaDoGrupoSyn(db, null, cli, g.id, "syn");
+    await salvarConfigIaGrupo(db, null, { recursoInstanciaId: null, prompt: "x", ligada: false });
+    await fala(g.id, cv.id, "E domingo?", "5511988887777", "Ana");
+    expect(await responderNoGrupoDono(db, m, { enviar, gerar, simular })).toBe("respondida");
+    expect(gerar).toHaveBeenCalledTimes(1);
+    // modo inválido e outro cliente: não mexem no grupo
+    await expect(definirIaDoGrupoSyn(db, null, cli, g.id, "qualquer" as "syn")).rejects.toThrow();
     const outro = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
-    await expect(definirIaDoClienteNoGrupo(db, null, outro, g.id, false)).rejects.toThrow(/não encontrado/);
+    await expect(definirIaDoGrupoSyn(db, null, outro, g.id, "desligada")).rejects.toThrow(/não encontrado/);
   });
 
   it("a conversa do grupo aparece em Conversas do cliente (admin e painel do cliente), com quem escreveu", async () => {

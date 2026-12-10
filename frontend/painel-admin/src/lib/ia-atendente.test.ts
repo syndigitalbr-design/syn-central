@@ -263,6 +263,31 @@ describe("testar a IA só nos grupos", () => {
     expect(await status()).toEqual([["pulada", "modo teste: a IA está respondendo só nos grupos liberados"]]);
     expect(f.create).not.toHaveBeenCalled();
   });
+
+  it("botão do grupo (10/12/2026): IA do privado desligada + IA ligada num grupo = responde SÓ nesse grupo", async () => {
+    const f = deps();
+    const { ligarIaNoGrupo } = await import("./quem-responde");
+    await db.update(clinicaIa).set({ modoResposta: "desligado" }).where(eq(clinicaIa.clinicaId, clinica));
+    const grupo = async (jid: string) => {
+      const [ct] = await db.insert(contatos).values({ clinicaId: clinica, telefone: jid, nome: jid, iaLigada: false }).returning();
+      const [cv] = await db.insert(conversas).values({ clinicaId: clinica, contatoId: ct.id }).returning();
+      await db.insert(mensagens).values({ clinicaId: clinica, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "Oi grupo", whatsappId: `WA-${jid}`, autorNumero: "5511977776666", autorNome: "Ana", criadaEm: segAtras(30) });
+    };
+    await grupo("120363001@g.us");
+    await grupo("120363002@g.us");
+    await chegou("Oi no privado", 30);
+    await ligarIaNoGrupo(db, null, clinica, "120363001@g.us", true);
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 1, puladas: 0, erros: 0 });
+    const respondida = async () =>
+      (await db.select({ tel: contatos.telefone }).from(respostasIa).innerJoin(conversas, eq(conversas.id, respostasIa.conversaId)).innerJoin(contatos, eq(contatos.id, conversas.contatoId))).map((r) => r.tel);
+    expect(await respondida()).toEqual(["120363001@g.us"]);
+    // desligou o grupo: para nele também
+    await ligarIaNoGrupo(db, null, clinica, "120363001@g.us", false);
+    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: (await db.select().from(conversas))[1].id, direcao: "entrada", origem: "paciente", texto: "De novo", whatsappId: "WA-2x", criadaEm: segAtras(20) });
+    expect(await rodarAtendente(db, f.d)).toEqual({ respondidas: 0, puladas: 0, erros: 0 });
+    expect(f.create).toHaveBeenCalledTimes(1);
+    await expect(ligarIaNoGrupo(db, null, clinica, "5511999990000", true)).rejects.toThrow(/Grupo inválido/);
+  });
 });
 
 describe("números que a IA responde", () => {

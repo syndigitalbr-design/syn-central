@@ -36,23 +36,30 @@ export type Dono = { tipo: "clinica" | "recurso"; id: string };
 const gruposSynSql = (clinicaId: string) =>
   sql`(select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`;
 
-/** De quem é o contato. `so`: "todos" (contatos + grupos da SYN), "contatos" ou "grupos" (só os da SYN). */
-const contatoDoDonoSql = (dono: Dono, so: "todos" | "contatos" | "grupos" = "todos") =>
-  dono.tipo === "clinica"
-    ? so === "contatos"
-      ? eq(contatos.clinicaId, dono.id)
-      : so === "grupos"
-        ? sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`
-        : or(eq(contatos.clinicaId, dono.id), sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`)!
-    : eq(contatos.recursoId, dono.id);
+/**
+ * De quem é o contato. `so`: "todos" (contatos + grupos da SYN), "cliente" (tudo do número do cliente,
+ * como sempre foi: CRM etc.), "contatos" (só pessoas, sem grupo) ou "grupos" (os grupos da SYN e os do
+ * WhatsApp do cliente — Conversas → Grupos, 10/12/2026).
+ */
+type So = "todos" | "cliente" | "contatos" | "grupos";
+const ehGrupoSql = sql`${contatos.telefone} like '%@g.us'`;
+const contatoDoDonoSql = (dono: Dono, so: So = "todos") => {
+  if (dono.tipo !== "clinica") return eq(contatos.recursoId, dono.id);
+  const doCliente = eq(contatos.clinicaId, dono.id);
+  const daSyn = sql`${contatos.recursoId} in ${gruposSynSql(dono.id)}`;
+  if (so === "cliente") return doCliente;
+  if (so === "contatos") return and(doCliente, sql`${contatos.telefone} not like '%@g.us'`)!;
+  if (so === "grupos") return or(daSyn, and(doCliente, ehGrupoSql))!;
+  return or(doCliente, daSyn)!;
+};
 const mensagemDoDonoSql = (dono: Dono) =>
   dono.tipo === "clinica"
     ? or(eq(mensagens.clinicaId, dono.id), sql`${mensagens.recursoId} in ${gruposSynSql(dono.id)}`)!
     : eq(mensagens.recursoId, dono.id);
 
 /**
- * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. `so: "grupos"`: só os
- * grupos que a SYN criou para o cliente (aba Conversas → Grupos da SYN). Padrão: os contatos do cliente.
+ * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. Padrão: tudo do número
+ * do cliente (CRM). Aba Conversas: `so: "contatos"` (só pessoas) ou `so: "grupos"` (grupos da SYN + do cliente).
  */
 export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos" } = {}) {
   const linhas = await db
@@ -63,6 +70,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?:
       iaLigada: contatos.iaLigada,
       foto: contatos.foto,
       criadoEm: contatos.criadoEm,
+      recursoId: contatos.recursoId,
       // grupo da SYN: o nome dele no painel (ex.: "🤖 SYN | Bella")
       grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = ${contatos.recursoId})`,
       ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) =>
@@ -90,7 +98,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?:
     .from(contatos)
     .leftJoin(conversas, eq(conversas.contatoId, contatos.id))
     .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
-    .where(contatoDoDonoSql(dono, o.so ?? "contatos"))
+    .where(contatoDoDonoSql(dono, o.so ?? "cliente"))
     .groupBy(contatos.id)
     .orderBy(
       sql`max(${mensagens.criadaEm}) desc nulls last`,

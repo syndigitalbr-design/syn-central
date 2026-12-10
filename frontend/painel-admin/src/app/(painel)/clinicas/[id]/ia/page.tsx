@@ -514,14 +514,14 @@ export default async function AbaIa({
       <Painel
         titulo="Quem a IA nunca responde"
         faixa="amarelo"
-        descricao="Contatos pessoais (família, amigos, fornecedores) que a IA nunca responde. Grupos e o modo teste ficam na aba Grupos."
+        descricao="Contatos pessoais (família, amigos, fornecedores) que a IA nunca responde. A IA nos grupos fica em Conversas → Grupos, um botão em cada grupo."
       >
         <p className="mb-3 text-sm">
-          A IA em grupos (e o modo &quot;testar só no grupo&quot;) fica na aba{" "}
-          <Link href={`/clinicas/${id}/grupos`} className="font-bold underline">
-            Grupos
+          A IA nos grupos fica em{" "}
+          <Link href={`/clinicas/${id}/conversas?lista=grupos`} className="font-bold underline">
+            Conversas → Grupos
           </Link>
-          .
+          : cada grupo tem o seu botão, que liga a IA só nele.
         </p>
         {/* carrega à parte: a aba abre na hora mesmo se o WhatsApp demorar para listar os grupos */}
         <Suspense
@@ -939,7 +939,7 @@ async function GastoDoCliente({ clinicaId }: { clinicaId: string }) {
   return <QuadroGastoIa g={await resumoGastoIa(await db(), { clinicaId })} />;
 }
 
-/** Carrega os contatos pessoais e os contatos para escolher (os grupos ficam na aba Grupos, 10/12/2026). */
+/** Carrega os contatos pessoais e os contatos para escolher (os grupos ficam em Conversas → Grupos, 10/12/2026). */
 async function QuemRespondeDados({ clinicaId }: { clinicaId: string }) {
   const banco = await db();
   const [ignorados, lista] = await Promise.all([
