@@ -32,12 +32,29 @@ export function frasear(texto) {
     .replace(/\s+/g, " ")
     .trim();
   // "painel — Texto" → "Texto" (a área fica de fora: o grupo já sabe que é o painel)
-  t = t.replace(/^[\p{L}\d/ -]{2,30} — /u, "");
+  t = t.replace(/^[\p{L}\d/ ()–-]{2,60} — /u, "");
+  // o link vai no fim, separado (linkDoItem): tira "Link: …" / "(link: …)" e endereços soltos da frase
+  t = t
+    .replace(/\s*\(\s*[Ll]ink:[^)]*\)/g, "")
+    .replace(/\s*\b[Ll]ink:\s*https:\/\/.*?(?:\.(?=\s)|$)/g, "")
+    .replace(/\s*https:\/\/\S+/g, "")
+    .trim();
   // primeira frase
   const fim = t.search(/\.\s/);
   if (fim > 20) t = t.slice(0, fim + 1);
   if (t.length > MAX_LETRAS) t = `${t.slice(0, MAX_LETRAS - 1).replace(/\s+\S*$/, "")}…`;
   return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/**
+ * Link direto da tela (11/12/2026, pedido do Matheus: "deeplink de tudo"): o primeiro endereço do item
+ * no site, no admin ou no painel do cliente (https://syngroup.online, https://admin.syngroup.online/…,
+ * https://clientes.syngroup.online/…). Sem link no item, null.
+ */
+const LINK = /https:\/\/(?:(?:admin|clientes|www)\.)?syngroup\.online(?:\/[^\s)`*,;]*)?/;
+export function linkDoItem(texto) {
+  const m = texto.match(LINK);
+  return m ? m[0].replace(/[.:]+$/, "") : null;
 }
 
 /** Itens novos do CHANGELOG entre dois commits (cada "- " acrescentado, com as linhas seguintes). */
@@ -49,7 +66,14 @@ export function itensNovosDoChangelog(diff) {
     if (/^- /.test(texto)) itens.push(texto.slice(2));
     else if (/^\s{2,}\S/.test(texto) && itens.length) itens[itens.length - 1] += ` ${texto.trim()}`;
   }
-  return itens.map(frasear).filter(Boolean);
+  // a frase de cada mudança leva o link direto da tela, quando o item tem
+  return itens
+    .map((i) => {
+      const f = frasear(i);
+      const l = linkDoItem(i);
+      return f && l ? `${f} 👉 ${l}` : f;
+    })
+    .filter(Boolean);
 }
 
 export function resumoDosCommits(commitsJson) {
@@ -88,7 +112,11 @@ function montar() {
     data: local,
     autor: process.env.AUTOR || git("log", "-1", "--format=%an", depois).trim(),
     // a última linha leva o sócio direto para conferir (funciona sem mudar nada no n8n)
-    resumo: [...(resumo.length ? resumo : ["O painel foi atualizado."]), `Confira aqui: ${PAINEL}`],
+    // sem link próprio em nenhum item, vai o endereço do admin no fim
+    resumo: [
+      ...(resumo.length ? resumo : ["O painel foi atualizado."]),
+      ...(resumo.some((r) => r.includes("👉 https://")) ? [] : [`Confira aqui: ${PAINEL}`]),
+    ],
     testes: process.env.TESTES || "não informado",
     status: "sucesso",
     link: process.env.LINK || "",
