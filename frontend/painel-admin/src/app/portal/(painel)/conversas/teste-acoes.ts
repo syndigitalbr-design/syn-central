@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clinicaIa } from "@/db/schema";
 import { exigirCliente } from "@/lib/cliente/sessao";
+import { chaveTestePortal as chaveDo } from "@/lib/conversa-teste";
 
 /**
  * TESTAR A IA no painel do cliente (10/12/2026, pedido do Matheus): o cliente escreve como se fosse um
@@ -12,7 +13,6 @@ import { exigirCliente } from "@/lib/cliente/sessao";
  * confere, não marca) e o mesmo ritmo do WhatsApp. Nada vai para o WhatsApp nem para Conversas.
  * A clínica vem SEMPRE da sessão; a conversa de teste dele é separada da do admin.
  */
-const chaveDo = (clinicaId: string) => `portal:${clinicaId}`;
 const LIMITE_HORA = 40;
 /** O erro de verdade (chave, limite, modelo) é coisa da SYN: o cliente vê só isto. O prompt nunca sai daqui. */
 const ERRO_CLIENTE = "A IA não conseguiu responder agora. Tente de novo em instantes.";
@@ -20,7 +20,7 @@ const ERRO_CLIENTE = "A IA não conseguiu responder agora. Tente de novo em inst
 const ultimoPrompt: Map<string, string> = ((globalThis as unknown as { __synTestePortalPrompt?: Map<string, string> }).__synTestePortalPrompt ??= new Map());
 const usos: Map<string, number[]> = ((globalThis as unknown as { __synTestePortal?: Map<string, number[]> }).__synTestePortal ??= new Map());
 
-export type FalaDoTeste = { de: "cliente" | "ia"; texto: string; em: string; erro?: boolean };
+export type FalaDoTeste = { de: "cliente" | "ia"; texto: string; em: string; erro?: boolean; sistema?: boolean };
 export type EstadoTeste = { falas: FalaDoTeste[]; situacao: "esperando" | "pensando" | "digitando" | null };
 
 export async function acaoLerTeste(): Promise<EstadoTeste> {
@@ -28,7 +28,7 @@ export async function acaoLerTeste(): Promise<EstadoTeste> {
   const { lerConversaTeste } = await import("@/lib/conversa-teste");
   const t = lerConversaTeste(chaveDo(c.clinicaId));
   // sem custo/tokens/nota interna: só a conversa
-  return { falas: t.falas.map((f) => ({ de: f.de === "cliente" ? "cliente" : "ia", texto: f.erro ? ERRO_CLIENTE : f.texto, em: f.em, ...(f.erro ? { erro: true } : {}) })), situacao: t.situacao ?? null };
+  return { falas: t.falas.map((f) => ({ de: f.de === "cliente" ? "cliente" : "ia", texto: f.erro ? ERRO_CLIENTE : f.texto, em: f.em, ...(f.erro ? { erro: true } : {}), ...(f.sistema ? { sistema: true } : {}) })), situacao: t.situacao ?? null };
 }
 
 export async function acaoEnviarTeste(mensagem: string): Promise<{ erro?: string }> {
@@ -50,7 +50,7 @@ export async function acaoEnviarTeste(mensagem: string): Promise<{ erro?: string
   // do prompt antigo não puxarem a IA para o jeito velho. O prompt é lido do banco a cada mensagem.
   const assinatura = createHash("sha256").update(ia.prompt).digest("hex");
   const antes = ultimoPrompt.get(chave);
-  if (antes !== undefined && antes !== assinatura) conversa.recomecarConversaTeste(chave);
+  if (antes !== undefined && antes !== assinatura) conversa.recomecarComPromptNovo(chave);
   ultimoPrompt.set(chave, assinatura);
   const quem = c.nome.trim().split(/\s+/)[0] || "Você";
   conversa.adicionarFala(chave, { de: "cliente", texto: msg, em: new Date().toISOString(), quem });

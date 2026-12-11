@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { admins, clinicaIa, promptVersoes } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
+import { chaveTestePortal, recomecarComPromptNovo } from "./conversa-teste";
 import { registrarAuditoria } from "./auditoria";
 
 /**
@@ -63,6 +64,8 @@ export async function publicarPrompt(db: Db, adminId: string | null, clinicaId: 
     await tx.insert(promptVersoes).values({ clinicaId, texto: t, publicadoPor: adminId });
   });
   await registrarAuditoria(db, { adminId, acao: "ia.publicar", alvo: clinicaId, antes: { prompt: ia.prompt }, depois: { prompt: t }, sucesso: true });
+  // 11/12/2026: o teste do painel do cliente passa a usar o prompt novo na hora (recomeça com aviso)
+  if (t !== ia.prompt) recomecarComPromptNovo(chaveTestePortal(clinicaId));
   avisarTelaMudou();
 }
 

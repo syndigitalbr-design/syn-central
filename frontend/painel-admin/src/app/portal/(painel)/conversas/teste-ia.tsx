@@ -93,14 +93,20 @@ function Chat() {
         </div>
         <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
           {e.falas.length === 0 && <p className="mx-auto mt-6 max-w-xs rounded-lg bg-[#182229] px-3 py-2 text-center text-xs text-[#8696a0]">Mande um &quot;Oi&quot; ou uma pergunta que seus clientes costumam fazer.</p>}
-          {e.falas.map((f, i) => (
+          {e.falas.map((f, i) =>
+            f.sistema ? (
+              <p key={i} className="mx-auto my-2 max-w-xs rounded-lg bg-[#182229] px-3 py-1.5 text-center text-xs text-[#ffd279]">
+                {f.texto}
+              </p>
+            ) : (
             <div key={i} className={`flex ${f.de === "cliente" ? "justify-end" : "justify-start"}`}>
               <p className={`max-w-[80%] whitespace-pre-wrap rounded-lg px-2.5 py-1.5 text-[14px] leading-snug text-[#e9edef] ${f.erro ? "bg-[#b4403a]" : f.de === "cliente" ? "bg-[#005c4b]" : "bg-[#202c33]"}`}>
                 {f.texto}
                 <span className="ml-2 inline-block translate-y-0.5 text-[10px] text-[#8696a0]">{hora(f.em)}</span>
               </p>
             </div>
-          ))}
+            ),
+          )}
           {status && (
             <div className="flex justify-start">
               <p className="rounded-lg bg-[#202c33] px-3 py-1.5 text-xs italic text-[#8696a0]">{status}</p>

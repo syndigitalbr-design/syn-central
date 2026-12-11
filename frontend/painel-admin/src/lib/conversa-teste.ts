@@ -16,6 +16,8 @@ export type FalaTeste = FalaSimulada & {
   id?: string;
   /** Mensagem do contato que a IA já respondeu (as que chegam enquanto ela digita ficam sem marca). */
   respondida?: boolean;
+  /** Aviso do sistema na conversa (ex.: "a SYN atualizou a sua IA"); não vai para a IA. */
+  sistema?: boolean;
 };
 export type SituacaoTeste = "esperando" | "pensando" | "digitando" | null;
 export type ConversaTeste = {
@@ -75,7 +77,7 @@ export function adicionarFala(clinicaId: string, fala: FalaTeste) {
  * O histórico é todo o resto, na ordem; as pendentes vão juntas como a mensagem nova.
  */
 export function pendentesDoTeste(clinicaId: string) {
-  const falas = lerConversaTeste(clinicaId).falas.filter((f) => !f.erro);
+  const falas = lerConversaTeste(clinicaId).falas.filter((f) => !f.erro && !f.sistema);
   const pendentes = falas
     .filter((f) => f.de === "cliente" && !f.respondida)
     .map(({ id, de, texto, em }) => ({ id: id ?? "", de, texto, em }));
@@ -152,8 +154,22 @@ export function recomecarConversaTeste(clinicaId: string) {
 /** O que vai para a IA como histórico (sem as falas de erro). */
 export const historicoDaConversa = (clinicaId: string): FalaSimulada[] =>
   lerConversaTeste(clinicaId)
-    .falas.filter((f) => !f.erro)
+    .falas.filter((f) => !f.erro && !f.sistema)
     .map(({ de, texto, em }) => ({ de, texto, em }));
+
+/** A conversa de teste do painel do cliente (separada da do admin). */
+export const chaveTestePortal = (clinicaId: string) => `portal:${clinicaId}`;
+export const AVISO_PROMPT_NOVO = "🔄 A SYN atualizou a sua IA agora. A conversa de teste recomeçou com a versão nova.";
+
+/**
+ * PROMPT NOVO PUBLICADO (11/12/2026, pedido do Matheus: "atualizar em TEMPO REAL no painel do
+ * cliente"): a conversa de teste recomeça na hora, com um aviso, e uma resposta do prompt antigo que
+ * estava a caminho não aparece mais (a rodada muda). A tela do cliente confere sozinha e já mostra.
+ */
+export function recomecarComPromptNovo(chave: string) {
+  recomecarConversaTeste(chave);
+  adicionarFala(chave, { de: "ia", texto: AVISO_PROMPT_NOVO, em: new Date().toISOString(), sistema: true });
+}
 
 /**
  * Separa a conversa em "o que já foi conversado" e "o que o contato mandou depois da última resposta
