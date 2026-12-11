@@ -60,12 +60,22 @@ export function linkDoItem(texto) {
 /** Itens novos do CHANGELOG entre dois commits (cada "- " acrescentado, com as linhas seguintes). */
 export function itensNovosDoChangelog(diff) {
   const itens = [];
+  // item que já existia e só foi corrigido (ex.: o link virou endereço completo) não é mudança nova:
+  // a frase que vai para o WhatsApp (sem links) já estava lá
+  const semLink = (t) => frasear(t.replace(/https:\/\//g, "")).replace(/\s+/g, " ").trim();
+  const removidos = new Set(
+    diff
+      .split("\n")
+      .filter((l) => l.startsWith("-- "))
+      .map((l) => semLink(l.slice(3))),
+  );
   for (const linha of diff.split("\n")) {
     if (!linha.startsWith("+") || linha.startsWith("+++")) continue;
     const texto = linha.slice(1);
     if (/^- /.test(texto)) itens.push(texto.slice(2));
     else if (/^\s{2,}\S/.test(texto) && itens.length) itens[itens.length - 1] += ` ${texto.trim()}`;
   }
+  for (let i = itens.length - 1; i >= 0; i--) if (removidos.has(semLink(itens[i]))) itens.splice(i, 1);
   // a frase de cada mudança leva o link direto da tela, quando o item tem
   return itens
     .map((i) => {
