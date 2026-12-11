@@ -75,13 +75,17 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   // a mensalidade do mês atual entra sozinha (uma vez por clínica ativa)
   await gerarMensalidades(banco, mesDe(new Date()));
 
-  const [atual, anterior, despesas, clinicas, previsao, itens] = await Promise.all([
+  const { iaUsdNoPeriodo } = await import("@/lib/ia-dolar");
+  const { usd } = await import("@/lib/gasto-ia");
+  const [atual, anterior, despesas, clinicas, previsao, itens, iaUsd, iaUsdAntes] = await Promise.all([
     dadosPeriodo(banco, periodo, agrupamento),
     dadosPeriodo(banco, anteriorP, agrupamento),
     despesasDoPeriodo(banco, periodo),
     clinicasDoPeriodo(banco, periodo),
     previsaoFinanceira(banco),
     lancamentosDoPeriodo(banco, periodo),
+    iaUsdNoPeriodo(banco, periodo),
+    iaUsdNoPeriodo(banco, anteriorP),
   ]);
   const nomeCliente = new Map(clinicas.linhas.map((c) => [c.id, c.nome]));
   const t = atual.totais;
@@ -103,7 +107,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     { nome: "Receita", valor: reais(t.receita), ant: reais(a.receita), at: t.receita, an: a.receita, campo: "receita" as const },
     { nome: "Despesas", valor: reais(t.despesa), ant: reais(a.despesa), at: t.despesa, an: a.despesa, campo: "despesa" as const, menorMelhor: true },
     { nome: t.lucro >= 0 ? "Lucro" : "Prejuízo", valor: reais(Math.abs(t.lucro)), ant: reais(a.lucro), at: t.lucro, an: a.lucro, campo: "lucro" as const },
-    { nome: "IA", valor: reais(t.custoIa), ant: reais(a.custoIa), at: t.custoIa, an: a.custoIa, campo: "custoIa" as const, menorMelhor: true },
+    // 11/12/2026: a IA em dólar (o valor exato do livro de gastos)
+    { nome: "IA (US$)", valor: usd(iaUsd.total), ant: usd(iaUsdAntes.total), at: iaUsd.total, an: iaUsdAntes.total, campo: "custoIa" as const, menorMelhor: true },
     { nome: "Mensagens recebidas", valor: t.recebidas.toLocaleString("pt-BR"), ant: a.recebidas.toLocaleString("pt-BR"), at: t.recebidas, an: a.recebidas, campo: "recebidas" as const },
     { nome: "Agendamentos", valor: t.agendamentos.toLocaleString("pt-BR"), ant: a.agendamentos.toLocaleString("pt-BR"), at: t.agendamentos, an: a.agendamentos, campo: "agendamentos" as const },
   ];
@@ -139,7 +144,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             </span>
             <span>
               <span className="mr-1 inline-block size-2.5 rounded-full bg-falha" aria-hidden />
-              Saiu (despesas + IA) <b className="tabular-nums text-falha">{reais(saiu)}</b>
+              Saiu (despesas + IA em reais) <b className="tabular-nums text-falha">{reais(saiu)}</b>
             </span>
           </div>
         </div>
@@ -167,21 +172,21 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       <Painel
         faixa="verde"
         titulo="Previsão: mês e ano"
-        descricao="Receita = mensalidades dos clientes ativos (+ receitas que repetem todo mês). Custos fixos = despesas marcadas “repete todo mês” em Lançamentos. IA = o gasto do mês no ritmo atual. Ano = mês × 12."
+        descricao="Receita = mensalidades dos clientes ativos (+ receitas que repetem todo mês). Custos fixos = despesas marcadas “repete todo mês” em Lançamentos. IA = o gasto do mês no ritmo atual, em dólar (no lucro ela entra convertida em reais pelo dólar do dia). Ano = mês × 12."
       >
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {(
             [
               ["Receita prevista", previsao.receitaMes, "text-ok"],
               ["Custos fixos", -previsao.fixasMes, "text-falha"],
-              ["IA prevista", -previsao.iaMes, "text-falha"],
+              ["IA prevista (US$)", -previsao.iaMes, "text-falha"],
               [previsao.lucroMes >= 0 ? "Lucro previsto" : "Prejuízo previsto", previsao.lucroMes, previsao.lucroMes >= 0 ? "text-ok" : "text-falha"],
             ] as const
           ).map(([rotulo, v, cor]) => (
             <div key={rotulo} className={`rounded-xl border-2 px-3 py-2 ${cor === "text-ok" ? "border-ok/40 bg-ok/10" : "border-falha/40 bg-falha/10"}`}>
               <p className="text-xs font-bold text-tinta-suave">{rotulo}</p>
-              <p className={`font-titulo text-xl font-extrabold tabular-nums ${cor}`}>{reais(Math.abs(v))}<span className="text-sm font-bold text-tinta-suave"> /mês</span></p>
-              <p className="text-xs text-tinta-suave tabular-nums">{reais(Math.abs(v) * 12)} por ano</p>
+              <p className={`font-titulo text-xl font-extrabold tabular-nums ${cor}`}>{rotulo.includes("IA") ? usd(previsao.iaMesMicroUsd) : reais(Math.abs(v))}<span className="text-sm font-bold text-tinta-suave"> /mês</span></p>
+              <p className="text-xs text-tinta-suave tabular-nums">{rotulo.includes("IA") ? usd(previsao.iaMesMicroUsd * 12) : reais(Math.abs(v) * 12)} por ano</p>
             </div>
           ))}
         </div>
@@ -224,7 +229,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                   <div className="mb-1 flex justify-between gap-3 text-sm">
                     <span className="font-bold">{nomeCategoria(d.categoria)}</span>
                     <span className="tabular-nums">
-                      {reais(d.centavos)}{" "}
+                      {d.categoria === "ia" ? usd(iaUsd.total) : reais(d.centavos)}{" "}
                       <span className="text-tinta-suave">({Math.round((d.centavos / t.despesa) * 100)}%)</span>
                     </span>
                   </div>
@@ -262,7 +267,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                   <th className="px-2 py-1.5 font-bold">Cliente</th>
                   <th className="px-2 py-1.5 font-bold">Situação</th>
                   <th className="px-2 py-1.5 text-right font-bold">Receita</th>
-                  <th className="px-2 py-1.5 text-right font-bold">IA</th>
+                  <th className="px-2 py-1.5 text-right font-bold">IA (US$)</th>
                   <th className="px-2 py-1.5 text-right font-bold">Sobrou</th>
                 </tr>
               </thead>
@@ -276,7 +281,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                     </td>
                     <td className="px-2 py-2 text-tinta-suave">{nomeStatus(c.status)}</td>
                     <td className="px-2 py-2 text-right">{reais(c.receita)}</td>
-                    <td className="px-2 py-2 text-right">{reais(c.custoIa)}</td>
+                    <td className="px-2 py-2 text-right">{usd(iaUsd.porClinica.get(c.id) ?? 0)}</td>
                     <td className={`px-2 py-2 text-right font-bold ${c.lucro < 0 ? "text-falha" : "text-ok"}`}>
                       {reais(c.lucro)}
                       <span className="mt-0.5 ml-auto block h-1.5 max-w-24 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
@@ -295,7 +300,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       <Painel
         faixa="roxo"
         titulo="Entradas e saídas do período"
-        descricao="Item a item. Entrada em verde, saída em vermelho. A IA aparece como uma linha por dia. Para lançar ou apagar, use a aba Lançamentos."
+        descricao="Item a item. Entrada em verde, saída em vermelho. A IA aparece como uma linha por dia, em dólar. Para lançar ou apagar, use a aba Lançamentos."
       >
         {itens.length === 0 ? (
           <p className="text-tinta-suave">Nada no período.</p>
@@ -325,7 +330,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                     </td>
                     <td className="px-2 py-1.5 text-tinta-suave">{l.clinicaId ? (nomeCliente.get(l.clinicaId) ?? "—") : "—"}</td>
                     <td className={`px-2 py-1.5 text-right font-bold ${l.tipo === "receita" ? "text-ok" : "text-falha"}`}>
-                      {l.tipo === "receita" ? "+" : "−"} {reais(l.centavos)}
+                      {l.tipo === "receita" ? "+" : "−"} {l.categoria === "ia" && l.id.startsWith("ia-") ? usd(iaUsd.porDia.get(l.data) ?? 0) : reais(l.centavos)}
                     </td>
                   </tr>
                 ))}

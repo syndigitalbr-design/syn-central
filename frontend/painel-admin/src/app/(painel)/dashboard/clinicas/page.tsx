@@ -14,11 +14,15 @@ export default async function FinanceiroPorClinica() {
   await exigirAdmin();
   const banco = await db();
   await gerarMensalidades(banco, mesDe(new Date()));
-  const [lista, ia, previsao] = await Promise.all([
+  const { iaUsdPorCliente } = await import("@/lib/ia-dolar");
+  const { usd } = await import("@/lib/gasto-ia");
+  const [lista, ia, previsao, iaUsd] = await Promise.all([
     financeiroPorClinica(banco),
     iaPorCliente(banco),
     previsaoFinanceira(banco),
+    iaUsdPorCliente(banco),
   ]);
+  const totalUsd = [...iaUsd.values()].reduce((t, v) => t + v.total, 0);
   // custos fixos do mês (servidor, Claude Pro, ferramentas…: despesas "repete todo mês") divididos entre quem paga
   const pagantes = lista.filter((c) => c.mensalidade > 0).length;
   const rateio = pagantes ? Math.round(previsao.fixasMes / pagantes) : 0;
@@ -42,7 +46,7 @@ export default async function FinanceiroPorClinica() {
       <p className="text-sm text-tinta-suave">
         A mensalidade de cada mês entra sozinha como “a receber”. Marque como
         paga no mês a mês do cliente (clique no nome). Sobrou = total pago menos
-        o custo de IA. Lucro no mês = mensalidade menos a IA do mês. Verde é
+        o custo de IA. Lucro no mês = mensalidade menos a IA do mês. A IA aparece em dólar; no lucro ela entra convertida em reais pelo dólar do dia. Verde é
         lucro, vermelho é prejuízo.
       </p>
       <div className="rounded-painel border-2 border-linha bg-superficie-2 p-3 text-sm">
@@ -67,6 +71,7 @@ export default async function FinanceiroPorClinica() {
       <ul className="space-y-3">
         {lista.map((c) => {
           const iaC = ia.get(c.id) ?? zero;
+          const iaD = iaUsd.get(c.id) ?? zero;
           const lucroMes = c.mensalidade - iaC.mes;
           const lucroReal = lucroMes - (c.mensalidade ? rateio : 0);
           const numeros: {
@@ -76,10 +81,11 @@ export default async function FinanceiroPorClinica() {
             forte?: boolean;
           }[] = [
             { rotulo: "Total pago", valor: reais(c.totalPago) },
-            { rotulo: "IA hoje", valor: reais(iaC.hoje) },
-            { rotulo: "IA no mês", valor: reais(iaC.mes) },
-            { rotulo: "IA no ano", valor: reais(iaC.ano) },
-            { rotulo: "IA total", valor: reais(c.custoIa) },
+            // 11/12/2026: a IA em dólar (o lucro continua em reais, com a IA convertida pelo dólar do dia)
+            { rotulo: "IA hoje", valor: usd(iaD.hoje) },
+            { rotulo: "IA no mês", valor: usd(iaD.mes) },
+            { rotulo: "IA no ano", valor: usd(iaD.ano) },
+            { rotulo: "IA total", valor: usd(iaD.total) },
             {
               rotulo: "Lucro no mês",
               valor: reais(lucroMes),
@@ -166,7 +172,7 @@ export default async function FinanceiroPorClinica() {
           <span className="block text-xs font-bold text-tinta-suave">
             IA total
           </span>
-          <span className="tabular-nums">{reais(total.ia)}</span>
+          <span className="tabular-nums">{usd(totalUsd)}</span>
         </span>
         <span>
           <span className="block text-xs font-bold text-tinta-suave">

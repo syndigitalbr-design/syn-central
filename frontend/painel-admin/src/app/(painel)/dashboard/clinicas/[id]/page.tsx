@@ -18,13 +18,16 @@ export default async function FinanceiroDaClinica({ params }: PageProps<"/dashbo
   const c = (await financeiroPorClinica(banco)).find((x) => x.id === id);
   if (!c) notFound();
   const meses = await mesesDaClinica(banco, id, c.vencimentoDia);
+  const { iaUsdPorCliente } = await import("@/lib/ia-dolar");
+  const { usd } = await import("@/lib/gasto-ia");
+  const iaUsd = (await iaUsdPorCliente(banco)).get(id)?.total ?? 0;
 
   const numeros = [
     ["Por mês", c.mensalidade ? reais(c.mensalidade) : "—"],
     ["Paga desde", dataBr(c.desde)],
     ["Próximo vencimento", c.mensalidade ? dataBr(c.proximoVencimento) : "—"],
     ["Total pago", reais(c.totalPago)],
-    ["Custo de IA", reais(c.custoIa)],
+    ["Custo de IA", usd(iaUsd)],
     ["Sobrou", reais(c.sobrou)],
   ];
 

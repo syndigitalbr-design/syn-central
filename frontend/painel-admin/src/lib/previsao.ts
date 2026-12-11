@@ -16,6 +16,8 @@ export type Previsao = {
   receitaMes: number;
   fixasMes: number;
   iaMes: number;
+  /** A mesma previsão da IA, em milionésimos de dólar (11/12/2026: a tela mostra a IA em US$). */
+  iaMesMicroUsd: number;
   lucroMes: number;
   itensFixos: ItemFixo[];
   mensalidades: number;
@@ -48,7 +50,7 @@ export async function previsaoFinanceira(db: Db, agora = new Date()): Promise<Pr
   const g = await resumoGastoIa(db, { agora });
   const iaMes = Math.round((g.previsaoMicro / 1_000_000) * g.cotacao * 100);
   const receitaMes = mensalidades + receitaExtra;
-  return { receitaMes, fixasMes, iaMes, lucroMes: receitaMes - fixasMes - iaMes, itensFixos, mensalidades };
+  return { receitaMes, fixasMes, iaMes, iaMesMicroUsd: g.previsaoMicro, lucroMes: receitaMes - fixasMes - iaMes, itensFixos, mensalidades };
 }
 
 /** Lançamentos do período, item a item (a IA entra como uma linha por dia), mais novo primeiro. */
