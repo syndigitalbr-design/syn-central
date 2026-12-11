@@ -230,6 +230,12 @@ export async function simular(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
+    // formato das mensagens (11/12/2026): a mesma ordem curta do WhatsApp, por último
+    {
+      const { blocoFormato } = await import("./formato-mensagens");
+      const f = blocoFormato(formato.formato, formato.maxPartes);
+      if (f) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), f];
+    }
     // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
     const ferramentas = await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() });
@@ -256,8 +262,9 @@ export async function simular(
     }
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
     const bruto = extrairSinais(conversa.texto, true).texto;
+    const { picotarResposta } = await import("./formato-mensagens");
     const partes = realista
-      ? dividirResposta(bruto, formato.maxPartes)
+      ? picotarResposta(dividirResposta(bruto, formato.maxPartes), formato.formato, formato.maxPartes)
       : [
           bruto
             .replace(/\[\[SYN:PARTE\]\]/g, "")

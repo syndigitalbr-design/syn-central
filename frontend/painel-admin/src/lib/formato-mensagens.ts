@@ -83,11 +83,80 @@ export async function formatoDoCliente(db: Db, clinicaId: string): Promise<Forma
  * só quando ninguém escolheu o formato, para não brigar com o prompt do subnicho).
  */
 export function decidirPartes(ritmoModo: string, formato: Formato | null, maxRitmo: number) {
-  if (formato === "junto") return { quebrar: false, maxPartes: 1, blocoPartes: false };
-  if (formato === "pouco") return { quebrar: true, maxPartes: 3, blocoPartes: false };
-  if (formato === "picotada") return { quebrar: true, maxPartes: Math.max(6, maxRitmo), blocoPartes: false };
+  if (formato === "junto") return { quebrar: false, maxPartes: 1, blocoPartes: false, formato };
+  if (formato === "pouco") return { quebrar: true, maxPartes: Math.min(3, maxRitmo), blocoPartes: false, formato };
+  if (formato === "picotada") return { quebrar: true, maxPartes: maxRitmo, blocoPartes: false, formato };
   const realista = ritmoModo === "realista";
-  return { quebrar: realista, maxPartes: maxRitmo, blocoPartes: realista };
+  return { quebrar: realista, maxPartes: maxRitmo, blocoPartes: realista, formato };
+}
+
+/**
+ * IA (11/12/2026): a ordem do formato vai no FINAL do que a IA lê (depois do prompt), curta e firme. No
+ * meio do comportamento ela se perdia e respondia num bloco só.
+ */
+export function blocoFormato(formato: Formato | null, max = 6): string | null {
+  const base = "FORMATO DAS MENSAGENS (vale mais que qualquer outra regra de formato, inclusive do prompt):";
+  if (formato === "junto") return `${base} responda numa mensagem só. Se ficar longa, use parágrafos curtos.`;
+  if (formato === "pouco")
+    return `${base} escreva como gente no WhatsApp, em ${max <= 2 ? "2" : "2 ou 3"} mensagens curtas, com UMA LINHA EM BRANCO entre elas. Junte o que é do mesmo assunto. Sem listas nem numeração. Nunca quebre no meio de uma frase ou de um valor. Se a resposta for uma frase curta, mande só ela.`;
+  if (formato === "picotada")
+    return `${base} escreva como gente digitando no WhatsApp: várias mensagens curtas, UMA IDEIA POR MENSAGEM, com UMA LINHA EM BRANCO entre elas (de 2 a ${Math.max(2, max)}). O cumprimento numa; a resposta direta noutra; cada informação (valor, endereço, horário, cada opção) na sua; a pergunta final sozinha na última. Frases curtas, sem textão, sem listas nem numeração. Nunca quebre no meio de uma frase ou de um valor. Se a resposta for uma frase curta, mande só ela.`;
+  return null;
+}
+
+const ABREVIACAO = /(?:^|\s)(?:dr|dra|sr|sra|srta|av|n|nº|prof|profa|aprox|tel|obs|ex|etc)\.$/i;
+const LISTA = /^\s*(?:[-•*]|\d+[.)])\s/m;
+
+/** Quebra um parágrafo nas linhas e no fim das frases (sem cortar lista, abreviação ou valor). */
+function frasesDo(paragrafo: string): string[] {
+  if (LISTA.test(paragrafo)) return [paragrafo];
+  const out: string[] = [];
+  for (const linha of paragrafo.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
+    let atual = "";
+    for (const pedaco of linha.split(/(?<=[.!?…])\s+/)) {
+      atual = atual ? `${atual} ${pedaco}` : pedaco;
+      // só fecha a frase se o próximo pedaço começar como frase nova e não for abreviação
+      if (!ABREVIACAO.test(atual)) {
+        out.push(atual);
+        atual = "";
+      }
+    }
+    if (atual) out.push(atual);
+  }
+  return out;
+}
+
+/** Junta pedaços vizinhos (o par mais curto primeiro) até caber no máximo. */
+function juntarAte(partes: string[], max: number, sep = " "): string[] {
+  const p = [...partes];
+  while (p.length > Math.max(1, max)) {
+    let melhor = 0;
+    for (let i = 1; i < p.length - 1; i++) if (p[i].length + p[i + 1].length < p[melhor].length + p[melhor + 1].length) melhor = i;
+    p.splice(melhor, 2, `${p[melhor]}${sep}${p[melhor + 1]}`);
+  }
+  return p;
+}
+
+/**
+ * SISTEMA (11/12/2026): as partes que vão para o WhatsApp. Usa a quebra da IA (linha em branco / marca);
+ * se ela mandou um bloco só e o formato pede picotar, o sistema quebra pelas frases. Sem formato
+ * escolhido, fica como antes (só a quebra da IA).
+ */
+export function picotarResposta(partesDaIa: string[], formato: Formato | null, maxPartes: number): string[] {
+  const limpas = partesDaIa.map((p) => p.trim()).filter(Boolean);
+  if (formato !== "pouco" && formato !== "picotada") return limpas;
+  const alvo = formato === "pouco" ? Math.min(3, maxPartes) : maxPartes;
+  // a IA já quebrou o bastante: só respeita o máximo
+  const minimo = formato === "pouco" ? 2 : 3;
+  let partes = limpas;
+  if (partes.length < minimo) partes = limpas.flatMap(frasesDo);
+  // frase de 1 palavra solta ("Oi!") pode ficar; só junta o que for minúsculo demais
+  partes = partes.reduce<string[]>((acc, x) => {
+    if (acc.length && x.length < 4) acc[acc.length - 1] += ` ${x}`;
+    else acc.push(x);
+    return acc;
+  }, []);
+  return juntarAte(partes, alvo);
 }
 
 /** Põe o nicho no Comportamento UMA vez (quando o painel sobe). Se já existe (ou foi apagado depois), não mexe. */

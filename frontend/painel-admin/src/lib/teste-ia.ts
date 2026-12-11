@@ -37,19 +37,23 @@ export function ritmoDoTeste(
   historico: FalaSimulada[],
   primeiraPendente: Date,
 ) {
+  const cfg = lerRitmo(ia.ritmo);
   if (ia.ritmoModo !== "realista") {
     return {
       juntarMs: ia.espera * 300,
       rapido: false,
+      // 11/12/2026: com "Mensagens picotadas" a resposta vem em várias partes e vai picotada, igual ao
+      // WhatsApp (antes o teste juntava tudo de novo numa mensagem só)
       plano: (
         partes: string[],
         ultimaDoContato: Date,
         agora: Date,
       ): ParteAgendada[] =>
-        planoPadrao(partes.join("\n\n"), ultimaDoContato, ia.espera, agora),
+        partes.length > 1
+          ? planoRealista(partes, cfg.normal, cfg.pausaEntrePartesSeg, ultimaDoContato, agora)
+          : planoPadrao(partes.join("\n\n"), ultimaDoContato, ia.espera, agora),
     };
   }
-  const cfg = lerRitmo(ia.ritmo);
   const ultimaDaIa = [...historico].reverse().find((f) => f.de === "ia");
   const rapido = contatoRapido(
     ultimaDaIa?.em ? new Date(ultimaDaIa.em) : null,

@@ -4,6 +4,10 @@
 > Regra: toda mudança importante entra aqui **no mesmo commit** da mudança.
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 
+## 11/12/2026
+
+- **Minha IA (Comportamento) — Mensagens picotadas** — **Agora a IA picota de verdade: se ela mandar tudo num bloco, o sistema quebra pelas frases, e o "quantas mensagens" e a "pausa entre elas" ficam dentro do nicho Mensagens picotadas (quadro ✂️ Como picotar).** Link: admin.syngroup.online → Clínicas → (cliente) → IA → Comportamento da IA → Mensagens picotadas. A IA recebe uma ordem curta no fim do que lê (onde mais obedece). O sistema não corta valor, endereço, abreviação (Av., Dr.) nem lista. Os testes (Simulador e Testar a minha IA) também mostram picotado, com qualquer Ritmo (antes juntavam tudo de novo no Ritmo padrão). O quadro "✂️ Respostas em várias mensagens" saiu do Ritmo das respostas (os números são os mesmos, só mudaram de lugar).
+
 ## 10/12/2026
 
 - **Painel do cliente (Testar a minha IA)** — **Quando a SYN publica um prompt novo no admin, o teste do cliente recomeça sozinho a conversa e já responde com o prompt novo.** Link: clientes.syngroup.online → Conversas → Testar a minha IA. Antes, as respostas antigas que ficavam na conversa puxavam a IA para o jeito velho. Atenção: o teste do cliente e o WhatsApp usam só o prompt **publicado** (botão Publicar → Sim, publicar); o teste do admin pode estar rodando o rascunho.

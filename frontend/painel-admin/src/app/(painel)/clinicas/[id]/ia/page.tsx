@@ -34,6 +34,7 @@ import {
 } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
 import { ResumoNicho } from "./resumo-nicho";
+import { NICHO_FORMATO } from "@/lib/formato-mensagens";
 import { AnalisarConversas } from "./analisar-conversas";
 import {
   acaoAutosalvarRascunho,
@@ -472,6 +473,33 @@ export default async function AbaIa({
                           </label>
                         ))}
                       </div>
+                      {/* 11/12/2026: só neste nicho, o jeito de picotar (antes ficava no Ritmo das respostas) */}
+                      {n.id === NICHO_FORMATO && (
+                        <fieldset className="pointer-events-auto mt-3 space-y-2 rounded-xl border-2 border-linha bg-superficie p-3">
+                          <legend className="px-1 text-sm font-bold">✂️ Como picotar</legend>
+                          <ol className="space-y-2.5">
+                            <FraseRitmo
+                              antes="Mandar em no máximo"
+                              nome="partes"
+                              valor={ritmo.maxPartes}
+                              min={1}
+                              max={8}
+                              depois="mensagens separadas (no “Pouco picotada”, até 3),"
+                            />
+                            <FraseRitmo
+                              antes="com"
+                              nome="pausa"
+                              valor={ritmo.pausaEntrePartesSeg}
+                              min={0}
+                              max={30}
+                              depois="segundos de pausa entre uma mensagem e a próxima."
+                            />
+                          </ol>
+                          <p className="text-xs text-tinta-suave">
+                            Vale no WhatsApp e nos testes, com qualquer Ritmo. Em <b>Tudo numa mensagem só</b>, não picota. Se a IA mandar um bloco só, o sistema quebra pelas frases (sem cortar valor, endereço ou lista). Se o contato escrever no meio, a IA termina o que estava dizendo e depois responde o que chegou.
+                          </p>
+                        </fieldset>
+                      )}
                     </details>
                   </li>
                 );
@@ -791,33 +819,6 @@ export default async function AbaIa({
                     a pessoa responde 20 segundos depois, a próxima resposta usa
                     o ritmo animado. Se ela responder só 5 minutos depois, usa o
                     normal.
-                  </p>
-                </fieldset>
-                <fieldset className="space-y-2 rounded-xl border-2 border-linha p-3">
-                  <legend className="px-1 text-sm font-bold">
-                    ✂️ Respostas em várias mensagens
-                  </legend>
-                  <ol className="space-y-2.5">
-                    <FraseRitmo
-                      antes="Quebrar a resposta em no máximo"
-                      nome="partes"
-                      valor={ritmo.maxPartes}
-                      min={1}
-                      max={8}
-                      depois="mensagens separadas (cada parágrafo vira uma mensagem),"
-                    />
-                    <FraseRitmo
-                      antes="com"
-                      nome="pausa"
-                      valor={ritmo.pausaEntrePartesSeg}
-                      min={0}
-                      max={30}
-                      depois="segundos de pausa entre uma mensagem e a próxima."
-                    />
-                  </ol>
-                  <p className="text-xs text-tinta-suave">
-                    Se o contato escrever no meio, a IA termina o que estava
-                    dizendo e depois responde o que chegou.
                   </p>
                 </fieldset>
               </div>

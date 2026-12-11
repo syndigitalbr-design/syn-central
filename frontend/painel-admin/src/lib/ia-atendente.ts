@@ -686,6 +686,12 @@ async function atenderConversa(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
+    // formato das mensagens (11/12/2026): a ordem curta vai por último, onde a IA mais obedece
+    {
+      const { blocoFormato } = await import("./formato-mensagens");
+      const f = blocoFormato(formato.formato, formato.maxPartes);
+      if (f) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), f];
+    }
     // agenda real (04/12/2026): a IA marca de verdade pelas ferramentas e só confirma depois
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
     const ferramentas = await ferramentasDaAgenda(db, l.c.id, {
@@ -717,8 +723,9 @@ async function atenderConversa(
       equipe,
     } = extrairSinais(conversa.texto, true);
     const cfg = lerRitmo(l.ia.ritmo);
+    const { picotarResposta } = await import("./formato-mensagens");
     const partes = realista
-      ? dividirResposta(comPartes, formato.maxPartes)
+      ? picotarResposta(dividirResposta(comPartes, formato.maxPartes), formato.formato, formato.maxPartes)
       : [
           comPartes
             .split(MARCA_PARTE)
