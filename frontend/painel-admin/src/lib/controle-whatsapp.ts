@@ -1,3 +1,4 @@
+import { normalizarNumero } from "./regras";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
@@ -215,6 +216,33 @@ export async function qrNumeroSyn(
   return q.base64.startsWith("data:")
     ? q.base64
     : `data:image/png;base64,${q.base64}`;
+}
+
+/**
+ * Trocar/conectar o número da SYN DIGITANDO o número (10/12/2026, pedido do Matheus: sem QR Code).
+ * Desconecta o atual e pede à Evolution o CÓDIGO de 8 letras para esse número. No celular dele:
+ * WhatsApp → Dispositivos conectados → Conectar com número de telefone → digita o código. Depois
+ * funciona igual ao QR (mesma conexão, mesmos grupos). O WhatsApp sempre pede essa confirmação no
+ * celular do número: sem ela, ninguém consegue usar o número de outra pessoa.
+ */
+export async function codigoNumeroSyn(
+  db: Db,
+  evo: Evolution,
+  adminId: string | null,
+  numeroDigitado: string,
+): Promise<string> {
+  const numero = normalizarNumero(numeroDigitado);
+  if (!numero) throw new Error("Número inválido. Digite com DDD, ex.: (15) 99189-6694.");
+  // reaproveita o preparo do QR (cria a conexão se faltar, desconecta o número atual)
+  const r = await numeroDaSyn(db);
+  const conectado = !!r?.instancia && (await evo.status(r.instancia)) === "conectado";
+  await qrNumeroSyn(db, evo, adminId, conectado);
+  const inst = (await numeroDaSyn(db))!.instancia!;
+  const q = await evo.qrCode(inst, numero);
+  avisarTelaMudou();
+  if (!q?.codigo) throw new Error("A Evolution não devolveu o código. Tente de novo em alguns segundos (ou use o QR Code).");
+  await registrarAuditoria(db, { adminId, acao: "controle.numero.codigo", depois: { instancia: inst, numero }, sucesso: true });
+  return q.codigo;
 }
 
 // ── Grupos ──

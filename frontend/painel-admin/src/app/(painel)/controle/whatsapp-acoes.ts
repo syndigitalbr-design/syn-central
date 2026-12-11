@@ -16,6 +16,7 @@ import {
   ligarGrupoExistente,
   origensDeGrupo,
   qrNumeroSyn,
+  codigoNumeroSyn,
   type EstadoNumeroSyn,
 } from "@/lib/controle-whatsapp";
 import { evolution } from "@/lib/integracoes/evolution";
@@ -36,6 +37,18 @@ export async function acaoQrNumero(trocar: boolean): Promise<{ qr?: string; cone
     return qr ? { qr } : { conectado: true };
   } catch (e) {
     return { erro: e instanceof Error ? e.message : "Não deu para gerar o QR Code." };
+  }
+}
+
+/** Trocar/conectar o número da SYN digitando o número: devolve o código de 8 letras (10/12/2026). */
+export async function acaoCodigoNumero(numero: string): Promise<{ codigo?: string; erro?: string }> {
+  const admin = await exigirEscrita();
+  try {
+    const codigo = await codigoNumeroSyn(await db(), await evolution(), admin.id, numero);
+    revalidatePath("/controle", "layout");
+    return { codigo };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para gerar o código." };
   }
 }
 

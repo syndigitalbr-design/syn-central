@@ -4,7 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaWhatsapp, recursosControle } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { criarGrupoWhatsapp, desligarGrupo, editarGrupo, ligarGrupoExistente, listarGruposDoPainel, numeroDaSyn, origensDeGrupo, qrNumeroSyn } from "./controle-whatsapp";
+import { criarGrupoWhatsapp, desligarGrupo, editarGrupo, ligarGrupoExistente, listarGruposDoPainel, numeroDaSyn, origensDeGrupo, qrNumeroSyn, codigoNumeroSyn } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
 
 let db: Db;
@@ -38,6 +38,16 @@ describe("número da SYN", () => {
     const evo = evoFalsa();
     await qrNumeroSyn(db, evo, null, true);
     expect(evo.logout).toHaveBeenCalled();
+  });
+
+  it("trocar DIGITANDO o número (sem QR): desconecta o atual e devolve o código de 8 letras desse número", async () => {
+    const evo = evoFalsa();
+    (evo.status as ReturnType<typeof vi.fn>).mockResolvedValue("conectado");
+    (evo.qrCode as ReturnType<typeof vi.fn>).mockImplementation(async (_i: string, n?: string) => ({ base64: "QR", codigo: n ? "ABCD1234" : null }));
+    expect(await codigoNumeroSyn(db, evo, null, "(15) 99189-6694")).toBe("ABCD1234");
+    expect(evo.logout).toHaveBeenCalled();
+    expect(evo.qrCode).toHaveBeenLastCalledWith(expect.any(String), "5515991896694");
+    await expect(codigoNumeroSyn(db, evo, null, "123")).rejects.toThrow(/Número inválido/);
   });
 });
 
