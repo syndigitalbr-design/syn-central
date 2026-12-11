@@ -270,6 +270,6 @@ describe("digitando… enquanto a IA pensa (11/12/2026)", () => {
     const esperas: number[] = [];
     await provedorMeta(meta, "PN1", async (ms) => void esperas.push(ms)).mostrarDigitando("5511", 4000, "wamid.Y");
     expect(pedidos[0].corpo).toMatchObject({ status: "read", message_id: "wamid.Y" });
-    expect(esperas).toEqual([4000]);
+    expect(esperas).toEqual([]); // não segura: quem espera é o digitarEnquantoPensa (para na hora)
   });
 });

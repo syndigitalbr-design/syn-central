@@ -152,10 +152,10 @@ export function provedorMeta(
     async marcarLida(mensagemId) {
       await meta.lida(phoneNumberId, mensagemId);
     },
-    async mostrarDigitando(_para, ms, respondendo) {
-      // na Meta o "digitando…" precisa do id da mensagem recebida; sem ele, só espera
+    async mostrarDigitando(_para, _ms, respondendo) {
+      // na Meta o "digitando…" precisa do id da mensagem recebida e dura ~25 s sozinho: só avisa e
+      // volta na hora (quem espera é o digitarEnquantoPensa, que para assim que a resposta fica pronta)
       if (respondendo) await meta.lida(phoneNumberId, respondendo, true).catch(() => undefined);
-      await esperar(ms);
     },
     async enviarMidia(para, m) {
       return meta.enviar(phoneNumberId, {
