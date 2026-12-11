@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Bell, X } from "lucide-react";
 import type { AvisoCliente } from "@/lib/cliente/avisos-cliente";
@@ -22,9 +23,13 @@ export function SinoAvisos({ avisos }: { avisos: AvisoCliente[] }) {
   const [aberto, setAberto] = useState(false);
   const [popup, setPopup] = useState<AvisoCliente | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
 
   // aviso novo (ainda não visto neste aparelho): popup uma vez
   useEffect(() => {
+    // o sino aparece 2 vezes (menu do celular e menu do computador; um fica escondido):
+    // só o sino à vista abre o popup, senão saem 2 popups um em cima do outro
+    if (!caixa.current?.offsetParent) return;
     const vistos = lerVistos();
     const novo = avisos.find((a) => !vistos.includes(a.id));
     if (!novo) return;
@@ -42,7 +47,9 @@ export function SinoAvisos({ avisos }: { avisos: AvisoCliente[] }) {
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+      const alvo = e.target as Node;
+      if (caixa.current?.contains(alvo) || lista.current?.contains(alvo)) return;
+      setAberto(false);
     };
     document.addEventListener("mousedown", fora);
     return () => document.removeEventListener("mousedown", fora);
@@ -64,8 +71,11 @@ export function SinoAvisos({ avisos }: { avisos: AvisoCliente[] }) {
         )}
       </button>
 
-      {aberto && (
-        <div className="fixed top-16 right-3 left-3 z-50 rounded-2xl border border-linha bg-superficie p-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)] sm:left-auto sm:w-96 lg:top-20 lg:right-auto lg:left-[236px]">
+      {/* 11/12/2026: a lista e o popup vão direto no <body> (portal); dentro do menu lateral
+          ficavam ATRÁS do conteúdo da página */}
+      {aberto &&
+        createPortal(
+        <div ref={lista} className="fixed top-16 right-3 left-3 z-50 rounded-2xl border border-linha bg-superficie p-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)] sm:left-auto sm:w-96 lg:top-20 lg:right-auto lg:left-[236px]">
           <p className="mb-2 px-1 font-bold">Avisos</p>
           {avisos.length === 0 ? (
             <p className="px-1 py-3 text-sm text-tinta-media">✓ Tudo em dia. Quando chegar algo para você fazer, aparece aqui.</p>
@@ -94,10 +104,12 @@ export function SinoAvisos({ avisos }: { avisos: AvisoCliente[] }) {
               ))}
             </ul>
           )}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
 
-      {popup && (
+      {popup &&
+        createPortal(
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={popup.titulo}>
           <div className="syn-surgir w-full max-w-sm rounded-3xl border border-linha bg-superficie p-6 text-center shadow-2xl">
             <button type="button" onClick={() => marcarVisto(popup)} aria-label="Fechar" className="float-right -mt-2 -mr-2 rounded-xl p-1.5 hover:bg-realce">
@@ -118,8 +130,9 @@ export function SinoAvisos({ avisos }: { avisos: AvisoCliente[] }) {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }
