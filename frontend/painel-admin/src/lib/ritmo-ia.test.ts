@@ -220,27 +220,40 @@ describe("realista de ponta a ponta (atendente + carteiro)", () => {
     ).toHaveLength(3);
   });
 
-  it("o contato escreve no meio: a IA termina o assunto e só depois responde o que chegou, tudo junto", async () => {
+  it("o contato escreve no meio: o que ainda não saiu fica velho e é cancelado; a IA responde tudo junto, lendo tudo (11/12/2026)", async () => {
     await realista();
     const f = deps();
     await chegou("quanto custa a limpeza?", 20);
     await rodarAtendente(db, f.d);
+    await rodarCarteiro(db, f.depois(0), true); // a 1ª parte sai
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1);
     await chegou("e o clareamento?", 1);
     await chegou("e aceitam pix?", 0);
-    expect((await rodarAtendente(db, f.depois(30_000))).respondidas).toBe(0); // ainda tem partes na fila
     for (let i = 0; i < 3; i++) await rodarCarteiro(db, f.depois(60_000), true);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1); // o resto não saiu
+    const fila = await db.select().from(enviosIa).orderBy(enviosIa.ordem);
+    expect(fila.map((e) => e.status)).toEqual(["enviada", "cancelada", "cancelada"]);
+    expect(fila[1].motivo).toMatch(/escreveu de novo/);
     expect((await rodarAtendente(db, f.depois(60_000))).respondidas).toBe(1);
     const segundo = f.create.mock.calls[1][0] as {
+      system: { text: string }[];
       messages: { role: string; content: string }[];
     };
-    expect(segundo.messages.at(-1)).toEqual({
-      role: "user",
-      content: "e o clareamento?\ne aceitam pix?",
-    });
-    expect(segundo.messages.at(-2)?.role).toBe("assistant");
-    expect(segundo.messages.at(-2)?.content).toContain(
-      "A limpeza custa R$ 150",
-    );
+    expect(segundo.messages.at(-1)?.content).toContain("e o clareamento?\ne aceitam pix?");
+    expect(segundo.system.some((b) => b.text.startsWith("Conversa ao vivo"))).toBe(true);
+    // a IA vê só o que de fato saiu
+    expect(JSON.stringify(segundo.messages)).toContain("Oi! Tudo bem?");
+    expect(JSON.stringify(segundo.messages)).not.toContain("Quer que eu veja um horário");
+  });
+
+  it("mensagem antiga sem resposta (de antes da IA) não cancela nada", async () => {
+    await realista();
+    const f = deps();
+    await chegou("mensagem velha, de antes da IA ligar", 3600);
+    await chegou("quanto custa a limpeza?", 20);
+    await rodarAtendente(db, f.d);
+    for (let i = 0; i < 3; i++) await rodarCarteiro(db, f.depois(60_000), true);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(3);
   });
 
   it("contato rápido → ritmo rápido; humano assumiu no meio → o resto é cancelado", async () => {

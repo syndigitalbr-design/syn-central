@@ -35,6 +35,18 @@ export const BLOCO_SINAL_EQUIPE = [
 ].join("\n");
 
 /** A conversa já foi passada para a equipe e ninguém respondeu ainda (05/12/2026). */
+/**
+ * CONVERSA AO VIVO (11/12/2026, pedido do Matheus): no WhatsApp a pessoa escreve enquanto a IA digita.
+ * Regra geral (vale para qualquer situação parecida), sempre junto do prompt.
+ */
+export const BLOCO_CONVERSA_VIVA = [
+  "Conversa ao vivo (regra interna, vale sempre):",
+  "- Antes de responder, leia TODAS as mensagens da pessoa desde a sua última resposta. No WhatsApp ela escreve enquanto você digita, e pode já ter dito o que quer.",
+  "- NUNCA pergunte o que ela já disse (o que precisa, nome, serviço, quantidade, dia, horário…). Use o que ela disse.",
+  "- Se uma mensagem sua ficou velha ou pela metade porque ela escreveu no meio, não repita, não se explique e não peça desculpa: siga do ponto em que a conversa está, respondendo ao que ela disse por último.",
+  "- Se ela mandou várias coisas, responda tudo numa sequência natural, como uma pessoa faria.",
+].join("\n");
+
 export const BLOCO_AGUARDANDO_EQUIPE = [
   "Situação desta conversa: você já avisou que alguém da equipe vai entrar em contato, e a equipe já foi avisada.",
   "Continue atendendo normalmente: tire dúvidas, dê informações e ajude no que puder. Não repita o aviso a cada mensagem e não escreva a marca EQUIPE de novo.",

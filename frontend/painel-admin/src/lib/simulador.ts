@@ -71,9 +71,20 @@ export const criarClienteIa = (apiKey: string): ClienteIa =>
 const dinamico = (t: string) =>
   t.startsWith(ROTULO_AGORA) || t.startsWith("Agenda consultada agora");
 function ultimoFixo(blocos: string[]) {
-  for (let i = blocos.length - 1; i >= 0; i--)
-    if (!dinamico(blocos[i])) return i;
+  // 11/12/2026: o cache vale até o bloco ANTES do primeiro que muda (data/agenda); o que vem depois
+  // (ficha da pessoa, horários dela…) fica fora, senão o cache quebrava a cada resposta
+  const i = blocos.findIndex(dinamico);
+  if (i > 0) return i - 1;
+  if (i === 0) return -1;
   return blocos.length - 1;
+}
+
+/** Bloco FIXO (igual em toda resposta) entra antes da data/agenda, para ficar no cache. */
+export function comBlocoFixo(sistema: string | string[], bloco: string): string[] {
+  const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
+  const i = blocos.findIndex(dinamico);
+  blocos.splice(i < 0 ? blocos.length : i, 0, bloco);
+  return blocos;
 }
 
 function montarSystem(sistema: string | string[]) {
@@ -230,11 +241,16 @@ export async function simular(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
+    // conversa ao vivo (11/12/2026): ler tudo, não perguntar o que a pessoa já disse
+    {
+      const { BLOCO_CONVERSA_VIVA } = await import("./sinais-ia");
+      sistema = comBlocoFixo(sistema, BLOCO_CONVERSA_VIVA);
+    }
     // formato das mensagens (11/12/2026): a mesma ordem curta do WhatsApp, por último
     {
       const { blocoFormato } = await import("./formato-mensagens");
       const f = blocoFormato(formato.formato, formato.maxPartes);
-      if (f) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), f];
+      if (f) sistema = comBlocoFixo(sistema, f);
     }
     // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");

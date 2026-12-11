@@ -11,6 +11,9 @@ export async function register() {
     // 10/12/2026: nicho "Formato das mensagens (tudo junto ou picotada)"
     const { instalarFormatoMensagens } = await import("./lib/formato-mensagens");
     await instalarFormatoMensagens(await db());
+    // 11/12/2026: subnicho "Na saudação e nos momentos importantes" no Uso do nome da pessoa
+    const { instalarNomeSaudacao } = await import("./lib/comportamento-extras");
+    await instalarNomeSaudacao(await db());
   } catch (e) {
     console.error("[comportamento da IA]", e instanceof Error ? e.message : e);
   }

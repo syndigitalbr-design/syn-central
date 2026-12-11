@@ -138,7 +138,7 @@ describe("teste da IA com o ritmo do WhatsApp", () => {
     expect(r.esperas[0]).toBe(8000);
   });
 
-  it("mensagem mandada enquanto a IA digita também é respondida (depois, junto)", async () => {
+  it("mensagem mandada enquanto a IA prepara a resposta: a velha não sai e a IA responde tudo junto (11/12/2026)", async () => {
     const db = await criarDbTeste();
     const id = await criarClinica(db, null, { nome: "Pet", nicho: "outro" });
     await db
@@ -197,16 +197,15 @@ describe("teste da IA com o ritmo do WhatsApp", () => {
       "tem banho hoje?",
       "e quanto custa?",
     ]);
-    // a 2ª resposta vê a 1ª pergunta e a 1ª resposta no histórico
+    // a 1ª resposta ficou velha e não saiu: a 2ª vê a 1ª pergunta (sem resposta) e responde tudo
     expect(pedidos[1].historico.map((f) => f.texto)).toEqual([
       "tem banho hoje?",
-      "resposta 1",
     ]);
     expect(
       conversa
         .lerConversaTeste(id)
         .falas.filter((f) => f.de === "ia")
         .map((f) => f.texto),
-    ).toEqual(["resposta 1", "resposta 2"]);
+    ).toEqual(["resposta 2"]);
   });
 });

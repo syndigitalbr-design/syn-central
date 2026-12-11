@@ -151,12 +151,34 @@ async function enviarParte(
           : !whatsappPronto(l.w)
             ? "o WhatsApp do cliente desconectou"
             : null;
-  if (motivo || !l) {
+  // 11/12/2026 (pedido do Matheus): a pessoa escreveu DEPOIS que esta resposta foi montada? O que ainda
+  // não saiu ficou velho ("O que você precisa?" quando ela já disse). Cancela o resto; o atendente
+  // responde de novo, lendo tudo, a partir do que já foi enviado.
+  const velha =
+    !motivo && l && parte.mensagemId
+      ? (
+          await db
+            .select({ id: mensagens.id })
+            .from(mensagens)
+            .where(
+              and(
+                eq(mensagens.conversaId, parte.conversaId),
+                eq(mensagens.direcao, "entrada"),
+                // mais nova que a mensagem que esta resposta responde e ainda sem resposta da IA
+                sql`${mensagens.criadaEm} > (select m2.criada_em from ${mensagens} m2 where m2.id = ${parte.mensagemId})`,
+                sql`not exists (select 1 from ${respostasIa} r where r.mensagem_id = ${mensagens.id})`,
+              ),
+            )
+            .limit(1)
+        ).length > 0
+      : false;
+  if (motivo || !l || velha) {
+    const m = motivo ?? (velha ? "o contato escreveu de novo; a IA responde tudo junto" : "cancelado");
     await db
       .update(enviosIa)
-      .set({ status: "cancelada", motivo })
+      .set({ status: "cancelada", motivo: m })
       .where(eq(enviosIa.id, parte.id));
-    await cancelarResto(db, parte, motivo ?? "cancelado");
+    await cancelarResto(db, parte, m);
     return;
   }
   try {

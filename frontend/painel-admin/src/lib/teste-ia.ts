@@ -183,6 +183,9 @@ export async function responderTeste(
       .filter(Boolean)
       .join(" · ");
     for (const [i, p] of plano.entries()) {
+      // 11/12/2026: a pessoa escreveu de novo? O resto desta resposta ficou velho: para aqui e a próxima
+      // rodada responde tudo junto (igual ao carteiro do WhatsApp)
+      if (conversa.pendentesDoTeste(chave).pendentes.length) break;
       const falta = p.iniciarEm.getTime() - deps.agora().getTime();
       if (falta > 0) {
         conversa.marcarSituacao(chave, "pensando", pedido.quem);

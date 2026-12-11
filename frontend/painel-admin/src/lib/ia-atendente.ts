@@ -686,11 +686,17 @@ async function atenderConversa(
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
       sistema = blocos;
     }
+    // conversa ao vivo (11/12/2026): ler tudo, não perguntar o que a pessoa já disse
+    {
+      const { BLOCO_CONVERSA_VIVA } = await import("./sinais-ia");
+      const { comBlocoFixo } = await import("./simulador");
+      sistema = comBlocoFixo(sistema, BLOCO_CONVERSA_VIVA);
+    }
     // formato das mensagens (11/12/2026): a ordem curta vai por último, onde a IA mais obedece
     {
       const { blocoFormato } = await import("./formato-mensagens");
       const f = blocoFormato(formato.formato, formato.maxPartes);
-      if (f) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), f];
+      if (f) sistema = (await import("./simulador")).comBlocoFixo(sistema, f);
     }
     // agenda real (04/12/2026): a IA marca de verdade pelas ferramentas e só confirma depois
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
