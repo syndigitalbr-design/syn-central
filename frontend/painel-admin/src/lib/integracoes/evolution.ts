@@ -20,6 +20,40 @@ const ESTADOS: Record<string, StatusEvolution> = {
   connecting: "conectando",
 };
 
+/**
+ * DIAGNÓSTICO DO "DIGITANDO" (11/12/2026, bug: "no WhatsApp não aparece o digitando"). Guarda os
+ * últimos envios com digitando: quanto tempo foi pedido, quanto a Evolution demorou para responder
+ * (se ela fez a espera, demora o mesmo tempo), o status e o FORMATO do endereço (número, @lid ou
+ * grupo). Sem número, sem texto, sem chave. Aparece em /api/saude.
+ */
+export type RegistroDigitando = {
+  quando: string;
+  tipo: "texto" | "so-digitando";
+  pediuMs: number;
+  demorouMs: number;
+  status: number | null;
+  erro: string | null;
+  enviadoPara: string;
+  evolutionMandouPara: string | null;
+};
+const registrosDigitando: RegistroDigitando[] = ((globalThis as unknown as { __synRegistrosDigitando?: RegistroDigitando[] }).__synRegistrosDigitando ??= []);
+const formatoDoEndereco = (j: unknown) => {
+  const s = typeof j === "string" ? j : "";
+  if (!s) return "?";
+  if (s.endsWith("@lid")) return "@lid";
+  if (s.endsWith("@g.us")) return "grupo";
+  if (s.endsWith("@s.whatsapp.net")) return "número (@s.whatsapp.net)";
+  return /^\d+$/.test(s) ? "número" : "outro";
+};
+function anotarDigitando(r: RegistroDigitando) {
+  registrosDigitando.unshift(r);
+  registrosDigitando.length = Math.min(registrosDigitando.length, 12);
+}
+/** Os últimos envios com "digitando" (para /api/saude). */
+export function diagnosticoDigitando(): RegistroDigitando[] {
+  return [...registrosDigitando];
+}
+
 export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
   const nome = (n: string) => encodeURIComponent(n);
@@ -415,12 +449,29 @@ export function criarEvolution(cfg: Config) {
       // e podia chegar à Evolution depois do "online" da mensagem seguinte, e aí o número digitava
       // offline (o WhatsApp esconde o "digitando" de quem está offline).
       // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
+      const t0 = Date.now();
+      const registro = (status: number | null, erro: string | null, dados?: Record<string, unknown>) =>
+        atrasoMs > 0 &&
+        anotarDigitando({
+          quando: new Date().toISOString(),
+          tipo: "texto",
+          pediuMs: atrasoMs,
+          demorouMs: Date.now() - t0,
+          status,
+          erro,
+          enviadoPara: formatoDoEndereco(numero),
+          evolutionMandouPara: dados ? formatoDoEndereco((dados.key as { remoteJid?: unknown } | undefined)?.remoteJid) : null,
+        });
       const { status, dados } = await chamar(
         "POST",
         `/message/sendText/${nome(instancia)}`,
         { number: numero, text: texto, delay: atrasoMs },
         atrasoMs + 15_000,
-      );
+      ).catch((e: unknown) => {
+        registro(null, e instanceof Error ? e.message : String(e));
+        throw e;
+      });
+      registro(status, status >= 400 ? motivoDe(dados) || `erro ${status}` : null, dados);
       if (status >= 400)
         throw new Error(
           `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
@@ -435,12 +486,28 @@ export function criarEvolution(cfg: Config) {
      */
     async digitando(instancia: string, numero: string, ms: number): Promise<void> {
       // como o enviarTexto: só o "digitando" (composing), sem mexer no online/offline do número
+      const t0 = Date.now();
+      const registro = (status: number | null, erro: string | null) =>
+        anotarDigitando({
+          quando: new Date().toISOString(),
+          tipo: "so-digitando",
+          pediuMs: ms,
+          demorouMs: Date.now() - t0,
+          status,
+          erro,
+          enviadoPara: formatoDoEndereco(numero),
+          evolutionMandouPara: null,
+        });
       const { status, dados } = await chamar(
         "POST",
         `/chat/sendPresence/${nome(instancia)}`,
         { number: numero, presence: "composing", delay: ms },
         ms + 15_000,
-      );
+      ).catch((e: unknown) => {
+        registro(null, e instanceof Error ? e.message : String(e));
+        throw e;
+      });
+      registro(status, status >= 400 ? motivoDe(dados) || `erro ${status}` : null);
       if (status >= 400)
         throw new Error(`A Evolution não mostrou o digitando (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
     },

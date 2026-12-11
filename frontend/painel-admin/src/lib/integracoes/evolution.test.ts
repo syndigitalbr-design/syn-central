@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { criarEvolution, IntegracaoIndisponivel, webhookNoMotor } from "./evolution";
+import { criarEvolution, diagnosticoDigitando, IntegracaoIndisponivel, webhookNoMotor } from "./evolution";
 
 const resposta = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
@@ -172,5 +172,22 @@ describe("digitando… sem mandar mensagem (enquanto a IA pensa, 11/12/2026)", (
   it("erro da Evolution vira erro (quem chama para de tentar)", async () => {
     const f = vi.fn<Fetch>(async () => resposta(400, { error: "x" }));
     await expect(evo(f).digitando("syn-q", "5511999990000", 4000)).rejects.toThrow(/digitando/);
+  });
+});
+
+describe("diagnóstico do digitando (/api/saude)", () => {
+  it("anota tempo pedido, status e o formato do endereço, sem número nem texto", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-9", remoteJid: "123456789@lid" } }));
+    await evo(f).enviarTexto("syn-x", "5511999990000", "texto secreto", 3000);
+    const [r] = diagnosticoDigitando();
+    expect(r).toMatchObject({ tipo: "texto", pediuMs: 3000, status: 201, erro: null, enviadoPara: "número", evolutionMandouPara: "@lid" });
+    expect(JSON.stringify(r)).not.toContain("5511999990000");
+    expect(JSON.stringify(r)).not.toContain("secreto");
+  });
+
+  it("anota o erro do digitando separado", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(400, { response: { message: ["sem whatsapp"] } }));
+    await expect(evo(f).digitando("syn-x", "5511999990000", 4000)).rejects.toThrow();
+    expect(diagnosticoDigitando()[0]).toMatchObject({ tipo: "so-digitando", status: 400, erro: "sem whatsapp" });
   });
 });
