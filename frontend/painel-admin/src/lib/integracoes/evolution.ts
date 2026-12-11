@@ -24,8 +24,6 @@ export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
   const nome = (n: string) => encodeURIComponent(n);
 
-  /** Quantas mensagens cada número está "digitando" agora (para só voltar a offline no fim de todas). */
-  const digitandoAgora: Map<string, number> = ((globalThis as unknown as { __synDigitando?: Map<string, number> }).__synDigitando ??= new Map());
   async function chamar(
     metodo: string,
     caminho: string,
@@ -412,28 +410,17 @@ export function criarEvolution(cfg: Config) {
       texto: string,
       atrasoMs = 1500,
     ): Promise<string | null> {
-      // 11/12/2026 (o "digitando…" só aparecia no teste): o WhatsApp só mostra o "digitando" de quem
-      // está ONLINE, e a Evolution deixa o número offline (para o celular da empresa continuar
-      // recebendo notificação). Antes de digitar, fica online; depois de mandar, volta a offline
-      // (só quando nenhuma outra conversa desse número está digitando).
-      const comDigitando = atrasoMs > 0;
-      if (comDigitando) {
-        digitandoAgora.set(instancia, (digitandoAgora.get(instancia) ?? 0) + 1);
-        await chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "available" }).catch(() => undefined);
-      }
+      // 11/12/2026: VOLTOU ao jeito de 02/12 a 10/12, quando o "digitando…" aparecia no WhatsApp. O
+      // "ficar online antes / voltar a offline depois" (commit 8de510e) saiu: o "offline" ia sem esperar
+      // e podia chegar à Evolution depois do "online" da mensagem seguinte, e aí o número digitava
+      // offline (o WhatsApp esconde o "digitando" de quem está offline).
       // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
       const { status, dados } = await chamar(
         "POST",
         `/message/sendText/${nome(instancia)}`,
         { number: numero, text: texto, delay: atrasoMs },
         atrasoMs + 15_000,
-      ).finally(() => {
-        if (!comDigitando) return;
-        const resta = (digitandoAgora.get(instancia) ?? 1) - 1;
-        if (resta > 0) return void digitandoAgora.set(instancia, resta);
-        digitandoAgora.delete(instancia);
-        void chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "unavailable" }).catch(() => undefined);
-      });
+      );
       if (status >= 400)
         throw new Error(
           `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
@@ -444,28 +431,18 @@ export function criarEvolution(cfg: Config) {
 
     /**
      * Só o "digitando…", sem mandar nada (11/12/2026: enquanto a IA pensa a resposta, o contato já vê
-     * alguém digitando). Fica online, digita `ms` e para; volta a offline como o enviarTexto.
+     * alguém digitando). Digita `ms` e para (a Evolution manda "paused" sozinha no fim).
      */
     async digitando(instancia: string, numero: string, ms: number): Promise<void> {
-      digitandoAgora.set(instancia, (digitandoAgora.get(instancia) ?? 0) + 1);
-      try {
-        await chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "available" }).catch(() => undefined);
-        const { status, dados } = await chamar(
-          "POST",
-          `/chat/sendPresence/${nome(instancia)}`,
-          { number: numero, presence: "composing", delay: ms },
-          ms + 15_000,
-        );
-        if (status >= 400)
-          throw new Error(`A Evolution não mostrou o digitando (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
-      } finally {
-        const resta = (digitandoAgora.get(instancia) ?? 1) - 1;
-        if (resta > 0) digitandoAgora.set(instancia, resta);
-        else {
-          digitandoAgora.delete(instancia);
-          void chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "unavailable" }).catch(() => undefined);
-        }
-      }
+      // como o enviarTexto: só o "digitando" (composing), sem mexer no online/offline do número
+      const { status, dados } = await chamar(
+        "POST",
+        `/chat/sendPresence/${nome(instancia)}`,
+        { number: numero, presence: "composing", delay: ms },
+        ms + 15_000,
+      );
+      if (status >= 400)
+        throw new Error(`A Evolution não mostrou o digitando (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
     },
 
     /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */

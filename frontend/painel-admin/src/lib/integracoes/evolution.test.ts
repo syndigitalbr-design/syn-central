@@ -148,67 +148,29 @@ describe("Evolution: logout que não esconde erro (23/11)", () => {
   });
 });
 
-describe("digitando… no WhatsApp de verdade (11/12/2026)", () => {
-  const caminhos = (f: ReturnType<typeof vi.fn<Fetch>>) =>
-    f.mock.calls.map(([url, init]) => `${new URL(String(url)).pathname} ${JSON.parse(String(init?.body ?? "{}")).presence ?? ""}`.trim());
+describe("digitando… no WhatsApp (de volta ao jeito de 02/12 a 10/12)", () => {
+  const caminhos = (f: ReturnType<typeof vi.fn<Fetch>>) => f.mock.calls.map(([url]) => new URL(String(url)).pathname);
 
-  it("com digitando: fica online, digita e manda, e volta a offline no fim", async () => {
+  it("manda o texto com o atraso (a Evolution mostra 'digitando' nesse tempo) e não mexe no online/offline", async () => {
     const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-1" } }));
-    expect(await evo(f).enviarTexto("syn-a", "5511999990000", "Oi!", 1500)).toBe("WA-1");
+    expect(await evo(f).enviarTexto("syn-a", "5511999990000", "Oi!", 4000)).toBe("WA-1");
     await new Promise((r) => setTimeout(r, 0));
-    expect(caminhos(f)).toEqual(["/instance/setPresence/syn-a available", "/message/sendText/syn-a", "/instance/setPresence/syn-a unavailable"]);
-    expect(JSON.parse(String(f.mock.calls[1][1]?.body)).delay).toBe(1500);
-  });
-
-  it("sem digitando (atraso 0): só manda, não mexe no online", async () => {
-    const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-2" } }));
-    await evo(f).enviarTexto("syn-b", "5511999990000", "Oi!", 0);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(caminhos(f)).toEqual(["/message/sendText/syn-b"]);
-  });
-
-  it("se ficar online falhar, a mensagem sai mesmo assim", async () => {
-    const f = vi.fn<Fetch>(async (url) => (String(url).includes("setPresence") ? resposta(500, { erro: "x" }) : resposta(201, { key: { id: "WA-3" } })));
-    expect(await evo(f).enviarTexto("syn-c", "5511999990000", "Oi!", 1500)).toBe("WA-3");
-  });
-
-  it("duas conversas do mesmo número digitando: só volta a offline quando as duas terminam", async () => {
-    let soltar!: () => void;
-    const segura = new Promise<void>((r) => (soltar = r));
-    const f = vi.fn<Fetch>(async (url, init) => {
-      if (String(url).includes("sendText") && String(init?.body).includes("primeira")) await segura;
-      return resposta(201, { key: { id: "WA" } });
-    });
-    const e = evo(f);
-    const primeira = e.enviarTexto("syn-d", "5511999990001", "primeira", 1500);
-    await new Promise((r) => setTimeout(r, 0));
-    await e.enviarTexto("syn-d", "5511999990002", "segunda", 1500);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(caminhos(f).filter((c) => c.endsWith("unavailable"))).toHaveLength(0);
-    soltar();
-    await primeira;
-    await new Promise((r) => setTimeout(r, 0));
-    expect(caminhos(f).filter((c) => c.endsWith("unavailable"))).toHaveLength(1);
+    expect(caminhos(f)).toEqual(["/message/sendText/syn-a"]);
+    expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({ number: "5511999990000", text: "Oi!", delay: 4000 });
   });
 });
 
 describe("digitando… sem mandar mensagem (enquanto a IA pensa, 11/12/2026)", () => {
-  it("fica online, manda composing para o número com o tempo pedido e volta a offline", async () => {
+  it("só manda composing para o número com o tempo pedido (sem online/offline)", async () => {
     const f = vi.fn<Fetch>(async () => resposta(201, { presence: "composing" }));
     await evo(f).digitando("syn-p", "5511999990000", 4000);
     await new Promise((r) => setTimeout(r, 0));
     const corpos = f.mock.calls.map(([url, init]) => [new URL(String(url)).pathname, JSON.parse(String(init?.body ?? "{}"))]);
-    expect(corpos).toEqual([
-      ["/instance/setPresence/syn-p", { presence: "available" }],
-      ["/chat/sendPresence/syn-p", { number: "5511999990000", presence: "composing", delay: 4000 }],
-      ["/instance/setPresence/syn-p", { presence: "unavailable" }],
-    ]);
+    expect(corpos).toEqual([["/chat/sendPresence/syn-p", { number: "5511999990000", presence: "composing", delay: 4000 }]]);
   });
 
-  it("erro da Evolution vira erro (quem chama para de tentar) e mesmo assim volta a offline", async () => {
-    const f = vi.fn<Fetch>(async (url) => (String(url).includes("sendPresence") ? resposta(400, { error: "x" }) : resposta(201, {})));
+  it("erro da Evolution vira erro (quem chama para de tentar)", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(400, { error: "x" }));
     await expect(evo(f).digitando("syn-q", "5511999990000", 4000)).rejects.toThrow(/digitando/);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(String(f.mock.calls.at(-1)?.[1]?.body)).toContain("unavailable");
   });
 });
