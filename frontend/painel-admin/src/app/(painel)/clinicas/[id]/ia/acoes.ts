@@ -2,7 +2,6 @@
 
 import type { RespostaSimulacao } from "@/lib/simulador";
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
@@ -86,37 +85,6 @@ export async function acaoPublicarPrompt(
     "Publicado. Vale a partir da próxima mensagem do WhatsApp.",
     async () => publicarPrompt(await db(), admin.id, id, texto),
   );
-  revalidatePath(`/clinicas/${id}`, "layout");
-  // 10/12/2026: depois de publicar, a IA confere o prompt com a Agenda e a base (não atrasa o Publicar)
-  if (r?.ok !== undefined)
-    after(async () => {
-      const { conferirSincronia } = await import("@/lib/sincronia-ia");
-      await conferirSincronia(await db(), admin.id, id).catch((e) => console.error("[sincronia]", e));
-    });
-  return r;
-}
-
-/** "Conferir de novo": a IA compara o prompt publicado com a Agenda e a base. */
-export async function acaoConferirSincronia(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const r = await tentar("", async () => {
-    const { conferirSincronia } = await import("@/lib/sincronia-ia");
-    const s = await conferirSincronia(await db(), admin.id, id);
-    if (s.erro) throw new Error(s.erro);
-    return s;
-  });
-  if (r?.ok !== undefined) r.ok = "Conferido.";
-  revalidatePath(`/clinicas/${id}/ia`);
-  return r;
-}
-
-/** "Usar o do prompt" / "Manter como está": o sistema aplica na Agenda (com Auditoria). */
-export async function acaoResolverAjuste(id: string, ajusteId: string, aplicar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const r = await tentar(aplicar ? "Pronto: a Agenda ficou igual ao prompt." : "Ok, fica como está.", async () => {
-    const { resolverAjuste } = await import("@/lib/sincronia-ia");
-    await resolverAjuste(await db(), admin.id, id, ajusteId, aplicar);
-  });
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
 }

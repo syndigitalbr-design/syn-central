@@ -33,7 +33,6 @@ import {
   lerComportamento,
 } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
-import { SincroniaPrompt } from "./sincronia";
 import { ResumoNicho } from "./resumo-nicho";
 import { AnalisarConversas } from "./analisar-conversas";
 import {
@@ -510,10 +509,6 @@ export default async function AbaIa({
             simular={acaoSimular.bind(null, id)}
             recomecar={acaoRecomecarTeste.bind(null, id)}
           />
-          {/* 10/12/2026: o que a IA achou de diferente entre o prompt e a Agenda/base */}
-          <Suspense fallback={null}>
-            <SincroniaPrompt clinicaId={id} publicado={ia.prompt} />
-          </Suspense>
         </Painel>
       </div>
 

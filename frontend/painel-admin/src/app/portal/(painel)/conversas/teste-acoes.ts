@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clinicaIa } from "@/db/schema";
@@ -15,6 +16,8 @@ const chaveDo = (clinicaId: string) => `portal:${clinicaId}`;
 const LIMITE_HORA = 40;
 /** O erro de verdade (chave, limite, modelo) é coisa da SYN: o cliente vê só isto. O prompt nunca sai daqui. */
 const ERRO_CLIENTE = "A IA não conseguiu responder agora. Tente de novo em instantes.";
+/** Qual prompt publicado a conversa de teste de cada cliente usou por último (para recomeçar quando muda). */
+const ultimoPrompt: Map<string, string> = ((globalThis as unknown as { __synTestePortalPrompt?: Map<string, string> }).__synTestePortalPrompt ??= new Map());
 const usos: Map<string, number[]> = ((globalThis as unknown as { __synTestePortal?: Map<string, number[]> }).__synTestePortal ??= new Map());
 
 export type FalaDoTeste = { de: "cliente" | "ia"; texto: string; em: string; erro?: boolean };
@@ -43,6 +46,12 @@ export async function acaoEnviarTeste(mensagem: string): Promise<{ erro?: string
   const { simular } = await import("@/lib/simulador");
   const { responderTeste } = await import("@/lib/teste-ia");
   const chave = chaveDo(c.clinicaId);
+  // 10/12/2026: a SYN publicou um prompt novo? A conversa de teste recomeça sozinha, para as respostas
+  // do prompt antigo não puxarem a IA para o jeito velho. O prompt é lido do banco a cada mensagem.
+  const assinatura = createHash("sha256").update(ia.prompt).digest("hex");
+  const antes = ultimoPrompt.get(chave);
+  if (antes !== undefined && antes !== assinatura) conversa.recomecarConversaTeste(chave);
+  ultimoPrompt.set(chave, assinatura);
   const quem = c.nome.trim().split(/\s+/)[0] || "Você";
   conversa.adicionarFala(chave, { de: "cliente", texto: msg, em: new Date().toISOString(), quem });
   const rodada = conversa.novaRodada(chave);
