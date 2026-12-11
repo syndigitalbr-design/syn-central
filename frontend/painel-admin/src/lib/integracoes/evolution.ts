@@ -24,6 +24,8 @@ export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
   const nome = (n: string) => encodeURIComponent(n);
 
+  /** Quantas mensagens cada número está "digitando" agora (para só voltar a offline no fim de todas). */
+  const digitandoAgora: Map<string, number> = ((globalThis as unknown as { __synDigitando?: Map<string, number> }).__synDigitando ??= new Map());
   async function chamar(
     metodo: string,
     caminho: string,
@@ -410,13 +412,28 @@ export function criarEvolution(cfg: Config) {
       texto: string,
       atrasoMs = 1500,
     ): Promise<string | null> {
+      // 11/12/2026 (o "digitando…" só aparecia no teste): o WhatsApp só mostra o "digitando" de quem
+      // está ONLINE, e a Evolution deixa o número offline (para o celular da empresa continuar
+      // recebendo notificação). Antes de digitar, fica online; depois de mandar, volta a offline
+      // (só quando nenhuma outra conversa desse número está digitando).
+      const comDigitando = atrasoMs > 0;
+      if (comDigitando) {
+        digitandoAgora.set(instancia, (digitandoAgora.get(instancia) ?? 0) + 1);
+        await chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "available" }).catch(() => undefined);
+      }
       // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
       const { status, dados } = await chamar(
         "POST",
         `/message/sendText/${nome(instancia)}`,
         { number: numero, text: texto, delay: atrasoMs },
         atrasoMs + 15_000,
-      );
+      ).finally(() => {
+        if (!comDigitando) return;
+        const resta = (digitandoAgora.get(instancia) ?? 1) - 1;
+        if (resta > 0) return void digitandoAgora.set(instancia, resta);
+        digitandoAgora.delete(instancia);
+        void chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "unavailable" }).catch(() => undefined);
+      });
       if (status >= 400)
         throw new Error(
           `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,

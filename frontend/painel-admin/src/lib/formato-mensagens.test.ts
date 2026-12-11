@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
+import { clinicaIa, preferencias } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { decidirPartes, formatoDoCliente, instalarFormatoMensagens, NICHO_FORMATO, SUB_FORMATO } from "./formato-mensagens";
-import { definirComportamentoCliente, instalarCatalogo, lerComportamento } from "./ia-contexto";
-import { dividirResposta } from "./ritmo-ia";
+import { NICHO_FORMATO, removerFormatoMensagens } from "./formato-mensagens";
+import { instalarCatalogo, lerComportamento, type Categoria } from "./ia-contexto";
 
 let db: Db;
 let cli: string;
@@ -14,74 +15,45 @@ beforeEach(async () => {
   await instalarCatalogo(db);
 });
 
-describe("formato das mensagens (tudo junto ou picotada)", () => {
-  it("instala o nicho uma vez só, com 3 opções de 'escolha uma'", async () => {
-    expect(await instalarFormatoMensagens(db)).toBe(true);
-    expect(await instalarFormatoMensagens(db)).toBe(false);
-    const cats = await lerComportamento(db);
-    expect(cats.find((c) => c.id === NICHO_FORMATO)?.escolha).toBe("uma");
-    expect(cats.filter((c) => c.nichoId === NICHO_FORMATO).map((c) => c.id)).toEqual(Object.values(SUB_FORMATO));
+describe("o nicho Mensagens picotadas saiu (11/12/2026)", () => {
+  it("tira o nicho e as 3 opções do catálogo e das marcações do cliente; o resto fica igual; rodar de novo não muda nada", async () => {
+    const antes = await lerComportamento(db);
+    const picotadas: Categoria[] = [
+      { id: NICHO_FORMATO, nome: "Mensagens picotadas", texto: "", ativo: true, escolha: "uma" },
+      { id: `${NICHO_FORMATO}:tudo-junto`, nichoId: NICHO_FORMATO, nome: "Tudo junto", texto: "x", ativo: false },
+      { id: `${NICHO_FORMATO}:pouco-picotada`, nichoId: NICHO_FORMATO, nome: "Pouco", texto: "x", ativo: false },
+      { id: `${NICHO_FORMATO}:picotada`, nichoId: NICHO_FORMATO, nome: "Picotada", texto: "x", ativo: false },
+    ];
+    await db
+      .insert(preferencias)
+      .values({ chave: "ia.comportamento", valor: [...antes, ...picotadas] })
+      .onConflictDoUpdate({ target: preferencias.chave, set: { valor: [...antes, ...picotadas] } });
+    const outro = antes.find((c) => c.nichoId)!.id;
+    await db.update(clinicaIa).set({ comportamentoIds: [outro, `${NICHO_FORMATO}:picotada`] }).where(eq(clinicaIa.clinicaId, cli));
+
+    expect(await removerFormatoMensagens(db)).toBe(true);
+    const depois = await lerComportamento(db);
+    expect(depois.some((c) => c.id.startsWith(NICHO_FORMATO))).toBe(false);
+    expect(depois.map((c) => c.id)).toEqual(antes.map((c) => c.id));
+    const [ia] = await db.select({ ids: clinicaIa.comportamentoIds }).from(clinicaIa).where(eq(clinicaIa.clinicaId, cli));
+    expect(ia.ids).toEqual([outro]);
+
+    expect(await removerFormatoMensagens(db)).toBe(false);
   });
 
-  it("o cliente escolhe; o sistema decide quebrar (mesmo com Ritmo padrão) ou juntar (mesmo com Realista)", async () => {
-    await instalarFormatoMensagens(db);
-    expect(await formatoDoCliente(db, cli)).toBeNull();
-    await definirComportamentoCliente(db, null, cli, [SUB_FORMATO.picotada]);
-    expect(await formatoDoCliente(db, cli)).toBe("picotada");
-    expect(decidirPartes("padrao", "picotada", 4)).toMatchObject({ quebrar: true, maxPartes: 4, blocoPartes: false });
-    expect(decidirPartes("padrao", "pouco", 2).maxPartes).toBe(2);
-    expect(decidirPartes("realista", "junto", 4)).toMatchObject({ quebrar: false, maxPartes: 1, blocoPartes: false });
-    expect(decidirPartes("realista", null, 4)).toMatchObject({ quebrar: true, maxPartes: 4, blocoPartes: true });
-    expect(decidirPartes("padrao", null, 4).quebrar).toBe(false);
-  });
-
-  it("picotada com o máximo em 6: a resposta do exemplo vira 6 mensagens", () => {
-    const r = "Bom dia! Tudo bem sim.\n\nPode levar sim. São R$ 24 pelos 2 alicates, a R$ 12 cada.\n\nSe preferir deixar na oficina, é na Rua João Batista Mantovani, 243, Porto Feliz\n\nde segunda a sexta das 9h às 17h e aos sábados das 9h às 14h\n\nSe quiser que o Vanderson busque, a taxa é R$ 6.\n\nQual dos dois fica melhor pra você?";
-    expect(dividirResposta(r, decidirPartes("padrao", "picotada", 6).maxPartes)).toHaveLength(6);
-  });
-});
-
-describe("o sistema picota quando a IA manda um bloco só (11/12/2026)", () => {
-  it("picotada: quebra pelas frases, sem cortar abreviação, valor ou lista", async () => {
-    const { picotarResposta, blocoFormato } = await import("./formato-mensagens");
-    const bloco = "Bom dia! Tudo bem sim. Pode trazer sim, fica R$ 50,00 o serviço. Se preferir vir aqui, é na Av. Brasil, 100. Qual fica melhor pra você?";
-    expect(picotarResposta([bloco], "picotada", 6)).toEqual([
-      "Bom dia!",
-      "Tudo bem sim.",
-      "Pode trazer sim, fica R$ 50,00 o serviço.",
-      "Se preferir vir aqui, é na Av. Brasil, 100.",
-      "Qual fica melhor pra você?",
-    ]);
-    // a IA já quebrou: respeita
-    expect(picotarResposta(["Oi!", "Temos sim.", "Quer marcar?"], "picotada", 6)).toEqual(["Oi!", "Temos sim.", "Quer marcar?"]);
-    // lista fica inteira
-    expect(picotarResposta(["Temos:\n- limpeza\n- clareamento"], "picotada", 6)).toEqual(["Temos:\n- limpeza\n- clareamento"]);
-    // pouco: no máximo 3, juntando os vizinhos mais curtos
-    expect(picotarResposta([bloco], "pouco", 3)).toHaveLength(3);
-    // máximo respeitado
-    expect(picotarResposta([bloco], "picotada", 2)).toHaveLength(2);
-    // sem formato escolhido ou tudo junto: não mexe
-    expect(picotarResposta([bloco], null, 4)).toEqual([bloco]);
-    expect(blocoFormato("picotada")).toMatch(/UMA IDEIA POR MENSAGEM/);
-    expect(blocoFormato(null)).toBeNull();
+  it("sem o nicho instalado: não mexe em nada", async () => {
+    expect(await removerFormatoMensagens(db)).toBe(false);
   });
 });
 
-describe("✂️ Como picotar (nicho Mensagens picotadas)", () => {
-  it("salva só o máximo e a pausa; salvar o Ritmo sem eles mantém o que estava", async () => {
-    const { criarDbTeste } = await import("@/db/teste");
-    const { criarClinica } = await import("./clinicas");
-    const { salvarPicotar, salvarRitmo } = await import("./ia");
-    const { clinicaIa } = await import("@/db/schema");
-    const { eq } = await import("drizzle-orm");
-    const lerIa = async (_d: unknown, c: string) => (await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, c)))[0];
+describe("partes da resposta: só o Ritmo (o máximo e a pausa voltaram para o Ritmo)", () => {
+  it("salvar o Ritmo com partes e pausa grava; sem eles, mantém o que estava", async () => {
+    const { salvarRitmo } = await import("./ia");
     const { lerRitmo } = await import("./ritmo-ia");
-    const db = await criarDbTeste();
-    const id = await criarClinica(db, null, { nome: "Clínica X", nicho: "odonto" });
-    await salvarPicotar(db, null, id, { maxPartes: 6, pausaSeg: 2.5 });
-    expect(lerRitmo((await lerIa(db, id)).ritmo)).toMatchObject({ maxPartes: 6, pausaEntrePartesSeg: 2.5 });
-    await salvarRitmo(db, null, id, { modo: "padrao", segundos: "10", ritmo: { janelaRapida: { de: 0, ate: 40 } } });
-    expect(lerRitmo((await lerIa(db, id)).ritmo)).toMatchObject({ maxPartes: 6, pausaEntrePartesSeg: 2.5 });
-    await expect(salvarPicotar(db, null, id, { maxPartes: 9, pausaSeg: 1 })).rejects.toThrow(/1 a 8/);
+    const ritmoDe = async () => lerRitmo((await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, cli)))[0].ritmo);
+    await salvarRitmo(db, null, cli, { modo: "realista", segundos: "10", ritmo: { janelaRapida: { de: 0, ate: 40 }, maxPartes: 5, pausaEntrePartesSeg: 2.5 } });
+    expect(await ritmoDe()).toMatchObject({ maxPartes: 5, pausaEntrePartesSeg: 2.5 });
+    await salvarRitmo(db, null, cli, { modo: "padrao", segundos: "10", ritmo: { janelaRapida: { de: 0, ate: 40 } } });
+    expect(await ritmoDe()).toMatchObject({ maxPartes: 5, pausaEntrePartesSeg: 2.5 });
   });
 });

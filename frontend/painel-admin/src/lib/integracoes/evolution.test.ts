@@ -147,3 +147,47 @@ describe("Evolution: logout que não esconde erro (23/11)", () => {
     expect(await evo(caiu).logout("syn-a")).toEqual({ ok: false, status: 400, motivo: 'The "syn-a" instance is not connected' });
   });
 });
+
+describe("digitando… no WhatsApp de verdade (11/12/2026)", () => {
+  const caminhos = (f: ReturnType<typeof vi.fn<Fetch>>) =>
+    f.mock.calls.map(([url, init]) => `${new URL(String(url)).pathname} ${JSON.parse(String(init?.body ?? "{}")).presence ?? ""}`.trim());
+
+  it("com digitando: fica online, digita e manda, e volta a offline no fim", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-1" } }));
+    expect(await evo(f).enviarTexto("syn-a", "5511999990000", "Oi!", 1500)).toBe("WA-1");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(caminhos(f)).toEqual(["/instance/setPresence/syn-a available", "/message/sendText/syn-a", "/instance/setPresence/syn-a unavailable"]);
+    expect(JSON.parse(String(f.mock.calls[1][1]?.body)).delay).toBe(1500);
+  });
+
+  it("sem digitando (atraso 0): só manda, não mexe no online", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-2" } }));
+    await evo(f).enviarTexto("syn-b", "5511999990000", "Oi!", 0);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(caminhos(f)).toEqual(["/message/sendText/syn-b"]);
+  });
+
+  it("se ficar online falhar, a mensagem sai mesmo assim", async () => {
+    const f = vi.fn<Fetch>(async (url) => (String(url).includes("setPresence") ? resposta(500, { erro: "x" }) : resposta(201, { key: { id: "WA-3" } })));
+    expect(await evo(f).enviarTexto("syn-c", "5511999990000", "Oi!", 1500)).toBe("WA-3");
+  });
+
+  it("duas conversas do mesmo número digitando: só volta a offline quando as duas terminam", async () => {
+    let soltar!: () => void;
+    const segura = new Promise<void>((r) => (soltar = r));
+    const f = vi.fn<Fetch>(async (url, init) => {
+      if (String(url).includes("sendText") && String(init?.body).includes("primeira")) await segura;
+      return resposta(201, { key: { id: "WA" } });
+    });
+    const e = evo(f);
+    const primeira = e.enviarTexto("syn-d", "5511999990001", "primeira", 1500);
+    await new Promise((r) => setTimeout(r, 0));
+    await e.enviarTexto("syn-d", "5511999990002", "segunda", 1500);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(caminhos(f).filter((c) => c.endsWith("unavailable"))).toHaveLength(0);
+    soltar();
+    await primeira;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(caminhos(f).filter((c) => c.endsWith("unavailable"))).toHaveLength(1);
+  });
+});

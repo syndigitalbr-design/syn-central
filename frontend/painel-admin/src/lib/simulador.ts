@@ -287,11 +287,10 @@ export async function simular(
     let sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
     const { BLOCO_PARTES, dividirResposta, lerRitmo } =
       await import("./ritmo-ia");
-    // 10/12/2026: o nicho "Formato das mensagens" manda (tudo junto / picotada); sem ele, vale o Ritmo
-    const { decidirPartes, formatoDoCliente } = await import("./formato-mensagens");
-    const formato = decidirPartes(ia.ritmoModo, await formatoDoCliente(db, clinicaId), lerRitmo(ia.ritmo).maxPartes);
-    const realista = formato.quebrar;
-    if (formato.blocoPartes) {
+    // quebrar em partes ou não: só o Ritmo das respostas (o nicho "Mensagens picotadas" saiu em 11/12/2026)
+    const realista = ia.ritmoModo === "realista";
+    const maxPartes = lerRitmo(ia.ritmo).maxPartes;
+    if (realista) {
       const { ROTULO_AGORA } = await import("./agenda-ia");
       const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
       const i = blocos.findIndex((b) => b.startsWith(ROTULO_AGORA));
@@ -302,12 +301,6 @@ export async function simular(
     {
       const { BLOCO_CONVERSA_VIVA } = await import("./sinais-ia");
       sistema = comBlocoFixo(sistema, BLOCO_CONVERSA_VIVA);
-    }
-    // formato das mensagens (11/12/2026): a mesma ordem curta do WhatsApp, por último
-    {
-      const { blocoFormato } = await import("./formato-mensagens");
-      const f = blocoFormato(formato.formato, formato.maxPartes);
-      if (f) sistema = comBlocoFixo(sistema, f);
     }
     // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
@@ -335,9 +328,8 @@ export async function simular(
     }
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
     const bruto = extrairSinais(conversa.texto, true).texto;
-    const { picotarResposta } = await import("./formato-mensagens");
     const partes = realista
-      ? picotarResposta(dividirResposta(bruto, formato.maxPartes), formato.formato, formato.maxPartes)
+      ? dividirResposta(bruto, maxPartes)
       : [
           bruto
             .replace(/\[\[SYN:PARTE\]\]/g, "")

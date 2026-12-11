@@ -81,8 +81,8 @@ export function ritmoDoTeste(
     return {
       juntarMs: ia.espera * 300,
       rapido: false,
-      // 11/12/2026: com "Mensagens picotadas" a resposta vem em várias partes e vai picotada, igual ao
-      // WhatsApp (antes o teste juntava tudo de novo numa mensagem só)
+      // no padrão a resposta vem numa parte só; se vier em várias (ex.: aviso do sistema), cada uma sai
+      // com o seu "digitando", igual ao WhatsApp
       plano: (
         partes: string[],
         ultimaDoContato: Date,

@@ -254,13 +254,6 @@ export async function acaoComportamentoCliente(
             ),
       ),
   );
-  // 11/12/2026: o quadro "✂️ Como picotar" do nicho Mensagens picotadas vem junto neste formulário
-  if (r?.ok !== undefined && form.has("partes")) {
-    const { salvarPicotar } = await import("@/lib/ia");
-    const num = (k: string) => Number(String(form.get(k) ?? "").replace(",", "."));
-    const p = await tentar("", async () => salvarPicotar(await db(), admin.id, id, { maxPartes: num("partes"), pausaSeg: num("pausa") }));
-    if (p?.erro) return p;
-  }
   revalidatePath(`/clinicas/${id}/ia`);
   return r;
 }
@@ -290,7 +283,7 @@ export async function acaoSalvarRitmo(
           janelaRapida: { de: n("janela_de"), ate: n("janela_ate") },
           normal: andamento("n"),
           rapido: andamento("r"),
-          // 11/12/2026: estes dois moram no nicho "Mensagens picotadas" (Comportamento); aqui fica o que já estava
+          // sem os campos no formulário, fica o que já estava
           ...(f.has("pausa") ? { pausaEntrePartesSeg: n("pausa") } : {}),
           ...(f.has("partes") ? { maxPartes: n("partes") } : {}),
         },

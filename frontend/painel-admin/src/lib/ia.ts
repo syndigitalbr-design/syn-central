@@ -203,21 +203,6 @@ export async function contarIasLigadas(db: Db) {
  * Se o contato mandar mais nesse tempo, a IA responde tudo de uma vez. 0 = responde na hora.
  */
 /** Ritmo das respostas (02/12/2026): modo, tempo do padrão e os ajustes do realista (src/lib/ritmo-ia.ts). */
-/** "✂️ Como picotar" (11/12/2026, nicho Mensagens picotadas): só estes dois números do ritmo. */
-export async function salvarPicotar(db: Db, adminId: string | null, clinicaId: string, d: { maxPartes: number; pausaSeg: number }) {
-  if (!Number.isInteger(d.maxPartes) || d.maxPartes < 1 || d.maxPartes > 8) throw new Error("Picotar: o máximo de mensagens vai de 1 a 8.");
-  if (!Number.isFinite(d.pausaSeg) || d.pausaSeg < 0 || d.pausaSeg > 30) throw new Error("Picotar: a pausa vai de 0 a 30 segundos.");
-  const { lerRitmo } = await import("./ritmo-ia");
-  const antes = await lerIa(db, clinicaId);
-  const velho = lerRitmo(antes.ritmo);
-  if (velho.maxPartes === d.maxPartes && velho.pausaEntrePartesSeg === d.pausaSeg) return;
-  const ritmo = lerRitmo({ ...velho, maxPartes: d.maxPartes, pausaEntrePartesSeg: d.pausaSeg });
-  await db.update(clinicaIa).set({ ritmo }).where(eq(clinicaIa.clinicaId, clinicaId));
-  await registrarAuditoria(db, { adminId, acao: "ia.picotar", alvo: clinicaId, antes: { maxPartes: velho.maxPartes, pausa: velho.pausaEntrePartesSeg }, depois: { maxPartes: d.maxPartes, pausa: d.pausaSeg }, sucesso: true });
-  const { avisarTelaMudou } = await import("./ao-vivo");
-  avisarTelaMudou();
-}
-
 export async function salvarRitmo(db: Db, adminId: string | null, clinicaId: string, d: { modo: string; segundos: string; ritmo: unknown }) {
   const { lerRitmo, MODOS_RITMO } = await import("./ritmo-ia");
   if (!(MODOS_RITMO as readonly string[]).includes(d.modo)) throw new Error("Escolha o modo: padrão ou realista.");

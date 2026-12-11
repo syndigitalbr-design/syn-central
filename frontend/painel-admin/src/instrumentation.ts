@@ -8,9 +8,9 @@ export async function register() {
     await instalarCatalogo(await db());
     await instalarPrompts(await db());
     await instalarPromptsV2(await db());
-    // 10/12/2026: nicho "Formato das mensagens (tudo junto ou picotada)"
-    const { instalarFormatoMensagens } = await import("./lib/formato-mensagens");
-    await instalarFormatoMensagens(await db());
+    // 11/12/2026: o nicho "Mensagens picotadas" saiu; tira do catálogo e dos clientes (rodar de novo não muda nada)
+    const { removerFormatoMensagens } = await import("./lib/formato-mensagens");
+    await removerFormatoMensagens(await db());
     // 11/12/2026: subnicho "Na saudação e nos momentos importantes" no Uso do nome da pessoa
     const { instalarNomeSaudacao } = await import("./lib/comportamento-extras");
     await instalarNomeSaudacao(await db());
