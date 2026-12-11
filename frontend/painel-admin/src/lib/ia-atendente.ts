@@ -646,8 +646,17 @@ async function atenderConversa(
         .join("\n"),
       em: "",
     };
-    const realista = l.ia.ritmoModo === "realista";
+    // 10/12/2026: o nicho "Formato das mensagens" (tudo junto / picotada) manda; sem ele, vale o Ritmo
+    const { decidirPartes, formatoDoCliente } = await import("./formato-mensagens");
+    const formato = decidirPartes(l.ia.ritmoModo, await formatoDoCliente(db, l.c.id), lerRitmo(l.ia.ritmo).maxPartes);
+    const realista = formato.quebrar;
     let sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
+    // quem é a pessoa (10/12/2026): nome que o sistema já sabe e se já é cliente; a IA não pergunta de novo
+    {
+      const { blocoDoContato, fichaDoContato } = await import("./ficha-contato");
+      const ficha = blocoDoContato(await fichaDoContato(db, l.c.id, l.contato.id, ultima.conversaId, agora), l.ia.agendaFuso);
+      sistema = [...(typeof sistema === "string" ? [sistema] : sistema), ficha];
+    }
     // horários que o contato já tem (03/12/2026): a IA pode remarcar ou cancelar
     if (l.ia.agendaLigada) {
       const { blocoHorariosDoContato, horariosDoContato } =
@@ -671,7 +680,7 @@ async function atenderConversa(
     if (await aguardandoEquipe(db, ultima.conversaId, agora))
       sistema = [...(typeof sistema === "string" ? [sistema] : sistema), BLOCO_AGUARDANDO_EQUIPE];
     // realista: a IA marca onde quebrar a resposta. Vai antes da data e da agenda (que mudam a cada resposta)
-    if (realista) {
+    if (formato.blocoPartes) {
       const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
       const i = blocos.findIndex((b) => b.startsWith(ROTULO_AGORA));
       blocos.splice(i < 0 ? blocos.length : i, 0, BLOCO_PARTES);
@@ -709,7 +718,7 @@ async function atenderConversa(
     } = extrairSinais(conversa.texto, true);
     const cfg = lerRitmo(l.ia.ritmo);
     const partes = realista
-      ? dividirResposta(comPartes, cfg.maxPartes)
+      ? dividirResposta(comPartes, formato.maxPartes)
       : [
           comPartes
             .split(MARCA_PARTE)

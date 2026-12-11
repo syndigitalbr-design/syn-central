@@ -45,7 +45,7 @@ export const FERRAMENTAS_AGENDA: FerramentaIa[] = [
       properties: {
         inicio: { type: "string", description: "Dia e hora no formato AAAA-MM-DD HH:MM (horário da empresa), exatamente um dos horários livres." },
         servico: { type: "string", description: "O serviço combinado (ex.: Limpeza)." },
-        nome: { type: "string", description: "Nome completo da pessoa." },
+        nome: { type: "string", description: "Nome completo da pessoa. Se o nome já está em \"Sobre a pessoa desta conversa\", use esse (não pergunte de novo)." },
         email: { type: "string", description: "E-mail da pessoa, para ela receber o convite. Vazio se ela não quiser dar." },
         dados: {
           type: "object",

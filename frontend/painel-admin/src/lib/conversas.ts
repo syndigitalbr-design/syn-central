@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
@@ -56,6 +56,18 @@ const mensagemDoDonoSql = (dono: Dono) =>
   dono.tipo === "clinica"
     ? or(eq(mensagens.clinicaId, dono.id), sql`${mensagens.recursoId} in ${gruposSynSql(dono.id)}`)!
     : eq(mensagens.recursoId, dono.id);
+
+/**
+ * Só os contatos deste dono, dentre os ids pedidos (exportar conversas, 10/12/2026): um id de outro
+ * cliente simplesmente não volta. Inclui os grupos da SYN do cliente.
+ */
+export async function contatosDoDono(db: Db, dono: Dono, ids: string[]) {
+  if (!ids.length) return [];
+  return db
+    .select({ id: contatos.id, nome: contatos.nome, telefone: contatos.telefone, grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = ${contatos.recursoId})` })
+    .from(contatos)
+    .where(and(inArray(contatos.id, ids), contatoDoDonoSql(dono, "todos")));
+}
 
 /**
  * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. Padrão: tudo do número

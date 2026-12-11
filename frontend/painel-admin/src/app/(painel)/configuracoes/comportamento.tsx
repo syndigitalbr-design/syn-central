@@ -102,6 +102,7 @@ function Editar({ c }: { c: Categoria }) {
     <Formulario
       key={`${c.nome}|${c.descricao}|${c.texto}|${c.ativo}`}
       acao={acaoSalvarCategoria.bind(null, c.id)}
+      rascunhoId={`sub:${c.id}`}
       textoBotao="Salvar"
       className="space-y-3"
     >
@@ -174,6 +175,7 @@ function CartaoNicho({
           <Formulario
             key={`${n.nome}|${n.escolha}`}
             acao={acaoSalvarCategoria.bind(null, n.id)}
+            rascunhoId={`nicho:${n.id}`}
             textoBotao="Salvar nicho"
             variante="secundario"
             className="flex flex-wrap items-end gap-3"
@@ -257,6 +259,7 @@ function CartaoNicho({
             key={n.subs.length}
             acao={acaoAdicionarCategoria.bind(null, n.id)}
             textoBotao="Criar subnicho"
+            semRascunho
             className="space-y-3"
           >
             <Campo
@@ -316,6 +319,7 @@ export async function AbaComportamento() {
           key={nichos.length}
           acao={acaoAdicionarCategoria.bind(null, null)}
           textoBotao="Criar nicho"
+          semRascunho
           className="flex flex-wrap items-end gap-3"
         >
           <Campo

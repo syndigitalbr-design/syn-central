@@ -29,6 +29,8 @@ function camposDo(form: HTMLFormElement): Campo[] {
 
 /** Chave do formulário: a tela + os nomes dos campos + quantos formulários iguais vêm antes dele. */
 function chaveDo(form: HTMLFormElement) {
+  // identidade fixa (10/12/2026): não depende da posição na tela
+  if (form.dataset.rascunho) return `${PREFIXO}${location.pathname}${location.search}|id:${form.dataset.rascunho}`;
   const assinatura = camposDo(form)
     .map((c) => c.name)
     .join(",");

@@ -281,7 +281,11 @@ async function mandarFollowup(
       em: m.criadaEm.toISOString(),
     }));
     const base = await montarSistema(db, l.c.id, l.ia.prompt, deps.agora());
+    // quem é a pessoa (10/12/2026): o follow-up também chama pelo nome certo e sabe se já é cliente
+    const { blocoDoContato, fichaDoContato } = await import("./ficha-contato");
+    const ficha = blocoDoContato(await fichaDoContato(db, l.c.id, l.contato.id, conversaId, deps.agora()));
     const extra = [
+      ficha,
       INSTRUCAO_BASE(horas),
       l.ia.followupInstrucao.trim()
         ? `Como fazer o follow-up (pedido do cliente): ${l.ia.followupInstrucao.trim()}`

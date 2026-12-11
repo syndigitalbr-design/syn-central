@@ -30,6 +30,7 @@ export function Formulario({
   versao,
   manterCampos,
   semRascunho,
+  rascunhoId,
 }: {
   acao: AcaoFormulario;
   textoBotao: string;
@@ -53,6 +54,12 @@ export function Formulario({
   manterCampos?: boolean;
   /** Não guardar rascunho do que foi digitado (o padrão é guardar até salvar). */
   semRascunho?: boolean;
+  /**
+   * Identidade fixa do rascunho (10/12/2026). Sem ela, o rascunho é achado pela POSIÇÃO do formulário
+   * na tela; em listas que crescem (ex.: subnichos), criar um item novo mudava as posições e o texto de
+   * um formulário aparecia em outro. Use o id do item (ex.: `sub:<id>`).
+   */
+  rascunhoId?: string;
 }) {
   const [r, enviar, enviando] = useActionState(acao, null);
   const [abertoEm] = useState(versao);
@@ -65,6 +72,7 @@ export function Formulario({
     <form
       ref={ref}
       action={enviar}
+      data-rascunho={rascunhoId}
       onInput={rascunho.guardar}
       onChange={rascunho.guardar}
       className={className}

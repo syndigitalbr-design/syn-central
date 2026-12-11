@@ -216,11 +216,14 @@ export async function simular(
   try {
     const { montarSistema } = await import("./ia-contexto");
     // FIEL AO WHATSAPP (03/12/2026): a mesma montagem, inclusive a instrução de quebrar em partes no modo realista
-    const realista = ia.ritmoModo === "realista";
     let sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
     const { BLOCO_PARTES, dividirResposta, lerRitmo } =
       await import("./ritmo-ia");
-    if (realista) {
+    // 10/12/2026: o nicho "Formato das mensagens" manda (tudo junto / picotada); sem ele, vale o Ritmo
+    const { decidirPartes, formatoDoCliente } = await import("./formato-mensagens");
+    const formato = decidirPartes(ia.ritmoModo, await formatoDoCliente(db, clinicaId), lerRitmo(ia.ritmo).maxPartes);
+    const realista = formato.quebrar;
+    if (formato.blocoPartes) {
       const { ROTULO_AGORA } = await import("./agenda-ia");
       const blocos = typeof sistema === "string" ? [sistema] : [...sistema];
       const i = blocos.findIndex((b) => b.startsWith(ROTULO_AGORA));
@@ -254,7 +257,7 @@ export async function simular(
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
     const bruto = extrairSinais(conversa.texto, true).texto;
     const partes = realista
-      ? dividirResposta(bruto, lerRitmo(ia.ritmo).maxPartes)
+      ? dividirResposta(bruto, formato.maxPartes)
       : [
           bruto
             .replace(/\[\[SYN:PARTE\]\]/g, "")

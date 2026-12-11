@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { temGrupoDeAlertas } from "@/lib/grupos-cliente";
 import type { ReactNode } from "react";
+import { ExportarConversas } from "./exportar";
 import type { ContatoDaLista } from "@/lib/conversas";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
@@ -24,7 +25,7 @@ import {
   type MensagemDoHistorico,
 } from "@/lib/conversas";
 import { tokens as fmtTokens, usd } from "@/lib/gasto-ia";
-import { haQuanto, hora, telefone } from "@/lib/formato";
+import { dataHora, haQuanto, hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
 import { AtualizarSozinho } from "../atualizar-sozinho";
 import { Sinal } from "../ui";
@@ -185,6 +186,20 @@ export async function PainelConversas({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {topo ?? null}
+        {/* 10/12/2026: baixar/copiar a transcrição dos contatos escolhidos (análise e prompts) */}
+        {lista.length > 0 && (
+          <ExportarConversas
+            dono={dono}
+            contatos={lista.map((c) => ({
+              id: c.id,
+              nome: nomeDoContato(c),
+              sub: c.grupoSyn ? "Grupo da SYN" : ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone),
+              total: c.total,
+              ultima: c.ultimaEm ? dataHora(c.ultimaEm) : null,
+              grupo: !!c.grupoSyn || ehGrupo(c.telefone),
+            }))}
+          />
+        )}
         <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
           {lista.length} {so === "grupos" ? (lista.length === 1 ? "grupo" : "grupos") : lista.length === 1 ? "contato" : "contatos"}

@@ -14,6 +14,16 @@ export type ClienteParaEspelhar = { id: string; nome: string; padrao: boolean; i
 type Foto = string[];
 const chaveDo = (el: HTMLInputElement) => `${el.name}=${el.value}`;
 
+/**
+ * Marcar pelo código não dispara "change": sem isto, a caixinha mudava mas o resumo do nicho (cor e
+ * "Nenhum marcado") e o rascunho do formulário não viam (bug do Espelhar, 10/12/2026).
+ */
+export function avisarMudanca(lista: HTMLInputElement[]) {
+  const form = lista[0]?.form ?? lista[0]?.closest("form");
+  form?.dispatchEvent(new Event("change", { bubbles: true }));
+  form?.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 export function EspelharComportamento({ clientes }: { clientes: ClienteParaEspelhar[] }) {
   const raiz = useRef<HTMLDivElement>(null);
   const [escolhido, setEscolhido] = useState("");
@@ -43,12 +53,15 @@ export function EspelharComportamento({ clientes }: { clientes: ClienteParaEspel
       const certa = opcoes.find((o) => o.value && marcados.has(o.value)) ?? opcoes.find((o) => o.value === "");
       for (const o of opcoes) o.checked = o === certa;
     }
+    avisarMudanca(lista);
     setDe(c.nome);
   };
 
   const desfazer = () => {
     const marcadosAntes = new Set(antes ?? []);
-    for (const el of campos()) el.checked = marcadosAntes.has(chaveDo(el));
+    const lista = campos();
+    for (const el of lista) el.checked = marcadosAntes.has(chaveDo(el));
+    avisarMudanca(lista);
     setAntes(null);
     setDe("");
   };

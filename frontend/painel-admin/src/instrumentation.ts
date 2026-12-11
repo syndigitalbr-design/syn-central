@@ -8,6 +8,9 @@ export async function register() {
     await instalarCatalogo(await db());
     await instalarPrompts(await db());
     await instalarPromptsV2(await db());
+    // 10/12/2026: nicho "Formato das mensagens (tudo junto ou picotada)"
+    const { instalarFormatoMensagens } = await import("./lib/formato-mensagens");
+    await instalarFormatoMensagens(await db());
   } catch (e) {
     console.error("[comportamento da IA]", e instanceof Error ? e.message : e);
   }

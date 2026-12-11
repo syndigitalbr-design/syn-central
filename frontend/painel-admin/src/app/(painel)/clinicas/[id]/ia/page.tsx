@@ -33,6 +33,9 @@ import {
   lerComportamento,
 } from "@/lib/ia-contexto";
 import { listarVersoes } from "@/lib/prompt-versoes";
+import { SincroniaPrompt } from "./sincronia";
+import { ResumoNicho } from "./resumo-nicho";
+import { AnalisarConversas } from "./analisar-conversas";
 import {
   acaoAutosalvarRascunho,
   acaoComportamentoCliente,
@@ -381,6 +384,7 @@ export default async function AbaIa({
               </label>
             </div>
             <EspelharComportamento clientes={outrosClientes} />
+            <AnalisarConversas clinicaId={id} />
             <BuscaInteligente placeholder="Buscar nicho ou subnicho (ex.: emoji, alegre, preço)…" />
             <ul className="grid items-stretch gap-3 lg:grid-cols-2">
               {arvoreComportamento(categorias).map((n) => {
@@ -407,7 +411,9 @@ export default async function AbaIa({
                   <li
                     key={n.id}
                     data-busca-grupo={n.nome}
-                    className={`rounded-xl border-2 p-3 ${marcados.length ? "border-ok bg-ok/10" : "border-falha bg-falha/10"}`}
+                    data-nicho={n.id}
+                    data-marcado={marcados.length ? "sim" : "nao"}
+                    className="rounded-xl border-2 border-falha bg-falha/10 p-3 data-[marcado=sim]:border-ok data-[marcado=sim]:bg-ok/10"
                   >
                     <details>
                       <summary className="cursor-pointer">
@@ -415,11 +421,7 @@ export default async function AbaIa({
                         <span className="text-xs text-tinta-suave">
                           {uma ? "escolha um" : "pode combinar"}
                         </span>
-                        <span className="block text-xs text-tinta-suave">
-                          {marcados.length
-                            ? marcados.map((s) => s.nome).join(", ")
-                            : "Nenhum marcado"}
-                        </span>
+                        <ResumoNicho inicial={marcados.map((s) => s.nome)} />
                       </summary>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         {uma && n.subs.length > 0 && (
@@ -446,6 +448,7 @@ export default async function AbaIa({
                               type={uma ? "radio" : "checkbox"}
                               name={uma ? `uma:${n.id}` : "ids"}
                               value={s.id}
+                              data-nome={s.nome}
                               defaultChecked={emUso.has(s.id)}
                               className="mt-0.5 size-4 shrink-0 accent-[var(--acao)]"
                             />
@@ -507,6 +510,10 @@ export default async function AbaIa({
             simular={acaoSimular.bind(null, id)}
             recomecar={acaoRecomecarTeste.bind(null, id)}
           />
+          {/* 10/12/2026: o que a IA achou de diferente entre o prompt e a Agenda/base */}
+          <Suspense fallback={null}>
+            <SincroniaPrompt clinicaId={id} publicado={ia.prompt} />
+          </Suspense>
         </Painel>
       </div>
 
