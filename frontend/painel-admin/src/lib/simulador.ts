@@ -53,8 +53,29 @@ export type RespostaSimulacao =
       custoUsd: number | null;
       tokensEntrada: number;
       tokensSaida: number;
+      /** De onde vieram os tokens lidos (11/12/2026), aproximado pelo tamanho de cada parte. */
+      entradaDetalhe?: EntradaDetalhe;
     }
   | { ok: false; erro: string };
+
+export type EntradaDetalhe = { regras: number; conversa: number; mensagem: number; ferramentas: number; doCache: number };
+
+/**
+ * Divide os tokens lidos do 1º pedido entre regras+prompt (com a lista de ferramentas), a conversa até
+ * ali e a mensagem nova, na proporção do tamanho de cada uma (a soma bate com o total). O que a IA leu
+ * a mais nas voltas das ferramentas (consultar/marcar na agenda) vira "ferramentas".
+ */
+export function detalharEntrada(
+  primeiraLeitura: number,
+  totalLido: number,
+  doCache: number,
+  tamanhos: { regras: number; conversa: number; mensagem: number },
+): EntradaDetalhe {
+  const soma = Math.max(1, tamanhos.regras + tamanhos.conversa + tamanhos.mensagem);
+  const conversa = Math.round((primeiraLeitura * tamanhos.conversa) / soma);
+  const mensagem = Math.round((primeiraLeitura * tamanhos.mensagem) / soma);
+  return { regras: Math.max(0, primeiraLeitura - conversa - mensagem), conversa, mensagem, ferramentas: Math.max(0, totalLido - primeiraLeitura), doCache };
+}
 
 /** O mínimo do cliente da Anthropic que o simulador usa (nos testes, uma versão de mentira). */
 export type ClienteIa = Pick<Anthropic, "beta">;
@@ -289,6 +310,17 @@ export async function simular(
         ];
     const resposta = partes.join("\n\n");
     const entrada = usoE;
+    const pedidoFeito = montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem);
+    const entradaDetalhe = detalharEntrada(
+      conversa.respostas[0] ? tokensLidos(conversa.respostas[0].usage) : 0,
+      usoE,
+      conversa.respostas.reduce((t, x) => t + (x.usage?.cache_read_input_tokens ?? 0), 0),
+      {
+        regras: [sistema].flat().join("").length + (ferramentas ? JSON.stringify(ferramentas.lista).length : 0),
+        conversa: pedidoFeito.messages.slice(0, -1).reduce((t, m) => t + m.content.length, 0),
+        mensagem: pedidoFeito.messages.at(-1)?.content.length ?? 0,
+      },
+    );
     const saida = usoS;
     return {
       ok: true,
@@ -299,6 +331,7 @@ export async function simular(
       custoUsd: custo,
       tokensEntrada: entrada,
       tokensSaida: saida,
+      entradaDetalhe,
     };
   } catch (e) {
     return { ok: false, erro: explicarErro(e) };

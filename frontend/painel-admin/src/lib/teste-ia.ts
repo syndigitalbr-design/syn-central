@@ -25,6 +25,20 @@ import type {
  *    humanizado = silêncio, digitação pelo tamanho e pausa entre as partes, normal ou rápido).
  * Roda no servidor, em segundo plano: quem está na tela acompanha ao vivo.
  */
+const n = (v: number) => v.toLocaleString("pt-BR");
+/** "lidos: regras e prompt 15.900 · conversa 300 · sua mensagem 20 · do cache 15.000 (mais barato)" */
+export function textoEntrada(d: { regras: number; conversa: number; mensagem: number; ferramentas: number; doCache: number }) {
+  return [
+    `lidos: regras e prompt ≈ ${n(d.regras)}`,
+    `conversa até aqui ≈ ${n(d.conversa)}`,
+    `mensagem nova ≈ ${n(d.mensagem)}`,
+    d.ferramentas ? `agenda (ferramentas) ${n(d.ferramentas)}` : "",
+    d.doCache ? `do cache ${n(d.doCache)} (mais barato)` : "sem cache",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export type ConfigTeste = {
   espera: number;
   ritmoModo: "padrao" | "realista";
@@ -173,6 +187,8 @@ export async function responderTeste(
         ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}`
         : "",
       `${(r.tokensEntrada + r.tokensSaida).toLocaleString("pt-BR")} tokens (${r.tokensEntrada.toLocaleString("pt-BR")} lidos · ${r.tokensSaida.toLocaleString("pt-BR")} escritos)`,
+      // 11/12/2026: o que a IA leu, por parte (pedido do Matheus: "controle de tudo por mensagem")
+      r.entradaDetalhe ? textoEntrada(r.entradaDetalhe) : "",
       pedido.versaoPrompt === "publicado"
         ? "prompt publicado"
         : "prompt escrito",

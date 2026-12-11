@@ -146,3 +146,14 @@ describe("dólar no limite de gasto", () => {
     expect(dolaresParaCampo(2050)).toBe("20,50");
   });
 });
+
+describe("tokens lidos por parte (11/12/2026)", () => {
+  it("divide na proporção do tamanho, a soma bate, e o que veio a mais das ferramentas fica separado", async () => {
+    const { detalharEntrada } = await import("./simulador");
+    const { textoEntrada } = await import("./teste-ia");
+    const d = detalharEntrada(1000, 1300, 800, { regras: 8000, conversa: 1500, mensagem: 500 });
+    expect(d).toEqual({ regras: 800, conversa: 150, mensagem: 50, ferramentas: 300, doCache: 800 });
+    expect(d.regras + d.conversa + d.mensagem + d.ferramentas).toBe(1300);
+    expect(textoEntrada(d)).toBe("lidos: regras e prompt ≈ 800 · conversa até aqui ≈ 150 · mensagem nova ≈ 50 · agenda (ferramentas) 300 · do cache 800 (mais barato)");
+  });
+});
