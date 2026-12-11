@@ -17,6 +17,7 @@ import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
 import { acaoDevolverIa, acaoIaDoContato, acaoPausarIa, acaoResolver } from "./acoes";
 import { acaoLigarIa } from "../configuracoes/acoes";
+import { TestarIa } from "./teste-ia";
 import { Interruptor } from "../configuracoes/interruptor";
 
 type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas" | "antigas";
@@ -177,6 +178,8 @@ export default async function ConversasCliente({
         <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">
           Conversas
         </h1>
+        {/* 10/12/2026: o cliente testa a própria IA aqui mesmo (nada vai para o WhatsApp) */}
+        <TestarIa />
         {/* 09/12/2026 (pedido do Matheus): ligar/desligar a IA bem à vista, aqui mesmo */}
         <div
           className={`flex items-center gap-3 rounded-xl border px-3 py-1.5 ${iaLigada ? "border-[#2f7d57]/40 bg-[#2f7d57]/10" : "border-[#b4403a]/40 bg-[#b4403a]/10"}`}

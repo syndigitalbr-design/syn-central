@@ -86,9 +86,12 @@ export async function responderTeste(
     prompt: string;
     versaoPrompt: "rascunho" | "publicado";
     quem: string;
+    /** Qual conversa de teste (10/12/2026): o painel do cliente tem a dele, separada da do admin. */
+    chave?: string;
   },
   deps: DepsTeste,
 ) {
+  const chave = pedido.chave ?? clinicaId;
   const [ia] = await db
     .select({
       espera: clinicaIa.esperaSegundos,
@@ -100,39 +103,39 @@ export async function responderTeste(
   if (!ia) return;
 
   // 1. espera o contato parar de mandar (se ele mandar outra, a rodada nova é que responde)
-  const antes = conversa.pendentesDoTeste(clinicaId);
+  const antes = conversa.pendentesDoTeste(chave);
   if (!antes.pendentes.length) return;
   const inicial = ritmoDoTeste(
     ia,
     antes.historico,
     new Date(antes.pendentes[0].em),
   );
-  if (!conversa.lerConversaTeste(clinicaId).situacao)
-    conversa.marcarSituacao(clinicaId, "esperando", null);
+  if (!conversa.lerConversaTeste(chave).situacao)
+    conversa.marcarSituacao(chave, "esperando", null);
   deps.avisar();
   await deps.esperar(inicial.juntarMs);
-  if (conversa.rodadaAtual(clinicaId) !== rodada) return;
+  if (conversa.rodadaAtual(chave) !== rodada) return;
 
   // uma resposta por vez: se outra ainda está saindo, espera ela terminar
   const limite = deps.agora().getTime() + OCUPADA_MAX_MS;
-  while (!conversa.ocupar(clinicaId)) {
+  while (!conversa.ocupar(chave)) {
     if (
       deps.agora().getTime() > limite ||
-      conversa.rodadaAtual(clinicaId) !== rodada
+      conversa.rodadaAtual(chave) !== rodada
     )
       return;
     await deps.esperar(400);
   }
   try {
     // todas as mensagens ainda sem resposta, inclusive as mandadas enquanto a IA digitava a anterior
-    const { historico, pendentes } = conversa.pendentesDoTeste(clinicaId);
+    const { historico, pendentes } = conversa.pendentesDoTeste(chave);
     if (!pendentes.length) return;
     const ritmo = ritmoDoTeste(ia, historico, new Date(pendentes[0].em));
     const ids = pendentes.map((p) => p.id);
-    const recomecaram = () => !conversa.falaExiste(clinicaId, ids[0]);
+    const recomecaram = () => !conversa.falaExiste(chave, ids[0]);
 
     // 2. a IA pensa
-    conversa.marcarSituacao(clinicaId, "pensando", pedido.quem);
+    conversa.marcarSituacao(chave, "pensando", pedido.quem);
     deps.avisar();
     const r = await deps.simular(db, clinicaId, {
       prompt: pedido.prompt,
@@ -143,9 +146,9 @@ export async function responderTeste(
     // recomeçaram a conversa enquanto a IA pensava: a resposta não entra na conversa nova
     if (recomecaram()) return;
     // estas já têm resposta; o que chegar daqui para frente é respondido na próxima rodada
-    conversa.marcarRespondidas(clinicaId, ids);
+    conversa.marcarRespondidas(chave, ids);
     if (!r.ok) {
-      conversa.adicionarFala(clinicaId, {
+      conversa.adicionarFala(chave, {
         de: "ia",
         texto: r.erro,
         em: deps.agora().toISOString(),
@@ -178,15 +181,15 @@ export async function responderTeste(
     for (const [i, p] of plano.entries()) {
       const falta = p.iniciarEm.getTime() - deps.agora().getTime();
       if (falta > 0) {
-        conversa.marcarSituacao(clinicaId, "pensando", pedido.quem);
+        conversa.marcarSituacao(chave, "pensando", pedido.quem);
         deps.avisar();
         await deps.esperar(falta);
       }
-      conversa.marcarSituacao(clinicaId, "digitando", pedido.quem);
+      conversa.marcarSituacao(chave, "digitando", pedido.quem);
       deps.avisar();
       await deps.esperar(p.digitarMs);
       if (recomecaram()) return;
-      conversa.adicionarFala(clinicaId, {
+      conversa.adicionarFala(chave, {
         de: "ia",
         texto: p.texto,
         em: deps.agora().toISOString(),
@@ -195,19 +198,19 @@ export async function responderTeste(
       deps.avisar();
     }
   } finally {
-    conversa.marcarSituacao(clinicaId, null);
-    conversa.liberar(clinicaId);
+    conversa.marcarSituacao(chave, null);
+    conversa.liberar(chave);
     deps.avisar();
   }
   // chegou mensagem enquanto a IA respondia e ninguém mais vai responder: responde agora (tudo junto)
   if (
-    conversa.rodadaAtual(clinicaId) === rodada &&
-    conversa.pendentesDoTeste(clinicaId).pendentes.length
+    conversa.rodadaAtual(chave) === rodada &&
+    conversa.pendentesDoTeste(chave).pendentes.length
   ) {
     await responderTeste(
       db,
       clinicaId,
-      conversa.novaRodada(clinicaId),
+      conversa.novaRodada(chave),
       pedido,
       deps,
     );
