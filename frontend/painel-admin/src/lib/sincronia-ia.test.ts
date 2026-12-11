@@ -32,7 +32,7 @@ describe("prompt × agenda: a IA aponta, o sistema aplica", () => {
     ]);
     const s = await conferirSincronia(db, null, cli, f.deps);
     const pedido = f.create.mock.calls[0][0] as { messages: { content: string }[]; tool_choice: unknown };
-    expect(pedido.tool_choice).toEqual({ type: "tool", name: "divergencias" });
+    expect(pedido.tool_choice).toEqual({ type: "auto" }); // o Sonnet 5.5 não aceita "tool" (erro 400)
     expect(pedido.messages[0].content).toContain("Limpeza de pele dura 1 hora");
     expect(pedido.messages[0].content).toContain('"duracaoMin":30');
     expect(s.ajustes.map((a) => a.tipo)).toEqual(["servico_duracao", "horario_dia"]);

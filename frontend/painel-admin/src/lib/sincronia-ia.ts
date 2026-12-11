@@ -8,6 +8,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { blocoBase } from "./ia-contexto";
 import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
+import { entradaDaFerramenta } from "./ia-ferramenta";
 import { lerChave } from "./integracoes/chaves";
 import { criarClienteIa, type ClienteIa } from "./simulador";
 
@@ -153,16 +154,17 @@ export async function conferirSincronia(db: Db, adminId: string | null, clinicaI
       {
         model: MODELO_SINCRONIA,
         max_tokens: 4000,
-        system: SISTEMA,
+        system: `${SISTEMA}\n\nResponda SEMPRE chamando a ferramenta "divergencias" (nunca só em texto).`,
         tools: [FERRAMENTA],
-        tool_choice: { type: "tool", name: "divergencias" },
+        // o Sonnet 5.5 não aceita OBRIGAR a ferramenta (erro 400 com type "tool"): pede no sistema
+      tool_choice: { type: "auto" },
         messages: [{ role: "user", content: `EMPRESA: ${cli?.nome ?? ""}\n\n=== PROMPT ===\n${prompt.slice(0, 60_000)}\n\n=== AGENDA (JSON) ===\n${JSON.stringify(agenda)}\n\n=== BASE DE DADOS ===\n${base.slice(0, 40_000) || "(vazia)"}` }],
       },
       { timeout: 90_000, maxRetries: 1 },
     );
     const { contarCusto } = await import("./ia-atendente");
     await contarCusto(db, clinicaId, Math.round((custoDoUso(MODELO_SINCRONIA, r.usage) ?? 0) * 1_000_000), { tipo: "outro", modelo: MODELO_SINCRONIA, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
-    const uso = r.content.find((b) => b.type === "tool_use") as { input?: { itens?: unknown } } | undefined;
+    const uso = { input: entradaDaFerramenta(r.content) } as { input?: { itens?: unknown } };
     const ajustes = limparAjustes(uso?.input?.itens);
     const s: Sincronia = { em, hashPrompt: hash(prompt), ajustes };
     await gravar(db, adminId, clinicaId, s);

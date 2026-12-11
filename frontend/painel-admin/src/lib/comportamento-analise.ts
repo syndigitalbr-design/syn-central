@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { clinicaIa, clinicas } from "@/db/schema";
 import { arvoreComportamento, ehPrioridade, lerComportamento } from "./ia-contexto";
 import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
+import { entradaDaFerramenta } from "./ia-ferramenta";
 import { lerChave } from "./integracoes/chaves";
 import { criarClienteIa, type ClienteIa } from "./simulador";
 
@@ -70,16 +71,17 @@ export async function analisarComportamento(db: Db, clinicaId: string, conversas
     {
       model: MODELO_ANALISE,
       max_tokens: 4000,
-      system: SISTEMA,
+      system: `${SISTEMA}\n\nResponda SEMPRE chamando a ferramenta "comportamento" (nunca só em texto).`,
       tools: [FERRAMENTA],
-      tool_choice: { type: "tool", name: "comportamento" },
+      // o Sonnet 5.5 não aceita OBRIGAR a ferramenta (erro 400 com type "tool"): pede no sistema
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: `EMPRESA: ${cli.nome} (${cli.nicho ?? "ramo não informado"})\n\n=== CATÁLOGO (JSON) ===\n${JSON.stringify(catalogo)}\n\n=== CONVERSAS ===\n${texto}` }],
     },
     { timeout: 120_000, maxRetries: 1 },
   );
   const { contarCusto } = await import("./ia-atendente");
   await contarCusto(db, clinicaId, Math.round((custoDoUso(MODELO_ANALISE, r.usage) ?? 0) * 1_000_000), { tipo: "outro", modelo: MODELO_ANALISE, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
-  const uso = r.content.find((b) => b.type === "tool_use") as { input?: { resumo?: unknown; escolhas?: unknown } } | undefined;
+  const uso = { input: entradaDaFerramenta(r.content) } as { input?: { resumo?: unknown; escolhas?: unknown } };
   return limparAnalise(uso?.input, nichos);
 }
 
