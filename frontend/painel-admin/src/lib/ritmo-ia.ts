@@ -136,9 +136,15 @@ export type ParteAgendada = {
 
 const MIN_DIGITANDO_MS = 1_500;
 
+/** Modo padrão: "digitando" pelo tamanho da mensagem (7 letras por segundo), no máximo 8 s. */
+const LETRAS_POR_SEG_PADRAO = 7;
+const MAX_DIGITANDO_PADRAO_MS = 8_000;
+
 /**
  * Modo padrão: uma parte só. 30% em silêncio, 70% digitando, a mensagem chega no fim do tempo total
- * (contado da última mensagem do contato). Se a IA demorou para gerar, digita pelo menos 1,5 s.
+ * (contado da última mensagem do contato). 11/12/2026 (bug: "o digitando não aparece no WhatsApp"):
+ * como a IA leva alguns segundos para pensar, quase não sobrava tempo e o "digitando" ficava em 1,5 s,
+ * piscando. Agora digita pelo menos o tempo de escrever a mensagem (7 letras/s, até 8 s).
  */
 export function planoPadrao(
   texto: string,
@@ -152,7 +158,11 @@ export function planoPadrao(
       ordem: 0,
       texto,
       iniciarEm: agora,
-      digitarMs: Math.max(MIN_DIGITANDO_MS, fim - agora.getTime()),
+      digitarMs: Math.max(
+        MIN_DIGITANDO_MS,
+        fim - agora.getTime(),
+        Math.min(MAX_DIGITANDO_PADRAO_MS, Math.round((texto.length / LETRAS_POR_SEG_PADRAO) * 1000)),
+      ),
     },
   ];
 }

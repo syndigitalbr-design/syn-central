@@ -41,6 +41,10 @@ describe("cálculo do ritmo", () => {
     const ultima = new Date(AGORA.getTime() - 3_000);
     expect(planoPadrao("Oi", ultima, 10, AGORA)[0].digitarMs).toBe(7_000);
     expect(planoPadrao("Oi", ultima, 2, AGORA)[0].digitarMs).toBe(1_500);
+    // 11/12/2026: a IA demorou e não sobrou tempo? digita pelo tamanho da mensagem (7 letras/s, até 8 s)
+    const media = "A limpeza custa R$ 150 e dura uns 40 minutos."; // 46 letras ≈ 6,6 s
+    expect(planoPadrao(media, ultima, 2, AGORA)[0].digitarMs).toBe(Math.round((media.length / 7) * 1000));
+    expect(planoPadrao("x".repeat(500), ultima, 2, AGORA)[0].digitarMs).toBe(8_000);
   });
 
   it("divide pela marca e por cada parágrafo (mesmo curto); junta o que passar do máximo", () => {
