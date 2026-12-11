@@ -364,6 +364,28 @@ async function ritmoDaVez(db: Db, pendentes: Pendente[]): Promise<RitmoDaVez> {
   };
 }
 
+/** Liga o "digitando…" para o contato enquanto a IA pensa; devolve a função que desliga. Nunca falha. */
+async function digitandoEnquantoPensa(
+  db: Db,
+  deps: DepsAtendente,
+  w: import("./whatsapp/provedor").ConexaoCliente,
+  telefone: string,
+  mensagemId: string,
+): Promise<() => Promise<void>> {
+  try {
+    const { provedorDoCliente, digitarEnquantoPensa } = await import("./whatsapp/provedor");
+    const porta = await provedorDoCliente(db, w, deps.evo);
+    // na Meta o "digitando" vai na mensagem do contato que está sendo respondida
+    const respondendo =
+      porta.tipo === "meta"
+        ? ((await db.select({ w: mensagens.whatsappId }).from(mensagens).where(eq(mensagens.id, mensagemId)))[0]?.w ?? null)
+        : null;
+    return digitarEnquantoPensa(porta, telefone, respondendo);
+  } catch {
+    return async () => {};
+  }
+}
+
 async function atenderConversa(
   db: Db,
   deps: DepsAtendente,
@@ -702,11 +724,13 @@ async function atenderConversa(
       google: deps.googleAgenda,
       ler: deps.lerAgenda,
     });
+    // "digitando…" enquanto a IA pensa (11/12/2026): o contato já vê alguém escrevendo, como uma pessoa
+    const pararDigitando = await digitandoEnquantoPensa(db, deps, l.w, l.contato.telefone, ultima.id);
     const conversa = await conversarIa(
       deps.claude(chave),
       montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto),
       ferramentas,
-    );
+    ).finally(pararDigitando);
     const r = conversa.r;
     if (r.stop_reason === "refusal")
       return pular(

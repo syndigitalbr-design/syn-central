@@ -48,7 +48,8 @@ beforeEach(async () => {
   db = await criarDbTeste();
   clinica = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
   await db.update(clinicaWhatsapp).set({ instancia: "syn-bella", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, clinica));
-  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", agendaLigada: true }).where(eq(clinicaIa.clinicaId, clinica));
+  // ritmoModo "padrao" (o banco agora nasce no humanizado): estes testes são do Tempo padrão; o humanizado tem os dele
+  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", agendaLigada: true, ritmoModo: "padrao" }).where(eq(clinicaIa.clinicaId, clinica));
   const [ct] = await db.insert(contatos).values({ clinicaId: clinica, telefone: "5511999990000", nome: "Maria" }).returning();
   contato = ct.id;
   const [cv] = await db.insert(conversas).values({ clinicaId: clinica, contatoId: contato }).returning();
@@ -80,6 +81,30 @@ describe("atendente de IA no WhatsApp", () => {
     // custo exato: Haiku, 2000 lidos + 200 escritos = US$ 0,0003 = 300 milionésimos
     const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, clinica));
     expect(ia.gastoMesMicrodolares).toBe(300);
+  });
+
+  it("mostra “digitando…” para o contato ENQUANTO a IA pensa, e desliga antes de mandar (11/12/2026)", async () => {
+    const f = deps();
+    const linha: string[] = [];
+    const digitando = vi.fn(async (_i: string, _n: string, _ms: number) => void linha.push("digitando"));
+    f.d.evo = async () => ({ enviarTexto: f.enviarTexto, digitando }) as unknown as Evolution;
+    f.create.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 0)); // a IA "pensando"
+      linha.push("ia respondeu");
+      return { model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "Oi, Maria!" }], usage: { input_tokens: 10, output_tokens: 5 } };
+    });
+    await chegou("Oi");
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+    expect(digitando.mock.calls[0]).toEqual(["syn-bella", "5511999990000", 4000]);
+    expect(linha[0]).toBe("digitando");
+    expect(linha).toContain("ia respondeu");
+    expect(f.enviarTexto.mock.calls[0][2]).toBe("Oi, Maria!");
+  });
+
+  it("modo humanizado é o padrão de todo cliente novo (11/12/2026)", async () => {
+    const nova = await criarClinica(db, null, { nome: "Nova", nicho: "estetica" });
+    const [ia] = await db.select().from(clinicaIa).where(eq(clinicaIa.clinicaId, nova));
+    expect(ia.ritmoModo).toBe("realista");
   });
 
   it("não responde duas vezes a mesma mensagem", async () => {

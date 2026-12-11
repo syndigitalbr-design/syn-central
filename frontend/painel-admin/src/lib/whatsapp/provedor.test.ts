@@ -5,7 +5,10 @@ import { criarMeta } from "../integracoes/meta";
 import type { Evolution } from "../integracoes/evolution";
 import { ligarTudoNaMeta } from "../meta-webhook";
 import {
+  digitarEnquantoPensa,
   META_DIGITANDO_MS,
+  PENSANDO_MAX_MS,
+  PENSANDO_PEDACO_MS,
   provedorDoCliente,
   provedorEvolution,
   provedorMeta,
@@ -202,5 +205,71 @@ describe("porta única de envio (etapa 3)", () => {
     ).toBe(true);
     // da segunda vez, usa o verify token que já existe
     expect((await ligarTudoNaMeta(db, null, criar)).tokenNovo).toBeNull();
+  });
+});
+
+describe("digitando… enquanto a IA pensa (11/12/2026)", () => {
+  it("repete pedaços até parar; parar espera o pedaço no ar terminar", async () => {
+    const chamadas: string[] = [];
+    let soltar: (() => void) | null = null;
+    let t = 0; // relógio de mentira: cada pedaço "dura" o tempo dele
+    const porta = {
+      mostrarDigitando: vi.fn(async (para: string, ms: number, resp?: string | null) => {
+        chamadas.push(`${para} ${ms} ${resp}`);
+        t += ms;
+        await new Promise<void>((r) => (soltar = r));
+      }),
+    };
+    const parar = digitarEnquantoPensa(porta, "5511999990000", "wamid.X", () => t);
+    await Promise.resolve();
+    soltar!(); // 1º pedaço termina, começa o 2º
+    await new Promise((r) => setTimeout(r, 0));
+    expect(chamadas).toHaveLength(2);
+    let parou = false;
+    const p = parar().then(() => (parou = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parou).toBe(false); // espera o pedaço no ar
+    soltar!();
+    await p;
+    expect(chamadas).toEqual(Array(2).fill(`5511999990000 ${PENSANDO_PEDACO_MS} wamid.X`));
+  });
+
+  it("provedor que volta na hora: não vira enxurrada, espera o resto do pedaço e para na hora", async () => {
+    const porta = { mostrarDigitando: vi.fn(async () => {}) };
+    const parar = digitarEnquantoPensa(porta, "5511");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(porta.mostrarDigitando).toHaveBeenCalledTimes(1);
+    const t0 = Date.now();
+    await parar();
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("erro na porta: para calado (a resposta segue normal)", async () => {
+    const porta = { mostrarDigitando: vi.fn(async () => { throw new Error("sem digitando"); }) };
+    await digitarEnquantoPensa(porta, "5511")();
+    expect(porta.mostrarDigitando).toHaveBeenCalledTimes(1);
+  });
+
+  it("para sozinho no teto, se a IA travar", async () => {
+    let t = 0;
+    const porta = { mostrarDigitando: vi.fn(async (_p: string, ms: number) => { t += ms; }) };
+    const parar = digitarEnquantoPensa(porta, "5511", null, () => t);
+    await new Promise((r) => setTimeout(r, 0)); // a IA "travou": ninguém mandou parar
+    const vezes = porta.mostrarDigitando.mock.calls.length;
+    await parar();
+    expect(porta.mostrarDigitando).toHaveBeenCalledTimes(vezes);
+    expect(t).toBeGreaterThanOrEqual(PENSANDO_MAX_MS);
+    expect(porta.mostrarDigitando).toHaveBeenCalledTimes(Math.ceil(PENSANDO_MAX_MS / PENSANDO_PEDACO_MS));
+  });
+
+  it("Evolution: a porta chama o digitando da Evolution; Meta: 'digitando' na mensagem do contato", async () => {
+    const digitando = vi.fn(async () => {});
+    await provedorEvolution(async () => ({ digitando }) as unknown as Evolution, "syn-a").mostrarDigitando("5511", 4000);
+    expect(digitando).toHaveBeenCalledWith("syn-a", "5511", 4000);
+    const { meta, pedidos } = metaFalsa(() => ({ success: true }));
+    const esperas: number[] = [];
+    await provedorMeta(meta, "PN1", async (ms) => void esperas.push(ms)).mostrarDigitando("5511", 4000, "wamid.Y");
+    expect(pedidos[0].corpo).toMatchObject({ status: "read", message_id: "wamid.Y" });
+    expect(esperas).toEqual([4000]);
   });
 });

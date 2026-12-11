@@ -191,3 +191,24 @@ describe("digitando… no WhatsApp de verdade (11/12/2026)", () => {
     expect(caminhos(f).filter((c) => c.endsWith("unavailable"))).toHaveLength(1);
   });
 });
+
+describe("digitando… sem mandar mensagem (enquanto a IA pensa, 11/12/2026)", () => {
+  it("fica online, manda composing para o número com o tempo pedido e volta a offline", async () => {
+    const f = vi.fn<Fetch>(async () => resposta(201, { presence: "composing" }));
+    await evo(f).digitando("syn-p", "5511999990000", 4000);
+    await new Promise((r) => setTimeout(r, 0));
+    const corpos = f.mock.calls.map(([url, init]) => [new URL(String(url)).pathname, JSON.parse(String(init?.body ?? "{}"))]);
+    expect(corpos).toEqual([
+      ["/instance/setPresence/syn-p", { presence: "available" }],
+      ["/chat/sendPresence/syn-p", { number: "5511999990000", presence: "composing", delay: 4000 }],
+      ["/instance/setPresence/syn-p", { presence: "unavailable" }],
+    ]);
+  });
+
+  it("erro da Evolution vira erro (quem chama para de tentar) e mesmo assim volta a offline", async () => {
+    const f = vi.fn<Fetch>(async (url) => (String(url).includes("sendPresence") ? resposta(400, { error: "x" }) : resposta(201, {})));
+    await expect(evo(f).digitando("syn-q", "5511999990000", 4000)).rejects.toThrow(/digitando/);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(String(f.mock.calls.at(-1)?.[1]?.body)).toContain("unavailable");
+  });
+});

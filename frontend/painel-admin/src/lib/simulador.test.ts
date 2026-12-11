@@ -34,7 +34,8 @@ const ok = (texto: string, stop = "end_turn") => ({
 async function preparar(opcoes: { chave?: boolean; modelo?: string } = {}) {
   const db = await criarDbTeste();
   const id = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
-  await db.update(clinicaIa).set({ modelo: opcoes.modelo ?? "claude-haiku-5-5", agendaLigada: true }).where(eq(clinicaIa.clinicaId, id));
+  // ritmoModo "padrao": estes testes conferem a lista de instruções do Tempo padrão (o humanizado tem os dele)
+  await db.update(clinicaIa).set({ modelo: opcoes.modelo ?? "claude-haiku-5-5", agendaLigada: true, ritmoModo: "padrao" }).where(eq(clinicaIa.clinicaId, id));
   if (opcoes.chave !== false) await salvarChave(db, null, "ANTHROPIC_API_KEY", "sk-ant-teste");
   return { db, id };
 }

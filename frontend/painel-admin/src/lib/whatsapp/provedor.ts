@@ -30,6 +30,8 @@ export type ProvedorWhatsApp = {
     opcoes?: { digitarMs?: number; respondendo?: string | null },
   ): Promise<string | null>;
   marcarLida(mensagemId: string): Promise<void>;
+  /** Só mostra "digitando…" por `ms` e volta quando acaba (11/12/2026: enquanto a IA pensa). */
+  mostrarDigitando(para: string, ms: number, respondendo?: string | null): Promise<void>;
   enviarMidia(para: string, m: Midia): Promise<string | null>;
   enviarModelo(para: string, m: Modelo): Promise<string | null>;
 };
@@ -39,6 +41,55 @@ const esperarDeVerdade: Esperar = (ms) =>
   new Promise((r) => setTimeout(r, Math.max(0, ms)));
 /** A Meta mantém o "digitando…" por ~25 s: reenviamos a cada 20 s. */
 export const META_DIGITANDO_MS = 20_000;
+
+/** Pedaço de "digitando…" enquanto a IA pensa: curto, para parar logo quando a resposta fica pronta. */
+export const PENSANDO_PEDACO_MS = 4_000;
+/** Teto do "digitando enquanto pensa" (se a IA travar, o contato não fica vendo "digitando" para sempre). */
+export const PENSANDO_MAX_MS = 90_000;
+
+/**
+ * "Digitando…" enquanto a IA pensa (11/12/2026, pedido do Matheus: "parecer humano digitando, não uma
+ * resposta seca"). Repete pedaços curtos até chamarem a função devolvida, que para e espera o pedaço
+ * que está no ar terminar (assim o "digitando" do envio não se embola com este). Erro = para calado:
+ * o "digitando" nunca atrapalha a resposta.
+ */
+export function digitarEnquantoPensa(
+  porta: Pick<ProvedorWhatsApp, "mostrarDigitando">,
+  para: string,
+  respondendo: string | null = null,
+  agora: () => number = Date.now,
+): () => Promise<void> {
+  let parou = false;
+  let acordar = () => {};
+  // cada pedaço dura no mínimo o seu tempo (se o provedor voltar na hora, não vira uma enxurrada de
+  // pedidos); a espera acaba na hora em que mandam parar
+  const dormir = (ms: number) =>
+    new Promise<void>((r) => {
+      const t = setTimeout(r, ms);
+      acordar = () => {
+        clearTimeout(t);
+        r();
+      };
+    });
+  const inicio = agora();
+  const rodando = (async () => {
+    while (!parou && agora() - inicio < PENSANDO_MAX_MS) {
+      const t0 = agora();
+      try {
+        await porta.mostrarDigitando(para, PENSANDO_PEDACO_MS, respondendo);
+      } catch {
+        return;
+      }
+      const resto = PENSANDO_PEDACO_MS - (agora() - t0);
+      if (resto > 0 && !parou) await dormir(resto);
+    }
+  })();
+  return async () => {
+    parou = true;
+    acordar();
+    await rodando;
+  };
+}
 
 /** Evolution (QR Code): o "digitando" vai junto com o envio (delay). */
 export function provedorEvolution(
@@ -57,6 +108,9 @@ export function provedorEvolution(
     },
     async marcarLida() {
       // a Evolution marca sozinha quando a conversa é aberta no celular; nada a fazer
+    },
+    async mostrarDigitando(para, ms) {
+      await (await evo()).digitando(instancia, para, ms);
     },
     async enviarMidia(para, m) {
       return (await evo()).enviarMidia(instancia, para, m);
@@ -97,6 +151,11 @@ export function provedorMeta(
     },
     async marcarLida(mensagemId) {
       await meta.lida(phoneNumberId, mensagemId);
+    },
+    async mostrarDigitando(_para, ms, respondendo) {
+      // na Meta o "digitando…" precisa do id da mensagem recebida; sem ele, só espera
+      if (respondendo) await meta.lida(phoneNumberId, respondendo, true).catch(() => undefined);
+      await esperar(ms);
     },
     async enviarMidia(para, m) {
       return meta.enviar(phoneNumberId, {

@@ -179,7 +179,7 @@ export const clinicaIa = pgTable("clinica_ia", {
    */
   /** A IA ouve áudio (02/12/2026): transcreve e responde. Só nos planos PRO e ELITE (src/lib/audio-ia.ts). */
   audioLigado: boolean("audio_ligado").notNull().default(false),
-  ritmoModo: text("ritmo_modo", { enum: ["padrao", "realista"] }).notNull().default("padrao"),
+  ritmoModo: text("ritmo_modo", { enum: ["padrao", "realista"] }).notNull().default("realista"), // humanizado é o padrão desde 11/12/2026
   ritmo: jsonb("ritmo").notNull().default({}),
   /** Números que a IA responde (24/11/2026). Vazio = responde todo mundo. Os outros aparecem em Conversas, mas sem resposta. */
   numerosIa: text("numeros_ia").array().notNull().default([]),

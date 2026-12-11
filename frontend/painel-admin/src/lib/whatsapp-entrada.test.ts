@@ -83,7 +83,7 @@ describe("entrada direta do WhatsApp no painel", () => {
   });
 
   it("de ponta a ponta: um número novo manda mensagem e a IA do painel responde para ele", async () => {
-    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", esperaSegundos: 0 }).where(eq(clinicaIa.clinicaId, clinica));
+    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", esperaSegundos: 0, ritmoModo: "padrao" }).where(eq(clinicaIa.clinicaId, clinica));
     await receberEvento(db, evento("5541955554444@s.whatsapp.net", "Oi, quanto custa?"));
     const enviarTexto = vi.fn(async () => "WA-OUT");
     const create = vi.fn(async () => ({ model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "Oi! Custa R$ 100." }], usage: { input_tokens: 10, output_tokens: 5 } }));

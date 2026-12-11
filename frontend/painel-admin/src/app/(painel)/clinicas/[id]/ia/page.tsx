@@ -624,8 +624,8 @@ export default async function AbaIa({
                 ],
                 [
                   "realista",
-                  "Humanizado",
-                  "Responde como uma pessoa: espera o contato terminar, digita no tempo certo e divide respostas longas em várias mensagens. Ajuste os tempos abaixo.",
+                  "Humanizado (padrão)",
+                  "Responde como uma pessoa: espera o contato terminar, mostra “digitando…” desde que começa a pensar, digita no tempo certo e divide respostas longas em várias mensagens. Ajuste os tempos abaixo.",
                 ],
               ] as const
             ).map(([v, nome, explica]) => (

@@ -414,6 +414,13 @@
       "when": 1796486854727,
       "tag": "0058_agenda_horario_separado",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797017825649,
+      "tag": "0059_ritmo_humanizado_padrao",
+      "breakpoints": true
     }
   ]
 }

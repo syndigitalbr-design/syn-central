@@ -31,7 +31,7 @@ describe("teste da IA com o ritmo do WhatsApp", () => {
     });
     await db
       .update(clinicaIa)
-      .set({ esperaSegundos: 10 })
+      .set({ esperaSegundos: 10, ritmoModo: "padrao" })
       .where(eq(clinicaIa.clinicaId, id));
     const r = relogio();
     const pedidos: PedidoSimulacao[] = [];

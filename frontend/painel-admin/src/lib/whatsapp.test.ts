@@ -38,6 +38,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     sairDoGrupo: vi.fn(async () => {}),
     listarGrupos: vi.fn(async () => []),
     enviarTexto: vi.fn(async () => "WA-OUT"),
+    digitando: vi.fn(async () => {}),
     testar: vi.fn(async () => 1),
     perfil: vi.fn(async () => ({
       nome: "Clínica Sorriso",

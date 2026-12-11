@@ -442,6 +442,32 @@ export function criarEvolution(cfg: Config) {
       return typeof key?.id === "string" ? key.id : null;
     },
 
+    /**
+     * Só o "digitando…", sem mandar nada (11/12/2026: enquanto a IA pensa a resposta, o contato já vê
+     * alguém digitando). Fica online, digita `ms` e para; volta a offline como o enviarTexto.
+     */
+    async digitando(instancia: string, numero: string, ms: number): Promise<void> {
+      digitandoAgora.set(instancia, (digitandoAgora.get(instancia) ?? 0) + 1);
+      try {
+        await chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "available" }).catch(() => undefined);
+        const { status, dados } = await chamar(
+          "POST",
+          `/chat/sendPresence/${nome(instancia)}`,
+          { number: numero, presence: "composing", delay: ms },
+          ms + 15_000,
+        );
+        if (status >= 400)
+          throw new Error(`A Evolution não mostrou o digitando (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+      } finally {
+        const resta = (digitandoAgora.get(instancia) ?? 1) - 1;
+        if (resta > 0) digitandoAgora.set(instancia, resta);
+        else {
+          digitandoAgora.delete(instancia);
+          void chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "unavailable" }).catch(() => undefined);
+        }
+      }
+    },
+
     /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */
     async reabrir(instancia: string): Promise<void> {
       await chamar("GET", `/instance/connect/${nome(instancia)}`).catch(
