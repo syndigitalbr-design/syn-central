@@ -91,11 +91,7 @@ em `frontend/painel-admin/src/lib`.
 - **Simulador** na aba IA: é fiel ao WhatsApp, inclusive no tempo de resposta, em juntar as mensagens e no modo humanizado com partes (`teste-ia.ts`). Tem rascunho, "Publicar" e histórico de versões.
 - **Painel do cliente → Minha IA**: o cliente vê o que a IA sabe e pede ajustes.
 
-**Testes da IA** (aba IA, `bateria-ia.ts` + catálogo em `testes-ia-catalogo.ts`): os sócios escolhem
-mensagens de um catálogo com mais de 120, em 15 assuntos, e/ou escrevem as suas. Cada uma vai para a
-IA de verdade, com a montagem completa do cliente. Eles leem a resposta e clicam Aprovar ou Reprovar,
-com nota. Fica tudo no histórico (tabelas `testes_ia_rodadas` e `testes_ia_itens`). Não tem corretor
-automático: quem avalia são os sócios.
+**Testes da IA** (bateria de mensagens com Aprovar/Reprovar): **saiu em 11/12/2026** a pedido do Matheus (não era usada e gastava muitos tokens). As tabelas `testes_ia_rodadas` e `testes_ia_itens` ficam no banco, sem uso. Para testar, use a conversa de teste do prompt (admin) ou o "Testar a minha IA" (painel do cliente).
 
 ## Próximos passos
 - Avisar o grupo do cliente quando a IA remarcar ou cancelar um horário (hoje só o agendamento avisa).

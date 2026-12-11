@@ -319,39 +319,6 @@ export async function acaoAudio(
   return r;
 }
 
-/** Testes da IA (03/12/2026): roda as mensagens escolhidas na IA de verdade, em segundo plano. */
-export async function acaoRodarTestes(
-  id: string,
-  escolhidas: { categoria: string; mensagem: string }[],
-) {
-  const admin = await exigirEscrita();
-  const { comecarRodada } = await import("@/lib/bateria-ia");
-  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
-  const r = await comecarRodada(await db(), id, admin.id, escolhidas, {
-    avisar: avisarTelaMudou,
-  });
-  avisarTelaMudou();
-  revalidatePath(`/clinicas/${id}/ia`);
-  return r;
-}
-
-/** Aprovar / reprovar uma resposta do teste (e a nota). */
-export async function acaoAvaliarTeste(
-  id: string,
-  itemId: string,
-  d: { avaliacao?: "aprovada" | "reprovada" | null; nota?: string },
-): Promise<Resultado> {
-  const admin = await exigirEscrita();
-  const { avaliarTeste } = await import("@/lib/bateria-ia");
-  const r = await tentar("Avaliação salva.", async () =>
-    avaliarTeste(await db(), admin.id, id, itemId, d),
-  );
-  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
-  avisarTelaMudou();
-  revalidatePath(`/clinicas/${id}/ia`);
-  return r;
-}
-
 // ── Quem a IA responde: grupos e contatos pessoais (09/12/2026) ──
 const erroQuem = (e: unknown) => (e instanceof Error ? e.message : "Não deu para salvar agora. Tente de novo.");
 

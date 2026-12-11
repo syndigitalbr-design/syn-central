@@ -44,8 +44,6 @@ import {
   acaoPublicarPrompt,
   acaoRecomecarTeste,
   acaoSalvarRitmo,
-  acaoRodarTestes,
-  acaoAvaliarTeste,
   acaoAudio,
   acaoSalvarNumerosIa,
   acaoSalvarIa,
@@ -53,7 +51,6 @@ import {
 } from "./acoes";
 import { Simulador } from "./simulador";
 import { EspelharComportamento } from "./espelhar";
-import { BateriaIa } from "./bateria";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
 import { QuemResponde } from "./quem-responde";
@@ -199,9 +196,6 @@ export default async function AbaIa({
     rascunhoDeOutro,
     temChave,
     categorias,
-    { rodadasDoCliente },
-    { CATALOGO_TESTES, MAX_POR_RODADA },
-    listaAdmins,
     diag,
     outrosBrutos,
     versoesBrutas,
@@ -211,9 +205,6 @@ export default async function AbaIa({
       : null,
     chave ? lerChave(banco, chave).then((v) => !!v) : false,
     lerComportamento(banco),
-    import("@/lib/bateria-ia"),
-    import("@/lib/testes-ia-catalogo"),
-    banco.select({ id: admins.id, nome: admins.nome }).from(admins),
     diagnosticoAudio(banco, id),
     banco
       .select({
@@ -227,15 +218,6 @@ export default async function AbaIa({
       .orderBy(clinicas.nome),
     listarVersoes(banco, id),
   ]);
-  // testes da IA (03/12/2026): histórico das rodadas com quem rodou
-  const rodadasBrutas = await rodadasDoCliente(banco, id);
-  const nomesAdmins = new Map(
-    listaAdmins.map((a) => [a.id, a.nome.trim().split(/\s+/)[0]]),
-  );
-  const rodadas = rodadasBrutas.map((r) => ({
-    ...r,
-    quem: (r.adminId && nomesAdmins.get(r.adminId)) || "—",
-  }));
   const ritmo = lerRitmo(ia.ritmo);
   const emUso = new Set(
     categoriasDoCliente(categorias, ia.comportamentoIds).map((x) => x.id),
@@ -647,20 +629,6 @@ export default async function AbaIa({
             </ul>
           </div>
         )}
-      </Painel>
-
-      <Painel
-        titulo="Testes da IA"
-        faixa="amarelo"
-        descricao="Escolha mensagens (ou escreva as suas), mande para a IA de verdade (com tudo o que vale no WhatsApp: segurança, comportamento, base, agenda e o prompt publicado), leia cada resposta e clique em Aprovar ou Reprovar. Fica tudo no histórico."
-      >
-        <BateriaIa
-          catalogo={CATALOGO_TESTES}
-          maximo={MAX_POR_RODADA}
-          rodadas={rodadas}
-          rodar={acaoRodarTestes.bind(null, id)}
-          avaliar={acaoAvaliarTeste.bind(null, id)}
-        />
       </Painel>
 
       <Painel
