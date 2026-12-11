@@ -18,6 +18,7 @@ export function TestarIa() {
         </>
       }
       titulo="🧪 Testar a minha IA"
+      cheioNoCelular
       className="inline-flex items-center gap-2 rounded-lg border border-linha bg-superficie px-3 py-1.5 text-[13px] font-semibold text-tinta hover:bg-realce"
     >
       <Chat />
@@ -68,11 +69,11 @@ function Chat() {
 
   const status = e.situacao === "digitando" ? "digitando…" : e.situacao === "pensando" ? "pensando…" : e.situacao === "esperando" ? "lendo…" : null;
   return (
-    <div className="space-y-3 text-sm">
-      <p className="text-tinta-suave">
+    <div className="space-y-3 text-sm max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col max-sm:space-y-2">
+      <p className="text-tinta-suave max-sm:text-xs">
         Escreva como se fosse um cliente seu. A IA responde do mesmo jeito que no WhatsApp, com o que a SYN configurou para você. É só um teste: <b>nada vai para o WhatsApp</b> e nenhum horário é marcado de verdade.
       </p>
-      <div className="flex h-[52dvh] flex-col overflow-hidden rounded-2xl border-2 border-contorno bg-[#0b141a]">
+      <div className="flex h-[52dvh] flex-col overflow-hidden rounded-2xl border-2 border-contorno bg-[#0b141a] max-sm:h-auto max-sm:min-h-0 max-sm:flex-1">
         <div className="flex items-center gap-2 border-b border-white/10 bg-[#202c33] px-3 py-2 text-white">
           <span className="grid size-8 place-items-center rounded-full bg-[#00a884] font-extrabold">IA</span>
           <span className="min-w-0 flex-1">
@@ -134,7 +135,7 @@ function Chat() {
             maxLength={1000}
             placeholder="Mensagem"
             aria-label="Mensagem de teste"
-            className="max-h-28 min-h-10 flex-1 resize-none rounded-lg bg-[#2a3942] px-3 py-2 text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none"
+            className="max-h-28 min-h-10 flex-1 resize-none rounded-lg bg-[#2a3942] px-3 py-2 text-[16px] text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none"
           />
           <button type="submit" disabled={enviando || !texto.trim()} aria-label="Enviar" className="grid size-10 place-items-center rounded-full bg-[#00a884] text-white disabled:opacity-50">
             <Send aria-hidden className="size-4" />
