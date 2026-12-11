@@ -13,6 +13,8 @@ import { exigirCliente } from "@/lib/cliente/sessao";
  */
 const chaveDo = (clinicaId: string) => `portal:${clinicaId}`;
 const LIMITE_HORA = 40;
+/** O erro de verdade (chave, limite, modelo) é coisa da SYN: o cliente vê só isto. O prompt nunca sai daqui. */
+const ERRO_CLIENTE = "A IA não conseguiu responder agora. Tente de novo em instantes.";
 const usos: Map<string, number[]> = ((globalThis as unknown as { __synTestePortal?: Map<string, number[]> }).__synTestePortal ??= new Map());
 
 export type FalaDoTeste = { de: "cliente" | "ia"; texto: string; em: string; erro?: boolean };
@@ -23,7 +25,7 @@ export async function acaoLerTeste(): Promise<EstadoTeste> {
   const { lerConversaTeste } = await import("@/lib/conversa-teste");
   const t = lerConversaTeste(chaveDo(c.clinicaId));
   // sem custo/tokens/nota interna: só a conversa
-  return { falas: t.falas.map((f) => ({ de: f.de === "cliente" ? "cliente" : "ia", texto: f.texto, em: f.em, ...(f.erro ? { erro: true } : {}) })), situacao: t.situacao ?? null };
+  return { falas: t.falas.map((f) => ({ de: f.de === "cliente" ? "cliente" : "ia", texto: f.erro ? ERRO_CLIENTE : f.texto, em: f.em, ...(f.erro ? { erro: true } : {}) })), situacao: t.situacao ?? null };
 }
 
 export async function acaoEnviarTeste(mensagem: string): Promise<{ erro?: string }> {

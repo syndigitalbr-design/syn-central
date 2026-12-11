@@ -50,7 +50,9 @@ function Chat() {
       clearTimeout(t);
     };
   }, []);
-  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [e.falas.length, e.situacao]);
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "end" });
+  }, [e.falas.length, e.situacao]);
 
   async function enviar() {
     const msg = texto.trim();
