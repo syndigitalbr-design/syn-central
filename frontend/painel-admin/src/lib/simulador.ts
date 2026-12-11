@@ -9,6 +9,7 @@ import {
   modeloDaTabela,
   tokensEscritos,
   tokensLidos,
+  type UsoIa,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
 import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
@@ -55,6 +56,8 @@ export type RespostaSimulacao =
       tokensSaida: number;
       /** De onde vieram os tokens lidos (11/12/2026), aproximado pelo tamanho de cada parte. */
       entradaDetalhe?: EntradaDetalhe;
+      /** Quanto custou cada parte, em dólares (11/12/2026); soma = custoUsd. */
+      custoPartes?: CustoPartes;
     }
   | { ok: false; erro: string };
 
@@ -75,6 +78,39 @@ export function detalharEntrada(
   const conversa = Math.round((primeiraLeitura * tamanhos.conversa) / soma);
   const mensagem = Math.round((primeiraLeitura * tamanhos.mensagem) / soma);
   return { regras: Math.max(0, primeiraLeitura - conversa - mensagem), conversa, mensagem, ferramentas: Math.max(0, totalLido - primeiraLeitura), doCache };
+}
+
+export type CustoPartes = { regras: number; conversa: number; mensagem: number; ferramentas: number; resposta: number };
+
+/**
+ * QUANTO CUSTOU CADA PARTE, EM DÓLARES (11/12/2026, pedido do Matheus: "os tokens gastos em dólares,
+ * da minha mensagem até a mensagem da IA"). A resposta (escrita) tem preço próprio; o que veio do
+ * cache é a parte fixa (regras e prompt), mais barata; o resto do que foi lido se divide entre as
+ * partes pela quantidade de tokens de cada uma. A soma bate com o custo total.
+ */
+export function custoPorParte(modelo: string, usos: UsoIa[], d: EntradaDetalhe): CustoPartes | null {
+  const m = modeloDaTabela(modelo);
+  if (!m) return null;
+  let total = 0;
+  let resposta = 0;
+  let cache = 0;
+  for (const u of usos) {
+    const mult = m.acimaDe100mil && tokensLidos(u) > 100_000 ? m.acimaDe100mil : 1;
+    total += custoDoUso(modelo, u) ?? 0;
+    resposta += ((u.output_tokens ?? 0) * m.saidaUsd * mult) / 1_000_000;
+    cache += ((u.cache_read_input_tokens ?? 0) * m.cacheLeituraUsd * mult) / 1_000_000;
+  }
+  const resto = Math.max(0, total - resposta - cache);
+  const semCache = { regras: Math.max(0, d.regras - d.doCache), conversa: d.conversa, mensagem: d.mensagem, ferramentas: d.ferramentas };
+  const soma = semCache.regras + semCache.conversa + semCache.mensagem + semCache.ferramentas;
+  const parte = (t: number) => (soma ? (resto * t) / soma : 0);
+  return {
+    regras: cache + (soma ? parte(semCache.regras) : resto),
+    conversa: parte(semCache.conversa),
+    mensagem: parte(semCache.mensagem),
+    ferramentas: parte(semCache.ferramentas),
+    resposta,
+  };
 }
 
 /** O mínimo do cliente da Anthropic que o simulador usa (nos testes, uma versão de mentira). */
@@ -322,6 +358,12 @@ export async function simular(
       },
     );
     const saida = usoS;
+    const custoPartes =
+      custoPorParte(
+        ia.modelo,
+        conversa.respostas.map((x) => x.usage),
+        entradaDetalhe,
+      ) ?? undefined;
     return {
       ok: true,
       resposta: resposta || "(a IA não escreveu nada)",
@@ -332,6 +374,7 @@ export async function simular(
       tokensEntrada: entrada,
       tokensSaida: saida,
       entradaDetalhe,
+      custoPartes,
     };
   } catch (e) {
     return { ok: false, erro: explicarErro(e) };

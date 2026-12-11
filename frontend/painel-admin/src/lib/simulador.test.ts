@@ -150,10 +150,41 @@ describe("dólar no limite de gasto", () => {
 describe("tokens lidos por parte (11/12/2026)", () => {
   it("divide na proporção do tamanho, a soma bate, e o que veio a mais das ferramentas fica separado", async () => {
     const { detalharEntrada } = await import("./simulador");
-    const { textoEntrada } = await import("./teste-ia");
     const d = detalharEntrada(1000, 1300, 800, { regras: 8000, conversa: 1500, mensagem: 500 });
     expect(d).toEqual({ regras: 800, conversa: 150, mensagem: 50, ferramentas: 300, doCache: 800 });
     expect(d.regras + d.conversa + d.mensagem + d.ferramentas).toBe(1300);
-    expect(textoEntrada(d)).toBe("lidos: regras e prompt ≈ 800 · conversa até aqui ≈ 150 · mensagem nova ≈ 50 · agenda (ferramentas) 300 · do cache 800 (mais barato)");
+  });
+
+  it("dólares por parte: resposta e cache no preço próprio, o resto pelos tokens; a soma bate com o total", async () => {
+    const { detalharEntrada, custoPorParte } = await import("./simulador");
+    const { textoGasto } = await import("./teste-ia");
+    const { custoDoUso } = await import("./ia-modelos");
+    const usos = [
+      { input_tokens: 200, cache_read_input_tokens: 800, output_tokens: 50 },
+      { input_tokens: 300, output_tokens: 30 },
+    ];
+    const d = detalharEntrada(1000, 1300, 800, { regras: 8000, conversa: 1500, mensagem: 500 });
+    const c = custoPorParte("claude-sonnet-5-5", usos, d)!;
+    const micro = (v: number) => Math.round(v * 1_000_000);
+    expect({ regras: micro(c.regras), conversa: micro(c.conversa), mensagem: micro(c.mensagem), ferramentas: micro(c.ferramentas), resposta: micro(c.resposta) }).toEqual({
+      regras: 80,
+      conversa: 300,
+      mensagem: 100,
+      ferramentas: 600,
+      resposta: 800,
+    });
+    const total = usos.reduce((t, u) => t + custoDoUso("claude-sonnet-5-5", u)!, 0);
+    expect(c.regras + c.conversa + c.mensagem + c.ferramentas + c.resposta).toBeCloseTo(total, 12);
+    expect(custoPorParte("modelo-que-nao-existe", usos, d)).toBeNull();
+
+    const texto = textoGasto({ custoUsd: total, tokensEntrada: 1300, tokensSaida: 80, entradaDetalhe: d, custoPartes: c });
+    expect(texto.split("\n")).toEqual([
+      "💵 Esta resposta custou US$ 0,00188 · 1.380 tokens (da sua mensagem até a resposta da IA)",
+      "• Sua mensagem: ≈ 50 tokens · US$ 0,00010",
+      "• Conversa até aqui: ≈ 150 tokens · US$ 0,00030",
+      "• Regras e prompt: ≈ 800 tokens · US$ 0,00008 (800 do cache, mais barato)",
+      "• Agenda (ferramentas): 300 tokens · US$ 0,00060",
+      "• Resposta da IA (escrita): 80 tokens · US$ 0,00080",
+    ]);
   });
 });

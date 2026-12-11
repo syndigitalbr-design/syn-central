@@ -26,17 +26,42 @@ import type {
  * Roda no servidor, em segundo plano: quem está na tela acompanha ao vivo.
  */
 const n = (v: number) => v.toLocaleString("pt-BR");
-/** "lidos: regras e prompt 15.900 · conversa 300 · sua mensagem 20 · do cache 15.000 (mais barato)" */
-export function textoEntrada(d: { regras: number; conversa: number; mensagem: number; ferramentas: number; doCache: number }) {
-  return [
-    `lidos: regras e prompt ≈ ${n(d.regras)}`,
-    `conversa até aqui ≈ ${n(d.conversa)}`,
-    `mensagem nova ≈ ${n(d.mensagem)}`,
-    d.ferramentas ? `agenda (ferramentas) ${n(d.ferramentas)}` : "",
-    d.doCache ? `do cache ${n(d.doCache)} (mais barato)` : "sem cache",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** Dólares de tokens: valores pequenos com mais casas ("US$ 0,00004"), maiores com 4. */
+export const dolar = (v: number) =>
+  `US$ ${v === 0 ? "0" : v.toFixed(v >= 0.01 ? 4 : 5).replace(".", ",")}`;
+
+type Detalhe = { regras: number; conversa: number; mensagem: number; ferramentas: number; doCache: number };
+type Partes = { regras: number; conversa: number; mensagem: number; ferramentas: number; resposta: number };
+
+/**
+ * O QUE ESTA RESPOSTA GASTOU, DA MENSAGEM DO CONTATO ATÉ A RESPOSTA DA IA (11/12/2026, pedido do
+ * Matheus): o total em dólares e em tokens, e uma linha por parte (tokens e dólares de cada uma).
+ */
+export function textoGasto(r: {
+  custoUsd: number | null;
+  tokensEntrada: number;
+  tokensSaida: number;
+  entradaDetalhe?: Detalhe;
+  custoPartes?: Partes;
+}) {
+  const d = r.entradaDetalhe;
+  const c = r.custoPartes;
+  const us = (v: number | undefined) => (v === undefined ? "" : ` · ${dolar(v)}`);
+  const linhas = [
+    `💵 Esta resposta custou ${r.custoUsd !== null ? dolar(r.custoUsd) : "(preço do modelo desconhecido)"} · ${n(r.tokensEntrada + r.tokensSaida)} tokens (da sua mensagem até a resposta da IA)`,
+  ];
+  if (d) {
+    linhas.push(
+      `• Sua mensagem: ≈ ${n(d.mensagem)} tokens${us(c?.mensagem)}`,
+      `• Conversa até aqui: ≈ ${n(d.conversa)} tokens${us(c?.conversa)}`,
+      `• Regras e prompt: ≈ ${n(d.regras)} tokens${us(c?.regras)}${d.doCache ? ` (${n(d.doCache)} do cache, mais barato)` : " (sem cache)"}`,
+    );
+    if (d.ferramentas) linhas.push(`• Agenda (ferramentas): ${n(d.ferramentas)} tokens${us(c?.ferramentas)}`);
+  } else {
+    linhas.push(`• Lidos: ${n(r.tokensEntrada)} tokens`);
+  }
+  linhas.push(`• Resposta da IA (escrita): ${n(r.tokensSaida)} tokens${us(c?.resposta)}`);
+  return linhas.join("\n");
 }
 
 export type ConfigTeste = {
@@ -183,21 +208,14 @@ export async function responderTeste(
       deps.agora(),
     );
     const aviso = [
-      r.custoUsd !== null
-        ? `custo ≈ US$ ${r.custoUsd.toFixed(4).replace(".", ",")}`
-        : "",
-      `${(r.tokensEntrada + r.tokensSaida).toLocaleString("pt-BR")} tokens (${r.tokensEntrada.toLocaleString("pt-BR")} lidos · ${r.tokensSaida.toLocaleString("pt-BR")} escritos)`,
-      // 11/12/2026: o que a IA leu, por parte (pedido do Matheus: "controle de tudo por mensagem")
-      r.entradaDetalhe ? textoEntrada(r.entradaDetalhe) : "",
-      pedido.versaoPrompt === "publicado"
-        ? "prompt publicado"
-        : "prompt escrito",
-      ia.ritmoModo === "realista"
-        ? `humanizado${ritmo.rapido ? " (rápido)" : ""}`
-        : `tempo de resposta ${ia.espera} s`,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+      textoGasto(r),
+      [
+        pedido.versaoPrompt === "publicado" ? "prompt publicado" : "prompt escrito",
+        ia.ritmoModo === "realista"
+          ? `humanizado${ritmo.rapido ? " (rápido)" : ""}`
+          : `tempo de resposta ${ia.espera} s`,
+      ].join(" · "),
+    ].join("\n");
     for (const [i, p] of plano.entries()) {
       // 11/12/2026: a pessoa escreveu de novo? O resto desta resposta ficou velho: para aqui e a próxima
       // rodada responde tudo junto (igual ao carteiro do WhatsApp)

@@ -351,7 +351,7 @@ export function Simulador({
                 </p>
                 <TextoWhatsapp texto={f.texto} />
                 {f.aviso && (
-                  <p className="mt-0.5 text-[11px] text-tinta-suave">
+                  <p className="mt-1 border-t border-linha pt-1 text-[11px] leading-snug whitespace-pre-line text-tinta-suave">
                     {f.aviso}
                   </p>
                 )}
