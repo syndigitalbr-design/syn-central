@@ -31,7 +31,7 @@ jobs:
   #   - liberar: só se tipos + testes + montagem deram certo, a imagem vira a "latest" e o Easypanel atualiza
   # Teste falhou → nada vai para o ar (igual a antes). Tempo limite em cada etapa (rodada travada não segura a fila).
   tipos:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-matheus]
     timeout-minutes: 15
     defaults:
       run:
@@ -49,7 +49,7 @@ jobs:
       - run: npx tsc --noEmit
 
   testar:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-matheus]
     timeout-minutes: 20
     strategy:
       fail-fast: true
@@ -74,7 +74,7 @@ jobs:
           retention-days: 1
 
   montar:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-matheus]
     timeout-minutes: 30
     outputs:
       imagem: ${{ steps.nome.outputs.imagem }}
@@ -106,7 +106,7 @@ jobs:
 
   liberar:
     needs: [tipos, testar, montar]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-matheus]
     timeout-minutes: 10
     outputs:
       testes: ${{ steps.testes.outputs.resumo }}
@@ -141,7 +141,7 @@ jobs:
   avisar:
     needs: [liberar]
     if: success() && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-matheus]
     continue-on-error: true
     timeout-minutes: 3
     permissions:
