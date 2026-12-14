@@ -134,4 +134,10 @@ describe("apontar as instâncias para o painel", () => {
     expect(w.webhookUrl).toContain("/api/whatsapp/entrada/");
     expect(await destinoDoWebhook(db)).toBe(w.webhookUrl);
   });
+
+  it("contato no endereço novo (@lid) com o número junto: anota para o digitando ir aos dois (14/12/2026)", async () => {
+    const { lidDe } = await import("./whatsapp/lid");
+    await receberEvento(db, evento("998877665544332@lid", "Oi", { key: { remoteJidAlt: "5541955551111@s.whatsapp.net" } }));
+    expect(lidDe("syn-teste-syn", "5541955551111")).toBe("998877665544332@lid");
+  });
 });

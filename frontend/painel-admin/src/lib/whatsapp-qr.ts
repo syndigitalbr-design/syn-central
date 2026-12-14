@@ -118,20 +118,30 @@ export async function iniciarPareamento(db: Db, evo: Evolution, clinicaId: strin
       if (modo === "codigo" && !w.numeroEsperado) {
         return { status: "erro", ativo: false, temNumero, erro: "Para conectar por código, cadastre antes o número da empresa (abaixo)." };
       }
-      if (w.desconectadoEm) {
-        // o painel desconectou: a Evolution pode estar travada em "conectado"; reinicia e libera
-        await evo.reiniciar(w.instancia).catch(() => false);
-        const { clinicaWhatsapp } = await import("@/db/schema");
-        const { eq } = await import("drizzle-orm");
-        await db.update(clinicaWhatsapp).set({ desconectadoEm: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
-      }
+      // o painel desconectou: a Evolution pode estar travada em "conectado" (sessão morta). Reinicia;
+      // a marca só sai depois que vier um QR novo (14/12/2026: antes saía aqui e o "conectado" velho
+      // da Evolution virava um falso conectado, sem foto, nome nem mensagens)
+      const travadaTalvez = !!w.desconectadoEm;
+      if (travadaTalvez) await evo.reiniciar(w.instancia).catch(() => false);
+      // enquanto a marca existe, sincronizar ignora o "conectado" da Evolution
       const status = await sincronizarWhatsapp(db, evo, clinicaId);
       if (status === "conectado") return { status, ativo: false, temNumero };
       // começa sempre limpo: fecha a tentativa anterior (um código pedido antes deixa a conexão no
       // modo "código" e aí o QR não escaneia). Só chega aqui quando NÃO está conectado.
       await evo.desconectar(w.instancia).catch(() => undefined);
       const r = await evo.qrCode(w.instancia, modo === "codigo" ? w.numeroEsperado! : undefined);
-      if (!r) return { status: "conectado", ativo: false, temNumero };
+      if (!r) {
+        // sem QR depois de desconectado pelo painel = Evolution travada, não "conectado"
+        if (travadaTalvez)
+          return { status: "erro", ativo: false, temNumero, erro: "A Evolution não gerou o QR Code (a conexão antiga travou). Clique em Reconectar ou tente de novo em instantes." };
+        return { status: "conectado", ativo: false, temNumero };
+      }
+      if (travadaTalvez) {
+        // QR novo = a sessão velha caiu de verdade: a partir de agora o "conectado" da Evolution vale
+        const { clinicaWhatsapp } = await import("@/db/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(clinicaWhatsapp).set({ desconectadoEm: null }).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+      }
       if (modo === "codigo" && !r.codigo) throw new Error("A Evolution não devolveu o código. Tente de novo ou use o QR Code.");
       const agora = Date.now();
       const s: Sessao = {

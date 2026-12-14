@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { criarEvolution, diagnosticoDigitando, IntegracaoIndisponivel, webhookNoMotor } from "./evolution";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { anotarLid } from "../whatsapp/lid";
+import { criarEvolution, diagnosticoDigitando, IntegracaoIndisponivel, OFFLINE_DEPOIS_MS, webhookNoMotor } from "./evolution";
 
 const resposta = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
@@ -148,25 +149,72 @@ describe("Evolution: logout que não esconde erro (23/11)", () => {
   });
 });
 
-describe("digitando… no WhatsApp (de volta ao jeito de 02/12 a 10/12)", () => {
-  const caminhos = (f: ReturnType<typeof vi.fn<Fetch>>) => f.mock.calls.map(([url]) => new URL(String(url)).pathname);
+describe("digitando… refeito (14/12/2026): online antes, offline 30 s depois, e também no @lid", () => {
+  const passos = (f: ReturnType<typeof vi.fn<Fetch>>) =>
+    f.mock.calls.map(([url, init]) => {
+      const c = JSON.parse(String(init?.body ?? "{}"));
+      return [new URL(String(url)).pathname, c.presence, c.number].filter(Boolean).join(" ");
+    });
+  const ok = () => vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-1", remoteJid: "5511999990000@s.whatsapp.net" } }));
+  afterEach(() => vi.useRealTimers());
 
-  it("manda o texto com o atraso (a Evolution mostra 'digitando' nesse tempo) e não mexe no online/offline", async () => {
-    const f = vi.fn<Fetch>(async () => resposta(201, { key: { id: "WA-1" } }));
-    expect(await evo(f).enviarTexto("syn-a", "5511999990000", "Oi!", 4000)).toBe("WA-1");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(caminhos(f)).toEqual(["/message/sendText/syn-a"]);
-    expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({ number: "5511999990000", text: "Oi!", delay: 4000 });
+  it("fica online ANTES, manda o texto com o tempo de digitando e só volta a offline 30 s depois", async () => {
+    vi.useFakeTimers();
+    const f = ok();
+    expect(await evo(f).enviarTexto("syn-r1", "5511999990000", "Oi!", 4000)).toBe("WA-1");
+    expect(passos(f)).toEqual(["/instance/setPresence/syn-r1 available", "/message/sendText/syn-r1 5511999990000"]);
+    expect(JSON.parse(String(f.mock.calls[1][1]?.body))).toMatchObject({ text: "Oi!", delay: 4000 });
+    await vi.advanceTimersByTimeAsync(OFFLINE_DEPOIS_MS - 1000);
+    expect(passos(f)).toHaveLength(2); // ainda online
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(passos(f).at(-1)).toBe("/instance/setPresence/syn-r1 unavailable");
+  });
+
+  it("mensagens seguidas: não fica offline no meio (sem corrida) e só sai 30 s depois da última", async () => {
+    vi.useFakeTimers();
+    const f = ok();
+    const e = evo(f);
+    await e.enviarTexto("syn-r2", "5511999990000", "parte 1", 2000);
+    await vi.advanceTimersByTimeAsync(1500);
+    await e.enviarTexto("syn-r2", "5511999990000", "parte 2", 2000);
+    expect(passos(f).filter((x) => x.includes("available"))).toHaveLength(1);
+    expect(passos(f).some((x) => x.includes("unavailable"))).toBe(false);
+    await vi.advanceTimersByTimeAsync(OFFLINE_DEPOIS_MS + 100);
+    expect(passos(f).filter((x) => x.includes("unavailable"))).toHaveLength(1);
+  });
+
+  it("contato no endereço novo (@lid): o digitando vai também para o @lid, junto com o texto", async () => {
+    anotarLid("syn-r3", "5511988887777", "123456789012345@lid");
+    const f = ok();
+    await evo(f).enviarTexto("syn-r3", "5511988887777", "Oi!", 3000);
+    expect(passos(f)).toEqual(
+      expect.arrayContaining(["/message/sendText/syn-r3 5511988887777", "/chat/sendPresence/syn-r3 composing 123456789012345@lid"]),
+    );
+    expect(diagnosticoDigitando()[0]).toMatchObject({ online: "ficou online", lid: "ok" });
+  });
+
+  it("sem digitando (atraso 0, ex.: avisos em grupo): só manda, sem online/offline", async () => {
+    const f = ok();
+    await evo(f).enviarTexto("syn-r4", "5511999990000", "aviso", 0);
+    expect(passos(f)).toEqual(["/message/sendText/syn-r4 5511999990000"]);
+  });
+
+  it("se ficar online falhar, a mensagem sai mesmo assim (e o diagnóstico conta)", async () => {
+    const f = vi.fn<Fetch>(async (url) => (String(url).includes("setPresence") ? resposta(400, { response: { message: ["x"] } }) : resposta(201, { key: { id: "WA-3" } })));
+    expect(await evo(f).enviarTexto("syn-r5", "5511999990000", "Oi!", 1500)).toBe("WA-3");
+    expect(diagnosticoDigitando()[0].online).toMatch(/não ficou online/);
   });
 });
 
 describe("digitando… sem mandar mensagem (enquanto a IA pensa, 11/12/2026)", () => {
-  it("só manda composing para o número com o tempo pedido (sem online/offline)", async () => {
+  it("fica online e manda composing para o número com o tempo pedido", async () => {
     const f = vi.fn<Fetch>(async () => resposta(201, { presence: "composing" }));
     await evo(f).digitando("syn-p", "5511999990000", 4000);
-    await new Promise((r) => setTimeout(r, 0));
     const corpos = f.mock.calls.map(([url, init]) => [new URL(String(url)).pathname, JSON.parse(String(init?.body ?? "{}"))]);
-    expect(corpos).toEqual([["/chat/sendPresence/syn-p", { number: "5511999990000", presence: "composing", delay: 4000 }]]);
+    expect(corpos).toEqual([
+      ["/instance/setPresence/syn-p", { presence: "available" }],
+      ["/chat/sendPresence/syn-p", { number: "5511999990000", presence: "composing", delay: 4000 }],
+    ]);
   });
 
   it("erro da Evolution vira erro (quem chama para de tentar)", async () => {

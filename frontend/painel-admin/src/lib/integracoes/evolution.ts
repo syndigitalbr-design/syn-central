@@ -1,4 +1,5 @@
 import { chamarServico } from "./http";
+import { lidDe } from "../whatsapp/lid";
 
 export { IntegracaoIndisponivel } from "./http";
 
@@ -35,6 +36,10 @@ export type RegistroDigitando = {
   erro: string | null;
   enviadoPara: string;
   evolutionMandouPara: string | null;
+  /** 14/12/2026: o número ficou online antes de digitar? */
+  online?: string;
+  /** 14/12/2026: o "digitando" também foi para o endereço @lid do contato? */
+  lid?: string;
 };
 const registrosDigitando: RegistroDigitando[] = ((globalThis as unknown as { __synRegistrosDigitando?: RegistroDigitando[] }).__synRegistrosDigitando ??= []);
 const formatoDoEndereco = (j: unknown) => {
@@ -53,6 +58,9 @@ function anotarDigitando(r: RegistroDigitando) {
 export function diagnosticoDigitando(): RegistroDigitando[] {
   return [...registrosDigitando];
 }
+
+/** Depois da última mensagem, quanto tempo o número continua online antes de voltar a offline. */
+export const OFFLINE_DEPOIS_MS = 30_000;
 
 export function criarEvolution(cfg: Config) {
   const base = cfg.url.replace(/\/+$/, "");
@@ -77,6 +85,72 @@ export function criarEvolution(cfg: Config) {
       );
     }
     return r;
+  }
+
+  // ── "DIGITANDO…" REFEITO (14/12/2026) ─────────────────────────────────────────────────────────
+  // Prova de 14/12 (/api/saude): o painel pede o digitando, a Evolution aceita (201) e segura o tempo
+  // certinho, mas o balão não aparece no celular. As duas causas que sobram, tratadas juntas:
+  //  1. o WhatsApp ignora o "digitando" de quem está OFFLINE (a Evolution deixa o número offline para o
+  //     celular da empresa receber notificação): o número fica online antes de digitar e só volta a
+  //     offline 30 s depois da última mensagem. Sem corrida: o "offline" é esperado antes de um novo
+  //     "online" (o erro da tentativa de 11/12 era o "offline" chegar depois do "online" seguinte).
+  //  2. a conversa no celular do contato pode estar no endereço novo do WhatsApp (@lid): o "digitando"
+  //     vai para o número (junto com o texto) e também para o @lid, ao mesmo tempo.
+  type Online = { ativos: number; timer?: ReturnType<typeof setTimeout> };
+  const global = globalThis as unknown as { __synOnline?: Map<string, Online>; __synSaindo?: Map<string, Promise<unknown>> };
+  const onlineDe = (global.__synOnline ??= new Map());
+  const saindo = (global.__synSaindo ??= new Map());
+
+  async function ficarOnline(instancia: string): Promise<string> {
+    const atual = onlineDe.get(instancia);
+    if (atual) {
+      if (atual.timer) clearTimeout(atual.timer);
+      atual.timer = undefined;
+      atual.ativos++;
+      return "já estava online";
+    }
+    onlineDe.set(instancia, { ativos: 1 });
+    await saindo.get(instancia)?.catch(() => undefined);
+    try {
+      const { status, dados } = await chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "available" });
+      return status < 400 ? "ficou online" : `não ficou online (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""})`;
+    } catch (e) {
+      return `não ficou online (${e instanceof Error ? e.message : String(e)})`;
+    }
+  }
+
+  function soltarOnline(instancia: string) {
+    const e = onlineDe.get(instancia);
+    if (!e) return;
+    e.ativos = Math.max(0, e.ativos - 1);
+    if (e.ativos > 0) return;
+    e.timer = setTimeout(() => {
+      if (onlineDe.get(instancia) !== e || e.ativos > 0) return;
+      onlineDe.delete(instancia);
+      const p = chamar("POST", `/instance/setPresence/${nome(instancia)}`, { presence: "unavailable" }).catch(() => undefined);
+      saindo.set(instancia, p);
+      void p.finally(() => {
+        if (saindo.get(instancia) === p) saindo.delete(instancia);
+      });
+    }, OFFLINE_DEPOIS_MS);
+    (e.timer as { unref?: () => void }).unref?.();
+  }
+
+  /** "digitando" no endereço @lid do contato, se o painel souber qual é. */
+  async function digitarNoLid(instancia: string, numero: string, ms: number): Promise<string> {
+    const lid = lidDe(instancia, numero);
+    if (!lid || ms <= 0) return "sem @lid conhecido";
+    try {
+      const { status, dados } = await chamar(
+        "POST",
+        `/chat/sendPresence/${nome(instancia)}`,
+        { number: lid, presence: "composing", delay: ms },
+        ms + 15_000,
+      );
+      return status < 400 ? "ok" : `erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}`;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
   }
 
   return {
@@ -444,14 +518,13 @@ export function criarEvolution(cfg: Config) {
       texto: string,
       atrasoMs = 1500,
     ): Promise<string | null> {
-      // 11/12/2026: VOLTOU ao jeito de 02/12 a 10/12, quando o "digitando…" aparecia no WhatsApp. O
-      // "ficar online antes / voltar a offline depois" (commit 8de510e) saiu: o "offline" ia sem esperar
-      // e podia chegar à Evolution depois do "online" da mensagem seguinte, e aí o número digitava
-      // offline (o WhatsApp esconde o "digitando" de quem está offline).
-      // o "digitando" segura a resposta da Evolution: o tempo limite acompanha (antes cortava em 10 s)
+      // "digitando" refeito em 14/12/2026: ver o bloco "DIGITANDO… REFEITO" acima
+      const comDigitando = atrasoMs > 0;
       const t0 = Date.now();
+      const online = comDigitando ? await ficarOnline(instancia) : undefined;
+      let lid: string | undefined;
       const registro = (status: number | null, erro: string | null, dados?: Record<string, unknown>) =>
-        atrasoMs > 0 &&
+        comDigitando &&
         anotarDigitando({
           quando: new Date().toISOString(),
           tipo: "texto",
@@ -461,55 +534,71 @@ export function criarEvolution(cfg: Config) {
           erro,
           enviadoPara: formatoDoEndereco(numero),
           evolutionMandouPara: dados ? formatoDoEndereco((dados.key as { remoteJid?: unknown } | undefined)?.remoteJid) : null,
+          online,
+          lid,
         });
-      const { status, dados } = await chamar(
-        "POST",
-        `/message/sendText/${nome(instancia)}`,
-        { number: numero, text: texto, delay: atrasoMs },
-        atrasoMs + 15_000,
-      ).catch((e: unknown) => {
-        registro(null, e instanceof Error ? e.message : String(e));
-        throw e;
-      });
-      registro(status, status >= 400 ? motivoDe(dados) || `erro ${status}` : null, dados);
-      if (status >= 400)
-        throw new Error(
-          `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
-        );
-      const key = dados.key as { id?: unknown } | undefined;
-      return typeof key?.id === "string" ? key.id : null;
+      try {
+        // o "digitando" segura a resposta da Evolution: o tempo limite acompanha
+        const [{ status, dados }, noLid] = await Promise.all([
+          chamar(
+            "POST",
+            `/message/sendText/${nome(instancia)}`,
+            { number: numero, text: texto, delay: atrasoMs },
+            atrasoMs + 15_000,
+          ).catch((e: unknown) => {
+            registro(null, e instanceof Error ? e.message : String(e));
+            throw e;
+          }),
+          comDigitando ? digitarNoLid(instancia, numero, atrasoMs) : Promise.resolve(undefined),
+        ]);
+        lid = noLid;
+        registro(status, status >= 400 ? motivoDe(dados) || `erro ${status}` : null, dados);
+        if (status >= 400)
+          throw new Error(
+            `A Evolution não mandou a mensagem (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`,
+          );
+        const key = dados.key as { id?: unknown } | undefined;
+        return typeof key?.id === "string" ? key.id : null;
+      } finally {
+        if (comDigitando) soltarOnline(instancia);
+      }
     },
 
     /**
-     * Só o "digitando…", sem mandar nada (11/12/2026: enquanto a IA pensa a resposta, o contato já vê
-     * alguém digitando). Digita `ms` e para (a Evolution manda "paused" sozinha no fim).
+     * Só o "digitando…", sem mandar nada (enquanto a IA pensa a resposta, o contato já vê alguém
+     * digitando). Digita `ms` e para (a Evolution manda "paused" sozinha no fim). Refeito em 14/12/2026.
      */
     async digitando(instancia: string, numero: string, ms: number): Promise<void> {
-      // como o enviarTexto: só o "digitando" (composing), sem mexer no online/offline do número
       const t0 = Date.now();
-      const registro = (status: number | null, erro: string | null) =>
+      const online = await ficarOnline(instancia);
+      try {
+        const [r, lid] = await Promise.all([
+          chamar(
+            "POST",
+            `/chat/sendPresence/${nome(instancia)}`,
+            { number: numero, presence: "composing", delay: ms },
+            ms + 15_000,
+          ).catch((e: unknown) => ({ status: null as number | null, dados: {} as Record<string, unknown>, falha: e instanceof Error ? e.message : String(e) })),
+          digitarNoLid(instancia, numero, ms),
+        ]);
+        const falha = "falha" in r ? r.falha : null;
+        const erro = falha ?? (r.status !== null && r.status >= 400 ? motivoDe(r.dados) || `erro ${r.status}` : null);
         anotarDigitando({
           quando: new Date().toISOString(),
           tipo: "so-digitando",
           pediuMs: ms,
           demorouMs: Date.now() - t0,
-          status,
+          status: r.status,
           erro,
           enviadoPara: formatoDoEndereco(numero),
           evolutionMandouPara: null,
+          online,
+          lid,
         });
-      const { status, dados } = await chamar(
-        "POST",
-        `/chat/sendPresence/${nome(instancia)}`,
-        { number: numero, presence: "composing", delay: ms },
-        ms + 15_000,
-      ).catch((e: unknown) => {
-        registro(null, e instanceof Error ? e.message : String(e));
-        throw e;
-      });
-      registro(status, status >= 400 ? motivoDe(dados) || `erro ${status}` : null);
-      if (status >= 400)
-        throw new Error(`A Evolution não mostrou o digitando (erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}).`);
+        if (erro) throw new Error(`A Evolution não mostrou o digitando (${erro}).`);
+      } finally {
+        soltarOnline(instancia);
+      }
     },
 
     /** Reabre a sessão salva (para dar para fazer o logout de verdade). Não gera QR com número. */

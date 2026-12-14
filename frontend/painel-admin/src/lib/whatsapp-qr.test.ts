@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import { clinicaWhatsapp } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import type { Evolution } from "./integracoes/evolution";
-import { atualizarPerfilWhatsapp, desconectarWhatsapp, sincronizarWhatsapp } from "./whatsapp";
+import { atualizarPerfilWhatsapp, conectarWhatsapp, desconectarWhatsapp, sincronizarWhatsapp } from "./whatsapp";
 import { _limparPareamentos, encerrarPareamento, estadoPareamento, iniciarPareamento } from "./whatsapp-qr";
 
 /** Evolution de mentira: guarda o estado da conexão e conta as chamadas. */
@@ -241,5 +241,45 @@ describe("desconectar (o painel SEMPRE fica desconectado no fim)", () => {
     expect(f.evo.reiniciar).toHaveBeenCalled();
     expect((await whats()).desconectadoEm).toBeNull();
     encerrarPareamento(id);
+  });
+});
+
+describe("conectar de novo depois de desconectar (bug 14/12/2026: falso 'conectado')", () => {
+  beforeEach(async () => {
+    await db.update(clinicaWhatsapp).set({ status: "conectado", numero: "5511999990000", nomePerfil: "Bella", foto: "data:x" }).where(eq(clinicaWhatsapp.clinicaId, id));
+  });
+
+  /** Desconecta com a Evolution travada em "conectado" (o painel fica desconectado só por dentro). */
+  async function desconectarTravada() {
+    const f = evoLogout([], false, { apagaFalha: true });
+    erro500(f);
+    await desconectarWhatsapp(db, f.evo, null, id, semEspera);
+    expect((await whats()).status).toBe("desconectado");
+    return f;
+  }
+
+  it("botão Conectar + QR: a Evolution ainda diz 'conectado' (velho), mas o painel força a saída e mostra o QR novo", async () => {
+    const f = await desconectarTravada();
+    // o QR só sai depois que a sessão velha cai (desconectar = logout)
+    (f.evo.desconectar as ReturnType<typeof vi.fn>).mockImplementation(async () => void f.setEstado("desconectado"));
+    (f.evo as unknown as { qrCode: unknown }).qrCode = vi.fn(async () => ({ base64: "data:qr-novo", codigo: null }));
+    await conectarWhatsapp(db, f.evo, null, id);
+    const e = await iniciarPareamento(db, f.evo, id, "qr", "Matheus");
+    expect(e).toMatchObject({ ativo: true });
+    expect(e.status).not.toBe("conectado");
+    expect((await whats()).status).not.toBe("conectado");
+    // QR novo de verdade: a marca de "desconectado" some e a próxima leitura volta a valer
+    expect((await whats()).desconectadoEm).toBeNull();
+    encerrarPareamento(id);
+  });
+
+  it("a Evolution travada não entrega QR: erro na tela, NUNCA 'conectado'", async () => {
+    const f = await desconectarTravada();
+    (f.evo as unknown as { qrCode: unknown }).qrCode = vi.fn(async () => null);
+    await conectarWhatsapp(db, f.evo, null, id);
+    const e = await iniciarPareamento(db, f.evo, id, "qr", "Matheus");
+    expect(e.status).toBe("erro");
+    expect((await whats()).status).not.toBe("conectado");
+    expect((await whats()).desconectadoEm).not.toBeNull();
   });
 });

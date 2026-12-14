@@ -5,6 +5,11 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 14/12/2026
+
+- **Atendente no WhatsApp (digitando… refeito)** — **O "digitando…" foi refeito: agora o número fica online enquanto a IA escreve e o aviso de "digitando" vai também para o endereço novo que o WhatsApp usa para alguns contatos.** Link: https://admin.syngroup.online/clinicas → (cliente) → IA → Ritmo das respostas. O teste de hoje provou que o painel pedia o "digitando" e a Evolution aceitava, mas o WhatsApp não mostrava: o número estava offline, e o WhatsApp esconde o "digitando" de quem está offline. Depois da última mensagem, o número volta a offline em 30 segundos.
+- **WhatsApp (conectar de novo)** — **Conectar o WhatsApp depois de desconectar não mostra mais um "conectado" falso (sem foto, sem nome e sem conversas): agora o painel sempre mostra o QR Code novo para escanear.** Link: https://admin.syngroup.online/clinicas → (cliente) → WhatsApp. A Evolution às vezes continua dizendo "conectado" depois de desconectar, e o painel acreditava. Agora ele só volta a confiar nela depois que um QR novo aparece; se a Evolution não gerar o QR, aparece um aviso para clicar em Reconectar. Vale também para o painel do cliente.
+
 ## 11/12/2026
 
 - **Painel (diagnóstico do digitando…)** — **O painel agora anota, a cada resposta da IA, quanto tempo de "digitando…" pediu ao WhatsApp e o que a Evolution respondeu, para achar por que o "digitando" não aparece no celular.** Link: https://admin.syngroup.online/api/saude. Fica no item "digitando" da página de saúde, sem número nem texto de ninguém.

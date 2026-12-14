@@ -104,10 +104,9 @@ export async function conectarWhatsapp(
             .set({ instanciaChaveCifrada: cifrar(chave) })
             .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
       }
-      await db
-        .update(clinicaWhatsapp)
-        .set({ desconectadoEm: null })
-        .where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+      // 14/12/2026 (bug: "conecta depois de desconectar e dá falso conectado"): a marca de
+      // "desconectado" NÃO sai aqui. Ela só sai quando a Evolution entrega um QR novo (iniciarPareamento),
+      // a prova de que a sessão velha caiu; antes disso, o "conectado" da Evolution é velho (travada).
       await gravar(db, clinicaId, instancia, "conectando");
     },
   );

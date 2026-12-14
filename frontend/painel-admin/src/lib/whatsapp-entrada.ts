@@ -13,6 +13,7 @@ import {
 import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { foiEnvioDaIa } from "./envios-ia";
+import { anotarLid } from "./whatsapp/lid";
 import { decidirAudio, TRANSCREVENDO } from "./audio-ia";
 import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
@@ -405,6 +406,8 @@ async function gravarUma(
   if (!instancia || !k.id) return "ignorado: sem id";
   const telefone = telefoneDe(d);
   if (!telefone) return "ignorado: não é conversa";
+  // 14/12/2026: o contato usa o endereço novo (@lid)? anota, para o "digitando…" ir para ele também
+  if (k.remoteJid?.endsWith("@lid") && /^\d+$/.test(telefone)) anotarLid(instancia, telefone, k.remoteJid);
   let texto = textoDaMensagem(d.message);
   if (texto === null) return "ignorado: sem texto";
   const audio = audioDe(d.message);
