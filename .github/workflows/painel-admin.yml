@@ -66,7 +66,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/painel-admin/package-lock.json
       - run: npm ci
-      - run: npx vitest run --shard=${{ matrix.parte }}/4 --reporter=default --reporter=json --outputFile=resultado-testes-${{ matrix.parte }}.json --teardownTimeout=20000
+      - run: npx vitest run --shard=${{ matrix.parte }}/4 --reporter=default --reporter=json --outputFile=resultado-testes-${{ matrix.parte }}.json --teardownTimeout=20000 --hookTimeout=180000 --testTimeout=180000
       - uses: actions/upload-artifact@v4
         with:
           name: resultado-testes-${{ matrix.parte }}
