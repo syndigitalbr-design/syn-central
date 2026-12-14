@@ -357,6 +357,13 @@ export async function receberEvento(
   const evento = String(ev?.event ?? "")
     .toLowerCase()
     .replace(/_/g, ".");
+  // 14/12/2026 (bug: "só 1 risco, a mensagem não chega"): a conexão cai e volta sem parar. Diz o estado
+  // e o motivo que o WhatsApp deu (401 = desconectado pelo celular, 440 = outro aparelho tomou a sessão,
+  // 515 = precisa reiniciar, 408 = sem resposta…), para aparecer em /api/saude
+  if (evento === "connection.update") {
+    const c = (Array.isArray(ev.data) ? ev.data[0] : ev.data) as { state?: unknown; statusReason?: unknown } | undefined;
+    return `conexão ${String(ev.instance ?? "?")}: ${String(c?.state ?? "?")} (motivo ${String(c?.statusReason ?? "?")})`;
+  }
   if (evento !== "messages.upsert") return "ignorado: evento";
   const lista = Array.isArray(ev.data) ? ev.data : ev.data ? [ev.data] : [];
   const feitos: string[] = [];

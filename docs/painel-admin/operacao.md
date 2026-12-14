@@ -7,6 +7,7 @@
 
 | Sintoma | O que fazer |
 |---|---|
+| Mensagem com **1 risco só** (não chega no número da clínica) | A conexão do número com a Evolution caiu. Abra `https://admin.syngroup.online/api/saude` → `whatsapp.oQueFez`: "conexão <instância>: <estado> (motivo N)" (14/12/2026). Motivo 401 = desconectado pelo celular (reconectar com QR); 440 = outro aparelho/servidor usando a mesma sessão; 515 = a Evolution precisa reiniciar; 408 = sem resposta do WhatsApp. Não precisa de internet no chip, só abrir o WhatsApp no celular a cada 14 dias. |
 | O "digitando…" não aparece no WhatsApp | Abra `https://admin.syngroup.online/api/saude` → `digitando`: os últimos pedidos à Evolution (11/12/2026). `pediuMs` = tempo de digitando pedido; `demorouMs` ≈ `pediuMs` quer dizer que a Evolution fez a espera; `status`/`erro` = o que ela respondeu; `enviadoPara`/`evolutionMandouPara` = formato do endereço (número ou `@lid`), sem o número. Some ao reiniciar o painel. |
 | `admin.syngroup.online` não abre ("not found", 404, 502) | 1) Easypanel → `syn-central`: está rodando (verde)? Se não, **Deploy**. 2) Logs do `syn-central`. 3) O Actions mais recente está verde? 4) `https://admin.syngroup.online/api/saude` responde `{"ok":true}`? |
 | Loop de redirecionamento | Cloudflare → SSL/TLS em **Full (strict)** |

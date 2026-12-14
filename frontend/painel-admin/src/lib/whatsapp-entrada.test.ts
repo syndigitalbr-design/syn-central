@@ -140,4 +140,10 @@ describe("apontar as instâncias para o painel", () => {
     await receberEvento(db, evento("998877665544332@lid", "Oi", { key: { remoteJidAlt: "5541955551111@s.whatsapp.net" } }));
     expect(lidDe("syn-teste-syn", "5541955551111")).toBe("998877665544332@lid");
   });
+
+  it("aviso de conexão: diz o estado e o motivo do WhatsApp (para /api/saude, 14/12/2026)", async () => {
+    expect(await receberEvento(db, { event: "connection.update", instance: "syn-teste-syn", data: { state: "close", statusReason: 401 } })).toBe(
+      "conexão syn-teste-syn: close (motivo 401)",
+    );
+  });
 });
