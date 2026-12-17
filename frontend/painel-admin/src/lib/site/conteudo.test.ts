@@ -45,7 +45,7 @@ describe("site: link do WhatsApp comercial", () => {
     expect(tem("start")).toContain("Painel do Cliente básico");
     expect(tem("pro")).toContain("Painel do Cliente intermediário");
     expect(tem("elite")).toContain("Painel do Cliente completo");
-    expect(tem("start")).toContain("Pacote de conversas (10/dia)");
+    expect(tem("start")).toContain("Pacote de conversas (15/dia)");
     expect(tem("pro")).toContain("Pacote de conversas (25/dia)");
     expect(tem("elite")).toContain("Pacote de conversas ilimitado");
     const comFollowup = PLANOS.filter((p) => p.recursos.some((r) => typeof r === "string" && r.startsWith("Follow-up"))).map((p) => p.id);

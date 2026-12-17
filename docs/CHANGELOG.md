@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 17/12/2026
+
+- **Site** — **Nos planos, o START agora mostra "Pacote de conversas (15/dia)"; antes eram 10.** Link: https://syngroup.online. Pedido do Breno. Mudou só o texto do site: o limite que a IA segue fica em https://admin.syngroup.online/configuracoes?aba=planos (Planos e limites) e precisa ser ajustado lá.
+
 ## 14/12/2026
 
 - **Atendente no WhatsApp (digitando… refeito)** — **O "digitando…" foi refeito: agora o número fica online enquanto a IA escreve e o aviso de "digitando" vai também para o endereço novo que o WhatsApp usa para alguns contatos.** Link: https://admin.syngroup.online/clinicas → (cliente) → IA → Ritmo das respostas. O teste de hoje provou que o painel pedia o "digitando" e a Evolution aceitava, mas o WhatsApp não mostrava: o número estava offline, e o WhatsApp esconde o "digitando" de quem está offline. Depois da última mensagem, o número volta a offline em 30 segundos.

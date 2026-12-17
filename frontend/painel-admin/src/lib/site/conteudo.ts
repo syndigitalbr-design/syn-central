@@ -114,7 +114,7 @@ export const PLANOS: Plano[] = [
       "Passa a conversa para a sua equipe",
       "Painel do Cliente básico",
       "Relatório básico",
-      "Pacote de conversas (10/dia)",
+      "Pacote de conversas (15/dia)",
       "Suporte pelo WhatsApp em horário comercial",
       { nao: "Follow-up automático das conversas paradas" },
       { nao: "Painéis de inteligência de negócios (BI)" },
