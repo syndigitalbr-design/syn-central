@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, UtensilsCrossed } from "lucide-react";
 import { Formulario, type AcaoFormulario } from "@/components/formulario";
@@ -50,23 +51,24 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
         descricao={fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `Reservas das ${janela.abre} às ${janela.fecha}.` : "Este dia da semana não aceita reservas."}
         acoes={
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link href={ir(somarDia(dia, -1))} className="botao botao-secundario px-2 py-1" aria-label="Dia anterior">
+            <Link scroll={false} href={ir(somarDia(dia, -1))} className="botao botao-secundario px-2 py-1" aria-label="Dia anterior">
               <ChevronLeft className="size-4" aria-hidden />
             </Link>
             {dia !== hoje && (
-              <Link href={ir(hoje)} className="botao botao-secundario px-3 py-1">
+              <Link scroll={false} href={ir(hoje)} className="botao botao-secundario px-3 py-1">
                 Hoje
               </Link>
             )}
-            <Link href={ir(somarDia(dia, 1))} className="botao botao-secundario px-2 py-1" aria-label="Próximo dia">
+            <Link scroll={false} href={ir(somarDia(dia, 1))} className="botao botao-secundario px-2 py-1" aria-label="Próximo dia">
               <ChevronRight className="size-4" aria-hidden />
             </Link>
-            <form action={endereco} className="flex items-center gap-1">
-              <input type="date" name="dia" defaultValue={dia} aria-label="Escolher o dia" className="rounded-lg border-2 border-contorno bg-superficie px-2 py-1" />
+            {/* trocar o dia não mexe na rolagem: a tela fica onde está */}
+            <Form action={endereco} scroll={false} className="flex items-center gap-1">
+              <input key={dia} type="date" name="dia" defaultValue={dia} aria-label="Escolher o dia" className="rounded-lg border-2 border-contorno bg-superficie px-2 py-1" />
               <button type="submit" className="botao botao-secundario px-3 py-1">
                 Ir
               </button>
-            </form>
+            </Form>
           </div>
         }
       >
@@ -130,6 +132,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
             {proximos.map((p) => (
               <li key={p.dia}>
                 <Link
+                  scroll={false}
                   href={ir(p.dia)}
                   className={`flex items-center justify-between rounded-lg border-2 px-3 py-1.5 hover:bg-superficie-2 ${p.dia === dia ? "border-tinta" : "border-linha"}`}
                 >
@@ -209,7 +212,7 @@ function CamposReserva({ dia, r, fuso }: { dia: string; r?: Reserva; fuso?: stri
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <Campo rotulo="Dia" name="data" type="date" required defaultValue={r ? diaDe(r.inicio, fuso) : dia} />
+        <Campo key={r ? "reserva" : dia} rotulo="Dia" name="data" type="date" required defaultValue={r ? diaDe(r.inicio, fuso) : dia} />
         <Campo rotulo="Hora" name="hora" type="time" required defaultValue={r ? horaDe(r.inicio, fuso) : ""} />
         <Campo rotulo="Pessoas" name="pessoas" type="number" min={1} required defaultValue={r?.pessoas ?? ""} />
       </div>
