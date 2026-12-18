@@ -42,6 +42,8 @@ export type PedidoSimulacao = {
   versaoPrompt: "rascunho" | "publicado";
   historico: FalaSimulada[];
   mensagem: string;
+  /** Teste da aba Reservas (18/12/2026): reserva de teste mesmo com as reservas desligadas. */
+  testarReservas?: boolean;
 };
 export type RespostaSimulacao =
   | {
@@ -288,7 +290,7 @@ export async function simular(
   try {
     const { montarSistema } = await import("./ia-contexto");
     // FIEL AO WHATSAPP (03/12/2026): a mesma montagem, inclusive a instrução de quebrar em partes no modo realista
-    let sistema = await montarSistema(db, clinicaId, p.prompt, new Date());
+    let sistema = await montarSistema(db, clinicaId, p.prompt, new Date(), p.testarReservas ? "sempre" : true);
     const { BLOCO_PARTES, dividirResposta, lerRitmo } =
       await import("./ritmo-ia");
     // quebrar em partes ou não: só o Ritmo das respostas (o nicho "Mensagens picotadas" saiu em 11/12/2026)
@@ -312,7 +314,7 @@ export async function simular(
     const { ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
     const ferramentas = juntarFerramentas(
       await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() }),
-      await ferramentasDeReserva(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: new Date() }),
+      await ferramentasDeReserva(db, clinicaId, { simulacao: p.testarReservas ? "sempre" : true, contatoId: null, conversaId: null, telefone: "", agora: new Date() }),
     );
     const conversa = await conversarIa(criar(chave), montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem), ferramentas);
     const r = conversa.r;

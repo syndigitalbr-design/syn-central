@@ -1,6 +1,7 @@
 import { Formulario } from "@/components/formulario";
 import { BotaoModal } from "@/components/modal";
 import { db } from "@/db";
+import { temExclusiva } from "@/lib/exclusivos";
 import { telefone } from "@/lib/formato";
 import { gruposDeAviso, lerEquipe, MODELOS_GRUPO, type ModeloGrupo } from "@/lib/grupos-cliente";
 import { numeroPadraoSyn, numerosDaSyn } from "@/lib/ia-grupo-dono";
@@ -28,7 +29,7 @@ export function EscolherNumeroSyn({ numeros, padrao, rotulo }: { numeros: { id: 
  * O "criar grupo" de um modelo (10/12/2026): nome no WhatsApp, quem entra, o número da SYN (Fale com a
  * IA) e o botão. Usado no "+ Adicionar grupo" de Conversas → Grupos.
  */
-export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn, padraoSyn, linkPessoas }: { clinicaId: string; nomeCliente: string; modelo: ModeloGrupo; pessoas: string[]; numerosSyn: NumeroSyn[]; padraoSyn: string | null; linkPessoas: string | null }) {
+export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn, padraoSyn, linkPessoas, textoBotao = "Criar no WhatsApp" }: { clinicaId: string; nomeCliente: string; modelo: ModeloGrupo; pessoas: string[]; numerosSyn: NumeroSyn[]; padraoSyn: string | null; linkPessoas: string | null; textoBotao?: string }) {
   const m = MODELOS_GRUPO[modelo];
   return (
     <>
@@ -44,10 +45,10 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
             Mudar quem entra
           </a>
         ) : (
-          <p className="text-xs text-tinta-suave">Para mudar: botão 👥 Quem entra, ao lado de + Adicionar grupo.</p>
+          <p className="text-xs text-tinta-suave">Para mudar: botão 👥 Quem entra.</p>
         )}
       </div>
-      <Formulario acao={acaoCriarGrupoModelo.bind(null, clinicaId, modelo)} textoBotao="Criar no WhatsApp" textoEnviando="Criando no WhatsApp…" semRascunho>
+      <Formulario acao={acaoCriarGrupoModelo.bind(null, clinicaId, modelo)} textoBotao={textoBotao} textoEnviando="Criando no WhatsApp…" semRascunho>
         {m.funcao === "ia_dono" &&
           (numerosSyn.length > 0 ? (
             <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn} rotulo="🤖 Número da SYN que vai ser a IA" />
@@ -67,7 +68,7 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
 export async function AdicionarGrupo({ clinicaId, nomeCliente }: { clinicaId: string; nomeCliente: string }) {
   const banco = await db();
   const [equipe, grupos, padraoSyn, numerosSyn] = await Promise.all([lerEquipe(banco, clinicaId), gruposDeAviso(banco, clinicaId), numeroPadraoSyn(banco), numerosDaSyn(banco)]);
-  const faltam = (Object.keys(MODELOS_GRUPO) as ModeloGrupo[]).filter((k) => !grupos.some((g) => g.modelo === k));
+  const faltam = (Object.keys(MODELOS_GRUPO) as ModeloGrupo[]).filter((k) => !grupos.some((g) => g.modelo === k) && (k !== "reservas" || temExclusiva(nomeCliente, "reservas")));
   return (
     <BotaoModal rotulo="+ Adicionar grupo" titulo="Adicionar grupo" className="botao botao-primario px-3.5 py-1.5 text-sm">
       <div className="space-y-4 text-sm">

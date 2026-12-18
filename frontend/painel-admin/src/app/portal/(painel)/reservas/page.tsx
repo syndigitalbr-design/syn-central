@@ -24,7 +24,6 @@ export default async function ReservasCliente({ searchParams }: { searchParams: 
       <TelaReservas
         dados={dados}
         endereco="/reservas"
-        podeLigar={false}
         acoes={{
           criar: acaoReservaCriar,
           alterar: (r) => acaoReservaAlterar.bind(null, r),

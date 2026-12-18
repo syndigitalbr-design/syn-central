@@ -69,6 +69,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   const sp = await searchParams;
   const aba = ABAS.some(([k]) => k === sp.aba) ? (sp.aba as string) : "ia";
   const cfg = await configuracaoCliente(await db(), c.clinicaId);
+  const { semAgenda } = await (await import("@/lib/reservas")).lerConfigReservas(await db(), c.clinicaId);
   const horarios = resumoHorarios(cfg?.horarios);
   const iaLigada = cfg?.modo === "ia";
   const whatsOk = cfg?.whatsapp === "conectado";
@@ -126,6 +127,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             <Interruptor ligado={iaLigada} mudar={acaoLigarIa} rotulo="IA atendendo" />
           </Ajuste>
 
+          {!semAgenda && (
           <Ajuste
             Icone={CalendarCheck}
             cor="bg-superficie-2 text-tinta-media"
@@ -134,6 +136,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           >
             <Interruptor ligado={!!cfg?.agendaLigada} mudar={acaoAgenda} rotulo="Combinar horários com o cliente" />
           </Ajuste>
+          )}
 
           <Ajuste
             Icone={Mic}

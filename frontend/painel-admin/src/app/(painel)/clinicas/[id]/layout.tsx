@@ -7,6 +7,8 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { nomeStatus, sinalModo, sinalWhatsapp } from "@/lib/rotulos";
 import { db } from "@/db";
 import { nomesDasOpcoes } from "@/lib/opcoes";
+import { temExclusiva } from "@/lib/exclusivos";
+import { lerConfigReservas } from "@/lib/reservas";
 import { concluirImplantacaoSePronta, ficaVermelha, pendenciasDoCliente } from "@/lib/pendencias-cliente";
 
 const ABAS: [string, string][] = [
@@ -38,10 +40,14 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const banco = await db();
-  const [nomesOpcoes, pendencias] = await Promise.all([
+  const [nomesOpcoes, pendencias, reservas] = await Promise.all([
     nomesDasOpcoes(banco),
     c.status === "pausada" ? Promise.resolve([]) : pendenciasDoCliente(banco, id).catch(() => []),
+    lerConfigReservas(banco, id),
   ]);
+  // restaurante (18/12/2026): a Reservas fica no lugar da Agenda
+  // e só existe para quem tem essa ferramenta (Rocks e SYN)
+  const abas = ABAS.filter(([aba]) => (aba !== "agenda" || !reservas.semAgenda) && (aba !== "reservas" || temExclusiva(c.nome, "reservas")));
   const nomeNicho = nomesOpcoes.area;
   // abas com borda vermelha: o que o cliente ainda não fez
   const alertas: Record<string, string> = {};
@@ -94,7 +100,7 @@ export default async function LayoutClinica({ children, params }: LayoutProps<"/
       {doCliente.length > 0 && (
         <p className="mb-2 text-sm text-tinta-suave">⏳ Esperando o cliente responder: {doCliente.map((p) => p.texto).join(" · ")}.</p>
       )}
-      <Abas base={`/clinicas/${id}`} itens={ABAS} alertas={alertas} />
+      <Abas base={`/clinicas/${id}`} itens={abas} alertas={alertas} />
       {children}
     </>
   );

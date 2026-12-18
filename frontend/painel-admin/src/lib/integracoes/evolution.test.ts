@@ -239,3 +239,53 @@ describe("diagnóstico do digitando (/api/saude)", () => {
     expect(diagnosticoDigitando()[0]).toMatchObject({ tipo: "so-digitando", status: 400, erro: "sem whatsapp" });
   });
 });
+
+describe("criar grupo por etapas (18/12/2026)", () => {
+  type Pedido = { rota: string; corpo: { participants?: string[]; numbers?: string[]; description?: string } };
+  function servidor(o: { semWhats?: string[]; recusa?: (p: string[]) => boolean; status?: number; nasceMesmoAssim?: boolean; descricaoFalha?: boolean }) {
+    const pedidos: Pedido[] = [];
+    const f = vi.fn<Fetch>(async (url, init) => {
+      const rota = new URL(String(url)).pathname.replace("/syn-a", "");
+      const corpo = init?.body ? JSON.parse(String(init.body)) : {};
+      pedidos.push({ rota, corpo });
+      if (rota === "/chat/whatsappNumbers") return resposta(200, [{ exists: !o.semWhats?.includes(corpo.numbers[0]) }]);
+      if (rota === "/group/create") return o.recusa?.(corpo.participants) ? resposta(o.status ?? 400, { response: { message: ["Error creating group", "bad-request"] } }) : resposta(201, { id: "1203@g.us" });
+      if (rota === "/group/fetchAllGroups") return resposta(200, o.nasceMesmoAssim ? [{ id: "1777@g.us", subject: "Reservas", creation: Math.floor(Date.now() / 1000) }] : [{ id: "1@g.us", subject: "Reservas", creation: 1_600_000_000 }]);
+      if (rota === "/group/updateGroupDescription" && o.descricaoFalha) return resposta(500, {});
+      return resposta(200, {});
+    });
+    return { f, pedidos, criados: () => pedidos.filter((p) => p.rota === "/group/create").map((p) => p.corpo.participants) };
+  }
+  const A = "5511911111111";
+  const B = "5511922222222";
+
+  it("tira quem não tem WhatsApp, e a descrição que falha não derruba o grupo", async () => {
+    const s = servidor({ semWhats: [B], descricaoFalha: true });
+    expect(await evo(s.f).criarGrupo("syn-a", "Reservas", [A, B], "texto")).toBe("1203@g.us");
+    expect(s.criados()).toEqual([[A]]);
+  });
+
+  it("recusou com todos: cria com uma pessoa e põe a outra depois", async () => {
+    const s = servidor({ recusa: (p) => p.includes(A) });
+    expect(await evo(s.f).criarGrupo("syn-a", "Reservas", [A, B])).toBe("1203@g.us");
+    expect(s.criados()).toEqual([[A, B], [A], [B]]);
+    expect(s.pedidos.at(-1)).toEqual({ rota: "/group/updateParticipant", corpo: { action: "add", participants: [A] } });
+  });
+
+  it("deu erro mas o grupo nasceu: usa ele e não cria outro", async () => {
+    const s = servidor({ recusa: () => true, nasceMesmoAssim: true, status: 500 });
+    expect(await evo(s.f).criarGrupo("syn-a", "Reservas", [A, B])).toBe("1777@g.us");
+    expect(s.criados()).toHaveLength(1);
+  });
+
+  it("a Evolution caiu no meio: não insiste (podia criar dois)", async () => {
+    const s = servidor({ recusa: () => true, status: 500 });
+    await expect(evo(s.f).criarGrupo("syn-a", "Reservas", [A, B])).rejects.toThrow(/não criou o grupo/);
+    expect(s.criados()).toHaveLength(1);
+  });
+
+  it("não criou mesmo: mostra o motivo de verdade e o outro caminho; número sem WhatsApp é dito na tela", async () => {
+    await expect(evo(servidor({ recusa: () => true }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/bad-request.*Ligar um grupo que já existe/);
+    await expect(evo(servidor({ semWhats: [A] }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/não reconhece este número: 5511911111111/);
+  });
+});

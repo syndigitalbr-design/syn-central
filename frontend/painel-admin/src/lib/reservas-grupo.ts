@@ -47,6 +47,39 @@ export function lerDia(texto: string, hoje: string): string | null {
   return null;
 }
 
+/**
+ * A resposta para um comando de reserva, ou null se a mensagem não é comando. `teste` = o grupo simulado do
+ * painel: só enxerga e cancela reservas de TESTE, e não fecha nem abre dia de verdade.
+ */
+export async function responderComandoReserva(db: Db, clinicaId: string, texto: string, o: { agora: Date; teste?: boolean }): Promise<string | null> {
+  const t = sem(texto);
+  if (!t || t.length > 40) return null;
+  const teste = !!o.teste;
+  const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  const fuso = ia?.fuso;
+  const hoje = diaDe(o.agora, fuso);
+
+  if (t === "reservas" || t === "ajuda") return AJUDA_GRUPO;
+  const cancelar = t.match(/^cancelar\s+(\d{4})$/);
+  if (cancelar) {
+    const r = await reservaPorCodigo(db, clinicaId, cancelar[1], o.agora);
+    if (!r || (teste && !r.teste)) return `Não achei reserva ${teste ? "de teste" : "ativa"} com o código ${cancelar[1]}.`;
+    await cancelarReserva(db, clinicaId, r.id, "cancelada pela equipe no grupo", { agora: o.agora });
+    return `✅ Reserva ${r.codigo} cancelada: ${quandoLegivel(r.inicio, fuso)}, ${pessoasTxt(r.pessoas)}, *${r.nome}*. O lugar voltou a ficar livre.${r.teste ? "" : " Avise o cliente, se precisar."}`;
+  }
+  const abreFecha = t.match(/^(fechar|abrir)\s+(.+)$/);
+  if (abreFecha) {
+    const dia = lerDia(abreFecha[2], hoje);
+    if (!dia) return null;
+    const fechar = abreFecha[1] === "fechar";
+    if (!teste) await fecharDia(db, null, clinicaId, dia, fechar);
+    const msg = fechar ? `🔒 ${diaLegivel(dia)} fechado: a IA não aceita mais reservas nesse dia. As que já existem continuam.` : `🔓 ${diaLegivel(dia)} aberto de novo para reservas.`;
+    return teste ? `${msg}\n\n🧪 Teste: nada mudou de verdade.` : msg;
+  }
+  const dia = lerDia(t.replace(/^reservas\s+(de\s+)?/, ""), hoje);
+  return dia ? textoListaDoDia(db, clinicaId, dia, teste) : null;
+}
+
 /** Trata a mensagem se for um comando de reserva num grupo de reservas. Devolve true se tratou. */
 export async function comandoDeReserva(db: Db, recursoId: string, texto: string, enviar?: Enviar, agora = new Date()): Promise<boolean> {
   const t = sem(texto);
@@ -54,42 +87,8 @@ export async function comandoDeReserva(db: Db, recursoId: string, texto: string,
   const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
   const cfg = (g?.config ?? {}) as { clinicaId?: string; instancia?: string };
   if (!g || !cfg.clinicaId || !grupoQuer(g, cfg.clinicaId, "reserva")) return false;
-  const clinicaId = cfg.clinicaId;
-  const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
-  const fuso = ia?.fuso;
-  const hoje = diaDe(agora, fuso);
-  const responder = async (msg: string) => {
-    if (enviar && cfg.instancia && g.whatsappGrupoId) await enviar(cfg.instancia, g.whatsappGrupoId, msg).catch((e) => console.error("[reservas no grupo]", e instanceof Error ? e.message : e));
-  };
-
-  if (t === "reservas" || t === "ajuda") {
-    await responder(AJUDA_GRUPO);
-    return true;
-  }
-  const cancelar = t.match(/^cancelar\s+(\d{4})$/);
-  if (cancelar) {
-    const r = await reservaPorCodigo(db, clinicaId, cancelar[1], agora);
-    if (!r) {
-      await responder(`Não achei reserva ativa com o código ${cancelar[1]}.`);
-      return true;
-    }
-    await cancelarReserva(db, clinicaId, r.id, "cancelada pela equipe no grupo", { agora });
-    await responder(`✅ Reserva ${r.codigo} cancelada: ${quandoLegivel(r.inicio, fuso)}, ${pessoasTxt(r.pessoas)}, *${r.nome}*. O lugar voltou a ficar livre.${r.teste ? "" : " Avise o cliente, se precisar."}`);
-    return true;
-  }
-  const abreFecha = t.match(/^(fechar|abrir)\s+(.+)$/);
-  if (abreFecha) {
-    const dia = lerDia(abreFecha[2], hoje);
-    if (!dia) return false;
-    const fechar = abreFecha[1] === "fechar";
-    await fecharDia(db, null, clinicaId, dia, fechar);
-    await responder(fechar ? `🔒 ${diaLegivel(dia)} fechado: a IA não aceita mais reservas nesse dia. As que já existem continuam.` : `🔓 ${diaLegivel(dia)} aberto de novo para reservas.`);
-    return true;
-  }
-  const dia = lerDia(t.replace(/^reservas\s+(de\s+)?/, ""), hoje);
-  if (dia) {
-    await responder(await textoListaDoDia(db, clinicaId, dia));
-    return true;
-  }
-  return false;
+  const r = await responderComandoReserva(db, cfg.clinicaId, texto, { agora });
+  if (r === null) return false;
+  if (enviar && cfg.instancia && g.whatsappGrupoId) await enviar(cfg.instancia, g.whatsappGrupoId, r).catch((e) => console.error("[reservas no grupo]", e instanceof Error ? e.message : e));
+  return true;
 }

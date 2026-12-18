@@ -100,14 +100,22 @@ export async function telaFecharDia(q: QuemMexe, dia: string, fechar: boolean): 
   return tentar(fechar ? "Dia fechado: a IA não aceita mais reservas nele." : "Dia aberto de novo para reservas.", async () => fecharDia(await db(), q.adminId, q.clinicaId, dia, fechar));
 }
 
+export type ModoReservas = "ligado" | "teste" | "desligado";
+/** Ligar para os clientes, só teste ou desligar (só a SYN; o painel do cliente não tem esse botão). */
+export async function telaModo(q: QuemMexe, modo: ModoReservas): Promise<Resultado> {
+  if (!q.podeLigar) return { erro: "Só a SYN liga e desliga as reservas." };
+  return tentar(modo === "ligado" ? "Ligada para os clientes." : modo === "teste" ? "Só teste no WhatsApp." : "Desligada.", async () => {
+    const banco = await db();
+    await salvarConfigReservas(banco, q.adminId, q.clinicaId, { ...(await lerConfigReservas(banco, q.clinicaId)), ligado: modo === "ligado", soTeste: modo === "teste" });
+  });
+}
+
 export async function telaConfig(q: QuemMexe, f: FormData): Promise<Resultado> {
   return tentar("Configuração das reservas salva.", async () => {
     const banco = await db();
     const atual = await lerConfigReservas(banco, q.clinicaId);
     const cfg: Partial<ConfigReservas> = {
       ...atual,
-      // o painel do cliente não liga nem desliga (só a SYN)
-      ligado: q.podeLigar ? f.get("ligado") === "on" : atual.ligado,
       dias: DIAS_SEMANA.map((_, i) => {
         const abre = txt(f, `d${i}_abre`);
         const fecha = txt(f, `d${i}_fecha`);

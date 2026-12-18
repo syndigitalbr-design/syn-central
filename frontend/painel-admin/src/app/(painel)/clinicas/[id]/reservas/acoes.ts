@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { Resultado } from "@/components/formulario";
 import { exigirEscrita } from "@/lib/auth/sessao";
-import { telaAlterar, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaPresenca, type QuemMexe } from "@/lib/reservas-tela";
+import { db } from "@/db";
+import { tentar } from "@/lib/acao";
+import { trocarAgendaPorReservas } from "@/lib/reservas";
+import { telaAlterar, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaModo, telaPresenca, type ModoReservas, type QuemMexe } from "@/lib/reservas-tela";
 
 /** Reservas no admin (18/12/2026): a SYN pode tudo, inclusive ligar e desligar. */
 async function quem(clinicaId: string): Promise<QuemMexe> {
@@ -29,6 +32,70 @@ export async function acaoReservaPresenca(id: string, reservaId: string, status:
 }
 export async function acaoReservaFecharDia(id: string, dia: string, fechar: boolean, _: Resultado) {
   return pronto(id, await telaFecharDia(await quem(id), dia, fechar));
+}
+export async function acaoReservaModo(id: string, modo: ModoReservas, _: Resultado) {
+  return pronto(id, await telaModo(await quem(id), modo));
+}
+
+// ── teste na aba Reservas: a conversa com a IA e o grupo simulado ──
+
+/** Mensagem do "cliente": a IA responde em segundo plano, no ritmo do WhatsApp, com o prompt deste cliente. */
+export async function acaoTesteMensagem(id: string, texto: string): Promise<void> {
+  const a = await exigirEscrita();
+  const msg = texto.trim().slice(0, 1000);
+  if (!msg) return;
+  const c = await import("@/lib/conversa-teste");
+  const { avisarTelaMudou } = await import("@/lib/ao-vivo");
+  const { chaveTesteReservas } = await import("@/lib/reservas-teste");
+  const { promptDoCliente } = await import("@/lib/ia-grupo-dono");
+  const { responderTeste } = await import("@/lib/teste-ia");
+  const { simular } = await import("@/lib/simulador");
+  const banco = await db();
+  const prompt = await promptDoCliente(banco, id);
+  const chave = chaveTesteReservas(id);
+  const nome = a.nome.trim().split(/\s+/)[0];
+  c.adicionarFala(chave, { de: "cliente", texto: msg, em: new Date().toISOString(), quem: nome });
+  const rodada = c.novaRodada(chave);
+  avisarTelaMudou();
+  void responderTeste(
+    banco,
+    id,
+    rodada,
+    { ...prompt, quem: nome, chave },
+    {
+      esperar: (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms))),
+      agora: () => new Date(),
+      avisar: avisarTelaMudou,
+      simular: async (b, cid, p) => {
+        const r = await simular(b, cid, { ...p, testarReservas: true });
+        // o texto do erro é da aba IA; aqui, diz onde fica
+        return r.ok ? r : { ...r, erro: r.erro.replace("(abaixo, em", "(na aba IA deste cliente, em") };
+      },
+    },
+  ).catch((e) => {
+    console.error("[teste das reservas]", e instanceof Error ? e.message : e);
+    c.marcarSituacao(chave, null);
+    c.liberar(chave);
+    avisarTelaMudou();
+  });
+}
+export async function acaoTesteGrupo(id: string, texto: string): Promise<void> {
+  const a = await exigirEscrita();
+  const { escreverNoGrupoSimulado } = await import("@/lib/reservas-teste");
+  await escreverNoGrupoSimulado(await db(), id, texto, a.nome.trim().split(/\s+/)[0]);
+}
+export async function acaoTesteRecomecar(id: string): Promise<void> {
+  await exigirEscrita();
+  const { recomecarTesteReservas } = await import("@/lib/reservas-teste");
+  await recomecarTesteReservas(await db(), id);
+}
+
+/** Tira a aba Agenda deste cliente e deixa a Reservas no lugar (ou volta). */
+export async function acaoTrocarAgenda(id: string, trocar: boolean, _: Resultado): Promise<Resultado> {
+  const a = await exigirEscrita();
+  const r = await tentar(trocar ? "Pronto: a Agenda saiu e a Reservas ficou no lugar." : "A Agenda voltou.", async () => trocarAgendaPorReservas(await db(), a.id, id, trocar));
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
 }
 export async function acaoReservaConfig(id: string, _: Resultado, f: FormData) {
   return pronto(id, await telaConfig(await quem(id), f));

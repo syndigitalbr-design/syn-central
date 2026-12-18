@@ -236,7 +236,7 @@ async function responderUmaVez(
 }
 
 /** O prompt do cliente como está na aba IA: o que está escrito (rascunho), senão o publicado. */
-async function promptDoCliente(db: Db, clinicaId: string): Promise<{ prompt: string; versaoPrompt: "rascunho" | "publicado" }> {
+export async function promptDoCliente(db: Db, clinicaId: string): Promise<{ prompt: string; versaoPrompt: "rascunho" | "publicado" }> {
   const [ia] = await db.select({ prompt: clinicaIa.prompt, rascunho: clinicaIa.promptRascunho }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   return ia?.rascunho?.trim() ? { prompt: ia.rascunho, versaoPrompt: "rascunho" } : { prompt: ia?.prompt ?? "", versaoPrompt: "publicado" };
 }

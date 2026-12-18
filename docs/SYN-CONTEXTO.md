@@ -123,7 +123,7 @@
 | `n8n` | app | template n8n + Postgres + runner, imagens `:latest`. `WEBHOOK_URL=https://webhook.syngroup.online` |
 | `n8n-db` | postgres | banco do n8n. **Não mexer.** |
 | `n8n-runner` | app | runner do n8n |
-| `evolution-api` | app | Evolution API **v2.3.7** (`evoapicloud/evolution-api:latest`). `SERVER_URL=https://$(PRIMARY_DOMAIN)` (correto) |
+| `evolution-api` | app | Evolution API **v2.3.8** (conferido em 18/12/2026) (`evoapicloud/evolution-api:latest`). `SERVER_URL=https://$(PRIMARY_DOMAIN)` (correto) |
 | `evolution-api-db` | postgres | banco da Evolution. **Não mexer.** |
 | `evolution-api-redis` | redis | cache da Evolution |
 | `syn-central-db` | postgres 18 | **banco do painel admin**: banco `syn_central`, usuário `syn`, host interno `agenciadeia_syn-central-db:5432` |

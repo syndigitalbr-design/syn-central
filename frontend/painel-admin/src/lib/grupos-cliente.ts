@@ -56,7 +56,7 @@ export const MODELOS_GRUPO = {
     titulo: "Reservas de mesa",
     curto: "Chega cada reserva de mesa que a IA fechar.",
     emoji: "🍽️",
-    explica: "Toda vez que a IA fechar uma reserva com um cliente (dia, hora, quantas pessoas e nome, confirmados por ele), chega um aviso aqui. Também avisa quando a reserva muda ou é cancelada. Com este grupo, a IA deste cliente passa a fazer reservas.",
+    explica: "Toda vez que a IA fechar uma reserva com um cliente (dia, hora, quantas pessoas e nome, confirmados por ele), chega um aviso aqui. Também avisa quando a reserva muda ou é cancelada. Para a IA fazer reservas, ligue também na aba Reservas do cliente.",
     nome: (cliente: string) => `🍽️ Reservas | ${cliente}`,
     descricao: (cliente: string) =>
       `Grupo de reservas de mesa de ${cliente}, criado pela SYN.\nAqui chega cada reserva que a IA fechar com um cliente: dia, hora, pessoas e nome. Também chega quando muda ou é cancelada.\nConfira e anote na lista de reservas.`,
@@ -253,6 +253,19 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
     await evo.promoverAdmin(instancia, r.whatsappGrupoId!, [equipe.responsavel.numero]);
   } catch (e) {
     aviso = e instanceof Error ? e.message : "Não deu para tornar o responsável administrador.";
+  }
+  // quem o WhatsApp não deixou colocar (privacidade) entra pelo link de convite (18/12/2026)
+  try {
+    const dentro = (await evo.participantesDoGrupo(instancia, r.whatsappGrupoId!)).length;
+    const eu = (await evo.perfil(instancia).catch(() => null))?.numero ?? null;
+    const esperados = new Set(numeros.filter((n) => !eu || !mesmoNumero(n, eu))).size + 1;
+    if (dentro > 0 && dentro < esperados) {
+      const link = await evo.conviteDoGrupo(instancia, r.whatsappGrupoId!);
+      const n = esperados - dentro;
+      aviso = `${n === 1 ? "1 pessoa não entrou" : `${n} pessoas não entraram`} no grupo (a privacidade do WhatsApp dela${n === 1 ? "" : "s"} não deixou).${link ? ` Mande este link para entrar: ${link}` : ""}`;
+    }
+  } catch (e) {
+    console.error("[grupo] conferir quem entrou", e instanceof Error ? e.message : e);
   }
   // 10/12/2026: 5 s depois de criar, o número que criou manda a 1ª mensagem ("Grupo criado!"), para o
   // grupo já ter conversa e confirmar que as mensagens chegam (por fora: nunca atrapalha a criação)

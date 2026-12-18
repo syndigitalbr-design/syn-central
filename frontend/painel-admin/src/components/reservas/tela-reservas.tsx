@@ -19,6 +19,8 @@ export type AcoesReservas = {
   presenca: (id: string, status: "chegou" | "nao_veio" | "confirmada") => AcaoFormulario;
   fecharDia: (dia: string, fechar: boolean) => AcaoFormulario;
   config: AcaoFormulario;
+  /** Só no admin: tirar a aba Agenda e deixar a Reservas no lugar. */
+  trocarAgenda?: (trocar: boolean) => AcaoFormulario;
 };
 
 type Dados = Awaited<ReturnType<typeof dadosDaTela>>;
@@ -31,7 +33,7 @@ const COR_STATUS: Record<Reserva["status"], string> = {
   cancelada: "bg-falha/15 text-tinta-suave line-through",
 };
 
-export function TelaReservas({ dados, acoes, endereco, podeLigar }: { dados: Dados; acoes: AcoesReservas; endereco: string; podeLigar: boolean }) {
+export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: AcoesReservas; endereco: string }) {
   const { cfg, dia, hoje, lista, ocupados, proximos, fuso } = dados;
   const janela = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()];
   const fechado = cfg.fechados.includes(dia);
@@ -42,13 +44,6 @@ export function TelaReservas({ dados, acoes, endereco, podeLigar }: { dados: Dad
 
   return (
     <div className="space-y-4">
-      {!cfg.ligado && (
-        <p role="status" className="rounded-xl border-2 border-dashed border-atencao bg-atencao/10 p-3 text-sm">
-          <b>As reservas estão desligadas.</b> A IA não faz reservas e o grupo não recebe avisos.{" "}
-          {podeLigar ? "Ligue em Configuração das reservas, aqui embaixo." : "Fale com a SYN para ligar."}
-        </p>
-      )}
-
       {/* dia escolhido */}
       <Painel
         titulo={`Reservas de ${diaLegivel(dia)}${dia === hoje ? " (hoje)" : ""}`}
@@ -152,20 +147,31 @@ export function TelaReservas({ dados, acoes, endereco, podeLigar }: { dados: Dad
         </Painel>
       </div>
 
+      {acoes.trocarAgenda && (
+        <Painel
+          titulo={cfg.semAgenda ? "Este cliente usa Reservas no lugar da Agenda" : "Este cliente é restaurante?"}
+          descricao={
+            cfg.semAgenda
+              ? "A aba Agenda está escondida aqui e no painel do cliente. Nada dela foi apagado."
+              : "Tire a aba Agenda e deixe a Reservas no lugar, aqui e no painel do cliente. A IA para de marcar horários comuns. Nada é apagado."
+          }
+        >
+          <Formulario
+            key={String(cfg.semAgenda)}
+            acao={acoes.trocarAgenda(!cfg.semAgenda)}
+            textoBotao={cfg.semAgenda ? "Mostrar a Agenda de novo" : "Trocar Agenda por Reservas"}
+            variante="secundario"
+            className=""
+            semRascunho
+          >
+            {null}
+          </Formulario>
+        </Painel>
+      )}
+
       <Painel titulo="Configuração das reservas" faixa="roxo">
         <Recolhivel chave="reservas-config" rotulo="Configuração">
           <Formulario key={JSON.stringify(cfg)} acao={acoes.config} textoBotao="Salvar configuração" variante="secundario" className="space-y-4" rascunhoId="reservas-config">
-            {podeLigar && (
-              <label className="flex items-start gap-2 rounded-xl border-2 border-contorno p-3">
-                <input type="checkbox" name="ligado" defaultChecked={cfg.ligado} className="mt-1 size-4 accent-[var(--acao)]" />
-                <span>
-                  <b>Reservas ligadas</b>
-                  <span className="block text-sm text-tinta-suave">
-                    Ligado, a IA deste cliente faz reservas pelo WhatsApp (conferindo os lugares antes de confirmar), aparece a aba Reservas no painel dele e os avisos vão para o grupo que tiver &quot;Reserva de mesa&quot; ligado.
-                  </span>
-                </span>
-              </label>
-            )}
             <fieldset>
               <legend className="mb-1 text-sm font-bold">Dias e horários que aceitam reserva (primeira e última hora de chegada; vazio = não aceita)</legend>
               <div className="divide-y-2 divide-dashed divide-linha">

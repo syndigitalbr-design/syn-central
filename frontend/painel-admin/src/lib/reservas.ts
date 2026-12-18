@@ -25,6 +25,8 @@ export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", 
 export type Janela = { abre: string; fecha: string };
 export type ConfigReservas = {
   ligado: boolean;
+  /** Só teste: a IA reserva na Conversa de teste e no grupo "Fale com a IA", nunca com clientes de verdade. */
+  soTeste: boolean;
   /** Um por dia da semana (0 = domingo). null = não aceita reserva nesse dia. */
   dias: (Janela | null)[];
   /** Lugares (pessoas) por noite. */
@@ -38,6 +40,8 @@ export type ConfigReservas = {
   lembreteTexto: string;
   /** Dias fechados para reserva (AAAA-MM-DD). */
   fechados: string[];
+  /** Restaurante: a aba Agenda some (admin e painel do cliente) e a Reservas fica no lugar dela. */
+  semAgenda: boolean;
 };
 
 /** Com reservas ligadas e agenda desligada: a regra "você não marca horários" não pode barrar reserva de mesa. */
@@ -47,6 +51,7 @@ export const BLOCO_SEM_AGENDA_COM_RESERVA =
 export const LEMBRETE_PADRAO = "Oi, {nome}! Passando para lembrar da sua reserva {quando}, mesa para {pessoas}, na {empresa}. Até lá! Se precisar mudar ou cancelar, é só responder aqui.";
 export const RESERVAS_PADRAO: ConfigReservas = {
   ligado: false,
+  soTeste: false,
   dias: Array.from({ length: 7 }, () => ({ abre: "18:00", fecha: "23:00" })),
   lugares: 60,
   maxPorReserva: 20,
@@ -55,6 +60,7 @@ export const RESERVAS_PADRAO: ConfigReservas = {
   lembreteHoras: 3,
   lembreteTexto: LEMBRETE_PADRAO,
   fechados: [],
+  semAgenda: false,
 };
 
 const chaveCfg = (clinicaId: string) => `reservas:${clinicaId}`;
@@ -67,6 +73,7 @@ export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
   const n = (v: unknown, padrao: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : padrao);
   const cfg: ConfigReservas = {
     ligado: c.ligado === true,
+    soTeste: c.soTeste === true && c.ligado !== true,
     dias: Array.from({ length: 7 }, (_, i) => {
       const d = c.dias?.[i];
       if (!d) return null;
@@ -81,15 +88,23 @@ export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
     lembreteHoras: n(c.lembreteHoras, RESERVAS_PADRAO.lembreteHoras),
     lembreteTexto: (c.lembreteTexto ?? LEMBRETE_PADRAO).trim().slice(0, 600) || LEMBRETE_PADRAO,
     fechados: [...new Set((c.fechados ?? []).filter((d) => DIA.test(d)))].sort().slice(-200),
+    semAgenda: c.semAgenda === true,
   };
   if (cfg.lugares < 1 || cfg.lugares > 5000) throw new Error("Lugares por noite: de 1 a 5.000.");
   if (cfg.maxPorReserva < 1 || cfg.maxPorReserva > cfg.lugares) throw new Error("O máximo de pessoas numa reserva vai de 1 até os lugares por noite.");
   if (cfg.antecedenciaMin < 0 || cfg.antecedenciaMin > 7 * 24 * 60) throw new Error("A antecedência vai de 0 a 7 dias.");
   if (cfg.diasAFrente < 1 || cfg.diasAFrente > 365) throw new Error("Aceitar reservas de 1 a 365 dias à frente.");
   if (cfg.lembreteHoras < 0 || cfg.lembreteHoras > 72) throw new Error("O lembrete vai de 0 (sem lembrete) a 72 horas antes.");
-  if (cfg.ligado && !cfg.dias.some(Boolean)) throw new Error("Marque pelo menos um dia que aceita reserva.");
+  if ((cfg.ligado || cfg.soTeste) && !cfg.dias.some(Boolean)) throw new Error("Marque pelo menos um dia que aceita reserva.");
   return cfg;
 }
+
+/**
+ * Quem está pedindo: false = cliente de verdade; true = teste pelo WhatsApp ou pela aba IA (vale no "Só
+ * teste"); "sempre" = o teste da aba Reservas, que funciona até com tudo desligado.
+ */
+export type Simulacao = boolean | "sempre";
+export const iaReserva = (cfg: ConfigReservas, simulacao: Simulacao = false) => cfg.ligado || simulacao === "sempre" || (simulacao && cfg.soTeste);
 
 export async function lerConfigReservas(db: Db, clinicaId: string): Promise<ConfigReservas> {
   const [r] = await db.select({ valor: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chaveCfg(clinicaId)));
@@ -110,6 +125,16 @@ export async function salvarConfigReservas(db: Db, adminId: string | null, clini
   await registrarAuditoria(db, { adminId, acao: "reservas.config", alvo: clinicaId, depois: cfg, sucesso: true });
   avisarTelaMudou();
   return cfg;
+}
+
+/**
+ * Troca a Agenda pela Reservas neste cliente (ou volta). Ao trocar, a IA também para de marcar horários
+ * comuns: a aba que liga e desliga isso some. Nada é apagado (Google conectado, serviços, horários).
+ */
+export async function trocarAgendaPorReservas(db: Db, adminId: string | null, clinicaId: string, trocar: boolean) {
+  const cfg = await lerConfigReservas(db, clinicaId);
+  if (trocar) await db.update(clinicaIa).set({ agendaLigada: false }).where(eq(clinicaIa.clinicaId, clinicaId));
+  return salvarConfigReservas(db, adminId, clinicaId, { ...cfg, semAgenda: trocar });
 }
 
 /** Fecha (ou reabre) um dia para reservas: tela e grupo ("fechar sexta"). */
@@ -346,7 +371,7 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
   const r = await comTrava(db, clinicaId, async (tx) => {
     const { de, ate } = limitesDoDia(diaDe(d.inicio, fuso), fuso);
     const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso)).get(diaDe(d.inicio, fuso)) ?? 0;
-    const erro = conferirReserva(cfg, d.inicio, d.pessoas, ocup, o.agora, fuso);
+    const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste }, d.inicio, d.pessoas, ocup, o.agora, fuso);
     if (erro) throw new Error(erro);
     // mesma pessoa, mesmo dia e hora: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
@@ -409,7 +434,7 @@ export async function alterarReserva(
     if (mudouLugar) {
       const { de, ate } = limitesDoDia(diaDe(inicio, fuso), fuso);
       const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso, atual.id)).get(diaDe(inicio, fuso)) ?? 0;
-      const erro = conferirReserva(cfg, inicio, pessoas, ocup, o.agora, fuso);
+      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste }, inicio, pessoas, ocup, o.agora, fuso);
       if (erro) throw new Error(erro);
     }
     const [r] = await tx
@@ -487,14 +512,14 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
 }
 
 /** Lista de um dia para o grupo ("hoje", "amanhã", "20/12"). */
-export async function textoListaDoDia(db: Db, clinicaId: string, dia: string) {
+export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, teste = false) {
   const cfg = await lerConfigReservas(db, clinicaId);
   const { fuso, empresa } = await fusoEEmpresa(db, clinicaId);
-  const l = (await reservasDoDia(db, clinicaId, dia, fuso)).filter((r) => !r.teste && r.status !== "cancelada");
+  const l = (await reservasDoDia(db, clinicaId, dia, fuso)).filter((r) => r.teste === teste && r.status !== "cancelada");
   const total = l.reduce((t, r) => t + r.pessoas, 0);
   const estado = cfg.fechados.includes(dia) || !cfg.dias[semanaDe(dia)] ? " (fechado para novas reservas)" : "";
   return [
-    `📋 *Reservas de ${diaLegivel(dia)}* | ${empresa}${estado}`,
+    `${teste ? "🧪 " : ""}📋 *Reservas de ${diaLegivel(dia)}* | ${empresa}${estado}`,
     ...(l.length
       ? l.map((r) => `${horaDe(r.inicio, fuso)} · ${pessoasTxt(r.pessoas)} · *${r.nome}*${r.telefone ? ` (${formatarTelefone(r.telefone)})` : ""}${r.obs ? ` · ${r.obs}` : ""}${r.status === "chegou" ? " · ✅ chegou" : r.status === "nao_veio" ? " · não veio" : ""} · cód ${r.codigo}`)
       : ["Nenhuma reserva."]),

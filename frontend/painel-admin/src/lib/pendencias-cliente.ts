@@ -4,6 +4,7 @@ import { clinicaIa, clinicas, clinicaWhatsapp, contratoArquivos, contratos, goog
 import { registrarAuditoria } from "./auditoria";
 import { lerFormulario } from "./formulario-cliente";
 import { donoCliente } from "./integracoes/google";
+import { lerConfigReservas } from "./reservas";
 
 /**
  * O que o cliente ainda NÃO fez para a implantação ficar pronta (09/12/2026).
@@ -24,7 +25,7 @@ export type Pendencia = { aba: string; texto: string; esperandoCliente?: boolean
 export const ficaVermelha = (p: Pendencia) => !p.esperandoCliente && !p.oculta;
 
 export async function pendenciasDoCliente(db: Db, clinicaId: string): Promise<Pendencia[]> {
-  const [[wa], [ia], [google], listaContratos, [acesso], formulario] = await Promise.all([
+  const [[wa], [ia], [google], listaContratos, [acesso], formulario, reservas] = await Promise.all([
     db.select({ status: clinicaWhatsapp.status }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId)),
     db.select({ prompt: clinicaIa.prompt, ligada: clinicaIa.ligada }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId)),
     db
@@ -37,10 +38,12 @@ export async function pendenciasDoCliente(db: Db, clinicaId: string): Promise<Pe
       .where(and(eq(contratos.clinicaId, clinicaId), ne(contratos.status, "cancelado"))),
     db.select({ id: usuariosCliente.id }).from(usuariosCliente).where(eq(usuariosCliente.clinicaId, clinicaId)).limit(1),
     lerFormulario(db, clinicaId),
+    lerConfigReservas(db, clinicaId),
   ]);
   const p: Pendencia[] = [];
   if (wa?.status !== "conectado") p.push({ aba: "whatsapp", texto: "WhatsApp não conectado" });
-  if (!google) p.push({ aba: "agenda", texto: "Google Agenda não conectada" });
+  // restaurante com Reservas no lugar da Agenda não precisa de Google Agenda (18/12/2026)
+  if (!google && !reservas.semAgenda) p.push({ aba: "agenda", texto: "Google Agenda não conectada" });
   if (!formulario || formulario.status === "rascunho") p.push({ aba: "formulario", texto: "Formulário não enviado", oculta: true });
   else if (formulario.status === "enviado") p.push({ aba: "formulario", texto: "Formulário", esperandoCliente: true });
   else if (!formulario.lidoEm) p.push({ aba: "formulario", texto: "O cliente respondeu o formulário: abra para ler", suaVez: true, naoBloqueia: true });

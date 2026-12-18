@@ -381,7 +381,7 @@ export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
  * Com `agora` (atendimento, follow-up e simulador), vão no FIM a data e a hora de agora e, com a agenda
  * real ligada, os horários livres. Ficam depois da marca de cache (mudam a cada resposta).
  */
-export async function montarSistema(db: Db, clinicaId: string, prompt: string, agora?: Date): Promise<string | string[]> {
+export async function montarSistema(db: Db, clinicaId: string, prompt: string, agora?: Date, simulacao: import("./reservas").Simulacao = false): Promise<string | string[]> {
   const [ia] = await db
     .select({ agenda: clinicaIa.agendaLigada, comportamento: clinicaIa.comportamentoIds, fuso: clinicaIa.agendaFuso })
     .from(clinicaIa)
@@ -393,14 +393,14 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10), real) : "";
   const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
   // reservas de mesa (18/12/2026): com elas ligadas, "sem agenda" deixa claro que reserva de mesa pode
-  const { lerConfigReservas, BLOCO_SEM_AGENDA_COM_RESERVA } = await import("./reservas");
-  const comReservas = (await lerConfigReservas(db, clinicaId)).ligado;
+  const { iaReserva, lerConfigReservas, BLOCO_SEM_AGENDA_COM_RESERVA } = await import("./reservas");
+  const comReservas = iaReserva(await lerConfigReservas(db, clinicaId), simulacao);
   const { BLOCO_RESERVAS_FERRAMENTAS, blocoReservasLivres } = await import("./reservas-ferramentas");
   const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? (comReservas ? BLOCO_SEM_AGENDA_COM_RESERVA : BLOCO_SEM_AGENDA) : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
-  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora) : ""].filter(Boolean);
+  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora, simulacao) : ""].filter(Boolean);
 }
 
 /** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */

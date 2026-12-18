@@ -1,7 +1,8 @@
 import { chamarServico } from "./http";
 import { lidDe } from "../whatsapp/lid";
 
-export { IntegracaoIndisponivel } from "./http";
+import { IntegracaoIndisponivel } from "./http";
+export { IntegracaoIndisponivel };
 
 export type StatusEvolution =
   "conectado" | "desconectado" | "conectando" | "inexistente";
@@ -287,35 +288,81 @@ export function criarEvolution(cfg: Config) {
       };
     },
 
-    /** Cria um grupo no WhatsApp pelo número desta instância. Devolve o id do grupo (…@g.us). */
-    async criarGrupo(
-      instancia: string,
-      nomeGrupo: string,
-      participantes: string[],
-      descricao?: string,
-    ): Promise<string> {
-      const { status, dados } = await chamar(
-        "POST",
-        `/group/create/${nome(instancia)}`,
-        {
-          subject: nomeGrupo,
-          participants: participantes,
-          ...(descricao ? { description: descricao } : {}),
-        },
-      );
-      if (status >= 400) {
-        console.error("[evolution] criar grupo", status, motivoDe(dados));
-        throw new Error(
-          "O WhatsApp não criou o grupo. Confira se os números estão certos, com DDD, e se essas pessoas têm o número que cria o grupo salvo nos contatos delas (a privacidade do WhatsApp pode não deixar adicionar quem não tem).",
-        );
+    /**
+     * Cria um grupo no WhatsApp pelo número desta instância. Devolve o id do grupo (…@g.us).
+     * POR ETAPAS (18/12/2026): um número recusado derrubava o grupo inteiro e o motivo sumia.
+     *  1. tira quem não tem WhatsApp; 2. tenta com todos; 3. se recusar, cria com UMA pessoa e põe as
+     *  outras depois; 4. a descrição vai separada (se falhar, o grupo continua valendo).
+     * Antes de tentar de novo, confere se o grupo nasceu mesmo com o erro, para nunca criar dois.
+     */
+    async criarGrupo(instancia: string, nomeGrupo: string, participantes: string[], descricao?: string): Promise<string> {
+      const pedir = async (pessoas: string[]): Promise<{ id: string } | { motivo: string }> => {
+        let resposta: Awaited<ReturnType<typeof chamar>>;
+        try {
+          resposta = await chamar("POST", `/group/create/${nome(instancia)}`, { subject: nomeGrupo, participants: pessoas }, 30_000);
+        } catch (e) {
+          if (!(e instanceof IntegracaoIndisponivel)) throw e;
+          console.error("[evolution] criar grupo", e.message);
+          return { motivo: e.message };
+        }
+        const { status, dados } = resposta;
+        if (status >= 400) {
+          console.error("[evolution] criar grupo", status, motivoDe(dados));
+          return { motivo: `erro ${status}${motivoDe(dados) ? `: ${motivoDe(dados)}` : ""}` };
+        }
+        const id = (dados.id ?? (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
+        if (typeof id !== "string" || !id.endsWith("@g.us")) throw new Error("O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.");
+        return { id };
+      };
+      /** Um grupo com este nome que acabou de nascer (a Evolution deu erro depois de criar). */
+      const nasceu = async (desde: number) => {
+        const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`, undefined, 20_000);
+        if (status >= 400) throw new Error("O WhatsApp deu erro ao criar o grupo e não deixou conferir se ele nasceu. Veja no celular antes de tentar de novo.");
+        const g = (Array.isArray(dados) ? dados : []).find((x: { subject?: unknown; creation?: unknown }) => x.subject === nomeGrupo && typeof x.creation === "number" && x.creation * 1000 >= desde) as { id?: unknown } | undefined;
+        return typeof g?.id === "string" ? g.id : null;
+      };
+      const inicio = Date.now() - 60_000; // folga para relógios diferentes
+
+      const tem = await Promise.all(participantes.map((n) => this.numeroTemWhatsapp(instancia, n).catch(() => true)));
+      const pessoas = participantes.filter((_, i) => tem[i]);
+      if (!pessoas.length) throw new Error(`O WhatsApp não reconhece ${participantes.length === 1 ? "este número" : "estes números"}: ${participantes.join(", ")}. Corrija em 👥 Quem entra (com DDD) e tente de novo.`);
+
+      let id: string | null = null;
+      let motivo = "";
+      const r = await pedir(pessoas);
+      if ("id" in r) id = r.id;
+      else {
+        motivo = r.motivo;
+        id = await nasceu(inicio);
+        // sem resposta clara (caiu ou demorou), não insiste: o grupo ainda pode nascer
+        for (const p of pessoas.length > 1 && r.motivo.startsWith("erro 4") ? pessoas.slice(0, 4) : []) {
+          if (id) break;
+          const um = await pedir([p]);
+          if ("id" in um) {
+            id = um.id;
+            for (const o of pessoas.filter((x) => x !== p)) await this.adicionarAoGrupo(instancia, id, [o]).catch((e) => console.error("[evolution] pôr no grupo", e instanceof Error ? e.message : e));
+          } else id = await nasceu(inicio);
+        }
       }
-      const id = (dados.id ??
-        (dados.groupMetadata as { id?: unknown } | undefined)?.id) as unknown;
-      if (typeof id !== "string" || !id.endsWith("@g.us"))
+      if (!id)
         throw new Error(
-          "O grupo foi pedido, mas o WhatsApp não devolveu o código dele. Confira no celular.",
+          `O WhatsApp não criou o grupo (${motivo}). Dá para resolver assim: crie o grupo pelo celular, coloque nele o número da SYN e ligue em Operação → Controle → Grupos → "Ligar um grupo que já existe".`,
         );
+      if (descricao) {
+        const jid = id;
+        await chamar("POST", `/group/updateGroupDescription/${nome(instancia)}?groupJid=${encodeURIComponent(jid)}`, { groupJid: jid, description: descricao })
+          .then(({ status, dados }) => status >= 400 && console.error("[evolution] descrição do grupo", status, motivoDe(dados)))
+          .catch((e) => console.error("[evolution] descrição do grupo", e instanceof Error ? e.message : e));
+      }
       return id;
+    },
+
+    /** O link de convite do grupo (para quem o WhatsApp não deixou colocar direto). */
+    async conviteDoGrupo(instancia: string, grupoId: string): Promise<string | null> {
+      const { status, dados } = await chamar("GET", `/group/inviteCode/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`);
+      if (status >= 400) return null;
+      const d = dados as { inviteUrl?: unknown; inviteCode?: unknown };
+      return typeof d.inviteUrl === "string" ? d.inviteUrl : typeof d.inviteCode === "string" ? `https://chat.whatsapp.com/${d.inviteCode}` : null;
     },
 
     /** Torna estes números administradores do grupo (09/12/2026: o responsável do cliente). */

@@ -238,6 +238,61 @@ describe("a IA reservando (ferramentas)", () => {
     expect(l.find((x) => x.teste)?.status).toBe("cancelada");
   });
 
+  it("teste da aba Reservas: funciona desligado, o grupo simulado recebe o aviso e nunca toca no que é de verdade", async () => {
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const { escreverNoGrupoSimulado, lerGrupoSimulado, recomecarTesteReservas } = await import("./reservas-teste");
+    const real = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "painel" }, o);
+    await salvarConfigReservas(db, null, rocks, { ...CFG, ligado: false });
+    await recomecarTesteReservas(db, rocks, new Date(Date.now() - 60_000));
+    const teste = { contatoId: null, conversaId: null, telefone: "", agora: AGORA };
+    expect(await ferramentasDeReserva(db, rocks, { ...teste, simulacao: true })).toBeNull();
+    const f = (await ferramentasDeReserva(db, rocks, { ...teste, simulacao: "sempre" }))!;
+    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Ana" })).toMatchObject({ ok: true });
+    const textos = async () => (await lerGrupoSimulado(db, rocks)).map((x) => x.texto);
+    expect(await textos()).toEqual([expect.stringMatching(/TESTE[\s\S]*Nova reserva[\s\S]*Ana/)]);
+    for (const msg of ["19/12", "fechar 19/12", `cancelar ${real.codigo}`]) await escreverNoGrupoSimulado(db, rocks, msg, "Matheus", AGORA);
+    const t = (await textos()).join("\n---\n");
+    expect(t).toMatch(/Reservas de sáb 19\/12[\s\S]*\*Ana\*/);
+    expect(t).not.toContain("*Real*");
+    expect(t).toContain("nada mudou de verdade");
+    expect(t).toContain(`Não achei reserva de teste com o código ${real.codigo}`);
+    expect((await lerConfigReservas(db, rocks)).fechados).toEqual([]);
+    await recomecarTesteReservas(db, rocks);
+    expect(await textos()).toEqual([]);
+    expect((await db.select().from(reservas)).map((r) => [r.nome, r.status]).sort()).toEqual([
+      ["Ana", "cancelada"],
+      ["Real", "confirmada"],
+    ]);
+  });
+
+  it("modo Só teste: reserva no teste e avisa o grupo, mas cliente de verdade não reserva", async () => {
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const { montarSistema } = await import("./ia-contexto");
+    await salvarConfigReservas(db, null, rocks, { ...CFG, ligado: false, soTeste: true });
+    const p = await contato("Real");
+    expect(await ferramentasDeReserva(db, rocks, { ...p, agora: AGORA })).toBeNull();
+    expect([await montarSistema(db, rocks, "Oi", AGORA)].flat().join()).not.toContain("ver_reservas_livres");
+    expect([await montarSistema(db, rocks, "Oi", AGORA, true)].flat().join()).toContain("ver_reservas_livres");
+    await expect(criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "painel" }, o)).rejects.toThrow(/desligadas/);
+    const f = (await ferramentasDeReserva(db, rocks, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: AGORA }))!;
+    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Teste" })).toMatchObject({ ok: true, acao: "reservou" });
+    expect(await f.executar("alterar_reserva", { pessoas: 5 })).toMatchObject({ ok: true });
+    expect((await db.select().from(reservas)).map((r) => [r.teste, r.pessoas])).toEqual([[true, 5]]);
+  });
+
+  it("trocar Agenda por Reservas: some a cobrança do Google, a IA para de marcar horários e dá para voltar", async () => {
+    const { trocarAgendaPorReservas } = await import("./reservas");
+    const { pendenciasDoCliente } = await import("./pendencias-cliente");
+    const { clinicaIa } = await import("@/db/schema");
+    await db.update(clinicaIa).set({ agendaLigada: true }).where(eq(clinicaIa.clinicaId, rocks));
+    await trocarAgendaPorReservas(db, null, rocks, true);
+    expect((await pendenciasDoCliente(db, rocks)).map((x) => x.aba)).not.toContain("agenda");
+    expect((await db.select({ l: clinicaIa.agendaLigada }).from(clinicaIa).where(eq(clinicaIa.clinicaId, rocks)))[0].l).toBe(false);
+    expect((await lerConfigReservas(db, rocks)).lugares).toBe(10);
+    await trocarAgendaPorReservas(db, null, rocks, false);
+    expect((await pendenciasDoCliente(db, rocks)).map((x) => x.aba)).toContain("agenda");
+  });
+
   it("reservas desligadas: a IA não recebe as ferramentas", async () => {
     const { ferramentasDeReserva } = await import("./reservas-ferramentas");
     await salvarConfigReservas(db, null, rocks, { ...CFG, ligado: false });

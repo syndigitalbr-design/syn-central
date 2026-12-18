@@ -7,6 +7,8 @@ import {
   alterarReserva,
   cancelarReserva,
   criarReserva,
+  iaReserva,
+  type Simulacao,
   lerConfigReservas,
   pessoasTxt,
   reservaPorCodigo,
@@ -82,8 +84,8 @@ export const BLOCO_RESERVAS_FERRAMENTAS = [
 export const ROTULO_RESERVAS = "Reservas consultadas agora (lugares livres por dia):";
 
 /** O bloco do fim do `system`: os próximos dias com lugar (só com reservas ligadas). */
-export async function blocoReservasLivres(db: Db, clinicaId: string, agora: Date) {
-  if (!(await lerConfigReservas(db, clinicaId)).ligado) return "";
+export async function blocoReservasLivres(db: Db, clinicaId: string, agora: Date, simulacao: Simulacao = false) {
+  if (!iaReserva(await lerConfigReservas(db, clinicaId), simulacao)) return "";
   return [ROTULO_RESERVAS, ...(await textoDisponibilidade(db, clinicaId, agora, 14))].join("\n");
 }
 
@@ -95,7 +97,7 @@ export type ContextoReserva = {
   agora: Date;
   fuso?: string;
   /** Conversa de teste: grava como TESTE (não ocupa lugar). */
-  simulacao?: boolean;
+  simulacao?: Simulacao;
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -175,7 +177,7 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
 
 /** As ferramentas de reserva deste cliente, ou null se ele não usa reservas. */
 export async function ferramentasDeReserva(db: Db, clinicaId: string, o: Omit<ContextoReserva, "clinicaId" | "fuso">) {
-  if (!(await lerConfigReservas(db, clinicaId)).ligado) return null;
+  if (!iaReserva(await lerConfigReservas(db, clinicaId), o.simulacao)) return null;
   const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   const ctx: ContextoReserva = { ...o, clinicaId, fuso: ia?.fuso };
   return { lista: FERRAMENTAS_RESERVA, executar: (nome: string, entrada: Record<string, unknown>) => executarReserva(db, ctx, nome, entrada) };
