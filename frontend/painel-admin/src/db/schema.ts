@@ -575,6 +575,8 @@ export const eventos = pgTable(
         "transferencia",
         /** O limite do plano acabou para uma pessoa (04/12/2026; src/lib/limites-plano.ts). */
         "limite_plano",
+        /** Reserva de mesa feita pela IA (18/12/2026; src/lib/reservas.ts). Só no código: sem trava no banco. */
+        "reserva",
       ],
     }).notNull(),
     dados: jsonb("dados").notNull().default({}),
@@ -1316,4 +1318,37 @@ export const metaGastos = pgTable(
     atualizadoEm: quando("atualizado_em"),
   },
   (t) => [unique().on(t.dia, t.telefone, t.categoria, t.tipo), index("meta_gastos_dia_idx").on(t.dia)],
+);
+
+// ── Reservas de mesa (18/12/2026, Rocks Pizzaria; src/lib/reservas.ts) ──
+/**
+ * Cada reserva de mesa de um cliente: feita pela IA (ferramenta reservar_mesa, que confere a lotação
+ * antes), pela tela Reservas (admin e painel do cliente) ou pelo grupo de reservas. `teste` = feita na
+ * conversa de teste do painel: aparece com 🧪 e NÃO ocupa lugar. A configuração (dias, horários,
+ * lugares por noite) fica em `preferencias` (`reservas:<clinicaId>`).
+ */
+export const reservas = pgTable(
+  "reservas",
+  {
+    id: id(),
+    clinicaId: fkClinica(),
+    contatoId: uuid("contato_id").references(() => contatos.id, { onDelete: "set null" }),
+    conversaId: uuid("conversa_id").references(() => conversas.id, { onDelete: "set null" }),
+    inicio: timestamp("inicio", { withTimezone: true }).notNull(),
+    pessoas: integer("pessoas").notNull(),
+    nome: text("nome").notNull(),
+    telefone: text("telefone").notNull().default(""),
+    obs: text("obs").notNull().default(""),
+    status: text("status", { enum: ["confirmada", "cancelada", "chegou", "nao_veio"] }).notNull().default("confirmada"),
+    origem: text("origem", { enum: ["ia", "painel", "cliente", "grupo"] }).notNull(),
+    /** 4 números, para a equipe falar da reserva no grupo ("cancelar 4821"). */
+    codigo: text("codigo").notNull(),
+    teste: boolean("teste").notNull().default(false),
+    /** O lembrete na fila de envios (envios_ia), para tirar se mudar ou cancelar. */
+    lembreteId: uuid("lembrete_id"),
+    motivo: text("motivo"),
+    criadoEm: quando("criado_em"),
+    atualizadoEm: quando("atualizado_em"),
+  },
+  (t) => [index("reservas_clinica_inicio_idx").on(t.clinicaId, t.inicio), index("reservas_contato_idx").on(t.contatoId)],
 );

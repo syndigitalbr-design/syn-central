@@ -12,7 +12,7 @@ import {
   type UsoIa,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
-import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
+import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_RESERVA_SEM_FAZER, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, TEXTO_SEGURO_SEM_RESERVAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
 
 /**
  * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
@@ -223,6 +223,10 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
   const respostas: Resposta[] = [];
   const acoes: ResultadoFerramenta[] = [];
   let corrigiu = false;
+  // 18/12/2026: só reservas de mesa (sem agenda) = o aviso e a frase segura falam de reserva
+  const nomes = ferramentas?.lista.map((f) => f.name) ?? [];
+  const soReserva = nomes.includes("reservar_mesa") && !nomes.includes("marcar_horario");
+  const aviso = !ferramentas ? AVISO_SEM_AGENDA_CONFIRMOU : soReserva ? AVISO_RESERVA_SEM_FAZER : nomes.includes("reservar_mesa") ? `${AVISO_CONFIRMOU_SEM_MARCAR} Se for reserva de mesa, use reservar_mesa (ou alterar_reserva/cancelar_reserva).` : AVISO_CONFIRMOU_SEM_MARCAR;
   for (let volta = 0; ; volta++) {
     const r = (await cliente.beta.messages.create({ ...pedido, ...(ferramentas ? { tools: ferramentas.lista } : {}), messages })) as Resposta;
     respostas.push(r);
@@ -243,11 +247,11 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
     if (podeVoltar && !corrigiu && r.stop_reason !== "refusal" && confirmouSemMarcar(texto, acoes)) {
       corrigiu = true;
       // 04/12/2026: vale também SEM ferramentas (Google não conectado): aí nada pode ter sido marcado
-      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: ferramentas ? AVISO_CONFIRMOU_SEM_MARCAR : AVISO_SEM_AGENDA_CONFIRMOU });
+      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: aviso });
       continue;
     }
     // 04/12/2026 (conversa do Matheus): mesmo avisada, disse "marcado" sem marcar → frase segura no lugar
-    if (corrigiu && ferramentas && confirmouSemMarcar(texto, acoes)) return { r, respostas, acoes, texto: TEXTO_SEGURO_SEM_MARCAR };
+    if (corrigiu && ferramentas && confirmouSemMarcar(texto, acoes)) return { r, respostas, acoes, texto: soReserva ? TEXTO_SEGURO_SEM_RESERVAR : TEXTO_SEGURO_SEM_MARCAR };
     return { r, respostas, acoes, texto };
   }
 }
@@ -304,7 +308,12 @@ export async function simular(
     }
     // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
-    const ferramentas = await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() });
+    // reservas de mesa (18/12/2026): no teste, a reserva é gravada como TESTE (não ocupa lugar) e o grupo recebe o aviso TESTE
+    const { ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    const ferramentas = juntarFerramentas(
+      await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() }),
+      await ferramentasDeReserva(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: new Date() }),
+    );
     const conversa = await conversarIa(criar(chave), montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem), ferramentas);
     const r = conversa.r;
     // o gasto do teste também é gasto de verdade: vai para o livro (03/12/2026)

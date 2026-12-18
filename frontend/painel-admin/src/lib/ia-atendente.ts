@@ -714,16 +714,21 @@ async function atenderConversa(
     }
     // agenda real (04/12/2026): a IA marca de verdade pelas ferramentas e só confirma depois
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
-    const ferramentas = await ferramentasDaAgenda(db, l.c.id, {
-      contatoId: l.contato.id,
-      conversaId: ultima.conversaId,
-      nome: l.contato.nome ?? l.contato.telefone,
-      telefone: l.contato.telefone,
-      agora,
-      criar: deps.criarEvento,
-      google: deps.googleAgenda,
-      ler: deps.lerAgenda,
-    });
+    // reservas de mesa (18/12/2026): a IA confere a lotação e reserva de verdade antes de confirmar
+    const { ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    const ferramentas = juntarFerramentas(
+      await ferramentasDaAgenda(db, l.c.id, {
+        contatoId: l.contato.id,
+        conversaId: ultima.conversaId,
+        nome: l.contato.nome ?? l.contato.telefone,
+        telefone: l.contato.telefone,
+        agora,
+        criar: deps.criarEvento,
+        google: deps.googleAgenda,
+        ler: deps.lerAgenda,
+      }),
+      await ferramentasDeReserva(db, l.c.id, { contatoId: l.contato.id, conversaId: ultima.conversaId, telefone: l.contato.telefone, agora }),
+    );
     // "digitando…" enquanto a IA pensa (11/12/2026): o contato já vê alguém escrevendo, como uma pessoa
     const pararDigitando = await digitandoEnquantoPensa(db, deps, l.w, l.contato.telefone, ultima.id);
     const conversa = await conversarIa(

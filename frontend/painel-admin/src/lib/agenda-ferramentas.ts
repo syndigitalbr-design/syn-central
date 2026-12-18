@@ -112,7 +112,7 @@ export type ContextoFerramentas = {
   criar?: (db: Db, conta: ContaAgenda, e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] }, fuso?: string) => Promise<string>;
   google?: GoogleAgenda;
 };
-export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" | "remarcou" | "cancelou" };
+export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" | "remarcou" | "cancelou" | "reservou" | "alterou_reserva" | "cancelou_reserva" };
 
 const lerPadrao: LerAgenda = async (db, conta, de, ate) => (await import("./integracoes/google")).ocupadosDaAgenda(db, conta, de, ate);
 const criarPadrao: NonNullable<ContextoFerramentas["criar"]> = async (db, conta, e, fuso) => (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
@@ -274,6 +274,11 @@ export const TEXTO_SEGURO_SEM_MARCAR = "Só um instante: ainda não consegui dei
 
 export const AVISO_CONFIRMOU_SEM_MARCAR =
   "[Aviso do sistema, a pessoa não vê] Você escreveu que o horário está marcado/confirmado, mas NADA foi gravado na agenda (nenhuma ferramenta foi usada com sucesso). Se a pessoa já escolheu o horário e você tem o nome dela, chame marcar_horario agora (ou remarcar_horario/cancelar_horario). Se ainda falta algo, reescreva a resposta sem dizer que está marcado e peça o que falta.";
+
+/** Com as ferramentas de RESERVA de mesa (18/12/2026): a IA disse "reservado" sem reservar. */
+export const AVISO_RESERVA_SEM_FAZER =
+  "[Aviso do sistema, a pessoa não vê] Você escreveu que a reserva está feita/confirmada, mas NADA foi gravado (nenhuma ferramenta foi usada com sucesso nesta resposta). Se você já tem dia, hora, pessoas e nome, chame reservar_mesa agora (ou alterar_reserva/cancelar_reserva). Se ainda falta algo, reescreva a resposta sem dizer que está reservado e peça o que falta.";
+export const TEXTO_SEGURO_SEM_RESERVAR = "Só um instante: ainda não consegui deixar a reserva feita aqui. Pode me confirmar o dia, o horário, quantas pessoas e o nome?";
 
 /** As ferramentas deste cliente, ou null se a IA não agenda (agenda desligada ou Google não conectado). */
 export async function ferramentasDaAgenda(

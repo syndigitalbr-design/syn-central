@@ -1,0 +1,279 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { criarDbTeste } from "@/db/teste";
+import type { Db } from "@/db";
+import { clinicaWhatsapp, contatos, conversas, enviosIa, eventos, recursosControle, reservas } from "@/db/schema";
+import { rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
+import { criarClinica } from "./clinicas";
+import { criarGrupoWhatsapp } from "./controle-whatsapp";
+import type { Evolution } from "./integracoes/evolution";
+import {
+  RESERVAS_PADRAO,
+  alterarReserva,
+  cancelarReserva,
+  conferirReserva,
+  criarReserva,
+  fecharDia,
+  lerConfigReservas,
+  salvarConfigReservas,
+  textoDisponibilidade,
+  textoListaDoDia,
+  validarConfig,
+  type ConfigReservas,
+} from "./reservas";
+
+// sexta, 18/12/2026, 12:00 em Brasília
+const AGORA = new Date("2026-12-18T15:00:00Z");
+/** "2026-12-19 20:00" em Brasília → Date */
+const bra = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`);
+const SAB_20H = bra("2026-12-19", "20:00");
+
+const CFG: ConfigReservas = { ...RESERVAS_PADRAO, ligado: true, lugares: 10, maxPorReserva: 8, dias: RESERVAS_PADRAO.dias.map((d, i) => (i === 1 ? null : d)) };
+
+let db: Db;
+let rocks: string;
+const o = { agora: AGORA };
+
+async function contato(nome: string) {
+  const [ct] = await db.insert(contatos).values({ clinicaId: rocks, nome, telefone: `55159${Math.floor(1e7 + Math.random() * 8e7)}` }).returning();
+  const [cv] = await db.insert(conversas).values({ clinicaId: rocks, contatoId: ct.id }).returning();
+  return { contatoId: ct.id, conversaId: cv.id, telefone: ct.telefone };
+}
+
+beforeEach(async () => {
+  db = await criarDbTeste();
+  rocks = await criarClinica(db, null, { nome: "Rocks Pizzaria", nicho: "odontologia" });
+  await salvarConfigReservas(db, null, rocks, CFG);
+});
+
+describe("regras da reserva (conferirReserva)", () => {
+  const c = (inicio: Date, pessoas: number, ocupados = 0, cfg: ConfigReservas = CFG) => conferirReserva(cfg, inicio, pessoas, ocupados, AGORA);
+  it("aceita dentro do horário e com lugar", () => expect(c(SAB_20H, 4)).toBeNull());
+  it("recusa quando lota, dizendo quantos lugares restam", () => {
+    expect(c(SAB_20H, 4, 8)).toMatch(/só tem 2 pessoas livres/);
+    expect(c(SAB_20H, 1, 10)).toMatch(/lotado/);
+  });
+  it("recusa dia sem reserva, fora do horário, fechado, passado e sem antecedência", () => {
+    expect(c(bra("2026-12-21", "20:00"), 2)).toMatch(/segunda/); // segunda desligada
+    expect(c(bra("2026-12-19", "23:30"), 2)).toMatch(/das 18:00 às 23:00/);
+    expect(c(SAB_20H, 2, 0, { ...CFG, fechados: ["2026-12-19"] })).toMatch(/fechado/);
+    expect(c(bra("2026-12-17", "20:00"), 2)).toMatch(/já passaram/);
+    expect(c(new Date(AGORA.getTime() + 30 * 60_000), 2, 0, { ...CFG, antecedenciaMin: 60 })).toMatch(/antecedência/);
+  });
+  it("recusa mais pessoas que o máximo por reserva e reservas desligadas", () => {
+    expect(c(SAB_20H, 9)).toMatch(/até 8 pessoas/);
+    expect(c(SAB_20H, 2, 0, { ...CFG, ligado: false })).toMatch(/desligadas/);
+  });
+  it("configuração inválida dá erro em português", () => {
+    expect(() => validarConfig({ ...CFG, lugares: 0 })).toThrow(/Lugares/);
+    expect(() => validarConfig({ ...CFG, dias: [{ abre: "23:00", fecha: "18:00" }, null, null, null, null, null, null] })).toThrow(/domingo/);
+  });
+});
+
+describe("reservas no banco", () => {
+  it("cria com código de 4 números, registra o aviso e agenda o lembrete", async () => {
+    const p = await contato("Ana");
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Ana Souza", obs: "aniversário", origem: "ia", ...p }, o);
+    expect(r.codigo).toMatch(/^\d{4}$/);
+    const [ev] = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
+    expect(ev.dados).toMatchObject({ acao: "nova", pessoas: 4, nome: "Ana Souza", codigo: r.codigo });
+    const [lem] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
+    expect(lem.iniciarEm.toISOString()).toBe(new Date(SAB_20H.getTime() - 3 * 3600_000).toISOString());
+    expect(lem.texto).toContain("Ana");
+    expect(lem.texto).toContain("4 pessoas");
+  });
+
+  it("nunca passa da lotação, nem com duas reservas ao mesmo tempo", async () => {
+    const [a, b] = await Promise.allSettled([
+      criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 6, nome: "A", origem: "painel" }, o),
+      criarReserva(db, rocks, { inicio: bra("2026-12-19", "21:00"), pessoas: 6, nome: "B", origem: "painel" }, o),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(["fulfilled", "rejected"]);
+    const l = await db.select().from(reservas);
+    expect(l.reduce((t, r) => t + r.pessoas, 0)).toBe(6);
+  });
+
+  it("reserva de TESTE não ocupa lugar", async () => {
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Teste", origem: "ia", teste: true }, o);
+    await expect(criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Real", origem: "painel" }, o)).resolves.toBeTruthy();
+  });
+
+  it("a IA repetindo a mesma reserva não cria outra", async () => {
+    const p = await contato("Bia");
+    const r1 = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Bia", origem: "ia", ...p }, o);
+    const r2 = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Bia", origem: "ia", ...p }, o);
+    expect(r2.id).toBe(r1.id);
+    expect(await db.select().from(eventos)).toHaveLength(1);
+  });
+
+  it("alterar confere a lotação sem contar a própria reserva e troca o lembrete", async () => {
+    const p = await contato("Caio");
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Caio", origem: "ia", ...p }, o);
+    const nova = await alterarReserva(db, rocks, r.id, { pessoas: 10 }, o).catch((e: Error) => e);
+    expect(nova).toBeInstanceOf(Error); // 10 > máximo 8
+    const ok = await alterarReserva(db, rocks, r.id, { inicio: bra("2026-12-19", "21:00") }, o);
+    expect(ok.inicio.toISOString()).toBe(bra("2026-12-19", "21:00").toISOString());
+    const [velho] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
+    expect(velho.status).toBe("cancelada");
+    const evs = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
+    expect(evs.map((e) => (e.dados as { acao: string }).acao)).toEqual(["nova", "alterada"]);
+  });
+
+  it("cancelar libera o lugar, tira o lembrete e registra o aviso", async () => {
+    const p = await contato("Duda");
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10 - 2, nome: "Duda", origem: "ia", ...p }, o);
+    await cancelarReserva(db, rocks, r.id, "mudou de ideia", o);
+    const [lem] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
+    expect(lem.status).toBe("cancelada");
+    await expect(criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Outro", origem: "painel" }, o)).resolves.toBeTruthy();
+  });
+
+  it("disponibilidade e lista do dia para a IA e o grupo", async () => {
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 3, nome: "Eva", telefone: "15999998888", origem: "painel" }, o);
+    await fecharDia(db, null, rocks, "2026-12-20", true);
+    const l = await textoDisponibilidade(db, rocks, AGORA, 4);
+    expect(l[1]).toMatch(/sáb 19\/12.*7 pessoas livres/);
+    expect(l[2]).toMatch(/dom 20\/12: fechado/);
+    expect(l[3]).toMatch(/seg 21\/12: fechado/);
+    const lista = await textoListaDoDia(db, rocks, "2026-12-19");
+    expect(lista).toMatch(/20:00 · 3 pessoas · \*Eva\*/);
+    expect(lista).toMatch(/Total: \*3 pessoas\* de 10 lugares/);
+    expect((await lerConfigReservas(db, rocks)).fechados).toEqual(["2026-12-20"]);
+  });
+});
+
+/** Grupo de avisos da Rocks só com "reserva", ligado há 1 hora. */
+async function grupoDeReservas(jid: string) {
+  await db.update(clinicaWhatsapp).set({ instancia: "syn-rocks", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, rocks));
+  const evo = { criarGrupo: async () => jid } as unknown as Evolution;
+  const grupo = await criarGrupoWhatsapp(db, evo, null, { nome: "Reservas Rocks", origem: rocks, funcao: "avisos", clinicaId: rocks, participantes: "11988887777" });
+  await salvarConfigAvisos(db, null, grupo, { tipos: ["reserva"], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+  const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
+  const cfg = g.config as { avisos: object };
+  await db.update(recursosControle).set({ config: { ...cfg, avisos: { ...cfg.avisos, desde: new Date(AGORA.getTime() - 3600_000).toISOString() } } }).where(eq(recursosControle.id, grupo));
+  return grupo;
+}
+/** Os eventos foram gravados há 1 minuto (o relógio do teste é AGORA). */
+const eventosHaUmMinuto = () => db.update(eventos).set({ criadoEm: new Date(AGORA.getTime() - 60_000) });
+
+describe("aviso no grupo de reservas", () => {
+  it("nova, alterada e cancelada: um aviso de cada, com código; grupo sem 'reserva' não recebe", async () => {
+    await grupoDeReservas("120363777@g.us");
+
+    const p = await contato("Fábio");
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Fábio Lima", obs: "cadeirinha", origem: "ia", ...p }, o);
+    await alterarReserva(db, rocks, r.id, { pessoas: 5 }, o);
+    await cancelarReserva(db, rocks, r.id, "chuva", o);
+    await eventosHaUmMinuto();
+
+    const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
+    const deps: DepsAvisos = { enviar, n8n: null, agora: () => AGORA };
+    await rodarAvisos(db, deps);
+    await rodarAvisos(db, deps);
+    const textos = enviar.mock.calls.map((c) => c[2]);
+    expect(textos).toHaveLength(3);
+    expect(textos[0]).toMatch(/Nova reserva de mesa.*Rocks Pizzaria/);
+    expect(textos[0]).toMatch(/sáb 19\/12 às 20:00/);
+    expect(textos[0]).toContain(`cancelar ${r.codigo}`);
+    expect(textos[0]).toContain("cadeirinha");
+    expect(textos[1]).toMatch(/ALTERADA[\s\S]*Antes era: sáb 19\/12 às 20:00, 4 pessoas[\s\S]*5 pessoas/);
+    expect(textos[2]).toMatch(/CANCELADA[\s\S]*Motivo: chuva/);
+  });
+
+  it("se o WhatsApp falhar, tenta de novo na próxima rodada (e só manda uma vez)", async () => {
+    await grupoDeReservas("120363778@g.us");
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Gil", origem: "painel" }, o);
+    await eventosHaUmMinuto();
+    let falhar = true;
+    const enviar = vi.fn(async () => {
+      if (falhar) throw new Error("WhatsApp fora do ar");
+      return "ok";
+    });
+    const deps: DepsAvisos = { enviar, n8n: null, agora: () => AGORA };
+    await rodarAvisos(db, deps);
+    falhar = false;
+    await rodarAvisos(db, deps);
+    await rodarAvisos(db, deps);
+    expect(enviar).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a IA reservando (ferramentas)", () => {
+  it("reserva de verdade, avisa lotado sem gravar, muda e cancela a reserva da própria pessoa", async () => {
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const p = await contato("Hugo");
+    const f = (await ferramentasDeReserva(db, rocks, { contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }))!;
+    expect(f.lista.map((x) => x.name)).toEqual(["ver_reservas_livres", "reservar_mesa", "alterar_reserva", "cancelar_reserva"]);
+
+    const ok = await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Hugo Reis", obs: "" });
+    expect(ok).toMatchObject({ ok: true, acao: "reservou" });
+    expect(ok.texto).toMatch(/RESERVADO de verdade: sáb 19\/12 às 20:00, mesa para 4 pessoas, em nome de Hugo Reis, código \d{4}\. Agora confirme para a pessoa\.$/);
+
+    const lotado = await f.executar("reservar_mesa", { inicio: "2026-12-19 21:00", pessoas: 7, nome: "Hugo" });
+    expect(lotado.ok).toBe(false);
+    expect(lotado.texto).toMatch(/^ERRO: sáb 19\/12 só tem 6 pessoas livres[\s\S]*Nada foi reservado/);
+    expect(await db.select().from(reservas)).toHaveLength(1);
+
+    const mudou = await f.executar("alterar_reserva", { pessoas: 6 });
+    expect(mudou).toMatchObject({ ok: true, acao: "alterou_reserva" });
+    const cancelou = await f.executar("cancelar_reserva", { motivo: "viagem" });
+    expect(cancelou).toMatchObject({ ok: true, acao: "cancelou_reserva" });
+    const [r] = await db.select().from(reservas);
+    expect(r).toMatchObject({ pessoas: 6, status: "cancelada", motivo: "viagem", telefone: p.telefone });
+  });
+
+  it("na conversa de teste grava como TESTE, sem repetir, e não mexe na reserva de outra pessoa", async () => {
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const outro = await contato("Real");
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "ia", ...outro }, o);
+    const f = (await ferramentasDeReserva(db, rocks, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: AGORA }))!;
+    await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Teste" });
+    const de_novo = await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Teste" });
+    expect(de_novo.texto).toMatch(/TESTE/);
+    const testes = (await db.select().from(reservas)).filter((x) => x.teste);
+    expect(testes).toHaveLength(1);
+    await f.executar("cancelar_reserva", { motivo: "fim do teste" });
+    const l = await db.select().from(reservas);
+    expect(l.find((x) => !x.teste)?.status).toBe("confirmada");
+    expect(l.find((x) => x.teste)?.status).toBe("cancelada");
+  });
+
+  it("reservas desligadas: a IA não recebe as ferramentas", async () => {
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    await salvarConfigReservas(db, null, rocks, { ...CFG, ligado: false });
+    expect(await ferramentasDeReserva(db, rocks, { contatoId: null, conversaId: null, telefone: "", agora: AGORA })).toBeNull();
+  });
+});
+
+describe("comandos no grupo de reservas", () => {
+  it("entende hoje, amanhã, datas e dias da semana", async () => {
+    const { lerDia } = await import("./reservas-grupo");
+    expect(lerDia("hoje", "2026-12-18")).toBe("2026-12-18");
+    expect(lerDia("Amanhã", "2026-12-18")).toBe("2026-12-19");
+    expect(lerDia("20/12", "2026-12-18")).toBe("2026-12-20");
+    expect(lerDia("05/01", "2026-12-18")).toBe("2027-01-05");
+    expect(lerDia("sexta", "2026-12-18")).toBe("2026-12-18");
+    expect(lerDia("segunda-feira", "2026-12-18")).toBe("2026-12-21");
+    expect(lerDia("31/02", "2026-12-18")).toBeNull();
+    expect(lerDia("bom dia", "2026-12-18")).toBeNull();
+  });
+
+  it("lista, cancela pelo código, fecha o dia e ignora conversa normal", async () => {
+    const { comandoDeReserva } = await import("./reservas-grupo");
+    const grupo = await grupoDeReservas("120363779@g.us");
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 3, nome: "Iara", origem: "painel" }, o);
+    const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
+    const ultimo = () => enviar.mock.calls.at(-1)?.[2] ?? "";
+
+    expect(await comandoDeReserva(db, grupo, "Amanhã", enviar, AGORA)).toBe(true);
+    expect(ultimo()).toMatch(/Reservas de sáb 19\/12[\s\S]*20:00 · 3 pessoas · \*Iara\*/);
+    expect(await comandoDeReserva(db, grupo, `cancelar ${r.codigo}`, enviar, AGORA)).toBe(true);
+    expect(ultimo()).toMatch(/cancelada/);
+    expect((await db.select().from(reservas))[0].status).toBe("cancelada");
+    expect(await comandoDeReserva(db, grupo, "fechar domingo", enviar, AGORA)).toBe(true);
+    expect((await lerConfigReservas(db, rocks)).fechados).toEqual(["2026-12-20"]);
+    const antes = enviar.mock.calls.length;
+    expect(await comandoDeReserva(db, grupo, "alguém viu a chave do freezer?", enviar, AGORA)).toBe(false);
+    expect(enviar.mock.calls.length).toBe(antes);
+  });
+});

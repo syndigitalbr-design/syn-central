@@ -1,0 +1,265 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, UtensilsCrossed } from "lucide-react";
+import { Formulario, type AcaoFormulario } from "@/components/formulario";
+import { AreaTexto, Campo, Painel } from "@/components/ui";
+import { Recolhivel } from "@/components/recolhivel";
+import { telefone as formatarTelefone } from "@/lib/formato";
+import { DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
+import type { dadosDaTela } from "@/lib/reservas-tela";
+
+/**
+ * Tela RESERVAS (18/12/2026, Rocks Pizzaria): a mesma no admin (Clientes → Reservas) e no painel do
+ * cliente. Dia escolhido com a lista e a lotação, os próximos 7 dias, nova reserva, mudar, cancelar,
+ * marcar quem chegou e a configuração (dias, horários, lugares, lembrete). Tudo ao vivo para todos.
+ */
+export type AcoesReservas = {
+  criar: AcaoFormulario;
+  alterar: (id: string) => AcaoFormulario;
+  cancelar: (id: string) => AcaoFormulario;
+  presenca: (id: string, status: "chegou" | "nao_veio" | "confirmada") => AcaoFormulario;
+  fecharDia: (dia: string, fechar: boolean) => AcaoFormulario;
+  config: AcaoFormulario;
+};
+
+type Dados = Awaited<ReturnType<typeof dadosDaTela>>;
+
+const ORIGEM = { ia: "IA no WhatsApp", painel: "painel da SYN", cliente: "painel da empresa", grupo: "grupo do WhatsApp" } as const;
+const COR_STATUS: Record<Reserva["status"], string> = {
+  confirmada: "bg-acao/15 text-tinta",
+  chegou: "bg-ok/20 text-tinta",
+  nao_veio: "bg-atencao/20 text-tinta",
+  cancelada: "bg-falha/15 text-tinta-suave line-through",
+};
+
+export function TelaReservas({ dados, acoes, endereco, podeLigar }: { dados: Dados; acoes: AcoesReservas; endereco: string; podeLigar: boolean }) {
+  const { cfg, dia, hoje, lista, ocupados, proximos, fuso } = dados;
+  const janela = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()];
+  const fechado = cfg.fechados.includes(dia);
+  const pct = Math.min(100, Math.round((ocupados / Math.max(1, cfg.lugares)) * 100));
+  const ir = (d: string) => `${endereco}?dia=${d}`;
+  const ativas = lista.filter((r) => r.status !== "cancelada");
+  const canceladas = lista.filter((r) => r.status === "cancelada");
+
+  return (
+    <div className="space-y-4">
+      {!cfg.ligado && (
+        <p role="status" className="rounded-xl border-2 border-dashed border-atencao bg-atencao/10 p-3 text-sm">
+          <b>As reservas estão desligadas.</b> A IA não faz reservas e o grupo não recebe avisos.{" "}
+          {podeLigar ? "Ligue em Configuração das reservas, aqui embaixo." : "Fale com a SYN para ligar."}
+        </p>
+      )}
+
+      {/* dia escolhido */}
+      <Painel
+        titulo={`Reservas de ${diaLegivel(dia)}${dia === hoje ? " (hoje)" : ""}`}
+        descricao={fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `Reservas das ${janela.abre} às ${janela.fecha}.` : "Este dia da semana não aceita reservas."}
+        acoes={
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link href={ir(somarDia(dia, -1))} className="botao botao-secundario px-2 py-1" aria-label="Dia anterior">
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+            {dia !== hoje && (
+              <Link href={ir(hoje)} className="botao botao-secundario px-3 py-1">
+                Hoje
+              </Link>
+            )}
+            <Link href={ir(somarDia(dia, 1))} className="botao botao-secundario px-2 py-1" aria-label="Próximo dia">
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+            <form action={endereco} className="flex items-center gap-1">
+              <input type="date" name="dia" defaultValue={dia} aria-label="Escolher o dia" className="rounded-lg border-2 border-contorno bg-superficie px-2 py-1" />
+              <button type="submit" className="botao botao-secundario px-3 py-1">
+                Ir
+              </button>
+            </form>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <span>
+                <b className="text-lg">{ocupados}</b> de {cfg.lugares} lugares ocupados · {((n) => (n === 1 ? "1 reserva" : `${n} reservas`))(ativas.filter((r) => !r.teste).length)}
+              </span>
+              <Formulario
+                acao={acoes.fecharDia(dia, !fechado)}
+                textoBotao={fechado ? "Abrir o dia para reservas" : "Fechar o dia para reservas"}
+                variante="secundario"
+                className="flex items-center gap-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-sm"
+                semRascunho
+                confirmar={fechado ? undefined : `A IA vai parar de aceitar reservas em ${diaLegivel(dia)}. Fechar?`}
+              />
+            </div>
+            <div className="mt-1.5 h-3 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" aria-hidden>
+              <div className={`h-full ${pct >= 100 ? "bg-falha" : pct >= 80 ? "bg-atencao" : "bg-ok"}`} style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+
+          {ativas.length === 0 ? (
+            <p className="rounded-xl bg-superficie-2 p-3 text-sm text-tinta-suave">Nenhuma reserva neste dia.</p>
+          ) : (
+            <ul className="space-y-2">
+              {ativas.map((r) => (
+                <LinhaReserva key={r.id} r={r} fuso={fuso} acoes={acoes} />
+              ))}
+            </ul>
+          )}
+          {canceladas.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-bold text-tinta-suave">Canceladas ({canceladas.length})</summary>
+              <ul className="mt-2 space-y-1">
+                {canceladas.map((r) => (
+                  <li key={r.id} className="text-tinta-suave">
+                    <s>
+                      {horaDe(r.inicio, fuso)} · {pessoasTxt(r.pessoas)} · {r.nome}
+                    </s>{" "}
+                    {r.teste ? "🧪 " : ""}· cód {r.codigo}
+                    {r.motivo ? ` · ${r.motivo}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </Painel>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Painel titulo="Nova reserva" descricao="Para quem ligou ou veio pessoalmente. Confere a lotação e o grupo recebe o aviso.">
+          <Formulario acao={acoes.criar} textoBotao="Fazer reserva" textoEnviando="Reservando…" className="space-y-3" semRascunho>
+            <CamposReserva dia={dia} />
+          </Formulario>
+        </Painel>
+
+        <Painel titulo="Próximos dias" descricao="Lugares ocupados em cada noite. Clique para ver.">
+          <ul className="grid gap-1.5 text-sm">
+            {proximos.map((p) => (
+              <li key={p.dia}>
+                <Link
+                  href={ir(p.dia)}
+                  className={`flex items-center justify-between rounded-lg border-2 px-3 py-1.5 hover:bg-superficie-2 ${p.dia === dia ? "border-tinta" : "border-linha"}`}
+                >
+                  <span className="font-bold">
+                    {diaLegivel(p.dia)}
+                    {p.dia === hoje ? " (hoje)" : ""}
+                  </span>
+                  <span className={!p.aberto ? "text-tinta-suave" : p.ocupados >= cfg.lugares ? "font-bold text-falha" : ""}>
+                    {!p.aberto ? "fechado" : p.ocupados >= cfg.lugares ? "LOTADO" : `${p.ocupados} de ${cfg.lugares}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Painel>
+      </div>
+
+      <Painel titulo="Configuração das reservas" faixa="roxo">
+        <Recolhivel chave="reservas-config" rotulo="Configuração">
+          <Formulario key={JSON.stringify(cfg)} acao={acoes.config} textoBotao="Salvar configuração" variante="secundario" className="space-y-4" rascunhoId="reservas-config">
+            {podeLigar && (
+              <label className="flex items-start gap-2 rounded-xl border-2 border-contorno p-3">
+                <input type="checkbox" name="ligado" defaultChecked={cfg.ligado} className="mt-1 size-4 accent-[var(--acao)]" />
+                <span>
+                  <b>Reservas ligadas</b>
+                  <span className="block text-sm text-tinta-suave">
+                    Ligado, a IA deste cliente faz reservas pelo WhatsApp (conferindo os lugares antes de confirmar), aparece a aba Reservas no painel dele e os avisos vão para o grupo que tiver &quot;Reserva de mesa&quot; ligado.
+                  </span>
+                </span>
+              </label>
+            )}
+            <fieldset>
+              <legend className="mb-1 text-sm font-bold">Dias e horários que aceitam reserva (primeira e última hora de chegada; vazio = não aceita)</legend>
+              <div className="divide-y-2 divide-dashed divide-linha">
+                {DIAS_SEMANA.map((nome, i) => (
+                  <div key={nome} className="grid grid-cols-[88px_1fr_1fr] items-center gap-3 py-2 sm:grid-cols-[110px_150px_150px]">
+                    <span className="text-sm font-medium capitalize">{nome}</span>
+                    <Campo rotulo={`${nome}: primeira`} name={`d${i}_abre`} type="time" defaultValue={cfg.dias[i]?.abre ?? ""} className="[&>span:first-child]:sr-only" />
+                    <Campo rotulo={`${nome}: última`} name={`d${i}_fecha`} type="time" defaultValue={cfg.dias[i]?.fecha ?? ""} className="[&>span:first-child]:sr-only" />
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Campo rotulo="Lugares por noite" name="lugares" type="number" min={1} max={5000} defaultValue={cfg.lugares} ajuda="Total de pessoas que cabem em reservas numa noite." />
+              <Campo rotulo="Máximo de pessoas numa reserva" name="maxPorReserva" type="number" min={1} defaultValue={cfg.maxPorReserva} ajuda="Acima disso, a IA passa para a equipe." />
+              <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" defaultValue={cfg.antecedenciaMin / 60} />
+              <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} defaultValue={cfg.diasAFrente} />
+              <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} defaultValue={cfg.lembreteHoras} ajuda="0 = sem lembrete." />
+            </div>
+            <AreaTexto
+              rotulo="Texto do lembrete"
+              name="lembreteTexto"
+              rows={3}
+              defaultValue={cfg.lembreteTexto}
+              ajuda="Use {nome}, {quando}, {pessoas} e {empresa}. Vai pelo WhatsApp para reservas feitas pela IA (ou de quem já conversou com a IA)."
+            />
+          </Formulario>
+        </Recolhivel>
+      </Painel>
+    </div>
+  );
+}
+
+function CamposReserva({ dia, r, fuso }: { dia: string; r?: Reserva; fuso?: string }) {
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2">
+        <Campo rotulo="Dia" name="data" type="date" required defaultValue={r ? diaDe(r.inicio, fuso) : dia} />
+        <Campo rotulo="Hora" name="hora" type="time" required defaultValue={r ? horaDe(r.inicio, fuso) : ""} />
+        <Campo rotulo="Pessoas" name="pessoas" type="number" min={1} required defaultValue={r?.pessoas ?? ""} />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Campo rotulo="Nome" name="nome" required maxLength={80} defaultValue={r?.nome ?? ""} />
+        <Campo rotulo="Telefone (opcional)" name="telefone" inputMode="tel" defaultValue={r?.telefone ? formatarTelefone(r.telefone) : ""} />
+      </div>
+      <Campo rotulo="Observação (opcional)" name="obs" maxLength={300} placeholder="aniversário, cadeirinha, área externa…" defaultValue={r?.obs ?? ""} />
+    </>
+  );
+}
+
+function LinhaReserva({ r, fuso, acoes }: { r: Reserva; fuso?: string; acoes: AcoesReservas }) {
+  const pequeno = "flex [&_button]:px-3 [&_button]:py-1 [&_button]:text-sm";
+  return (
+    <li className={`rounded-xl border-2 p-3 ${r.teste ? "border-dashed border-linha" : r.status === "chegou" ? "border-ok" : "border-contorno"}`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <UtensilsCrossed className="size-4 text-tinta-suave" aria-hidden />
+        <b className="text-lg">{horaDe(r.inicio, fuso)}</b>
+        <span>· {pessoasTxt(r.pessoas)} ·</span>
+        <b>{r.nome}</b>
+        {r.telefone && <span className="text-sm text-tinta-suave">{formatarTelefone(r.telefone)}</span>}
+        <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${COR_STATUS[r.status]}`}>{NOME_STATUS[r.status]}</span>
+        {r.teste && <span className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs font-bold">🧪 teste (não ocupa lugar)</span>}
+      </div>
+      {r.obs && <p className="mt-1 text-sm">📝 {r.obs}</p>}
+      <p className="mt-1 text-xs text-tinta-suave">
+        Código {r.codigo} · feita por {ORIGEM[r.origem]}
+      </p>
+      <div className="mt-2 flex flex-wrap items-start gap-2">
+        {r.status === "confirmada" ? (
+          <>
+            <Formulario acao={acoes.presenca(r.id, "chegou")} textoBotao="Chegou" variante="secundario" className={pequeno} semRascunho />
+            <Formulario acao={acoes.presenca(r.id, "nao_veio")} textoBotao="Não veio" variante="discreto" className={pequeno} semRascunho />
+          </>
+        ) : (
+          <Formulario acao={acoes.presenca(r.id, "confirmada")} textoBotao="Voltar para confirmada" variante="discreto" className={pequeno} semRascunho />
+        )}
+        <details className="w-full sm:w-auto">
+          <summary className="botao botao-secundario cursor-pointer px-3 py-1 text-sm">Mudar</summary>
+          <div className="mt-2 rounded-xl bg-superficie-2 p-3">
+            <Formulario acao={acoes.alterar(r.id)} textoBotao="Salvar mudança" className="space-y-2" semRascunho>
+              <CamposReserva dia="" r={r} fuso={fuso} />
+            </Formulario>
+          </div>
+        </details>
+        <details className="w-full sm:w-auto">
+          <summary className="botao botao-perigo cursor-pointer px-3 py-1 text-sm">Cancelar</summary>
+          <div className="mt-2 rounded-xl bg-superficie-2 p-3">
+            <Formulario acao={acoes.cancelar(r.id)} textoBotao="Cancelar esta reserva" variante="perigo" className="space-y-2" semRascunho confirmar={`Cancelar a reserva de ${r.nome}? O grupo recebe o aviso.`}>
+              <Campo rotulo="Motivo (opcional)" name="motivo" maxLength={160} />
+            </Formulario>
+          </div>
+        </details>
+      </div>
+    </li>
+  );
+}
+

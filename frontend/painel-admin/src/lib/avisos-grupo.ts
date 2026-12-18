@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicas, contatos, conversas, crmCliente, eventos, followupsIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { avisosGrupo, clinicaIa, clinicas, contatos, conversas, crmCliente, eventos, followupsIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { diaParaData, somarDias } from "./agenda-datas";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
@@ -9,6 +9,7 @@ import { etapasDoCliente } from "./cliente/crm";
 import { esperandoResposta } from "./cliente/relatorio";
 import { reais, telefone as formatarTelefone } from "./formato";
 import type { N8n } from "./integracoes/n8n";
+import { textoAvisoReserva, type DadosReserva } from "./reservas";
 import { frasesDoMotivo, inicioDoDia, lerConfigLimites, limitesDoCliente, pessoasAtendidasHoje, preencher, type ConfigLimites } from "./limites-plano";
 
 /**
@@ -23,6 +24,9 @@ import { frasesDoMotivo, inicioDoDia, lerConfigLimites, limitesDoCliente, pessoa
 export const TIPOS_AVISO = {
   contato_novo: { nome: "Novo contato atendido pela IA", explica: "A IA respondeu alguém pela primeira vez.", padrao: true },
   agendado: { nome: "Horário combinado pela IA", explica: "A IA combinou um dia e horário com o contato.", padrao: true },
+  // 18/12/2026 (Rocks Pizzaria): desligado por padrão, para nenhum grupo antigo começar a receber sem querer.
+  // Ligado em algum grupo do cliente, a IA passa a fazer reservas (src/lib/reservas.ts).
+  reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, hora, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
   pediu_humano: { nome: "Contato pediu uma pessoa (vendedor ou equipe)", explica: "Pediu para falar com alguém, ou a IA achou melhor passar. A IA para nessa conversa e a pessoa aguarda a resposta.", padrao: true },
   humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
@@ -214,6 +218,20 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {
         l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato pediu uma pessoa"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
       }
+    }
+  }
+
+  if (t.reserva) {
+    // reserva de mesa (18/12/2026): nova, alterada ou cancelada, cada uma um aviso só (vem da IA, da tela ou do grupo)
+    const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+    const rs = await db
+      .select({ eventoId: eventos.id, dados: eventos.dados })
+      .from(eventos)
+      .where(and(eq(eventos.clinicaId, clinicaId), eq(eventos.tipo, "reserva"), gte(eventos.criadoEm, desde)))
+      .orderBy(asc(eventos.criadoEm));
+    for (const e of rs) {
+      const d = e.dados as DadosReserva;
+      l.push({ tipo: "reserva", chave: `reserva:${e.eventoId}`, dados: { ...d }, texto: textoAvisoReserva(d, { cliente, fuso: ia?.fuso, agora }) });
     }
   }
 
@@ -435,7 +453,16 @@ export async function avisarLeadsDoSiteAgora(db: Db, deps: DepsAvisos): Promise<
 }
 
 async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, instancia: string, clinicaId: string | null, cliente: string, a: Aviso): Promise<"enviado" | "silenciado" | "erro" | "repetido"> {
-  const [vez] = await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId, tipo: a.tipo, chave: a.chave, texto: a.texto, criadoEm: deps.agora() }).onConflictDoNothing().returning({ id: avisosGrupo.id });
+  let [vez] = await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId, tipo: a.tipo, chave: a.chave, texto: a.texto, criadoEm: deps.agora() }).onConflictDoNothing().returning({ id: avisosGrupo.id });
+  // reserva de mesa "não pode errar" (18/12/2026): se não saiu (WhatsApp fora do ar etc.), tenta de novo a
+  // cada rodada por até 2 h. Só pega a linha que ainda está com erro, então nunca manda duas vezes.
+  if (!vez && a.tipo === "reserva") {
+    [vez] = await db
+      .update(avisosGrupo)
+      .set({ status: "enviando" })
+      .where(and(eq(avisosGrupo.recursoId, g.id), eq(avisosGrupo.chave, a.chave), eq(avisosGrupo.status, "erro"), gte(avisosGrupo.criadoEm, new Date(deps.agora().getTime() - 2 * 3600_000))))
+      .returning({ id: avisosGrupo.id });
+  }
   if (!vez) return "repetido";
   const fechar = (d: Partial<typeof avisosGrupo.$inferInsert>) => db.update(avisosGrupo).set(d).where(eq(avisosGrupo.id, vez.id));
   let texto: string | null = a.texto;

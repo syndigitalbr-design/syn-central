@@ -14,6 +14,7 @@ const ABAS: [string, string][] = [
   ["whatsapp", "WhatsApp"],
   ["ia", "IA"],
   ["agenda", "Agenda"],
+  ["reservas", "Reservas"],
   ["base", "Base de dados"],
   ["followup", "Follow-up"],
   ["formulario", "Formulário"],

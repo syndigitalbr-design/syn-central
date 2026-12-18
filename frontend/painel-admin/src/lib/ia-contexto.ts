@@ -392,11 +392,15 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const real = !!ia?.agenda && !!(await contaAgendaDoCliente(db, clinicaId));
   const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10), real) : "";
   const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
+  // reservas de mesa (18/12/2026): com elas ligadas, "sem agenda" deixa claro que reserva de mesa pode
+  const { lerConfigReservas, BLOCO_SEM_AGENDA_COM_RESERVA } = await import("./reservas");
+  const comReservas = (await lerConfigReservas(db, clinicaId)).ligado;
+  const { BLOCO_RESERVAS_FERRAMENTAS, blocoReservasLivres } = await import("./reservas-ferramentas");
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? (comReservas ? BLOCO_SEM_AGENDA_COM_RESERVA : BLOCO_SEM_AGENDA) : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
-  const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
-  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora)].filter(Boolean);
+  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora) : ""].filter(Boolean);
 }
 
 /** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */

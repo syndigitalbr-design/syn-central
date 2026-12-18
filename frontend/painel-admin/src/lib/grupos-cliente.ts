@@ -14,7 +14,7 @@ import { normalizarNumero } from "./regras";
  *  - EQUIPE: o RESPONSÁVEL do cliente (entra em todo grupo e vira administrador) e as pessoas que
  *    acompanham (entram em todo grupo para olhar). Fica em `preferencias` (`grupos-equipe:<id>`).
  *  - MODELOS: cada grupo segue um padrão (nome, descrição e quais avisos recebe), para todos os
- *    clientes ficarem iguais. Por enquanto: "Aviso de agenda" e "Alertas de atendimento". Outros entram aqui depois.
+ *    clientes ficarem iguais. "Aviso de agenda", "Alertas de atendimento", "Reservas de mesa" (18/12/2026) e "Fale com a IA".
  *  - O grupo é criado pelo NÚMERO DA SYN (como no Controle) e é um grupo de "avisos" do cliente:
  *    os avisos saem pelo mesmo motor de `avisos-grupo.ts`, só com os tipos do modelo ligados.
  */
@@ -48,6 +48,20 @@ export const MODELOS_GRUPO = {
     boasVindas: (cliente: string) =>
       `✅ *Grupo criado!*\nAqui vão chegar os alertas do atendimento de ${cliente}: quando alguém pedir uma pessoa, quando a equipe assumir uma conversa e quando alguém ficar esperando resposta.`,
     tipos: ["pediu_humano", "humano_assumiu", "sem_resposta", "ia_erro"] as TipoAviso[],
+    funcao: "avisos",
+    quem: "observadores",
+  },
+  // 18/12/2026 (Rocks Pizzaria): reservas de mesa num grupo só delas
+  reservas: {
+    titulo: "Reservas de mesa",
+    curto: "Chega cada reserva de mesa que a IA fechar.",
+    emoji: "🍽️",
+    explica: "Toda vez que a IA fechar uma reserva com um cliente (dia, hora, quantas pessoas e nome, confirmados por ele), chega um aviso aqui. Também avisa quando a reserva muda ou é cancelada. Com este grupo, a IA deste cliente passa a fazer reservas.",
+    nome: (cliente: string) => `🍽️ Reservas | ${cliente}`,
+    descricao: (cliente: string) =>
+      `Grupo de reservas de mesa de ${cliente}, criado pela SYN.\nAqui chega cada reserva que a IA fechar com um cliente: dia, hora, pessoas e nome. Também chega quando muda ou é cancelada.\nConfira e anote na lista de reservas.`,
+    boasVindas: (cliente: string) => `✅ *Grupo criado!*\nAqui vão chegar as reservas de mesa de ${cliente}: cada reserva que a IA fechar, com dia, hora, pessoas e nome.`,
+    tipos: ["reserva"] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",
   },

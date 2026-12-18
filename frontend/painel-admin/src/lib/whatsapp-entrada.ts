@@ -550,6 +550,11 @@ async function gravarUma(
     // "IA 4821" no grupo de alertas: a IA volta naquela conversa
     if (grupo && dono.recursoId)
       await codigoNoGrupo(db, dono.recursoId, texto, enviar);
+    // grupo de reservas (18/12/2026): "hoje", "amanhã", "cancelar 4821", "fechar sexta"…
+    if (grupo && dono.recursoId) {
+      const { comandoDeReserva } = await import("./reservas-grupo");
+      await comandoDeReserva(db, dono.recursoId, texto, enviar);
+    }
     // grupo "Fale com a IA" (09/12/2026): a IA da SYN responde o dono, por fora, sem segurar a entrada
     if (grupo && dono.recursoId && !deMim && enviar) {
       const recursoId = dono.recursoId;
