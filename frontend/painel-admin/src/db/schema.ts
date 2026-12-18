@@ -451,6 +451,8 @@ export const enviosIa = pgTable(
      * (ex.: { tipo: "lembrete", variaveis: ["Maria", "Limpeza", "sáb 05/12 às 09:00", "Clínica"] }).
      */
     modelo: jsonb("modelo").$type<{ tipo: "lembrete" | "followup"; variaveis: string[] }>(),
+    /** Esta parte é um ARQUIVO da base de dados (ex.: cardápio em PDF), não texto (18/12/2026). */
+    arquivoBaseId: uuid("arquivo_base_id"),
     motivo: text("motivo"),
     enviadaEm: timestamp("enviada_em", { withTimezone: true }),
     tentativas: integer("tentativas").notNull().default(0),
@@ -528,12 +530,33 @@ export const baseConhecimento = pgTable(
     arquivoBytes: integer("arquivo_bytes"),
     texto: text("texto").notNull(),
     ativo: boolean("ativo").notNull().default(true),
+    /** A IA pode MANDAR o arquivo original para o contato quando ele pedir (18/12/2026). */
+    iaEnvia: boolean("ia_envia").notNull().default(false),
     criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
   (t) => [index("base_conhecimento_clinica_idx").on(t.clinicaId)],
 );
+
+/**
+ * O arquivo ORIGINAL de um item da base (PDF ou imagem), guardado para a IA poder mandar ao contato
+ * (18/12/2026, cardápio da Rock's). Tabela à parte para a base, que vai para a IA a cada mensagem,
+ * continuar leve: o arquivo só é lido na hora de mandar.
+ */
+export const baseArquivos = pgTable("base_arquivos", {
+  baseId: uuid("base_id")
+    .primaryKey()
+    .references(() => baseConhecimento.id, { onDelete: "cascade" }),
+  clinicaId: uuid("clinica_id")
+    .notNull()
+    .references(() => clinicas.id, { onDelete: "cascade" }),
+  nomeArquivo: text("nome_arquivo").notNull(),
+  tipo: text("tipo").notNull(),
+  /** O arquivo em base64 (o jeito que a Evolution recebe). */
+  conteudo: text("conteudo").notNull(),
+  criadoEm: quando("criado_em"),
+});
 
 export const eventos = pgTable(
   "eventos",

@@ -15,7 +15,11 @@ import { configMeta, criarMeta, type Meta } from "../integracoes/meta";
  */
 export type Midia = {
   tipo: "image" | "audio" | "document" | "video";
-  url: string;
+  /** Link público do arquivo. */
+  url?: string;
+  /** Ou o próprio arquivo em base64 (18/12/2026: arquivos da base, só na Evolution). */
+  base64?: string;
+  mimetype?: string;
   legenda?: string;
   nomeArquivo?: string;
 };
@@ -158,6 +162,8 @@ export function provedorMeta(
       if (respondendo) await meta.lida(phoneNumberId, respondendo, true).catch(() => undefined);
     },
     async enviarMidia(para, m) {
+      if (!m.url)
+        throw new Error("A API oficial da Meta ainda não manda arquivo guardado no painel (só por link).");
       return meta.enviar(phoneNumberId, {
         to: so(para),
         type: m.tipo,

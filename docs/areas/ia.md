@@ -32,9 +32,20 @@ em `frontend/painel-admin/src/lib`.
 3. A trava de agenda: sem agenda liberada, a IA nunca marca horário.
 4. As marcas escondidas de horário marcado e de pedido de humano (`sinais-ia.ts`).
 5. As **regras da agenda** (base da agenda, `agenda-config.ts`).
-6. A **base de dados** do cliente.
+6. A **base de dados** do cliente. Se houver arquivos liberados, vai junto a lista de **arquivos que a IA
+   pode mandar** (18/12/2026, `blocoArquivosIa` em `sinais-ia.ts`).
 7. O prompt publicado.
 8. No fim, a data e a hora de agora e os **horários livres reais** do Google Agenda (`agenda-ia.ts`).
+
+**A IA manda arquivos (18/12/2026)**
+- Na Base de dados, o arquivo anexado (PDF, JPG, PNG ou WEBP) agora é guardado inteiro em `base_arquivos`
+  (tabela à parte, para a base que vai à IA continuar leve). No item aparece a caixa **"A IA pode mandar o arquivo"**.
+- Com a caixa marcada, a IA recebe a lista desses arquivos e, quando o contato pede, escreve a marca escondida
+  `[[SYN:ARQUIVO|nome]]`. O atendente coloca o arquivo na fila (`envios_ia.arquivo_base_id`) logo depois do texto,
+  e o carteiro (`carteiro-ia.ts`) manda pela Evolution em base64. Arquivo não liberado ou apagado não sai.
+- A cópia que o WhatsApp devolve ("[documento] Cardápio") é reconhecida como da IA, para não parecer que a equipe assumiu.
+- Limites: só na Evolution (a API oficial da Meta pede link público; ainda não feito). Arquivos anexados antes de
+  18/12/2026 não têm o original guardado: precisa anexar de novo. Testes em `arquivos-ia.test.ts`.
 
 **Agenda real**
 - O sistema lê o Google Agenda do cliente e entrega à IA só os horários livres. A conta usada

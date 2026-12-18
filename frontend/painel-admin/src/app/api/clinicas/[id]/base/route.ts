@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { adminAtual } from "@/lib/auth/sessao";
-import { adicionarNaBase } from "@/lib/ia-contexto";
+import { adicionarNaBase, guardarArquivoDaBase } from "@/lib/ia-contexto";
 import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "@/lib/transcrever";
 
 /**
@@ -18,10 +18,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/clinicas/[id]/b
     if (!(arquivo instanceof File) || !arquivo.size) return Response.json({ erro: "Escolha um arquivo." }, { status: 400 });
     if (arquivo.size > ARQUIVO_MAX_BYTES) return Response.json({ erro: "Arquivo grande demais (máx. 8 MB)." }, { status: 400 });
     const banco = await db();
-    const texto = await transcreverAnexo(banco, { nome: arquivo.name, tipo: arquivo.type, dados: Buffer.from(await arquivo.arrayBuffer()) });
+    const dados = Buffer.from(await arquivo.arrayBuffer());
+    const texto = await transcreverAnexo(banco, { nome: arquivo.name, tipo: arquivo.type, dados });
     const nome = String(form.get("nome") ?? "").trim() || arquivo.name.replace(/\.[^.]+$/, "");
-    await adicionarNaBase(banco, admin.id, id, { nome, texto, origem: "arquivo", arquivoTipo: arquivo.type || undefined, arquivoBytes: arquivo.size });
-    return Response.json({ ok: `“${nome}” entrou na base de dados. Confira abaixo o texto que a IA leu.` });
+    const baseId = await adicionarNaBase(banco, admin.id, id, { nome, texto, origem: "arquivo", arquivoTipo: arquivo.type || undefined, arquivoBytes: arquivo.size });
+    // 18/12/2026: guarda também o original (PDF/imagem), para a IA poder mandar ao contato
+    const guardou = await guardarArquivoDaBase(banco, id, baseId, { nome: arquivo.name, tipo: arquivo.type, dados });
+    return Response.json({
+      ok: `“${nome}” entrou na base de dados. Confira abaixo o texto que a IA leu.${guardou ? " Para a IA mandar o arquivo quando pedirem, marque “A IA pode mandar o arquivo”." : ""}`,
+    });
   } catch (e) {
     return Response.json({ erro: e instanceof Error ? e.message : "Não deu para anexar." }, { status: 400 });
   }

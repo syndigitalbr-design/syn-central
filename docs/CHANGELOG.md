@@ -7,6 +7,8 @@
 
 ## 18/12/2026
 
+- **IA / Painel (Base de dados)** — **A IA agora consegue mandar arquivos (PDF ou imagem) no WhatsApp, como o cardápio.** Link: https://admin.syngroup.online/clinicas → (cliente) → Base de dados. Pedido do Breno, para a Rock's Pizza Bar. Como usar: anexe o arquivo na Base de dados e marque "A IA pode mandar o arquivo". Quando o contato pedir (ex.: "me manda o cardápio"), a IA responde e o arquivo sai logo depois da mensagem dela. No teste da aba IA aparece "📎 aqui a IA manda o arquivo". Só vale para arquivos anexados a partir de hoje: os antigos precisam ser anexados de novo, porque antes o painel guardava só o texto lido. Por enquanto só funciona no WhatsApp por QR Code (Evolution), não na API oficial da Meta. Banco: migração 0060 (tabela `base_arquivos`, colunas `base_conhecimento.ia_envia` e `envios_ia.arquivo_base_id`).
+
 - **Painel (Comportamento da IA)** — **Corrigido: quando um sócio salva o Comportamento da IA (por exemplo, depois do "Analisar conversas"), o outro passa a ver o mesmo que foi salvo, ao vivo e ao abrir a tela.** Link: https://admin.syngroup.online/clinicas → (cliente) → IA → Comportamento da IA. Antes, o que um tinha marcado e não salvo ficava guardado no navegador dele e passava por cima do que o outro salvou (cada um via uma coisa). Agora, se alguém salvou depois, a tela mostra o salvo e avisa "Alguém salvou este formulário…". Vale para todos os formulários do painel que guardam rascunho. O "Analisar conversas" também não deixa mais um nicho de escolha única (ex.: Tom de voz) sem nada marcado: fica em "Deixar de fora".
 
 ## 17/12/2026

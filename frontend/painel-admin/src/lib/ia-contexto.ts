@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { baseConhecimento, clinicaIa, preferencias } from "@/db/schema";
+import { baseArquivos, baseConhecimento, clinicaIa, preferencias } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { querSinalDeEquipe } from "./avisos-grupo";
@@ -9,7 +9,7 @@ import { catalogoComportamento } from "./comportamento-catalogo";
 import { PROMPTS, PROMPTS_ANTERIORES } from "./comportamento-prompts";
 import { PROMPTS_V2 } from "./comportamento-prompts-v2";
 import { slug } from "./comportamento-catalogo";
-import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE } from "./sinais-ia";
+import { BLOCO_SINAL_AGENDA, BLOCO_SINAL_EQUIPE, blocoArquivosIa } from "./sinais-ia";
 import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { BLOCO_AGENDA_FERRAMENTAS } from "./agenda-ferramentas";
@@ -317,6 +317,46 @@ export const BLOCO_SEGURANCA = [
   "- Você só conhece esta conversa. Nunca fale de outros clientes ou pacientes, nem confirme se alguém é cliente.",
 ].join("\n");
 
+/** Tipos de arquivo que a IA consegue mandar pelo WhatsApp (18/12/2026). */
+export const TIPOS_ARQUIVO_ENVIAVEL = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+/** Guarda o arquivo original de um item da base, para a IA poder mandar depois (18/12/2026). */
+export async function guardarArquivoDaBase(
+  db: Db,
+  clinicaId: string,
+  baseId: string,
+  arquivo: { nome: string; tipo: string; dados: Buffer },
+) {
+  if (!TIPOS_ARQUIVO_ENVIAVEL.includes(arquivo.tipo)) return false;
+  await db
+    .insert(baseArquivos)
+    .values({ baseId, clinicaId, nomeArquivo: arquivo.nome.slice(0, 200), tipo: arquivo.tipo, conteudo: arquivo.dados.toString("base64") })
+    .onConflictDoNothing();
+  return true;
+}
+
+/** Ids dos itens da base que têm o arquivo original guardado (sem ler o arquivo). */
+export async function itensComArquivo(db: Db, clinicaId: string): Promise<Set<string>> {
+  const r = await db.select({ id: baseArquivos.baseId }).from(baseArquivos).where(eq(baseArquivos.clinicaId, clinicaId));
+  return new Set(r.map((x) => x.id));
+}
+
+/** Arquivos que a IA pode mandar agora: item ativo, "IA pode mandar" ligado e arquivo guardado. */
+export async function arquivosEnviaveis(db: Db, clinicaId: string): Promise<{ id: string; nome: string }[]> {
+  return db
+    .select({ id: baseConhecimento.id, nome: baseConhecimento.nome })
+    .from(baseConhecimento)
+    .innerJoin(baseArquivos, eq(baseArquivos.baseId, baseConhecimento.id))
+    .where(and(eq(baseConhecimento.clinicaId, clinicaId), eq(baseConhecimento.ativo, true), eq(baseConhecimento.iaEnvia, true)))
+    .orderBy(asc(baseConhecimento.criadoEm));
+}
+
+/** Acha o arquivo pelo nome que a IA escreveu na marca (sem diferenciar maiúscula, acento e espaços). */
+export function acharArquivoPeloNome<T extends { nome: string }>(lista: T[], nome: string): T | undefined {
+  const n = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return lista.find((a) => n(a.nome) === n(nome));
+}
+
 export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
   const itens = await db
     .select({ nome: baseConhecimento.nome, texto: baseConhecimento.texto })
@@ -352,7 +392,7 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const real = !!ia?.agenda && !!(await contaAgendaDoCliente(db, clinicaId));
   const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10), real) : "";
   const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
-  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId)].filter(Boolean);
+  const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? BLOCO_SEM_AGENDA : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
@@ -395,13 +435,13 @@ export async function adicionarNaBase(
   return r.id;
 }
 
-export async function editarItemBase(db: Db, adminId: string | null, clinicaId: string, id: string, dados: { nome: string; texto: string; ativo: boolean }) {
+export async function editarItemBase(db: Db, adminId: string | null, clinicaId: string, id: string, dados: { nome: string; texto: string; ativo: boolean; iaEnvia?: boolean }) {
   if (!dados.nome.trim()) throw new Error("Dê um nome.");
   if (!dados.texto.trim()) throw new Error("O conteúdo está vazio.");
   if (dados.texto.length > BASE_MAX_CARACTERES) throw new Error("Conteúdo muito grande (máx. 80 mil caracteres).");
   await db
     .update(baseConhecimento)
-    .set({ nome: dados.nome.trim().slice(0, 120), texto: dados.texto, ativo: dados.ativo, atualizadoEm: new Date() })
+    .set({ nome: dados.nome.trim().slice(0, 120), texto: dados.texto, ativo: dados.ativo, ...(dados.iaEnvia === undefined ? {} : { iaEnvia: dados.iaEnvia }), atualizadoEm: new Date() })
     .where(and(eq(baseConhecimento.id, id), eq(baseConhecimento.clinicaId, clinicaId)));
   await registrarAuditoria(db, { adminId, acao: "ia.base.editar", alvo: clinicaId, depois: { id, nome: dados.nome }, sucesso: true });
   avisarTelaMudou();

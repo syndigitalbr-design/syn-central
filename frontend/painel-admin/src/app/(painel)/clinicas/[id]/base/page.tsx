@@ -3,7 +3,7 @@ import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
-import { BASE_MAX_CARACTERES, listarBase } from "@/lib/ia-contexto";
+import { BASE_MAX_CARACTERES, itensComArquivo, listarBase } from "@/lib/ia-contexto";
 import { acaoAdicionarTexto, acaoEditarItem, acaoRemoverItem } from "./acoes";
 import { Anexar } from "./anexar";
 
@@ -14,7 +14,9 @@ import { Anexar } from "./anexar";
 export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base">) {
   const { id } = await params;
   const c = await clinicaDaRota(id);
-  const itens = await listarBase(await db(), id);
+  const banco = await db();
+  const itens = await listarBase(banco, id);
+  const comArquivo = await itensComArquivo(banco, id);
   const total = itens.filter((i) => i.ativo).reduce((t, i) => t + i.texto.length, 0);
   return (
     <div className="space-y-6">
@@ -74,6 +76,12 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
                     <label className="flex items-center gap-1.5 text-sm font-bold">
                       <input type="checkbox" name="ativo" defaultChecked={i.ativo} className="size-4 accent-[var(--acao)]" /> Usar
                     </label>
+                    {comArquivo.has(i.id) && (
+                      <label className="flex items-center gap-1.5 text-sm font-bold" title="Quando o contato pedir, a IA manda este arquivo (o PDF ou a imagem original) no WhatsApp.">
+                        <input type="hidden" name="temArquivo" value="1" />
+                        <input type="checkbox" name="iaEnvia" defaultChecked={i.iaEnvia} className="size-4 accent-[var(--acao)]" /> A IA pode mandar o arquivo
+                      </label>
+                    )}
                   </div>
                   <textarea
                     name="texto"

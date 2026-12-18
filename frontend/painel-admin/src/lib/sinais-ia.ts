@@ -11,7 +11,25 @@ export type Sinais = {
   remarcado: { quando: string; servico: string } | null;
   cancelado: string | null;
   equipe: string | null;
+  /** Nomes dos arquivos da base que a IA quer mandar ao contato (18/12/2026). */
+  arquivos: string[];
 };
+
+/**
+ * ARQUIVOS QUE A IA PODE MANDAR (18/12/2026): itens da base de dados com o arquivo original guardado e
+ * "a IA pode mandar" ligado. A IA escreve a marca e o carteiro manda o arquivo logo depois do texto.
+ */
+export function blocoArquivosIa(nomes: string[]): string {
+  if (!nomes.length) return "";
+  return [
+    "Arquivos que você pode mandar para a pessoa (registro interno, a pessoa nunca vê a marca):",
+    ...nomes.map((n) => `- ${n}`),
+    "Quando a pessoa pedir um desses arquivos (ex.: \"me manda o cardápio\"), ou as instruções da empresa mandarem enviar, escreva a sua resposta normal (ex.: \"Claro! Segue o cardápio 🍕\") e, na última linha, sozinha, a marca exata com o nome do arquivo como está na lista:",
+    "[[SYN:ARQUIVO|nome do arquivo]]",
+    `Exemplo: [[SYN:ARQUIVO|${nomes[0]}]]`,
+    "O arquivo sai logo depois da sua mensagem. Sem a marca, nada é enviado: nunca diga que mandou um arquivo sem escrever a marca, e nunca mande arquivo que não está nessa lista. Não mande o mesmo arquivo de novo na mesma conversa, a não ser que a pessoa peça.",
+  ].join("\n");
+}
 
 export const BLOCO_SINAL_AGENDA = [
   "Registro interno de horário (a pessoa nunca vê):",
@@ -68,6 +86,7 @@ export function extrairSinais(
   let remarcado: Sinais["remarcado"] = null;
   let cancelado: string | null = null;
   let equipe: string | null = null;
+  const arquivos: string[] = [];
   const texto = bruto
     .replace(/\[\[\s*SYN:([^\]]*)\]\]?/gi, (_, dentro: string) => {
       const [tipo, a, b] = dentro.split("|");
@@ -83,11 +102,13 @@ export function extrairSinais(
         cancelado = limpo(a, 160) || "cancelou pelo WhatsApp";
       if (/^equipe$/i.test(t))
         equipe = limpo(a, 160) || "pediu atendimento humano";
+      if (/^arquivo$/i.test(t) && limpo(a, 120) && !arquivos.includes(limpo(a, 120)))
+        arquivos.push(limpo(a, 120));
       return "";
     })
     // marca cortada no meio (resposta truncada): some também
     .replace(/\[\[\s*SYN:(?!PARTE\]\])[\s\S]*$/i, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { texto, agendamento, remarcado, cancelado, equipe };
+  return { texto, agendamento, remarcado, cancelado, equipe, arquivos };
 }

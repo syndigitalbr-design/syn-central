@@ -327,7 +327,15 @@ export async function simular(
       };
     }
     // a marca escondida dos avisos não aparece no teste (igual ao WhatsApp)
-    const bruto = extrairSinais(conversa.texto, true).texto;
+    const sinais = extrairSinais(conversa.texto, true);
+    const bruto = sinais.texto;
+    // arquivo que a IA mandaria (18/12/2026): no teste aparece como um aviso no fim da resposta
+    let arquivosTeste: string[] = [];
+    if (sinais.arquivos.length) {
+      const { acharArquivoPeloNome, arquivosEnviaveis } = await import("./ia-contexto");
+      const lista = await arquivosEnviaveis(db, clinicaId);
+      arquivosTeste = sinais.arquivos.map((n) => acharArquivoPeloNome(lista, n)?.nome).filter((n): n is string => !!n);
+    }
     const partes = realista
       ? dividirResposta(bruto, maxPartes)
       : [
@@ -336,6 +344,7 @@ export async function simular(
             .replace(/\n{3,}/g, "\n\n")
             .trim(),
         ];
+    for (const n of arquivosTeste) partes.push(`📎 [aqui a IA manda o arquivo “${n}”]`);
     const resposta = partes.join("\n\n");
     const entrada = usoE;
     const pedidoFeito = montarPedidoIa(ia.modelo, sistema, p.historico, p.mensagem);

@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
+  baseArquivos,
   clinicaIa,
   clinicaWhatsapp,
   contatos,
@@ -181,8 +182,29 @@ async function enviarParte(
     await cancelarResto(db, parte, m);
     return;
   }
+  // parte que é um ARQUIVO da base (18/12/2026, ex.: cardápio em PDF): lê o original guardado
+  const arquivo = parte.arquivoBaseId
+    ? (
+        await db
+          .select()
+          .from(baseArquivos)
+          .where(and(eq(baseArquivos.baseId, parte.arquivoBaseId), eq(baseArquivos.clinicaId, parte.clinicaId)))
+      )[0]
+    : undefined;
+  if (parte.arquivoBaseId && !arquivo) {
+    await db
+      .update(enviosIa)
+      .set({ status: "cancelada", motivo: "o arquivo foi tirado da base de dados" })
+      .where(eq(enviosIa.id, parte.id));
+    return;
+  }
+  const ehImagem = !!arquivo?.tipo.startsWith("image/");
+  // o texto que fica na conversa é o mesmo que o WhatsApp devolve na cópia ("[documento] Cardápio")
+  const textoDaParte = arquivo ? `[${ehImagem ? "imagem" : "documento"}] ${parte.texto}` : parte.texto;
   try {
-    anotarEnvioDaIa(parte.conversaId, parte.texto); // a cópia que o WhatsApp devolve não é "humano assumiu"
+    anotarEnvioDaIa(parte.conversaId, textoDaParte); // a cópia que o WhatsApp devolve não é "humano assumiu"
+    // documento às vezes volta sem a legenda: anota as duas formas, para nunca parecer que a equipe assumiu
+    if (arquivo && !ehImagem) anotarEnvioDaIa(parte.conversaId, "[documento]");
     // porta única (03/12/2026): Evolution ou API oficial da Meta, conforme o cliente
     const { provedorDoCliente } = await import("./whatsapp/provedor");
     const porta = await provedorDoCliente(db, l.w, deps.evo);
@@ -224,6 +246,14 @@ async function enviarParte(
         idioma: modelo.idioma,
         variaveis: parte.modelo.variaveis,
       });
+    } else if (arquivo) {
+      idWhats = await porta.enviarMidia(l.contato.telefone, {
+        tipo: ehImagem ? "image" : "document",
+        base64: arquivo.conteudo,
+        mimetype: arquivo.tipo,
+        legenda: parte.texto,
+        nomeArquivo: arquivo.nomeArquivo,
+      });
     } else {
       idWhats = await porta.enviarTexto(l.contato.telefone, parte.texto, {
         digitarMs: parte.digitarMs,
@@ -238,7 +268,7 @@ async function enviarParte(
         conversaId: parte.conversaId,
         direcao: "saida",
         origem: "ia",
-        texto: parte.texto,
+        texto: textoDaParte,
         whatsappId: idWhats,
         modelo: usouModelo,
         criadaEm: deps.agora(),

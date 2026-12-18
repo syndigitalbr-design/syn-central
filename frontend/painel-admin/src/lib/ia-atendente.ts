@@ -743,7 +743,18 @@ async function atenderConversa(
       remarcado,
       cancelado,
       equipe,
+      arquivos,
     } = extrairSinais(conversa.texto, true);
+    // arquivos que a IA pediu para mandar (18/12/2026): só os liberados na base deste cliente
+    const paraMandar = arquivos.length
+      ? await (async () => {
+          const { acharArquivoPeloNome, arquivosEnviaveis } = await import("./ia-contexto");
+          const lista = await arquivosEnviaveis(db, l.c.id);
+          return arquivos
+            .map((n) => acharArquivoPeloNome(lista, n))
+            .filter((a): a is { id: string; nome: string } => !!a);
+        })()
+      : [];
     const cfg = lerRitmo(l.ia.ritmo);
     const partes = realista
       ? dividirResposta(comPartes, cfg.maxPartes)
@@ -755,7 +766,7 @@ async function atenderConversa(
             .join("\n\n"),
         ].filter(Boolean);
     const texto = partes.join("\n\n");
-    if (!texto) return pular("a IA não escreveu nada");
+    if (!texto && !paraMandar.length) return pular("a IA não escreveu nada");
 
     // a resposta vira a fila de envios: o carteiro manda cada parte com o "digitando" do tamanho dela
     const ultimaDoContato = ritmo?.pendente.criadaEm ?? ultima.criadaEm;
@@ -768,17 +779,30 @@ async function atenderConversa(
           deps.agora(),
         )
       : planoPadrao(texto, ultimaDoContato, l.ia.esperaSegundos, deps.agora());
-    await db.insert(enviosIa).values(
-      plano.map((p) => ({
+    const linhas: (typeof enviosIa.$inferInsert)[] = (texto ? plano : []).map((p) => ({
+      clinicaId: l.c.id,
+      conversaId: ultima.conversaId,
+      mensagemId: ultima.id,
+      ordem: p.ordem,
+      texto: p.texto,
+      iniciarEm: p.iniciarEm,
+      digitarMs: p.digitarMs,
+    }));
+    // o arquivo sai DEPOIS do texto (o carteiro respeita a ordem): "Segue o cardápio" e o PDF
+    const ultimaParte = linhas.at(-1);
+    paraMandar.forEach((a, i) =>
+      linhas.push({
         clinicaId: l.c.id,
         conversaId: ultima.conversaId,
         mensagemId: ultima.id,
-        ordem: p.ordem,
-        texto: p.texto,
-        iniciarEm: p.iniciarEm,
-        digitarMs: p.digitarMs,
-      })),
+        ordem: (ultimaParte?.ordem ?? 0) + 1 + i,
+        texto: a.nome,
+        iniciarEm: ultimaParte?.iniciarEm ?? new Date(deps.agora().getTime() + 1500),
+        digitarMs: 0,
+        arquivoBaseId: a.id,
+      }),
     );
+    if (linhas.length) await db.insert(enviosIa).values(linhas);
 
     // custo: exato em milionésimos de dólar; o financeiro (custos_ia) em reais, sem perder centavos
     // custo com o cache (03/12/2026): o que a IA leu do cache também é pago (mais barato) e conta
@@ -804,7 +828,7 @@ async function atenderConversa(
     const nota = notaDasAcoes(conversa.acoes);
     await marcar("respondida", {
       ...(nota ? { motivo: `${PREFIXO_NOTA}${nota}` } : {}),
-      resposta: texto,
+      resposta: [texto, ...paraMandar.map((a) => `[arquivo] ${a.nome}`)].filter(Boolean).join("\n\n"),
       modelo: r.model,
       custo: micro,
       entrada,

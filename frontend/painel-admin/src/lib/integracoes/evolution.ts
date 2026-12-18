@@ -487,7 +487,10 @@ export function criarEvolution(cfg: Config) {
       numero: string,
       m: {
         tipo: "image" | "audio" | "document" | "video";
-        url: string;
+        /** Link público ou, no lugar dele, o arquivo em base64 (18/12/2026). */
+        url?: string;
+        base64?: string;
+        mimetype?: string;
         legenda?: string;
         nomeArquivo?: string;
       },
@@ -498,7 +501,8 @@ export function criarEvolution(cfg: Config) {
         {
           number: numero,
           mediatype: m.tipo,
-          media: m.url,
+          media: m.base64 ?? m.url,
+          ...(m.mimetype ? { mimetype: m.mimetype } : {}),
           ...(m.legenda ? { caption: m.legenda } : {}),
           ...(m.nomeArquivo ? { fileName: m.nomeArquivo } : {}),
         },

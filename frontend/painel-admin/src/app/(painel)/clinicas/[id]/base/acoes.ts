@@ -25,6 +25,8 @@ export async function acaoEditarItem(id: string, itemId: string, _: Resultado, f
       nome: String(form.get("nome") ?? ""),
       texto: String(form.get("texto") ?? ""),
       ativo: form.get("ativo") === "on",
+      // só itens com arquivo guardado mostram a caixa "A IA pode mandar" (18/12/2026)
+      iaEnvia: form.has("temArquivo") ? form.get("iaEnvia") === "on" : undefined,
     }),
   );
   atualizar(id);

@@ -421,6 +421,13 @@
       "when": 1797017825649,
       "tag": "0059_ritmo_humanizado_padrao",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797572993749,
+      "tag": "0060_ia_manda_arquivo",
+      "breakpoints": true
     }
   ]
 }

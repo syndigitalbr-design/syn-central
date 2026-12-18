@@ -416,6 +416,7 @@ describe("marcas escondidas da IA", () => {
       equipe: null,
       remarcado: null,
       cancelado: null,
+      arquivos: [],
     });
     expect(
       extrairSinais("Vou chamar a equipe.\n[[ syn:equipe|reclamação ]]"),
@@ -431,6 +432,7 @@ describe("marcas escondidas da IA", () => {
       equipe: null,
       remarcado: null,
       cancelado: null,
+      arquivos: [],
     });
     expect(extrairSinais("Oi [[SYN:AGENDADO||]] tudo bem?")).toMatchObject({
       agendamento: null,
