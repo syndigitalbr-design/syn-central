@@ -14,7 +14,24 @@ const PREFIXO = "syn-rascunho:";
 const VALIDADE = 7 * 86_400_000;
 
 type Campo = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-type Guardado = { em: number; campos: [string, number, string | boolean][] };
+export type Valores = [string, number, string | boolean][];
+/**
+ * `base` (18/12/2026): como o formulário veio do servidor quando o rascunho começou. Se o que está
+ * salvo mudou depois disso (outra pessoa salvou, ou a própria pessoa salvou e a tela se refez), o
+ * rascunho é velho e NÃO pode passar por cima. Antes passava: a IA marcava o Comportamento, o Breno
+ * salvava, e o navegador do Matheus punha de volta o rascunho antigo dele (cada um via uma coisa).
+ */
+export type Guardado = { em: number; campos: Valores; base?: string };
+
+/** O rascunho guardado ainda deve voltar para os campos? (função pura, testada em rascunho.test.ts) */
+export function rascunhoVale(g: Guardado | null, agora: number, servidorAgora: Valores): "usar" | "vencido" | "velho" | "igual" {
+  if (!g) return "vencido";
+  if (agora - g.em > VALIDADE) return "vencido";
+  // sem base = rascunho do jeito antigo, que podia passar por cima do que outra pessoa salvou
+  if (g.base === undefined || g.base !== JSON.stringify(servidorAgora)) return "velho";
+  if (JSON.stringify(g.campos) === g.base) return "igual";
+  return "usar";
+}
 
 const ignorar = (el: Element): boolean => {
   if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return true;
@@ -44,7 +61,7 @@ function chaveDo(form: HTMLFormElement) {
   return `${PREFIXO}${location.pathname}${location.search}|${assinatura}|${iguais.indexOf(form)}`;
 }
 
-function ler(form: HTMLFormElement): Guardado["campos"] {
+function ler(form: HTMLFormElement): Valores {
   const vistos = new Map<string, number>();
   return camposDo(form).map((c) => {
     const i = vistos.get(c.name) ?? 0;
@@ -80,13 +97,16 @@ function temRascunhoNaTela() {
 export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSucesso: unknown, desligado = false) {
   const [recuperado, setRecuperado] = useState(false);
   const chave = useRef<string | null>(null);
-  const original = useRef<Guardado["campos"] | null>(null);
+  const original = useRef<Valores | null>(null);
+  const [substituido, setSubstituido] = useState(false);
 
   // ao abrir: lembra como o formulário veio e devolve o rascunho, se houver
   useEffect(() => {
     const form = ref.current;
     if (!form || desligado) return;
-    original.current = ler(form);
+    // só na 1ª vez: se o efeito roda de novo (modo de desenvolvimento), o formulário já está com o
+    // rascunho, e "como veio do servidor" virava o rascunho (o Descartar não voltava nada)
+    original.current ??= ler(form);
     // 09/12/2026: a chave compara com todos os formulários da tela (caro com centenas, como no
     // Comportamento da IA). Só calcula agora se há rascunho guardado aqui; senão, na 1ª tecla.
     if (!temRascunhoNaTela()) return;
@@ -96,9 +116,15 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
     try {
       const g = JSON.parse(localStorage.getItem(k) ?? "null") as Guardado | null;
       if (!g) return;
-      if (Date.now() - g.em > VALIDADE) return localStorage.removeItem(k);
+      const vale = rascunhoVale(g, Date.now(), original.current);
+      if (vale !== "usar") {
+        localStorage.removeItem(k);
+        // alguém salvou depois do rascunho: avisa que a tela mostra o que está salvo agora
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- o rascunho fica no navegador; só dá para ler depois de montar
+        if (vale === "velho" && JSON.stringify(g.campos) !== JSON.stringify(original.current)) setSubstituido(true);
+        return;
+      }
       const vistos = new Map<string, number>();
-      let mudou = false;
       for (const c of camposDo(form)) {
         const i = vistos.get(c.name) ?? 0;
         vistos.set(c.name, i + 1);
@@ -107,11 +133,10 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
         const antes = c instanceof HTMLInputElement && (c.type === "checkbox" || c.type === "radio") ? c.checked : c.value;
         if (antes !== achado[2]) {
           preencher(c, achado[2]);
-          mudou = true;
         }
       }
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- o rascunho fica no navegador; só dá para ler depois de montar
-      setRecuperado(mudou);
+      // "usar" já garante que o rascunho é diferente do salvo (o "igual" sai antes)
+      setRecuperado(true);
     } catch {
       /* rascunho estragado: ignora */
     }
@@ -137,7 +162,7 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
     // igual ao que veio do servidor: nada a guardar
     if (JSON.stringify(campos) === JSON.stringify(original.current)) return localStorage.removeItem(k);
     try {
-      localStorage.setItem(k, JSON.stringify({ em: Date.now(), campos } satisfies Guardado));
+      localStorage.setItem(k, JSON.stringify({ em: Date.now(), campos, base: JSON.stringify(original.current) } satisfies Guardado));
     } catch {
       /* navegador cheio: segue sem rascunho */
     }
@@ -158,5 +183,5 @@ export function useRascunho(ref: RefObject<HTMLFormElement | null>, salvoComSuce
     }
   }
 
-  return { recuperado, guardar, descartar };
+  return { recuperado, substituido, guardar, descartar };
 }

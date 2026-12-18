@@ -37,7 +37,11 @@ export function AnalisarConversas({ clinicaId }: { clinicaId: string }) {
       // só os nichos que a IA decidiu; o resto fica como está
       const li = form?.querySelector<HTMLLIElement>(`li[data-nicho="${CSS.escape(e.nichoId)}"]`);
       if (!li) continue;
-      for (const el of li.querySelectorAll<HTMLInputElement>('input[name="ids"], input[name^="uma:"]')) el.checked = e.subIds.includes(el.value);
+      const opcoes = [...li.querySelectorAll<HTMLInputElement>('input[name="ids"], input[name^="uma:"]')];
+      for (const el of opcoes) el.checked = e.subIds.includes(el.value);
+      // nicho de uma opção só (ex.: Tom de voz) sem nenhuma escolhida: marca "Deixar de fora", nunca fica sem nada
+      const deFora = opcoes.find((el) => el.name.startsWith("uma:") && el.value === "");
+      if (deFora && !opcoes.some((el) => el.name.startsWith("uma:") && el.checked)) deFora.checked = true;
       li.querySelector("details")?.setAttribute("open", "");
     }
     avisarMudanca(lista);

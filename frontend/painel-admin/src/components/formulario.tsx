@@ -96,6 +96,11 @@ export function Formulario({
           </button>
         </p>
       )}
+      {rascunho.substituido && !rascunho.recuperado && (
+        <p className="rounded-xl border-2 border-dashed border-atencao bg-atencao/10 px-3 py-1.5 text-xs">
+          <b>Alguém salvou este formulário</b> depois do que você tinha marcado e não salvou. A tela mostra o que está salvo agora.
+        </p>
+      )}
       {children}
       {r?.erro && <Aviso tipo="erro">{r.erro}</Aviso>}
       {r?.ok && <Aviso tipo="ok">{r.ok}</Aviso>}

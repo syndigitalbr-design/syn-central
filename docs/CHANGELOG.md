@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 18/12/2026
+
+- **Painel (Comportamento da IA)** — **Corrigido: quando um sócio salva o Comportamento da IA (por exemplo, depois do "Analisar conversas"), o outro passa a ver o mesmo que foi salvo, ao vivo e ao abrir a tela.** Link: https://admin.syngroup.online/clinicas → (cliente) → IA → Comportamento da IA. Antes, o que um tinha marcado e não salvo ficava guardado no navegador dele e passava por cima do que o outro salvou (cada um via uma coisa). Agora, se alguém salvou depois, a tela mostra o salvo e avisa "Alguém salvou este formulário…". Vale para todos os formulários do painel que guardam rascunho. O "Analisar conversas" também não deixa mais um nicho de escolha única (ex.: Tom de voz) sem nada marcado: fica em "Deixar de fora".
+
 ## 17/12/2026
 
 - **Site** — **Nos planos, o START agora mostra "Pacote de conversas (15/dia)"; antes eram 10.** Link: https://syngroup.online. Pedido do Breno. Mudou só o texto do site: o limite que a IA segue fica em https://admin.syngroup.online/configuracoes?aba=planos (Planos e limites) e precisa ser ajustado lá.
