@@ -5,6 +5,11 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 21/12/2026
+
+- **Horário da IA (teste)** — **Agora dá para a conversa de teste seguir o horário da IA, igual ao WhatsApp: fora do horário ela fica quieta e mostra um aviso.** Link: https://admin.syngroup.online/clinicas → (cliente) → Horário da IA → "Valer também na conversa de teste". Vale para a conversa de teste da aba IA, para o teste de Reservas e para o teste no painel do cliente. Desligado (o padrão), o teste responde a qualquer hora, como antes. A aba IA mostra em cima da conversa de teste se está ligado.
+- **Reservas de mesa (garantia)** — **Agora um teste automático confere o caminho inteiro da reserva: criar o grupo, a IA reservar, o aviso chegar no grupo e a equipe responder no grupo.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. O teste confere também que mensagem repetida não gera resposta em dobro, que a resposta do próprio robô não vira comando e que `cancelar <código>` no grupo libera a mesa de verdade (`reservas-ponta-a-ponta.test.ts`).
+
 ## 18/12/2026
 
 - **Reservas de mesa (trocar o dia)** — **Corrigido: ao trocar o dia das reservas, a tela fica onde está, sem pular para o topo.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. O campo "Dia" da Nova reserva agora também acompanha o dia escolhido; antes ficava com a data anterior. Vale também no painel do cliente.

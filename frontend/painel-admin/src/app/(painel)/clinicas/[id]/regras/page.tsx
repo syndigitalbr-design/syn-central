@@ -4,13 +4,17 @@ import Link from "next/link";
 import { Campo, Painel } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { DIAS } from "@/lib/regras";
-import { acaoSalvarRegras } from "./acoes";
+import { acaoHorarioNoTeste, acaoSalvarRegras } from "./acoes";
+import { db } from "@/db";
+import { horarioValeNoTeste } from "@/lib/regras";
 
 export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/regras">) {
   const { id } = await params;
   const { regras } = await clinicaDaRota(id);
+  const noTeste = await horarioValeNoTeste(await db(), id);
 
   return (
+    <div className="space-y-6">
     <Formulario acao={acaoSalvarRegras.bind(null, id)} textoBotao="Salvar horário da IA" className="space-y-6" versao={abertoAgora()}>
       <Painel
         titulo="Horário de atendimento da IA"
@@ -67,5 +71,23 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
         .
       </p>
     </Formulario>
+
+    <Painel
+      titulo="Valer também na conversa de teste"
+      descricao="Para testar sem precisar do WhatsApp. Ligado: as conversas simuladas (aba IA, teste de Reservas e o teste no painel do cliente) seguem o horário acima. Fora dele a IA fica quieta e aparece um aviso, igual aconteceria no WhatsApp."
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`rounded-full px-3 py-1 text-sm font-bold ${noTeste ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"}`}>
+          {noTeste ? "✓ Ligado: o teste segue o horário" : "Desligado: o teste responde a qualquer hora"}
+        </span>
+        <Formulario
+          acao={acaoHorarioNoTeste.bind(null, id, !noTeste)}
+          textoBotao={noTeste ? "Desligar no teste" : "Ligar no teste"}
+          variante={noTeste ? "secundario" : undefined}
+          semRascunho
+        />
+      </div>
+    </Painel>
+    </div>
   );
 }

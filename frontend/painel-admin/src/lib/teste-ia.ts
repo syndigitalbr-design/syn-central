@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa } from "@/db/schema";
 import * as conversa from "./conversa-teste";
+import { avisoForaDoHorarioNoTeste } from "./regras";
 import {
   contatoRapido,
   lerRitmo,
@@ -117,6 +118,8 @@ export type DepsTeste = {
     clinicaId: string,
     p: PedidoSimulacao,
   ) => Promise<RespostaSimulacao>;
+  /** Testes trocam a conferência do horário (padrão: Horário da IA → "Valer também na conversa de teste"). */
+  foraDoHorario?: (db: Db, clinicaId: string, agora: Date) => Promise<string | null>;
 };
 
 const OCUPADA_MAX_MS = 180_000;
@@ -176,6 +179,15 @@ export async function responderTeste(
     const ritmo = ritmoDoTeste(ia, historico, new Date(pendentes[0].em));
     const ids = pendentes.map((p) => p.id);
     const recomecaram = () => !conversa.falaExiste(chave, ids[0]);
+
+    // 21/12/2026: "Valer também na conversa de teste" ligado em Horário da IA e agora está fora do
+    // horário: a IA fica quieta, igual no WhatsApp, e a conversa mostra o porquê
+    const fora = await (deps.foraDoHorario ?? avisoForaDoHorarioNoTeste)(db, clinicaId, deps.agora());
+    if (fora) {
+      conversa.marcarRespondidas(chave, ids);
+      conversa.adicionarFala(chave, { de: "ia", texto: fora, em: deps.agora().toISOString(), sistema: true });
+      return;
+    }
 
     // 2. a IA pensa
     conversa.marcarSituacao(chave, "pensando", pedido.quem);

@@ -49,6 +49,7 @@ import {
   acaoSimular,
 } from "./acoes";
 import { Simulador } from "./simulador";
+import { horarioValeNoTeste } from "@/lib/regras";
 import { EspelharComportamento } from "./espelhar";
 import { Recolhivel } from "@/components/recolhivel";
 import { ExemploRitmo } from "./exemplo-ritmo";
@@ -187,6 +188,7 @@ export default async function AbaIa({
   const c = await clinicaDaRota(id);
   const { ia } = c;
   const eu = await exigirAdmin();
+  const horarioNoTeste = await horarioValeNoTeste(await db(), id);
   const modo = ia.modoResposta;
   const chave = ia.modelo.trim() ? chaveDoModelo(ia.modelo) : null;
   // 09/12/2026: tudo de uma vez (antes era um depois do outro e a aba demorava a abrir)
@@ -479,6 +481,14 @@ export default async function AbaIa({
           faixa="verde"
           descricao="Aqui vai só o negócio do cliente: o que a empresa é, o que oferece, preços, horários, regras e quando chamar um humano. O jeito de conversar vem do Comportamento da IA, acima. Vai para a IA exatamente como está escrito. Edite à esquerda (salva sozinho e todos veem ao vivo), teste à direita (o teste usa o mesmo tempo de resposta, modo humanizado e comportamento do WhatsApp) e clique em Publicar: no modo IA, o WhatsApp passa a responder com ele na hora. Borda verde = é o que está no ar."
         >
+          <p className="mb-3 text-sm text-tinta-suave">
+            🕒 Conversa de teste:{" "}
+            <strong>{horarioNoTeste ? "segue o horário da IA (fora dele, fica quieta como no WhatsApp)" : "responde a qualquer hora"}</strong>
+            {" · "}
+            <Link href={`/clinicas/${id}/regras`} className="font-bold underline">
+              mudar em Horário da IA
+            </Link>
+          </p>
           <Simulador
             publicado={ia.prompt}
             rascunho={ia.promptRascunho?.trim() ? ia.promptRascunho : null}

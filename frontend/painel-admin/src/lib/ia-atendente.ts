@@ -1,4 +1,6 @@
 import { anotarPulo } from "./ia-atendente-loop";
+import { dentroDoHorario } from "./regras";
+export { dentroDoHorario };
 import { whatsappPronto } from "./whatsapp/provedor";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
 import type { GoogleAgenda } from "./agenda-contato";
@@ -27,7 +29,6 @@ import {
   mensagens,
   preferencias,
   respostasIa,
-  type Horarios,
   eventos,
   enviosIa,
   gastosIa,
@@ -116,24 +117,6 @@ export type DepsAtendente = {
 };
 
 const FUSO_MS = 3 * 3600_000; // Brasília, UTC−3
-const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
-
-/** Dentro do horário de atendimento? Sem horário configurado nenhum = sempre aberto. */
-export function dentroDoHorario(
-  horarios: Partial<Horarios>,
-  agora: Date,
-): boolean {
-  const configurado = Object.values(horarios).some(
-    (faixas) => (faixas ?? []).length > 0,
-  );
-  if (!configurado) return true;
-  const local = new Date(agora.getTime() - FUSO_MS);
-  const dia = DIAS_SEMANA[local.getUTCDay()];
-  const hhmm = `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
-  return (horarios[dia] ?? []).some(
-    ([abre, fecha]) => hhmm >= abre && hhmm < fecha,
-  );
-}
 
 /** Zera o gasto quando vira o mês (o painel cuida sozinho; não depende do n8n). */
 async function virarMesSePreciso(db: Db, agora: Date) {
