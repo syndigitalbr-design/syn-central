@@ -491,23 +491,39 @@ export async function marcarPresenca(db: Db, clinicaId: string, id: string, stat
 // ── textos para o grupo ──
 
 /** O aviso no grupo de reservas (nova, alterada, cancelada). */
+/**
+ * No grupo (21/12/2026, pedido do Matheus): dia da semana por extenso, sem "-feira" ("terça, 22/12 às 19:00").
+ */
+const EXTENSO: Record<string, string> = { dom: "domingo", seg: "segunda", ter: "terça", qua: "quarta", qui: "quinta", sex: "sexta", "sáb": "sábado" };
+const porExtenso = (t: string) => t.replace(/^(dom|seg|ter|qua|qui|sex|sáb) /, (_, d: string) => `${EXTENSO[d]}, `);
+export const quandoNoGrupo = (d: Date, fuso?: string) => porExtenso(quandoLegivel(d, fuso));
+export const diaNoGrupo = (dia: string) => porExtenso(diaLegivel(dia));
+
+/**
+ * O aviso no grupo de reservas, para os garçons lerem de bater o olho (21/12/2026): sem código (é só
+ * interno), "feita pela IA da SYN" e o cancelamento em vermelho, bem diferente de uma reserva nova.
+ */
 export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: string; agora?: Date }): string {
-  const titulo = { nova: "🍽️ *Nova reserva de mesa*", alterada: "✏️ *Reserva de mesa ALTERADA*", cancelada: "❌ *Reserva de mesa CANCELADA*" }[d.acao];
-  const quem = { ia: "a IA, pelo WhatsApp", painel: "o painel da SYN", cliente: "o painel da empresa", grupo: "este grupo" }[d.origem];
+  const quem = { ia: "🤖 Feita pela IA da SYN, no WhatsApp", painel: "Feita pelo painel da SYN", cliente: "Feita pelo painel da empresa", grupo: "Feita neste grupo" }[d.origem];
+  const titulo = {
+    nova: `🟢 *Nova reserva de mesa* | ${o.cliente}`,
+    alterada: `🟡 *Reserva de mesa ALTERADA* | ${o.cliente}`,
+    cancelada: `🔴🔴 *RESERVA CANCELADA* 🔴🔴 | ${o.cliente}\n❌ *Mesa liberada: não esperar este cliente.*`,
+  }[d.acao];
   return [
     d.teste ? "🧪 *TESTE* (conversa de teste do painel, não é reserva de verdade e não ocupa lugar)" : null,
-    `${titulo} | ${o.cliente}`,
-    `📅 Quando: *${quandoLegivel(new Date(d.inicio), o.fuso)}*`,
-    d.acao === "alterada" && d.antes && (d.antes.inicio !== d.inicio || d.antes.pessoas !== d.pessoas) ? `Antes era: ${quandoLegivel(new Date(d.antes.inicio), o.fuso)}, ${pessoasTxt(d.antes.pessoas)}` : null,
+    titulo,
+    "",
+    `📅 Quando: *${quandoNoGrupo(new Date(d.inicio), o.fuso)}*`,
+    d.acao === "alterada" && d.antes && (d.antes.inicio !== d.inicio || d.antes.pessoas !== d.pessoas) ? `↩️ Antes era: ${quandoNoGrupo(new Date(d.antes.inicio), o.fuso)}, ${pessoasTxt(d.antes.pessoas)}` : null,
     `👥 Pessoas: *${pessoasTxt(d.pessoas)}*`,
     `🙋 Nome: *${d.nome}*`,
     d.telefone ? `📞 Telefone: ${formatarTelefone(d.telefone)}` : null,
     d.obs ? `📝 Observação: *${d.obs}*` : null,
     d.acao === "cancelada" && d.motivo ? `Motivo: ${d.motivo}` : null,
-    `Feita por: ${quem}`,
-    d.acao === "cancelada" ? `Código: ${d.codigo}` : `Código: *${d.codigo}* (para cancelar, responda aqui: cancelar ${d.codigo})`,
+    d.acao === "cancelada" ? null : quem,
   ]
-    .filter(Boolean)
+    .filter((l) => l !== null)
     .join("\n");
 }
 
@@ -519,9 +535,9 @@ export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, te
   const total = l.reduce((t, r) => t + r.pessoas, 0);
   const estado = cfg.fechados.includes(dia) || !cfg.dias[semanaDe(dia)] ? " (fechado para novas reservas)" : "";
   return [
-    `${teste ? "🧪 " : ""}📋 *Reservas de ${diaLegivel(dia)}* | ${empresa}${estado}`,
+    `${teste ? "🧪 " : ""}📋 *Reservas de ${diaNoGrupo(dia)}* | ${empresa}${estado}`,
     ...(l.length
-      ? l.map((r) => `${horaDe(r.inicio, fuso)} · ${pessoasTxt(r.pessoas)} · *${r.nome}*${r.telefone ? ` (${formatarTelefone(r.telefone)})` : ""}${r.obs ? ` · ${r.obs}` : ""}${r.status === "chegou" ? " · ✅ chegou" : r.status === "nao_veio" ? " · não veio" : ""} · cód ${r.codigo}`)
+      ? l.map((r) => `${horaDe(r.inicio, fuso)} · ${pessoasTxt(r.pessoas)} · *${r.nome}*${r.telefone ? ` (${formatarTelefone(r.telefone)})` : ""}${r.obs ? ` · ${r.obs}` : ""}${r.status === "chegou" ? " · ✅ chegou" : r.status === "nao_veio" ? " · não veio" : ""}`)
       : ["Nenhuma reserva."]),
     `Total: *${pessoasTxt(total)}* de ${cfg.lugares} lugares`,
   ].join("\n");

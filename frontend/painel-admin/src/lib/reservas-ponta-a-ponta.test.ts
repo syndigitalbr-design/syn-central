@@ -103,7 +103,7 @@ describe("reservas ponta a ponta: do botão Criar grupo até a resposta no grupo
     expect(aviso?.[0]).toBe(ROCKS); // sai pelo número da Rock's
     expect(aviso?.[2]).toMatch(/Nova reserva de mesa/);
     expect(aviso?.[2]).toContain("Ana");
-    expect(aviso?.[2]).toContain(`cancelar ${r.codigo}`);
+    expect(aviso?.[2]).not.toContain(r.codigo); // o código é interno (21/12/2026)
 
     // 4. alguém da equipe escreve no grupo o dia da reserva: a lista volta no mesmo grupo
     const [, mes, dia] = sabado.split("-");

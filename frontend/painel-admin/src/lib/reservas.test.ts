@@ -173,11 +173,13 @@ describe("aviso no grupo de reservas", () => {
     const textos = enviar.mock.calls.map((c) => c[2]);
     expect(textos).toHaveLength(3);
     expect(textos[0]).toMatch(/Nova reserva de mesa.*Rocks Pizzaria/);
-    expect(textos[0]).toMatch(/sáb 19\/12 às 20:00/);
-    expect(textos[0]).toContain(`cancelar ${r.codigo}`);
+    expect(textos[0]).toMatch(/sábado, 19\/12 às 20:00/);
+    // 21/12/2026: sem código (é interno), "feita pela IA da SYN"
+    expect(textos[0]).not.toContain(r.codigo);
+    expect(textos[0]).toContain("Feita pela IA da SYN");
     expect(textos[0]).toContain("cadeirinha");
-    expect(textos[1]).toMatch(/ALTERADA[\s\S]*Antes era: sáb 19\/12 às 20:00, 4 pessoas[\s\S]*5 pessoas/);
-    expect(textos[2]).toMatch(/CANCELADA[\s\S]*Motivo: chuva/);
+    expect(textos[1]).toMatch(/ALTERADA[\s\S]*Antes era: sábado, 19\/12 às 20:00, 4 pessoas[\s\S]*5 pessoas/);
+    expect(textos[2]).toMatch(/🔴[\s\S]*CANCELADA[\s\S]*Mesa liberada[\s\S]*Motivo: chuva/);
   });
 
   it("se o WhatsApp falhar, tenta de novo na próxima rodada (e só manda uma vez)", async () => {
@@ -207,7 +209,13 @@ describe("a IA reservando (ferramentas)", () => {
 
     const ok = await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Hugo Reis", obs: "" });
     expect(ok).toMatchObject({ ok: true, acao: "reservou" });
-    expect(ok.texto).toMatch(/RESERVADO de verdade: sáb 19\/12 às 20:00, mesa para 4 pessoas, em nome de Hugo Reis, código \d{4}\. Agora confirme para a pessoa\.$/);
+    expect(ok.texto).toMatch(/RESERVADO de verdade: sáb 19\/12 às 20:00, mesa para 4 pessoas, em nome de Hugo Reis\. Agora confirme para a pessoa\.$/);
+    // 21/12/2026: o código é só da equipe; a IA nem vê, para não repassar ao cliente
+    const [gravada] = await db.select().from(reservas);
+    expect(ok.texto).not.toContain(gravada.codigo);
+    expect(JSON.stringify(f.lista)).not.toMatch(/c[óo]digo/i);
+    const { BLOCO_RESERVAS_FERRAMENTAS } = await import("./reservas-ferramentas");
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toContain("NÃO tem código para a pessoa");
 
     const lotado = await f.executar("reservar_mesa", { inicio: "2026-12-19 21:00", pessoas: 7, nome: "Hugo" });
     expect(lotado.ok).toBe(false);
@@ -252,7 +260,7 @@ describe("a IA reservando (ferramentas)", () => {
     expect(await textos()).toEqual([expect.stringMatching(/TESTE[\s\S]*Nova reserva[\s\S]*Ana/)]);
     for (const msg of ["19/12", "fechar 19/12", `cancelar ${real.codigo}`]) await escreverNoGrupoSimulado(db, rocks, msg, "Matheus", AGORA);
     const t = (await textos()).join("\n---\n");
-    expect(t).toMatch(/Reservas de sáb 19\/12[\s\S]*\*Ana\*/);
+    expect(t).toMatch(/Reservas de sábado, 19\/12[\s\S]*\*Ana\*/);
     expect(t).not.toContain("*Real*");
     expect(t).toContain("nada mudou de verdade");
     expect(t).toContain(`Não achei reserva de teste com o código ${real.codigo}`);
@@ -300,6 +308,36 @@ describe("a IA reservando (ferramentas)", () => {
   });
 });
 
+describe("a IA sabe o que a pessoa já reservou (21/12/2026)", () => {
+  it("duas reservas da mesma pessoa: as duas aparecem para a IA, sem código, e dá para mudar ou cancelar uma só", async () => {
+    const { blocoReservasDaPessoa, ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const p = await contato("Matheus");
+    const ctx = { contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
+    expect(await blocoReservasDaPessoa(db, rocks, ctx)).toMatch(/Reservas desta pessoa agora[\s\S]*- nenhuma/);
+    const f = (await ferramentasDeReserva(db, rocks, ctx))!;
+    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 1, nome: "Matheus" })).toMatchObject({ ok: true });
+    // "mais uma mesa para 2 no nome do João": é outra reserva, a primeira continua
+    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 2, nome: "João" })).toMatchObject({ ok: true });
+    const bloco = await blocoReservasDaPessoa(db, rocks, ctx);
+    expect(bloco).toContain("sáb 19/12 às 19:00, mesa para 1 pessoa, em nome de Matheus");
+    expect(bloco).toContain("sáb 19/12 às 20:00, mesa para 2 pessoas, em nome de João");
+    const codigos = (await db.select().from(reservas)).map((r) => r.codigo);
+    for (const c of codigos) expect(bloco).not.toContain(c);
+    // muda só a do João (escolhida pelo dia e hora)
+    expect(await f.executar("alterar_reserva", { reserva: "2026-12-19 20:00", pessoas: 3 })).toMatchObject({ ok: true, acao: "alterou_reserva" });
+    const depois = await db.select().from(reservas);
+    expect(depois.find((r) => r.nome === "João")?.pessoas).toBe(3);
+    expect(depois.find((r) => r.nome === "Matheus")?.pessoas).toBe(1);
+    // cancela só a do Matheus
+    expect(await f.executar("cancelar_reserva", { reserva: "2026-12-19 19:00", motivo: "desistiu" })).toMatchObject({ ok: true });
+    const fim = await db.select().from(reservas);
+    expect(fim.find((r) => r.nome === "Matheus")?.status).toBe("cancelada");
+    expect(fim.find((r) => r.nome === "João")?.status).toBe("confirmada");
+    const { BLOCO_RESERVAS_FERRAMENTAS } = await import("./reservas-ferramentas");
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/Nunca reserve um dia ou hora diferente sem a pessoa dizer sim/);
+  });
+});
+
 describe("comandos no grupo de reservas", () => {
   it("entende hoje, amanhã, datas e dias da semana", async () => {
     const { lerDia } = await import("./reservas-grupo");
@@ -321,7 +359,7 @@ describe("comandos no grupo de reservas", () => {
     const ultimo = () => enviar.mock.calls.at(-1)?.[2] ?? "";
 
     expect(await comandoDeReserva(db, grupo, "Amanhã", enviar, AGORA)).toBe(true);
-    expect(ultimo()).toMatch(/Reservas de sáb 19\/12[\s\S]*20:00 · 3 pessoas · \*Iara\*/);
+    expect(ultimo()).toMatch(/Reservas de sábado, 19\/12[\s\S]*20:00 · 3 pessoas · \*Iara\*/);
     expect(await comandoDeReserva(db, grupo, `cancelar ${r.codigo}`, enviar, AGORA)).toBe(true);
     expect(ultimo()).toMatch(/cancelada/);
     expect((await db.select().from(reservas))[0].status).toBe("cancelada");

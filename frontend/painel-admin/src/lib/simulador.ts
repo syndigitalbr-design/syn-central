@@ -311,7 +311,11 @@ export async function simular(
     // agenda real ligada: as ferramentas conferem de verdade, mas no teste não gravam nada (04/12/2026)
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
     // reservas de mesa (18/12/2026): no teste, a reserva é gravada como TESTE (não ocupa lugar) e o grupo recebe o aviso TESTE
-    const { ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    const { blocoReservasDaPessoa, ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    {
+      const minhas = await blocoReservasDaPessoa(db, clinicaId, { simulacao: p.testarReservas ? "sempre" : true, contatoId: null, conversaId: null, telefone: "", agora: new Date() });
+      if (minhas) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), minhas];
+    }
     const ferramentas = juntarFerramentas(
       await ferramentasDaAgenda(db, clinicaId, { simulacao: true, contatoId: null, conversaId: null, nome: "Teste do simulador", telefone: "simulador", agora: new Date() }),
       await ferramentasDeReserva(db, clinicaId, { simulacao: p.testarReservas ? "sempre" : true, contatoId: null, conversaId: null, telefone: "", agora: new Date() }),

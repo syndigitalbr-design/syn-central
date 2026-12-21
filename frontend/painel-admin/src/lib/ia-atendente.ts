@@ -702,7 +702,11 @@ async function atenderConversa(
     // agenda real (04/12/2026): a IA marca de verdade pelas ferramentas e só confirma depois
     const { ferramentasDaAgenda } = await import("./agenda-ferramentas");
     // reservas de mesa (18/12/2026): a IA confere a lotação e reserva de verdade antes de confirmar
-    const { ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    const { blocoReservasDaPessoa, ferramentasDeReserva, juntarFerramentas } = await import("./reservas-ferramentas");
+    {
+      const minhas = await blocoReservasDaPessoa(db, l.c.id, { contatoId: l.contato.id, conversaId: ultima.conversaId, telefone: l.contato.telefone, agora });
+      if (minhas) sistema = [...(typeof sistema === "string" ? [sistema] : sistema), minhas];
+    }
     const ferramentas = juntarFerramentas(
       await ferramentasDaAgenda(db, l.c.id, {
         contatoId: l.contato.id,

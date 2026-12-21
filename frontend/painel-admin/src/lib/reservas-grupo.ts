@@ -3,8 +3,7 @@ import type { Db } from "@/db";
 import { clinicaIa, recursosControle } from "@/db/schema";
 import { grupoQuer } from "./avisos-grupo";
 import type { Enviar } from "./pausa-humana";
-import { quandoLegivel } from "./agenda-ia";
-import { DIAS_SEMANA, cancelarReserva, diaDe, diaLegivel, fecharDia, pessoasTxt, reservaPorCodigo, somarDia, textoListaDoDia } from "./reservas";
+import { DIAS_SEMANA, cancelarReserva, diaDe, diaNoGrupo, fecharDia, pessoasTxt, quandoNoGrupo, reservaPorCodigo, somarDia, textoListaDoDia } from "./reservas";
 
 /**
  * COMANDOS NO GRUPO DE RESERVAS (18/12/2026, pedido do Matheus: "facilitar pelo WhatsApp"). A equipe da
@@ -19,7 +18,6 @@ import { DIAS_SEMANA, cancelarReserva, diaDe, diaLegivel, fecharDia, pessoasTxt,
 export const AJUDA_GRUPO = [
   "🍽️ *Reservas: o que dá para pedir aqui*",
   "*hoje*, *amanhã*, *20/12* ou *sexta*: lista das reservas do dia",
-  "*cancelar 4821*: cancela a reserva com esse código",
   "*fechar sexta* ou *abrir sexta*: para (ou volta) de aceitar reservas no dia",
 ].join("\n");
 
@@ -65,7 +63,7 @@ export async function responderComandoReserva(db: Db, clinicaId: string, texto: 
     const r = await reservaPorCodigo(db, clinicaId, cancelar[1], o.agora);
     if (!r || (teste && !r.teste)) return `Não achei reserva ${teste ? "de teste" : "ativa"} com o código ${cancelar[1]}.`;
     await cancelarReserva(db, clinicaId, r.id, "cancelada pela equipe no grupo", { agora: o.agora });
-    return `✅ Reserva ${r.codigo} cancelada: ${quandoLegivel(r.inicio, fuso)}, ${pessoasTxt(r.pessoas)}, *${r.nome}*. O lugar voltou a ficar livre.${r.teste ? "" : " Avise o cliente, se precisar."}`;
+    return `✅ Reserva cancelada: ${quandoNoGrupo(r.inicio, fuso)}, ${pessoasTxt(r.pessoas)}, *${r.nome}*. O lugar voltou a ficar livre.${r.teste ? "" : " Avise o cliente, se precisar."}`;
   }
   const abreFecha = t.match(/^(fechar|abrir)\s+(.+)$/);
   if (abreFecha) {
@@ -73,7 +71,7 @@ export async function responderComandoReserva(db: Db, clinicaId: string, texto: 
     if (!dia) return null;
     const fechar = abreFecha[1] === "fechar";
     if (!teste) await fecharDia(db, null, clinicaId, dia, fechar);
-    const msg = fechar ? `🔒 ${diaLegivel(dia)} fechado: a IA não aceita mais reservas nesse dia. As que já existem continuam.` : `🔓 ${diaLegivel(dia)} aberto de novo para reservas.`;
+    const msg = fechar ? `🔒 ${diaNoGrupo(dia)} fechado: a IA não aceita mais reservas nesse dia. As que já existem continuam.` : `🔓 ${diaNoGrupo(dia)} aberto de novo para reservas.`;
     return teste ? `${msg}\n\n🧪 Teste: nada mudou de verdade.` : msg;
   }
   const dia = lerDia(t.replace(/^reservas\s+(de\s+)?/, ""), hoje);

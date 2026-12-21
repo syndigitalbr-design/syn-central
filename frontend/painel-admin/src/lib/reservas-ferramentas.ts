@@ -46,11 +46,11 @@ export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
   },
   {
     name: "alterar_reserva",
-    description: "Muda a reserva que a pessoa JÁ TEM (dia/hora, pessoas ou observação). Use depois de ela confirmar a mudança. Sem código, muda a próxima reserva dela.",
+    description: "Muda a reserva que a pessoa JÁ TEM (dia/hora, pessoas ou observação). Use depois de ela confirmar a mudança. Muda a próxima reserva dela.",
     input_schema: {
       type: "object",
       properties: {
-        codigo: { type: "string", description: "Código de 4 números da reserva (opcional)." },
+        reserva: { type: "string", description: "Dia e hora AAAA-MM-DD HH:MM da reserva que vai mudar, se a pessoa tiver mais de uma (opcional)." },
         novo_inicio: { type: "string", description: "Novo dia e hora AAAA-MM-DD HH:MM (opcional)." },
         pessoas: { type: "integer", description: "Novo número de pessoas (opcional)." },
         obs: { type: "string", description: "Nova observação (opcional)." },
@@ -62,7 +62,7 @@ export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
     description: "Cancela a reserva da pessoa. Use só depois de ela confirmar que quer cancelar (pergunte antes se prefere mudar o dia).",
     input_schema: {
       type: "object",
-      properties: { codigo: { type: "string", description: "Código da reserva (opcional)." }, motivo: { type: "string", description: "Motivo em poucas palavras." } },
+      properties: { reserva: { type: "string", description: "Dia e hora AAAA-MM-DD HH:MM da reserva que vai cancelar, se a pessoa tiver mais de uma (opcional)." }, motivo: { type: "string", description: "Motivo em poucas palavras." } },
       required: ["motivo"],
     },
   },
@@ -74,11 +74,14 @@ export const BLOCO_RESERVAS_FERRAMENTAS = [
   "1. Para reservar você precisa de: dia, horário, quantas pessoas e o nome. Peça de uma vez só o que falta e nunca pergunte o que a pessoa já disse. Observação (aniversário, cadeirinha, área) é opcional: anote se ela falar, não precisa perguntar.",
   "2. Nunca diga que tem lugar sem conferir: use a lista \"Reservas consultadas agora\" ou ver_reservas_livres com a data.",
   "3. Se algum dado ficou em dúvida (ex.: \"sábado\" sem dizer qual, \"umas 8\"), confirme antes numa frase curta. Com tudo claro e a pessoa querendo reservar, chame reservar_mesa NA MESMA resposta.",
-  "4. Não escreva \"reservado\", \"confirmado\", \"garantido\" nem \"está feito\" antes de a ferramenta responder RESERVADO. Depois, confirme numa frase: dia, hora, pessoas, nome e o código da reserva.",
+  "4. Não escreva \"reservado\", \"confirmado\", \"garantido\" nem \"está feito\" antes de a ferramenta responder RESERVADO. Depois, confirme numa frase curta com dia, hora, pessoas e nome. Se as instruções da empresa tiverem uma frase pronta para confirmar a reserva, use essa frase.",
   "5. Se a ferramenta der ERRO (lotado, dia fechado, fora do horário), não diga que reservou: explique em uma frase e ofereça outro horário ou dia com lugar.",
   "6. Mudar: alterar_reserva. Cancelar: cancelar_reserva (antes, pergunte se prefere mudar o dia).",
-  "7. Mensagens curtas. Nunca fale de ferramentas, sistema ou código interno, só do código da reserva.",
+  "7. Mensagens curtas. Nunca fale de ferramentas, sistema, códigos ou números internos: a reserva NÃO tem código para a pessoa. Para mudar ou cancelar, ela só precisa avisar por aqui.",
   "8. Memória: uma marca [[SYN:FEITO|...]] no fim de uma mensagem SUA anterior é o registro do que você fez de verdade (por exemplo, reservou). Se a pessoa pedir para confirmar, confirme. Nunca escreva essa marca.",
+  "9. Reserve EXATAMENTE o dia e a hora que a pessoa pediu (\"hoje\" é a data de hoje). Se não der (dia fechado, lotado, fora do horário), explique e PERGUNTE se ela quer outro dia ou horário. Nunca reserve um dia ou hora diferente sem a pessoa dizer sim.",
+  "10. A mesma pessoa pode fazer mais de uma reserva (ex.: \"mais uma mesa no nome do João\"): pedido novo = reservar_mesa de novo, sem mexer na que já existe. Só use alterar_reserva quando ela pedir para MUDAR uma reserva.",
+  "11. \"Reservas desta pessoa agora\" (no fim) é a verdade, lida agora. Se uma mensagem sua antiga disse outra coisa, siga a lista sem comentar: nunca fale de correção, erro, registro ou sistema. Não repita as reservas dela a cada mensagem; fale delas só se ela perguntar ou se for preciso.",
 ].join("\n");
 
 export const ROTULO_RESERVAS = "Reservas consultadas agora (lugares livres por dia):";
@@ -102,7 +105,9 @@ export type ContextoReserva = {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const inteiro = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN);
-const resumo = (r: Pick<Reserva, "inicio" | "pessoas" | "nome" | "codigo">, fuso?: string) => `${quandoLegivel(r.inicio, fuso)}, mesa para ${pessoasTxt(r.pessoas)}, em nome de ${r.nome}, código ${r.codigo}`;
+// 21/12/2026 (Matheus: "por que a IA jogou o código de cancelar pro cliente?"): o código da reserva é só
+// da equipe (é o "cancelar 4821" do grupo). A IA nem vê o código, então não tem como repassar.
+const resumo = (r: Pick<Reserva, "inicio" | "pessoas" | "nome">, fuso?: string) => `${quandoLegivel(r.inicio, fuso)}, mesa para ${pessoasTxt(r.pessoas)}, em nome de ${r.nome}`;
 
 /** As reservas ativas "desta pessoa" (no teste: as de teste das últimas 6 h). */
 async function minhas(db: Db, c: ContextoReserva): Promise<Reserva[]> {
@@ -115,8 +120,10 @@ async function minhas(db: Db, c: ContextoReserva): Promise<Reserva[]> {
     .orderBy(desc(reservas.criadoEm));
 }
 
-async function qual(db: Db, c: ContextoReserva, codigo: string) {
+async function qual(db: Db, c: ContextoReserva, codigo: string, quando = "") {
   const l = await minhas(db, c);
+  const em = quando ? lerInicio(quando, c.fuso) : null;
+  if (em) return l.find((r) => r.inicio.getTime() === em.getTime()) ?? null;
   if (codigo) return l.find((r) => r.codigo === codigo) ?? (c.simulacao ? null : await reservaPorCodigo(db, c.clinicaId, codigo, c.agora).then((r) => (r && r.contatoId === c.contatoId ? r : null)));
   return l[0] ?? null;
 }
@@ -153,8 +160,8 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       return { ok: true, acao: "reservou", texto: `RESERVADO de verdade${r.teste ? " (TESTE, não ocupa lugar)" : ""}: ${resumo(r, c.fuso)}. Agora confirme para a pessoa.` };
     }
     if (nome === "alterar_reserva") {
-      const r = await qual(db, c, str(e.codigo, 8));
-      if (!r) return { ok: false, texto: "ERRO: esta pessoa não tem reserva (ou o código não é dela). Para uma nova, use reservar_mesa." };
+      const r = await qual(db, c, str(e.codigo, 8), str(e.reserva, 20));
+      if (!r) return { ok: false, texto: "ERRO: esta pessoa não tem reserva. Para uma nova, use reservar_mesa." };
       const novo = str(e.novo_inicio, 20) ? lerInicio(str(e.novo_inicio, 20), c.fuso) : undefined;
       if (novo === null) return { ok: false, texto: "ERRO: a nova data precisa estar no formato AAAA-MM-DD HH:MM. Nada mudou." };
       const pessoas = e.pessoas === undefined || e.pessoas === null || e.pessoas === "" ? undefined : inteiro(e.pessoas);
@@ -162,7 +169,7 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       return { ok: true, acao: "alterou_reserva", texto: `RESERVA ALTERADA: ${resumo(x, c.fuso)}. Agora confirme para a pessoa.` };
     }
     if (nome === "cancelar_reserva") {
-      const r = await qual(db, c, str(e.codigo, 8));
+      const r = await qual(db, c, str(e.codigo, 8), str(e.reserva, 20));
       if (!r) return { ok: false, texto: "ERRO: esta pessoa não tem reserva para cancelar." };
       await cancelarReserva(db, c.clinicaId, r.id, str(e.motivo, 160) || "cancelou pelo WhatsApp", { agora: c.agora });
       return { ok: true, acao: "cancelou_reserva", texto: `RESERVA CANCELADA: ${resumo(r, c.fuso)}. Agora confirme para a pessoa.` };
@@ -181,6 +188,18 @@ export async function ferramentasDeReserva(db: Db, clinicaId: string, o: Omit<Co
   const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   const ctx: ContextoReserva = { ...o, clinicaId, fuso: ia?.fuso };
   return { lista: FERRAMENTAS_RESERVA, executar: (nome: string, entrada: Record<string, unknown>) => executarReserva(db, ctx, nome, entrada) };
+}
+
+/**
+ * O que esta pessoa tem reservado AGORA (21/12/2026, bug da Rock's: a IA inventou uma "correção" e
+ * marcou outro dia). Vai no fim do system a cada resposta, lido do banco na hora: a IA sempre sabe o
+ * que está gravado de verdade, igual ao que aparece no painel e no grupo.
+ */
+export async function blocoReservasDaPessoa(db: Db, clinicaId: string, o: Omit<ContextoReserva, "clinicaId" | "fuso">) {
+  if (!iaReserva(await lerConfigReservas(db, clinicaId), o.simulacao)) return "";
+  const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  const l = await minhas(db, { ...o, clinicaId, fuso: ia?.fuso });
+  return ["Reservas desta pessoa agora (lidas agora do sistema):", ...(l.length ? l.map((r) => `- ${resumo(r, ia?.fuso)}${r.obs ? ` (${r.obs})` : ""}`) : ["- nenhuma"])].join("\n");
 }
 
 type Ferr = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta> };
