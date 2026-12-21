@@ -435,6 +435,13 @@
       "when": 1797610164203,
       "tag": "0061_reservas_de_mesa",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797862747152,
+      "tag": "0062_conversas_rapidas",
+      "breakpoints": true
     }
   ]
 }

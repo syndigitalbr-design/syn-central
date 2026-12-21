@@ -484,7 +484,11 @@ export const respostasIa = pgTable(
     respostaMensagemId: uuid("resposta_mensagem_id").references(() => mensagens.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
   },
-  (t) => [index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm)],
+  (t) => [
+    index("respostas_ia_clinica_idx").on(t.clinicaId, t.criadoEm),
+    // Conversas (21/12/2026): os tokens embaixo de cada resposta da IA; sem isto, abrir uma conversa lia a tabela toda
+    index("respostas_ia_resposta_msg_idx").on(t.respostaMensagemId),
+  ],
 );
 
 /** Cada follow-up que a IA mandou (ou tentou) quando o contato parou de responder (25/11/2026). */

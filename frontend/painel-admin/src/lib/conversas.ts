@@ -73,7 +73,27 @@ export async function contatosDoDono(db: Db, dono: Dono, ids: string[]) {
  * Contatos (ou grupos) com a última mensagem, do mais recente para o mais antigo. Padrão: tudo do número
  * do cliente (CRM). Aba Conversas: `so: "contatos"` (só pessoas) ou `so: "grupos"` (grupos da SYN + do cliente).
  */
+/**
+ * A última mensagem do contato, sem ler todas (21/12/2026, "conversa com muita mensagem demora a
+ * abrir"): para cada conversa dele, só a mais recente pelo índice (conversa, data), e fica a maior.
+ */
+const ultimaDoContato = (campo: "criada_em" | "texto" | "origem") =>
+  sql.raw(`(select u.${campo} from conversas cu cross join lateral (
+    select mu.criada_em, mu.texto, mu.origem from mensagens mu where mu.conversa_id = cu.id order by mu.criada_em desc limit 1
+  ) u where cu.contato_id = "contatos"."id" order by u.criada_em desc limit 1)`);
+
 export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos" } = {}) {
+  // 1) os contatos mais recentes: antes somava TODAS as mensagens do cliente a cada abertura (e a cada
+  // 5 s, com a tela atualizando sozinha); agora é uma busca rápida por contato no índice
+  const recentes = await db
+    .select({ id: contatos.id })
+    .from(contatos)
+    .where(contatoDoDonoSql(dono, o.so ?? "cliente"))
+    .orderBy(sql`${ultimaDoContato("criada_em")} desc nulls last`, desc(contatos.criadoEm))
+    .limit(limite);
+  const ids = recentes.map((r) => r.id);
+  if (!ids.length) return [];
+  // 2) os detalhes só desses
   const linhas = await db
     .select({
       id: contatos.id,
@@ -84,39 +104,22 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?:
       criadoEm: contatos.criadoEm,
       recursoId: contatos.recursoId,
       // grupo da SYN: o nome dele no painel (ex.: "🤖 SYN | Bella")
-      grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = ${contatos.recursoId})`,
-      ultimaEm: sql<Date | null>`max(${mensagens.criadaEm})`.mapWith((v) =>
-        v ? new Date(v) : null,
-      ),
-      total: count(mensagens.id),
-      // conversa aberta passada para humano?
+      grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = "contatos"."recurso_id")`,
+      ultimaEm: sql<Date | null>`${ultimaDoContato("criada_em")}`.mapWith((v) => (v ? new Date(v) : null)),
+      total: sql<number>`(select count(*) from mensagens mt join conversas ct2 on ct2.id = mt.conversa_id where ct2.contato_id = "contatos"."id")`,
       // IA parada nesta conversa (humano assumiu ou pediu uma pessoa)
-      pausadaAte:
-        sql<Date | null>`max(case when ${conversas.status} = 'aberta' then ${conversas.iaPausadaAte} end)`.mapWith(
-          (v) => (v ? new Date(v) : null),
-        ),
-      transferida: sql<boolean>`coalesce(bool_or(${conversas.status} = 'aberta' and ${conversas.transferida}), false)`,
-      ultimoTexto: sql<string | null>`(
-        select m2.texto from mensagens m2
-        join conversas c2 on c2.id = m2.conversa_id
-        where c2.contato_id = ${contatos.id}
-        order by m2.criada_em desc limit 1)`,
-      ultimaOrigem: sql<"paciente" | "ia" | "humano" | null>`(
-        select m3.origem from mensagens m3
-        join conversas c3 on c3.id = m3.conversa_id
-        where c3.contato_id = ${contatos.id}
-        order by m3.criada_em desc limit 1)`,
+      pausadaAte: sql<Date | null>`(select max(cp.ia_pausada_ate) from conversas cp where cp.contato_id = "contatos"."id" and cp.status = 'aberta')`.mapWith(
+        (v) => (v ? new Date(v) : null),
+      ),
+      // conversa aberta passada para humano?
+      transferida: sql<boolean>`exists (select 1 from conversas cx where cx.contato_id = "contatos"."id" and cx.status = 'aberta' and cx.transferida)`,
+      ultimoTexto: sql<string | null>`${ultimaDoContato("texto")}`,
+      ultimaOrigem: sql<"paciente" | "ia" | "humano" | null>`${ultimaDoContato("origem")}`,
     })
     .from(contatos)
-    .leftJoin(conversas, eq(conversas.contatoId, contatos.id))
-    .leftJoin(mensagens, eq(mensagens.conversaId, conversas.id))
-    .where(contatoDoDonoSql(dono, o.so ?? "cliente"))
-    .groupBy(contatos.id)
-    .orderBy(
-      sql`max(${mensagens.criadaEm}) desc nulls last`,
-      desc(contatos.criadoEm),
-    )
-    .limit(limite);
+    .where(inArray(contatos.id, ids));
+  const ordem = new Map(ids.map((id, i) => [id, i]));
+  linhas.sort((x, y) => ordem.get(x.id)! - ordem.get(y.id)!);
   // 04/12/2026: com "Números que a IA responde" preenchida, quem está fora da lista aparece com a
   // resposta DESLIGADA (é o que acontece de verdade); apagou a lista, volta ao que era
   const lista = await numerosDaIa(db, dono);

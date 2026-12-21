@@ -1,0 +1,1 @@
+CREATE INDEX "respostas_ia_resposta_msg_idx" ON "respostas_ia" USING btree ("resposta_mensagem_id");

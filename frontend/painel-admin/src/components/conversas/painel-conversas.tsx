@@ -135,38 +135,21 @@ export async function PainelConversas({
     ? lista.find((c) => c.id === selecionado)
     : undefined;
   const quantas = ver ?? PAGINA_MENSAGENS;
-  const { mensagens: historico, temMais } = atual
-    ? await historicoPaginado(banco, dono, atual.id, quantas)
-    : { mensagens: [], temMais: false };
-  // tokens da IA: do cliente inteiro (topo da aba) e da conversa aberta (topo do chat)
-  const [gastoCliente, gastoConversa] =
-    dono.tipo === "clinica"
-      ? await Promise.all([
-          gastoIaConversas(banco, dono.id),
-          atual ? gastoIaConversas(banco, dono.id, atual.id) : null,
-        ])
-      : [null, null];
-  // grupo de alertas: sem ele, o aviso de "humano assumiu" manda criar (09/12/2026)
-  const temAlertas =
-    dono.tipo === "clinica"
-      ? await temGrupoDeAlertas(banco, dono.id).catch(() => true)
-      : true;
-  // humano assumiu: a IA está parada nesta conversa até esta hora
-  const [aberta] = atual
-    ? await banco
-        .select({
-          id: conversas.id,
-          ate: conversas.iaPausadaAte,
-          codigo: conversas.iaPausaCodigo,
-        })
-        .from(conversas)
-        .where(
-          and(
-            eq(conversas.contatoId, atual.id),
-            eq(conversas.status, "aberta"),
-          ),
-        )
-    : [];
+  // 21/12/2026: as buscas da conversa aberta saem juntas (antes, uma esperava a outra)
+  const [{ mensagens: historico, temMais }, [gastoCliente, gastoConversa], temAlertas, [aberta]] = await Promise.all([
+    atual ? historicoPaginado(banco, dono, atual.id, quantas) : Promise.resolve({ mensagens: [] as Awaited<ReturnType<typeof historicoPaginado>>["mensagens"], temMais: false }),
+    // tokens da IA: do cliente inteiro (topo da aba) e da conversa aberta (topo do chat)
+    dono.tipo === "clinica" ? Promise.all([gastoIaConversas(banco, dono.id), atual ? gastoIaConversas(banco, dono.id, atual.id) : null]) : Promise.resolve([null, null] as const),
+    // grupo de alertas: sem ele, o aviso de "humano assumiu" manda criar (09/12/2026)
+    dono.tipo === "clinica" ? temGrupoDeAlertas(banco, dono.id).catch(() => true) : Promise.resolve(true),
+    // humano assumiu: a IA está parada nesta conversa até esta hora
+    atual
+      ? banco
+          .select({ id: conversas.id, ate: conversas.iaPausadaAte, codigo: conversas.iaPausaCodigo })
+          .from(conversas)
+          .where(and(eq(conversas.contatoId, atual.id), eq(conversas.status, "aberta")))
+      : Promise.resolve([]),
+  ]);
   const agora = new Date();
 
   // altura fixa: a coluna ocupa o pai (lg:h-full) e cada lado rola sozinho; no celular continua como antes
