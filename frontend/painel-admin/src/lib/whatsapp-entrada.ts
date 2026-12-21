@@ -15,7 +15,7 @@ import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { foiEnvioDaIa } from "./envios-ia";
 import { anotarLid } from "./whatsapp/lid";
 import { decidirAudio, TRANSCREVENDO } from "./audio-ia";
-import { codigoNoGrupo, humanoAssumiu, type Enviar } from "./pausa-humana";
+import { AUTOR_AUTOMATICA, codigoNoGrupo, ehRespostaAutomatica, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
 import { ehMeta, phoneNumberIdDe } from "./whatsapp/meta-entrada";
 
@@ -493,6 +493,8 @@ async function gravarUma(
   if (!conversa) return "ignorado: conversa";
   // cópia de uma resposta que a IA acabou de mandar: é da IA, não da equipe
   const daIa = deMim && foiEnvioDaIa(conversa.id, texto);
+  // mensagem de ausência do WhatsApp Business (21/12/2026): não é a equipe, não pausa a IA
+  const automatica = deMim && !daIa && !grupo && !!dono.clinicaId && (await ehRespostaAutomatica(db, conversa.id, quando(d.messageTimestamp)));
 
   const [m] = await db
     .insert(mensagens)
@@ -503,7 +505,7 @@ async function gravarUma(
       origem: daIa ? "ia" : deMim ? "humano" : "paciente",
       texto,
       whatsappId: k.id,
-      autorNome: grupo && !deMim ? d.pushName?.trim() || null : null,
+      autorNome: automatica ? AUTOR_AUTOMATICA : grupo && !deMim ? d.pushName?.trim() || null : null,
       autorNumero:
         grupo && k.participant
           ? k.participant.split("@")[0].replace(/\D/g, "") || null
@@ -535,7 +537,7 @@ async function gravarUma(
   }
   try {
     // alguém da empresa respondeu pelo celular: a IA para nesta conversa (humano assumiu)
-    if (deMim && !daIa && !grupo && dono.clinicaId) {
+    if (deMim && !daIa && !automatica && !grupo && dono.clinicaId) {
       await humanoAssumiu(
         db,
         {

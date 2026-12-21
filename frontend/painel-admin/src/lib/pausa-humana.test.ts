@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaWhatsapp, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
@@ -8,6 +8,7 @@ import { rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import type { Evolution } from "./integracoes/evolution";
 import type { ClienteIa } from "./simulador";
 import { receberEvento } from "./whatsapp-entrada";
+import { AUTOR_AUTOMATICA } from "./pausa-humana";
 import { apagarContexto, listarContatos } from "./conversas";
 import { contatos, eventos } from "@/db/schema";
 
@@ -21,6 +22,8 @@ const msg = (de: string, texto: string, fromMe = false, extra: Record<string, un
   data: { key: { remoteJid: de, fromMe, id: `WA-${++n}`, ...extra }, pushName: "Maria", message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) },
 });
 const MARIA = "5511999990000@s.whatsapp.net";
+/** Alguém da empresa leva uns 30 s para ler e responder (até 10 s é a resposta automática do celular). */
+const envelhecer = () => db.update(mensagens).set({ criadaEm: sql`${mensagens.criadaEm} - interval '30 seconds'` });
 const conversaDaMaria = async () => (await db.select().from(conversas))[0];
 
 function atendente() {
@@ -53,6 +56,7 @@ describe("humano assumiu: a IA para na hora", () => {
     await receberEvento(db, msg(MARIA, "Oi, quanto custa?"), enviar);
     expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1); // a IA já conversou
 
+    await envelhecer();
     await receberEvento(db, msg(MARIA, "Oi Maria, aqui é a Ana!", true), enviar);
     const cv = await conversaDaMaria();
     expect(cv.iaPausadaAte!.getTime() - Date.now()).toBeGreaterThan(11.9 * 3600_000);
@@ -70,6 +74,7 @@ describe("humano assumiu: a IA para na hora", () => {
     expect(ult.some((r) => r.status === "pulada" && /pausa humana/.test(r.motivo ?? ""))).toBe(true);
 
     // outra mensagem da empresa não manda alerta de novo
+    await envelhecer();
     await receberEvento(db, msg(MARIA, "Sábado abrimos sim", true), enviar);
     expect(enviar).toHaveBeenCalledTimes(1);
   });
@@ -78,6 +83,7 @@ describe("humano assumiu: a IA para na hora", () => {
     const ia = atendente();
     await receberEvento(db, msg(MARIA, "Oi"), enviar);
     await rodarAtendente(db, ia.d);
+    await envelhecer();
     await receberEvento(db, msg(MARIA, "Oi, sou a Ana", true), enviar);
     const { iaPausaCodigo } = await conversaDaMaria();
 
@@ -91,6 +97,7 @@ describe("humano assumiu: a IA para na hora", () => {
 
   it("se a IA ainda não tinha falado com o contato, pausa mas não manda alerta", async () => {
     await receberEvento(db, msg(MARIA, "Oi"), enviar);
+    await envelhecer();
     await receberEvento(db, msg(MARIA, "Oi, sou a Ana", true), enviar);
     expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
     expect(enviar).not.toHaveBeenCalled();
@@ -112,6 +119,7 @@ describe("bugs de 01/12/2026", () => {
     expect(enviar).not.toHaveBeenCalled();
     expect((await db.select().from(mensagens)).map((m) => m.origem).sort()).toEqual(["ia", "paciente"]);
     // a equipe responder de verdade continua pausando
+    await envelhecer();
     await receberEvento(db, msg(MARIA, "Oi Maria, aqui é a Ana!", true), enviar);
     expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
     expect((await listarContatos(db, { tipo: "clinica", id: clinica }))[0].pausadaAte).not.toBeNull();
@@ -141,5 +149,26 @@ describe("agenda real (02/12/2026)", () => {
     expect((ia.enviarTexto.mock.calls[0] as unknown[])[2]).toBe("Combinado!");
     expect(ia.d.criarEvento).not.toHaveBeenCalled();
     expect((await db.select().from(eventos)).filter((e) => e.tipo === "agendamento")).toEqual([]);
+  });
+
+  it("mensagem de ausência do WhatsApp Business (sai do celular na hora) NÃO pausa a IA e não entra no histórico dela", async () => {
+    await receberEvento(db, msg(MARIA, "Oi, vocês abrem hoje?"), enviar);
+    // o celular responde sozinho em 1 s: "Não estamos abertos ainda…"
+    await receberEvento(db, msg(MARIA, "Olá, tudo bem? Não estamos abertos ainda, assim que tivermos aberto daremos continuidade.", true), enviar);
+    const cv = await conversaDaMaria();
+    expect(cv.iaPausadaAte).toBeNull();
+    const ms = await db.select().from(mensagens).where(eq(mensagens.conversaId, cv.id));
+    expect(ms.find((m) => m.direcao === "saida")).toMatchObject({ origem: "humano", autorNome: AUTOR_AUTOMATICA });
+    // a IA responde a pessoa mesmo assim, e a mensagem de ausência não vai para ela como se fosse dela
+    const ia = atendente();
+    expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
+    expect(ia.enviarTexto).toHaveBeenCalledTimes(1);
+    const pedido = JSON.stringify(vi.mocked(ia.d.claude("x").beta.messages.create).mock.calls[0]);
+    expect(pedido).toContain("vocês abrem hoje");
+    expect(pedido).not.toContain("Não estamos abertos ainda");
+    // a equipe respondendo de verdade (30 s depois) continua pausando
+    await envelhecer();
+    await receberEvento(db, msg(MARIA, "Oi Maria, aqui é a Ana!", true), enviar);
+    expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
   });
 });

@@ -61,6 +61,29 @@ async function instanciaDoGrupo(db: Db, g: Recurso): Promise<string | null> {
  * na conversa (ou estica a pausa) e avisa o grupo de alertas na primeira vez. A pausa é na hora; com
  * `resumir`, o aviso sai logo depois, sem segurar o recebimento das mensagens.
  */
+/**
+ * RESPOSTA AUTOMÁTICA DO CELULAR (21/12/2026, bug da Rock's): a "mensagem de ausência" do WhatsApp
+ * Business ("Não estamos abertos ainda…") sai do próprio número do cliente e parecia alguém da equipe
+ * respondendo: a IA pausava 12 h e o contato ficava sem resposta. Mensagem do celular que sai até
+ * 10 s depois da última mensagem do contato é robô (ninguém lê e digita tão rápido): NÃO pausa a IA,
+ * fica marcada em Conversas e não entra no histórico que a IA lê.
+ */
+export const AUTOR_AUTOMATICA = "Resposta automática do WhatsApp";
+export const JANELA_AUTOMATICA_MS = 10_000;
+
+export async function ehRespostaAutomatica(db: Db, conversaId: string, em: Date): Promise<boolean> {
+  const [u] = await db
+    .select({ em: mensagens.criadaEm })
+    .from(mensagens)
+    .where(and(eq(mensagens.conversaId, conversaId), eq(mensagens.origem, "paciente")))
+    .orderBy(desc(mensagens.criadaEm))
+    .limit(1);
+  if (!u) return false;
+  const dif = em.getTime() - u.em.getTime();
+  // o horário do WhatsApp vem em segundos: 2 s de folga para trás
+  return dif >= -2000 && dif <= JANELA_AUTOMATICA_MS;
+}
+
 export async function humanoAssumiu(
   db: Db,
   p: { conversaId: string; clinicaId: string; contatoId: string; agora?: Date },

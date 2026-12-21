@@ -1,4 +1,5 @@
 import { anotarPulo } from "./ia-atendente-loop";
+import { AUTOR_AUTOMATICA } from "./pausa-humana";
 import { dentroDoHorario } from "./regras";
 export { dentroDoHorario };
 import { whatsappPronto } from "./whatsapp/provedor";
@@ -605,6 +606,7 @@ async function atenderConversa(
           direcao: mensagens.direcao,
           texto: mensagens.texto,
           criadaEm: mensagens.criadaEm,
+          autorNome: mensagens.autorNome,
         })
         .from(mensagens)
         .where(
@@ -622,7 +624,9 @@ async function atenderConversa(
             m.direcao === "saida" &&
             m.origem === "ia" &&
             !daIa.has(m.texto.trim())
-          ),
+          ) &&
+          // a mensagem de ausência do celular não é fala da IA nem da equipe (21/12/2026)
+          !(m.origem === "humano" && m.autorNome === AUTOR_AUTOMATICA),
       )
       .reverse();
     const novas = ultimas.filter((m) => ids.has(m.id));
@@ -1003,7 +1007,7 @@ export async function aguardandoEquipe(db: Db, conversaId: string, agora = new D
   const [h] = await db
     .select({ id: mensagens.id })
     .from(mensagens)
-    .where(and(eq(mensagens.conversaId, conversaId), eq(mensagens.origem, "humano"), gt(mensagens.criadaEm, t.em)))
+    .where(and(eq(mensagens.conversaId, conversaId), eq(mensagens.origem, "humano"), gt(mensagens.criadaEm, t.em), sql`coalesce(${mensagens.autorNome}, '') <> ${AUTOR_AUTOMATICA}`))
     .limit(1);
   return !h;
 }
