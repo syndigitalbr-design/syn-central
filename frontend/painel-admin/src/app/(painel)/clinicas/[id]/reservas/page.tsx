@@ -4,7 +4,7 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { temExclusiva } from "@/lib/exclusivos";
 import { dadosDaTela } from "@/lib/reservas-tela";
 import { PassosReservas } from "./passos";
-import { acaoReservaAlterar, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaPresenca, acaoTrocarAgenda } from "./acoes";
+import { acaoReservaAlterar, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaImportar, acaoReservaPresenca, acaoTrocarAgenda } from "./acoes";
 
 /** Cliente → RESERVAS (18/12/2026, Rocks Pizzaria): reservas de mesa do dia, lotação e configuração. */
 export default async function AbaReservas({ params, searchParams }: PageProps<"/clinicas/[id]/reservas">) {
@@ -25,6 +25,7 @@ export default async function AbaReservas({ params, searchParams }: PageProps<"/
         presenca: (r, s) => acaoReservaPresenca.bind(null, id, r, s),
         fecharDia: (d, f) => acaoReservaFecharDia.bind(null, id, d, f),
         config: acaoReservaConfig.bind(null, id),
+        importar: acaoReservaImportar.bind(null, id),
         trocarAgenda: (t) => acaoTrocarAgenda.bind(null, id, t),
       }}
     />

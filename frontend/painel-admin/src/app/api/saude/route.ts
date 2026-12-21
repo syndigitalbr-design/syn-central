@@ -1,4 +1,5 @@
 import { saudeAtendente } from "@/lib/ia-atendente-loop";
+import { quantosOuvindo } from "@/lib/ao-vivo";
 import { diagnosticoDigitando } from "@/lib/integracoes/evolution";
 
 /**
@@ -11,8 +12,13 @@ export const dynamic = "force-dynamic";
 export function GET() {
   const s = saudeAtendente();
   const ha = (t: number | null) => (t ? Math.round((Date.now() - t) / 1000) : null);
+  const mb = (b: number) => Math.round(b / 1024 / 1024);
+  const m = process.memoryUsage();
   return Response.json({
     ok: true,
+    // 21/12/2026 ("está caindo toda hora"): há quanto tempo o painel está ligado (zerou = reiniciou) e
+    // quanta memória usa (o serviço tem um limite no Easypanel; passou dele, o servidor reinicia o painel)
+    processo: { ligadoHaSegundos: Math.round(process.uptime()), memoriaMb: mb(m.rss), heapMb: mb(m.heapUsed), heapTotalMb: mb(m.heapTotal), telasAbertas: quantosOuvindo() },
     atendente: { ligado: s.ligado, ultimaRodadaOkHaSegundos: ha(s.ultimaRodadaOk), ultimoErro: s.ultimoErro, erroHaSegundos: ha(s.erroEm), entrada: s.entrada },
     whatsapp: { ultimaChegadaHaSegundos: ha(s.webhookEm), oQueFez: s.webhookFeito },
     ia: { ultimoPuloHaSegundos: ha(s.puloEm), motivo: s.puloMotivo },

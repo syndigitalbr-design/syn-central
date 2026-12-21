@@ -20,6 +20,8 @@ export type AcoesReservas = {
   presenca: (id: string, status: "chegou" | "nao_veio" | "confirmada") => AcaoFormulario;
   fecharDia: (dia: string, fechar: boolean) => AcaoFormulario;
   config: AcaoFormulario;
+  /** Só no admin: colar várias reservas de uma vez (as que estavam soltas no WhatsApp). */
+  importar?: AcaoFormulario;
   /** Só no admin: tirar a aba Agenda e deixar a Reservas no lugar. */
   trocarAgenda?: (trocar: boolean) => AcaoFormulario;
 };
@@ -150,19 +152,39 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
         </Painel>
       </div>
 
+      {acoes.importar && (
+        <Painel
+          titulo="Colar várias reservas"
+          descricao="Para subir de uma vez as reservas que já estavam combinadas (no WhatsApp, no caderno). Entram mesmo acima do máximo por reserva ou da lotação, não avisam o grupo e vão para o Google Agenda. Colar de novo não duplica."
+        >
+          <Recolhivel chave="reservas-importar" rotulo="Abrir">
+            <Formulario acao={acoes.importar} textoBotao="Colocar as reservas" textoEnviando="Colocando…" variante="secundario" className="space-y-3" rascunhoId="reservas-importar">
+              <AreaTexto
+                rotulo="Uma reserva por linha"
+                name="lista"
+                rows={8}
+                required
+                placeholder={"23/12 20:00 | 20 pessoas | Amanda Oliveira | (15) 99791-0244 | lá fora\n22/12 | 4 pessoas | Aline | bistrô"}
+                ajuda="Dia primeiro (sem ano = a próxima vez que esse dia chega). Depois, separado por | : pessoas, nome, telefone e observação, em qualquer ordem. Sem hora, entra no primeiro horário de reserva do dia, com “horário a confirmar”."
+              />
+            </Formulario>
+          </Recolhivel>
+        </Painel>
+      )}
+
       {acoes.trocarAgenda && (
         <Painel
-          titulo={cfg.semAgenda ? "Este cliente usa Reservas no lugar da Agenda" : "Este cliente é restaurante?"}
+          titulo={cfg.semAgenda ? "Este cliente usa Reservas no lugar dos horários" : "Este cliente é restaurante?"}
           descricao={
             cfg.semAgenda
-              ? "A aba Agenda está escondida aqui e no painel do cliente. Nada dela foi apagado."
-              : "Tire a aba Agenda e deixe a Reservas no lugar, aqui e no painel do cliente. A IA para de marcar horários comuns. Nada é apagado."
+              ? "A IA não marca horários comuns, só reserva mesa. A aba Agenda continua aqui só para o Google Agenda: com ele conectado, cada reserva aparece lá também."
+              : "A IA para de marcar horários comuns e fica só com as reservas de mesa. A aba Agenda continua, para o Google Agenda mostrar as reservas. Nada é apagado."
           }
         >
           <Formulario
             key={String(cfg.semAgenda)}
             acao={acoes.trocarAgenda(!cfg.semAgenda)}
-            textoBotao={cfg.semAgenda ? "Mostrar a Agenda de novo" : "Trocar Agenda por Reservas"}
+            textoBotao={cfg.semAgenda ? "Voltar a marcar horários comuns" : "Trocar Agenda por Reservas"}
             variante="secundario"
             className=""
             semRascunho

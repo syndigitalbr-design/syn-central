@@ -2,6 +2,7 @@ import "server-only";
 import type { Resultado } from "@/components/formulario";
 import { db } from "@/db";
 import { tentar } from "./acao";
+import { importarReservas } from "./reservas-importar";
 import { fusoDoCliente, lerInicio } from "./agenda-ia";
 import {
   DIAS_SEMANA,
@@ -73,6 +74,22 @@ export async function telaCriar(q: QuemMexe, f: FormData): Promise<Resultado> {
       { adminId: q.adminId, agora: new Date() },
     ),
   );
+}
+
+/** Colar várias reservas de uma vez (21/12/2026): veja src/lib/reservas-importar.ts. */
+export async function telaImportar(q: QuemMexe, f: FormData): Promise<Resultado> {
+  try {
+    const r = await importarReservas(await db(), q.clinicaId, txt(f, "lista"), { adminId: q.adminId, agora: new Date(), origem: q.origem });
+    const partes = [
+      `${r.criadas} ${r.criadas === 1 ? "reserva entrou" : "reservas entraram"}`,
+      r.repetidas ? `${r.repetidas} já ${r.repetidas === 1 ? "existia" : "existiam"} (não duplicou)` : "",
+      r.erros.length ? `${r.erros.length} com problema: ${r.erros.join(" · ")}` : "",
+    ].filter(Boolean);
+    const texto = `${partes.join(". ")}.`.replace(/\.\.$/, ".");
+    return r.criadas || r.repetidas ? { ok: texto } : { erro: texto };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não deu para importar." };
+  }
 }
 
 export async function telaAlterar(q: QuemMexe, id: string, f: FormData): Promise<Resultado> {

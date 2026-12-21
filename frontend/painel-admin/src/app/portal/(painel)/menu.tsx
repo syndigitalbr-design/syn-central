@@ -26,11 +26,11 @@ const ITENS: [string, string, typeof House][] = [
  * mostra o convite para mudar de plano).
  */
 /** `formulario`: pendente = a SYN enviou e falta responder (mostra o selo). O item aparece sempre (09/12/2026). */
-export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = false, semAgenda = false }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; reservas?: boolean; semAgenda?: boolean }) {
+export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = false }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; reservas?: boolean }) {
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
-      {ITENS.filter(([href]) => (href !== "/reservas" || reservas) && (href !== "/agenda" || !semAgenda)).map(([href, nome, Icone]) => {
+      {ITENS.filter(([href]) => (href !== "/reservas" || reservas)).map(([href, nome, Icone]) => {
         const atual = href === "/" ? caminho === "/" : caminho.startsWith(href);
         return (
           <Link
@@ -63,7 +63,7 @@ export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = fa
 }
 
 /** No celular: barra do topo com o logo e o botão do menu (abre por cima). */
-export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, reservas = false, semAgenda = false }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; sino?: ReactNode; reservas?: boolean; semAgenda?: boolean }) {
+export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, reservas = false }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; sino?: ReactNode; reservas?: boolean }) {
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
@@ -87,7 +87,7 @@ export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, r
                 <X className="size-5" />
               </button>
             </div>
-            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} formulario={formulario} reservas={reservas} semAgenda={semAgenda} />
+            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} formulario={formulario} reservas={reservas} />
             <div className="mt-auto">{rodape}</div>
           </aside>
         </div>

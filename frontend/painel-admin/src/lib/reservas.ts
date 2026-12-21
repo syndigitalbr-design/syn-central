@@ -7,9 +7,11 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { telefone as formatarTelefone } from "./formato";
 import { normalizarNumero } from "./regras";
+import { espelharReserva } from "./reservas-google";
 
 /**
- * RESERVAS DE MESA (18/12/2026, pedido do Matheus para a Rocks Pizzaria). Sistema próprio, sem Google:
+ * RESERVAS DE MESA (18/12/2026, pedido do Matheus para a Rocks Pizzaria). Sistema próprio (o Google Agenda
+ * do cliente, se conectado, só recebe uma cópia para ver: src/lib/reservas-google.ts):
  *  - CONFIGURAÇÃO por cliente (`preferencias` → `reservas:<clinicaId>`): dias e horários que aceitam
  *    reserva, lugares por noite, máximo de pessoas por reserva, antecedência, dias fechados, lembrete.
  *  - A IA reserva DE VERDADE por ferramentas (src/lib/reservas-ferramentas.ts): o painel confere a lotação
@@ -358,6 +360,13 @@ export type NovaReserva = {
   conversaId?: string | null;
   origem: Reserva["origem"];
   teste?: boolean;
+  /**
+   * Reserva que a equipe JÁ combinou com o cliente (ex.: importar as reservas antigas, 21/12/2026): entra
+   * mesmo passando do máximo por reserva, da lotação ou fora dos dias/horários. Só não aceita dia que já passou.
+   */
+  forcar?: boolean;
+  /** Sem aviso no grupo de reservas (reservas antigas importadas: a equipe já sabe delas). */
+  semAviso?: boolean;
 };
 
 /** Cria a reserva (conferindo as regras e a lotação). Erro em português se não der. */
@@ -371,7 +380,13 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
   const r = await comTrava(db, clinicaId, async (tx) => {
     const { de, ate } = limitesDoDia(diaDe(d.inicio, fuso), fuso);
     const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso)).get(diaDe(d.inicio, fuso)) ?? 0;
-    const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste }, d.inicio, d.pessoas, ocup, o.agora, fuso);
+    const erro = d.forcar
+      ? !Number.isInteger(d.pessoas) || d.pessoas < 1
+        ? "Diga quantas pessoas (um número de 1 para cima)."
+        : d.inicio.getTime() < o.agora.getTime()
+          ? "Esse dia e horário já passaram."
+          : null
+      : conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste }, d.inicio, d.pessoas, ocup, o.agora, fuso);
     if (erro) throw new Error(erro);
     // mesma pessoa, mesmo dia e hora: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
@@ -403,8 +418,9 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
   if (!r.nova) return r.r;
   const lembreteId = await agendarLembreteReserva(db, cfg, r.r, o.agora).catch(() => null);
   if (lembreteId) await db.update(reservas).set({ lembreteId }).where(eq(reservas.id, r.r.id));
-  await registrarEvento(db, r.r, dadosDe(r.r, "nova"));
+  if (!d.semAviso) await registrarEvento(db, r.r, dadosDe(r.r, "nova"));
   await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.criar", alvo: r.r.id, depois: { ...dadosDe(r.r, "nova") }, sucesso: true });
+  await espelharReserva(db, r.r, fuso);
   avisarTelaMudou();
   return { ...r.r, lembreteId };
 }
@@ -462,6 +478,7 @@ export async function alterarReserva(
   if (mudouAlgo) {
     await registrarEvento(db, final, dadosDe(final, "alterada", { antes: { inicio: atual.inicio.toISOString(), pessoas: atual.pessoas } }));
     await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.alterar", alvo: id, antes: { inicio: atual.inicio, pessoas: atual.pessoas }, depois: { inicio: final.inicio, pessoas: final.pessoas }, sucesso: true });
+    await espelharReserva(db, final, fuso);
     avisarTelaMudou();
   }
   return final;
@@ -474,6 +491,7 @@ export async function cancelarReserva(db: Db, clinicaId: string, id: string, mot
   await tirarLembrete(db, atual.lembreteId, "reserva cancelada");
   await registrarEvento(db, r, dadosDe(r, "cancelada", { motivo: r.motivo ?? "" }));
   await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.cancelar", alvo: id, depois: { motivo }, sucesso: true });
+  await espelharReserva(db, r, (await fusoEEmpresa(db, clinicaId)).fuso);
   avisarTelaMudou();
   return r;
 }

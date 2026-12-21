@@ -1351,6 +1351,8 @@ export const reservas = pgTable(
     /** O lembrete na fila de envios (envios_ia), para tirar se mudar ou cancelar. */
     lembreteId: uuid("lembrete_id"),
     motivo: text("motivo"),
+    /** O evento no Google Agenda do cliente (21/12/2026): a reserva aparece lá, para ver de bater o olho. */
+    googleEventoId: text("google_evento_id"),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),
   },
