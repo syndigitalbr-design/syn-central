@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicas, preferencias, recursosControle } from "@/db/schema";
+import { avisosGrupo, clinicaWhatsapp, clinicas, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { TIPOS_AVISO, configAvisos, salvarConfigAvisos, type TipoAviso } from "./avisos-grupo";
@@ -15,7 +15,7 @@ import { normalizarNumero } from "./regras";
  *    acompanham (entram em todo grupo para olhar). Fica em `preferencias` (`grupos-equipe:<id>`).
  *  - MODELOS: cada grupo segue um padrão (nome, descrição e quais avisos recebe), para todos os
  *    clientes ficarem iguais. "Aviso de agenda", "Alertas de atendimento", "Reservas de mesa" (18/12/2026) e "Fale com a IA".
- *  - O grupo é criado pelo NÚMERO DA SYN (como no Controle) e é um grupo de "avisos" do cliente:
+ *  - O grupo é criado pelo NÚMERO DA SYN (como no Controle), menos o de Reservas (pelo número do cliente, ver SOCIOS_SYN), e é um grupo de "avisos" do cliente:
  *    os avisos saem pelo mesmo motor de `avisos-grupo.ts`, só com os tipos do modelo ligados.
  */
 
@@ -80,6 +80,18 @@ export const MODELOS_GRUPO = {
   },
 } as const;
 export type ModeloGrupo = keyof typeof MODELOS_GRUPO;
+
+/**
+ * GRUPO DE RESERVAS (21/12/2026, pedido do Matheus): é criado pelo NÚMERO DO PRÓPRIO CLIENTE (ex.: o
+ * WhatsApp da Rock's), e entram só os sócios da SYN (Breno e Matheus), os dois como administradores.
+ * O responsável e quem acompanha NÃO entram sozinhos: os garçons são colocados pelo celular.
+ * Os avisos de reserva saem pelo número do cliente (o `instancia` gravado no grupo).
+ */
+export const SOCIOS_SYN: Pessoa[] = [
+  { nome: "Breno", numero: "5515992016397" },
+  { nome: "Matheus", numero: "5515991896694" },
+];
+export const criadoPeloCliente = (modelo: string) => modelo === "reservas";
 const ehModelo = (m: string): m is ModeloGrupo => m in MODELOS_GRUPO;
 
 const chave = (clinicaId: string) => `grupos-equipe:${clinicaId}`;
@@ -218,10 +230,17 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   if (!cli) throw new Error("Cliente não encontrado.");
   if ((await gruposDeAviso(db, clinicaId)).some((g) => g.modelo === modelo)) throw new Error(`Este cliente já tem o grupo "${m.titulo}".`);
   const equipe = await lerEquipe(db, clinicaId);
-  if (!equipe.responsavel) throw new Error("Coloque primeiro o número do responsável do cliente (ele entra no grupo e vira administrador).");
+  const doCliente = criadoPeloCliente(modelo);
+  if (!doCliente && !equipe.responsavel) throw new Error("Coloque primeiro o número do responsável do cliente (ele entra no grupo e vira administrador).");
   let origem = "syn";
   let instancia: string | null = null;
-  if (m.funcao === "ia_dono") {
+  if (doCliente) {
+    const [w] = await db.select({ instancia: clinicaWhatsapp.instancia, status: clinicaWhatsapp.status, conexao: clinicaWhatsapp.conexao }).from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinicaId));
+    if (!w?.instancia || w.status !== "conectado" || w.conexao !== "evolution")
+      throw new Error(`O WhatsApp de ${cli.nome} não está conectado. O grupo de reservas é criado pelo número do próprio cliente: conecte na aba WhatsApp e tente de novo.`);
+    origem = clinicaId;
+    instancia = w.instancia;
+  } else if (m.funcao === "ia_dono") {
     const { numeroPadraoSyn, numerosDaSyn } = await import("./ia-grupo-dono");
     // 10/12/2026: o número da SYN que vai ser a IA é escolhido no card (sem escolha, o padrão)
     const n = (o.numeroSynId ? (await numerosDaSyn(db)).find((x) => x.id === o.numeroSynId) : null) ?? (await numeroPadraoSyn(db));
@@ -233,7 +252,8 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
     if (!syn?.instancia) throw new Error("O número da SYN não está conectado. Conecte em Operação → Controle.");
     instancia = syn.instancia;
   }
-  const numeros = [equipe.responsavel.numero, ...equipe[m.quem].map((o) => o.numero)];
+  const admins = doCliente ? SOCIOS_SYN.map((p) => p.numero) : [equipe.responsavel!.numero];
+  const numeros = doCliente ? admins : [equipe.responsavel!.numero, ...equipe[m.quem].map((o) => o.numero)];
   const id = await criarGrupoWhatsapp(db, evo, adminId, {
     nome: m.nome(cli.nome).slice(0, 100),
     origem,
@@ -250,9 +270,9 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
   // o responsável vira administrador (se o WhatsApp recusar, o grupo continua funcionando)
   let aviso: string | null = null;
   try {
-    await evo.promoverAdmin(instancia, r.whatsappGrupoId!, [equipe.responsavel.numero]);
+    await evo.promoverAdmin(instancia, r.whatsappGrupoId!, admins);
   } catch (e) {
-    aviso = e instanceof Error ? e.message : "Não deu para tornar o responsável administrador.";
+    aviso = e instanceof Error ? e.message : doCliente ? "Não deu para tornar o Breno e o Matheus administradores." : "Não deu para tornar o responsável administrador.";
   }
   // quem o WhatsApp não deixou colocar (privacidade) entra pelo link de convite (18/12/2026)
   try {
@@ -294,6 +314,8 @@ export async function colocarNosGrupos(db: Db, evo: Evolution, clinicaId: string
   for (const g of grupos) {
     const c = g.config as { clinicaId?: string; modelo?: string; instancia?: string };
     if (c.clinicaId !== clinicaId || !c.modelo || !ehModelo(c.modelo) || !c.instancia || !g.whatsappGrupoId) continue;
+    // grupo de reservas: só os sócios entram sozinhos; garçons e equipe vão pelo celular (21/12/2026)
+    if (criadoPeloCliente(c.modelo)) continue;
     if (lista !== "responsavel" && MODELOS_GRUPO[c.modelo].quem !== lista) continue;
     try {
       await evo.adicionarAoGrupo(c.instancia, g.whatsappGrupoId, [numero]);
@@ -363,7 +385,7 @@ export async function apagarGrupoDoCliente(db: Db, evo: Evolution, adminId: stri
       let falhou = 0;
       for (const p of outros) await evo.removerDoGrupo(c.instancia, g.whatsappGrupoId, [p]).catch(() => falhou++);
       await evo.sairDoGrupo(c.instancia, g.whatsappGrupoId);
-      if (falhou) aviso = `${falhou} pessoa(s) continuaram no grupo; o número da SYN já saiu.`;
+      if (falhou) aviso = `${falhou} pessoa(s) continuaram no grupo; o número que criou o grupo já saiu.`;
     } catch (e) {
       aviso = `${e instanceof Error ? e.message : "O WhatsApp não respondeu."} Apague pelo celular, se quiser.`;
     }

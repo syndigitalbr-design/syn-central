@@ -7,6 +7,7 @@
 
 ## 21/12/2026
 
+- **Reservas de mesa (grupo)** — **O grupo de reservas agora é criado pelo WhatsApp da própria Rock's, e entram só o Breno e o Matheus, os dois como administradores.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas → passo 2. Os avisos de reserva saem pelo número da Rock's. Ninguém da equipe entra sozinho: os garçons vocês colocam pelo celular. Dá para **apagar o grupo** a qualquer momento ali mesmo, e criar de novo. O aviso ganhou um emoji por linha (📅 quando, 👥 pessoas, 🙋 nome, 📞 telefone, 📝 observação), para os garçons lerem rápido.
 - **Horário da IA (teste)** — **Agora dá para a conversa de teste seguir o horário da IA, igual ao WhatsApp: fora do horário ela fica quieta e mostra um aviso.** Link: https://admin.syngroup.online/clinicas → (cliente) → Horário da IA → "Valer também na conversa de teste". Vale para a conversa de teste da aba IA, para o teste de Reservas e para o teste no painel do cliente. Desligado (o padrão), o teste responde a qualquer hora, como antes. A aba IA mostra em cima da conversa de teste se está ligado.
 - **Reservas de mesa (garantia)** — **Agora um teste automático confere o caminho inteiro da reserva: criar o grupo, a IA reservar, o aviso chegar no grupo e a equipe responder no grupo.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. O teste confere também que mensagem repetida não gera resposta em dobro, que a resposta do próprio robô não vira comando e que `cancelar <código>` no grupo libera a mesa de verdade (`reservas-ponta-a-ponta.test.ts`).
 

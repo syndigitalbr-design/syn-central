@@ -5,23 +5,18 @@ import { Painel } from "@/components/ui";
 import { db } from "@/db";
 import { TIPOS_AVISO } from "@/lib/avisos-grupo";
 import { lerConversaTeste } from "@/lib/conversa-teste";
-import { telefone } from "@/lib/formato";
-import { gruposDeAviso, lerEquipe } from "@/lib/grupos-cliente";
+import { gruposDeAviso } from "@/lib/grupos-cliente";
 import type { ConfigReservas } from "@/lib/reservas";
 import { chaveTesteReservas, lerGrupoSimulado } from "@/lib/reservas-teste";
-import { AjustesDosGrupos } from "../conversas/grupos";
 import { CriarGrupo } from "../grupos/criar";
+import { acaoApagarGrupo } from "../grupos/acoes";
 import { acaoReservaModo, acaoTesteGrupo, acaoTesteMensagem, acaoTesteRecomecar } from "./acoes";
 
 /** Reservas → os 3 passos (18/12/2026): testar, criar o grupo de verdade e ligar para os clientes. */
 export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: string; nome: string; cfg: ConfigReservas }) {
   const banco = await db();
-  const [grupos, equipe, simulado] = await Promise.all([gruposDeAviso(banco, clinicaId), lerEquipe(banco, clinicaId), lerGrupoSimulado(banco, clinicaId)]);
+  const [grupos, simulado] = await Promise.all([gruposDeAviso(banco, clinicaId), lerGrupoSimulado(banco, clinicaId)]);
   const grupo = grupos.find((g) => g.ligado && g.avisos.includes(TIPOS_AVISO.reserva.nome));
-  const pessoas = [
-    ...(equipe.responsavel ? [`👑 ${equipe.responsavel.nome || "Responsável"} (${telefone(equipe.responsavel.numero)})`] : []),
-    ...equipe.observadores.map((p) => p.nome || telefone(p.numero)),
-  ];
   const modo = (qual: "ligado" | "teste" | "desligado") => acaoReservaModo.bind(null, clinicaId, qual);
   return (
     <>
@@ -42,19 +37,28 @@ export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: stri
               <p>
                 Pronto: os avisos vão para <b>{grupo.nome}</b>. Os testes do passo 1 também chegam lá, marcados com 🧪 TESTE.
               </p>
-              <Link href={`/clinicas/${clinicaId}/conversas?lista=grupos`} className="font-bold underline">
-                Ver a conversa do grupo
-              </Link>
+              <p className="text-tinta-suave">
+                Quem cria e manda os avisos é o WhatsApp de {nome}. Breno e Matheus são administradores: os garçons vocês colocam pelo celular.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/clinicas/${clinicaId}/conversas?lista=grupos`} className="font-bold underline">
+                  Ver a conversa do grupo
+                </Link>
+                <Formulario
+                  acao={acaoApagarGrupo.bind(null, clinicaId, grupo.id)}
+                  textoBotao="Apagar o grupo"
+                  textoEnviando="Apagando no WhatsApp…"
+                  variante="perigo"
+                  className=""
+                  semRascunho
+                  confirmar={`Apagar o grupo "${grupo.nome}"? O WhatsApp de ${nome} tira todo mundo e sai dele. Depois dá para criar de novo aqui.`}
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-3 text-sm">
-              {equipe.responsavel ? (
-                <CriarGrupo clinicaId={clinicaId} nomeCliente={nome} modelo="reservas" pessoas={pessoas} numerosSyn={[]} padraoSyn={null} linkPessoas={null} textoBotao="Criar o grupo de verdade" />
-              ) : (
-                <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">Antes, coloque o número do responsável em 👥 Quem entra.</p>
-              )}
+              <CriarGrupo clinicaId={clinicaId} nomeCliente={nome} modelo="reservas" pessoas={[]} numerosSyn={[]} padraoSyn={null} linkPessoas={null} textoBotao="Criar o grupo de verdade" />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-dashed border-linha pt-3">
-                <AjustesDosGrupos clinicaId={clinicaId} />
                 <Link href="/controle/grupos" className="font-bold underline">
                   Já tenho um grupo: ligar ele
                 </Link>

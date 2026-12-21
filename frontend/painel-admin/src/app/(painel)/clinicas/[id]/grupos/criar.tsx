@@ -3,7 +3,7 @@ import { BotaoModal } from "@/components/modal";
 import { db } from "@/db";
 import { temExclusiva } from "@/lib/exclusivos";
 import { telefone } from "@/lib/formato";
-import { gruposDeAviso, lerEquipe, MODELOS_GRUPO, type ModeloGrupo } from "@/lib/grupos-cliente";
+import { criadoPeloCliente, gruposDeAviso, lerEquipe, MODELOS_GRUPO, SOCIOS_SYN, type ModeloGrupo } from "@/lib/grupos-cliente";
 import { numeroPadraoSyn, numerosDaSyn } from "@/lib/ia-grupo-dono";
 import { acaoCriarGrupoModelo } from "./acoes";
 
@@ -31,6 +31,9 @@ export function EscolherNumeroSyn({ numeros, padrao, rotulo }: { numeros: { id: 
  */
 export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn, padraoSyn, linkPessoas, textoBotao = "Criar no WhatsApp" }: { clinicaId: string; nomeCliente: string; modelo: ModeloGrupo; pessoas: string[]; numerosSyn: NumeroSyn[]; padraoSyn: string | null; linkPessoas: string | null; textoBotao?: string }) {
   const m = MODELOS_GRUPO[modelo];
+  // grupo de reservas (21/12/2026): criado pelo número do cliente, com Breno e Matheus de administradores
+  const doCliente = criadoPeloCliente(modelo);
+  const quem = doCliente ? SOCIOS_SYN.map((p) => `👑 ${p.nome} ${telefone(p.numero)}`) : pessoas;
   return (
     <>
       <div>
@@ -38,9 +41,11 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
         <p>{m.nome(nomeCliente)}</p>
       </div>
       <div>
-        <p className="font-bold">Quem entra ({pessoas.length + 1})</p>
-        <p>{[...pessoas, m.funcao === "ia_dono" ? "🤖 o número da SYN escolhido abaixo" : "o número da SYN"].join(" · ")}</p>
-        {linkPessoas ? (
+        <p className="font-bold">Quem entra ({quem.length + 1})</p>
+        <p>{[doCliente ? `📱 o WhatsApp de ${nomeCliente} (cria o grupo e manda os avisos)` : m.funcao === "ia_dono" ? "🤖 o número da SYN escolhido abaixo" : "o número da SYN", ...quem].join(" · ")}</p>
+        {doCliente ? (
+          <p className="text-xs text-tinta-suave">Só vocês dois entram, como administradores. Os garçons vocês colocam pelo celular.</p>
+        ) : linkPessoas ? (
           <a href={linkPessoas} className="text-xs font-bold underline">
             Mudar quem entra
           </a>

@@ -37,7 +37,7 @@ export async function ControleDoGrupo({ clinicaId, contato }: { clinicaId: strin
     const apagar = (
       <BotaoModal rotulo="Apagar grupo" titulo={`Apagar "${g.nome}"`} className="botao botao-secundario px-3 py-1 text-xs">
         <div className="space-y-3 text-sm">
-          <p className="text-tinta-suave">O número da SYN tira todo mundo e sai do grupo, e ele some do painel. As mensagens antigas ficam guardadas. Depois dá para criar de novo em + Adicionar grupo.</p>
+          <p className="text-tinta-suave">O número que criou o grupo tira todo mundo e sai dele, e ele some do painel. As mensagens antigas ficam guardadas. Depois dá para criar de novo em + Adicionar grupo.</p>
           <Formulario acao={acaoApagarGrupo.bind(null, clinicaId, g.id)} textoBotao="Apagar grupo" textoEnviando="Apagando no WhatsApp…" variante="perigo" confirmar={`Apagar o grupo "${g.nome}"? Todo mundo sai dele no WhatsApp.`} semRascunho />
         </div>
       </BotaoModal>
