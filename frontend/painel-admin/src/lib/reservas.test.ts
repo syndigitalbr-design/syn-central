@@ -426,7 +426,7 @@ describe("reserva escrita no grupo pela equipe", () => {
 
   it("grava como da equipe (acima do limite da IA), responde com o aviso e não duplica", async () => {
     const r = await reservaDoGrupo(db, rocks, "mesa pra 30 sábado 20h, Carla, aniversário", { agora: AGORA, autor: "Ana", ler: pedido({ pessoas: 30 }) });
-    expect(r).toMatch(/Nova reserva de mesa[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*Feita neste grupo por Ana/);
+    expect(r).toMatch(/Nova reserva de mesa[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*✍️ Anotada por: \*Ana\* \(neste grupo\)$/m);
     expect(r).toMatch(/passou da lotação: 30 de 10/);
     const [g] = await db.select().from(reservas);
     expect(g).toMatchObject({ origem: "grupo", pessoas: 30, teste: false });
@@ -440,6 +440,8 @@ describe("reserva escrita no grupo pela equipe", () => {
     expect(await reservaDoGrupo(db, rocks, "reserva sábado pra 4 pessoas", { agora: AGORA, ler: pedido({ nome: null, pessoas: 4 }) })).toMatch(/faltou o nome/);
     const semHora = await reservaDoGrupo(db, rocks, "reserva sábado 4 pessoas Bia", { agora: AGORA, ler: pedido({ hora: null, pessoas: 4, nome: "Bia", obs: "" }) });
     expect(semHora).toMatch(/18:00[\s\S]*horário a confirmar[\s\S]*Sem horário na mensagem/);
+    // escrita pelo celular da própria empresa: não tem nome de pessoa
+    expect(semHora).toMatch(/✍️ Anotada neste grupo, pelo WhatsApp da Rocks Pizzaria/);
     expect(await reservaDoGrupo(db, rocks, "quantas reservas tem sábado dia 19?", { agora: AGORA, ler: pedido({ eReserva: false }) })).toBeNull();
   });
 
@@ -450,7 +452,7 @@ describe("reserva escrita no grupo pela equipe", () => {
     expect(tratou).toBe(true);
     expect(enviar).toHaveBeenCalledTimes(1);
     expect(enviar.mock.calls[0][1]).toBe("120363780@g.us");
-    expect(enviar.mock.calls[0][2]).toMatch(/Nova reserva de mesa[\s\S]*Feita neste grupo por Ana/);
+    expect(enviar.mock.calls[0][2]).toMatch(/Nova reserva de mesa[\s\S]*\n✍️ Anotada por: \*Ana\* \(neste grupo\)/);
     // conversa normal do grupo: nada acontece
     expect(await comandoDeReserva(db, grupo, "pessoal, hoje o forno atrasou uns 10 minutos, avisem as mesas por favor", enviar, AGORA, { ler: pedido({ eReserva: false }) })).toBe(false);
     expect(enviar).toHaveBeenCalledTimes(1);

@@ -142,10 +142,13 @@ export async function reservaDoGrupo(db: Db, clinicaId: string, texto: string, o
   );
   const { de, ate } = limitesDoDia(diaDe(r.inicio, fuso), fuso);
   const ocupados = (await ocupacaoPorDia(db, clinicaId, de, ate, fuso)).get(diaDe(r.inicio, fuso)) ?? 0;
-  const aviso = textoAvisoReserva(dadosDe(r, "nova"), { cliente: c?.nome ?? "", fuso }).replace("Feita neste grupo", `📝 Feita neste grupo${o.autor ? ` por ${o.autor.replace(/[*_~`]/g, "").slice(0, 40)}` : ""}`);
+  // quem anotou, numa linha só dela no fim (21/12/2026, pedido do Matheus: "se foi o Flávio, mostra que foi o Flávio")
+  const autor = o.autor?.replace(/[*_~`\r\n]/g, "").trim().slice(0, 40);
+  const quemAnotou = autor ? `✍️ Anotada por: *${autor}* (neste grupo)` : `✍️ Anotada neste grupo, pelo WhatsApp da ${c?.nome || "empresa"}`;
+  const aviso = textoAvisoReserva(dadosDe(r, "nova"), { cliente: c?.nome ?? "", fuso }).replace(/\nFeita neste grupo$/, "");
   const alertas = [
     !r.teste && ocupados > cfg.lugares ? `⚠️ A noite passou da lotação: ${ocupados} de ${cfg.lugares} lugares.` : null,
     horaDe(r.inicio, fuso) === hora && !p.hora ? "⏰ Sem horário na mensagem: anotei no primeiro horário do dia, com \"horário a confirmar\"." : null,
   ].filter(Boolean);
-  return [aviso, ...alertas].join("\n");
+  return [aviso, ...alertas, "", quemAnotou].join("\n");
 }
