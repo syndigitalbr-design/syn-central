@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 22/12/2026
+
+- **Reservas de mesa (lista)** — **Corrigido: as reservas de teste não aparecem mais na lista de reservas de verdade.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. Elas já não ocupavam lugar, mas apareciam misturadas na lista do dia. Agora ficam só no teste (o grupo simulado e a conversa de teste). Vale também no painel do cliente.
+
 ## 21/12/2026
 
 - **Reservas de mesa (garçom reserva pelo grupo)** — **Agora o garçom pode escrever a reserva do jeito dele no grupo de reservas, e ela entra no painel na hora.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas → passo 1 (teste no grupo simulado). Ex.: "mesa pra 6 sexta 20h no nome da Carla, aniversário". A resposta no grupo já é o aviso da reserva e termina com quem anotou, numa linha só dela: "✍️ Anotada por: *Flávio*" (escrita pelo celular da própria empresa: "Anotada neste grupo, pelo WhatsApp da Rock's"). Se faltar o dia, as pessoas ou o nome, o grupo responde o que faltou. Conversa normal do grupo é ignorada. Reserva da equipe entra mesmo acima do limite de pessoas da IA e com a noite cheia (com um alerta de lotação).

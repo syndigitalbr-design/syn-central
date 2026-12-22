@@ -20,6 +20,7 @@ import {
   lerConfigReservas,
   salvarConfigReservas,
   textoDisponibilidade,
+  reservasDoDia,
   textoListaDoDia,
   validarConfig,
   type ConfigReservas,
@@ -456,5 +457,14 @@ describe("reserva escrita no grupo pela equipe", () => {
     // conversa normal do grupo: nada acontece
     expect(await comandoDeReserva(db, grupo, "pessoal, hoje o forno atrasou uns 10 minutos, avisem as mesas por favor", enviar, AGORA, { ler: pedido({ eReserva: false }) })).toBe(false);
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a lista da tela mostra só reservas de verdade", () => {
+  it("reserva de teste não aparece na lista do dia nem ocupa lugar", async () => {
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "painel" }, o);
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 3, nome: "Teste", origem: "ia", teste: true }, o);
+    const lista = await reservasDoDia(db, rocks, "2026-12-19");
+    expect(lista.map((r) => r.nome)).toEqual(["Real"]);
   });
 });

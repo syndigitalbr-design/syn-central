@@ -202,9 +202,10 @@ export function limitesDoDia(dia: string, fuso?: string) {
   return { de, ate: new Date(de.getTime() + 86_400_000) };
 }
 
-export async function reservasDoDia(db: Db, clinicaId: string, dia: string, fuso?: string): Promise<Reserva[]> {
+/** As reservas DE VERDADE do dia (22/12/2026: as de teste ficam só no teste, nunca na lista da tela). */
+export async function reservasDoDia(db: Db, clinicaId: string, dia: string, fuso?: string, teste = false): Promise<Reserva[]> {
   const { de, ate } = limitesDoDia(dia, fuso);
-  return db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), gte(reservas.inicio, de), lt(reservas.inicio, ate))).orderBy(asc(reservas.inicio), asc(reservas.criadoEm));
+  return db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, teste), gte(reservas.inicio, de), lt(reservas.inicio, ate))).orderBy(asc(reservas.inicio), asc(reservas.criadoEm));
 }
 
 /** Reservas ativas daqui para a frente de um contato (a próxima primeiro). */
@@ -551,7 +552,7 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
 export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, teste = false) {
   const cfg = await lerConfigReservas(db, clinicaId);
   const { fuso, empresa } = await fusoEEmpresa(db, clinicaId);
-  const l = (await reservasDoDia(db, clinicaId, dia, fuso)).filter((r) => r.teste === teste && r.status !== "cancelada");
+  const l = (await reservasDoDia(db, clinicaId, dia, fuso, teste)).filter((r) => r.status !== "cancelada");
   const total = l.reduce((t, r) => t + r.pessoas, 0);
   const estado = cfg.fechados.includes(dia) || !cfg.dias[semanaDe(dia)] ? " (fechado para novas reservas)" : "";
   return [
