@@ -555,7 +555,7 @@ async function gravarUma(
     // grupo de reservas (18/12/2026): "hoje", "amanhã", "cancelar 4821", "fechar sexta"…
     if (grupo && dono.recursoId) {
       const { comandoDeReserva } = await import("./reservas-grupo");
-      await comandoDeReserva(db, dono.recursoId, texto, enviar);
+      await comandoDeReserva(db, dono.recursoId, texto, enviar, new Date(), { autor: deMim ? null : d.pushName?.trim() || null });
     }
     // grupo "Fale com a IA" (09/12/2026): a IA da SYN responde o dono, por fora, sem segurar a entrada
     if (grupo && dono.recursoId && !deMim && enviar) {

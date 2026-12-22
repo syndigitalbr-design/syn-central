@@ -266,7 +266,7 @@ export type DadosReserva = {
   antes?: { inicio: string; pessoas: number };
 };
 
-const dadosDe = (r: Reserva, acao: DadosReserva["acao"], extra: Partial<DadosReserva> = {}): DadosReserva => ({
+export const dadosDe = (r: Reserva, acao: DadosReserva["acao"], extra: Partial<DadosReserva> = {}): DadosReserva => ({
   acao,
   reservaId: r.id,
   codigo: r.codigo,

@@ -5,6 +5,8 @@ import type { Db } from "@/db";
 import { clinicaWhatsapp, contatos, conversas, enviosIa, eventos, recursosControle, reservas } from "@/db/schema";
 import { rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
 import { executarReserva } from "./reservas-ferramentas";
+import { comandoDeReserva } from "./reservas-grupo";
+import { lerPedidoJson, pareceReserva, reservaDoGrupo, type LerReserva, type PedidoGrupo } from "./reservas-grupo-ia";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
@@ -406,5 +408,51 @@ describe("mesa grande (acima do que a IA reserva sozinha)", () => {
     const r = await executarReserva(db, { clinicaId: rocks, contatoId: null, conversaId: null, telefone: "", agora: AGORA, simulacao: true }, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Teste" });
     expect(r.texto).toMatch(/PASSADO AO RESPONSÁVEL \(TESTE\)/);
     expect(await db.select().from(eventos)).toHaveLength(0);
+  });
+});
+
+describe("reserva escrita no grupo pela equipe", () => {
+  const pedido = (p: Partial<PedidoGrupo>): LerReserva => async () => ({ eReserva: true, dia: "2026-12-19", hora: "20:00", pessoas: 6, nome: "Carla", telefone: "15999990000", obs: "aniversário", ...p });
+
+  it("só olha mensagem com cara de reserva (nunca os avisos do sistema)", () => {
+    expect(pareceReserva("mesa pra 6 sexta 20h no nome da Carla")).toBe(true);
+    expect(pareceReserva("Reserva 23/12 Larissa 18 lugares")).toBe(true);
+    expect(pareceReserva("bom dia pessoal, alguém viu a chave?")).toBe(false);
+    expect(pareceReserva("chegou o pedido de 20 caixas")).toBe(false);
+    expect(pareceReserva("🟢 *Nova reserva de mesa* | Rocks\n📅 Quando: *sábado, 19/12 às 20:00*\n👥 Pessoas: *6 pessoas*")).toBe(false);
+    expect(lerPedidoJson('ok {"eReserva": true, "dia": "2026-12-19", "hora": "8h", "pessoas": "6", "nome": "Carla", "telefone": "(15) 99999-0000"}')).toMatchObject({ eReserva: true, hora: null, pessoas: 6, telefone: "15999990000", obs: "" });
+    expect(lerPedidoJson("não sei")).toBeNull();
+  });
+
+  it("grava como da equipe (acima do limite da IA), responde com o aviso e não duplica", async () => {
+    const r = await reservaDoGrupo(db, rocks, "mesa pra 30 sábado 20h, Carla, aniversário", { agora: AGORA, autor: "Ana", ler: pedido({ pessoas: 30 }) });
+    expect(r).toMatch(/Nova reserva de mesa[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*Feita neste grupo por Ana/);
+    expect(r).toMatch(/passou da lotação: 30 de 10/);
+    const [g] = await db.select().from(reservas);
+    expect(g).toMatchObject({ origem: "grupo", pessoas: 30, teste: false });
+    expect(g.telefone).toMatch(/15999990000$/);
+    expect(await db.select().from(eventos).where(eq(eventos.tipo, "reserva"))).toHaveLength(0); // a resposta já é o aviso
+    expect(await reservaDoGrupo(db, rocks, "mesa pra 30 sábado 20h, Carla", { agora: AGORA, ler: pedido({ pessoas: 30 }) })).toMatch(/já estava feita/);
+    expect(await db.select().from(reservas)).toHaveLength(1);
+  });
+
+  it("faltou dado: diz o que faltou; sem horário: primeiro horário do dia; não é reserva: fica quieto", async () => {
+    expect(await reservaDoGrupo(db, rocks, "reserva sábado pra 4 pessoas", { agora: AGORA, ler: pedido({ nome: null, pessoas: 4 }) })).toMatch(/faltou o nome/);
+    const semHora = await reservaDoGrupo(db, rocks, "reserva sábado 4 pessoas Bia", { agora: AGORA, ler: pedido({ hora: null, pessoas: 4, nome: "Bia", obs: "" }) });
+    expect(semHora).toMatch(/18:00[\s\S]*horário a confirmar[\s\S]*Sem horário na mensagem/);
+    expect(await reservaDoGrupo(db, rocks, "quantas reservas tem sábado dia 19?", { agora: AGORA, ler: pedido({ eReserva: false }) })).toBeNull();
+  });
+
+  it("no grupo de verdade: a mensagem do garçom vira reserva e a resposta sai no grupo", async () => {
+    const grupo = await grupoDeReservas("120363780@g.us");
+    const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
+    const tratou = await comandoDeReserva(db, grupo, "Reserva pra 6 pessoas sábado 20h no nome da Carla, aniversário", enviar, AGORA, { autor: "Ana", ler: pedido({}) });
+    expect(tratou).toBe(true);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(enviar.mock.calls[0][1]).toBe("120363780@g.us");
+    expect(enviar.mock.calls[0][2]).toMatch(/Nova reserva de mesa[\s\S]*Feita neste grupo por Ana/);
+    // conversa normal do grupo: nada acontece
+    expect(await comandoDeReserva(db, grupo, "pessoal, hoje o forno atrasou uns 10 minutos, avisem as mesas por favor", enviar, AGORA, { ler: pedido({ eReserva: false }) })).toBe(false);
+    expect(enviar).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,6 +5,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { recomecarConversaTeste } from "./conversa-teste";
 import { textoAvisoReserva, type DadosReserva } from "./reservas";
 import { AJUDA_GRUPO, responderComandoReserva } from "./reservas-grupo";
+import { reservaDoGrupo, type LerReserva } from "./reservas-grupo-ia";
 
 /**
  * TESTE DAS RESERVAS NO PAINEL (18/12/2026, pedido do Matheus: "um simulador de grupo"). Dois celulares:
@@ -49,7 +50,7 @@ export async function lerGrupoSimulado(db: Db, clinicaId: string): Promise<FalaG
 }
 
 /** Alguém escreveu no grupo simulado: responde como o número da SYN responderia no de verdade. */
-export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date()) {
+export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date(), o: { ler?: LerReserva } = {}) {
   const t = texto.trim().slice(0, 300);
   if (!t) return;
   const g = pegar(clinicaId);
@@ -57,8 +58,8 @@ export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: 
     g.falas = [...g.falas, { id: crypto.randomUUID(), em: new Date().toISOString(), ...f }].slice(-60);
   };
   por({ de: "equipe", texto: t, quem });
-  const r = await responderComandoReserva(db, clinicaId, t, { agora, teste: true });
-  por({ de: "syn", texto: r ?? `(No grupo de verdade esta mensagem não teria resposta: não é um comando.)\n\n${AJUDA_GRUPO}` });
+  const r = (await responderComandoReserva(db, clinicaId, t, { agora, teste: true })) ?? (await reservaDoGrupo(db, clinicaId, t, { agora, teste: true, autor: quem, ler: o.ler }));
+  por({ de: "syn", texto: r ?? `(No grupo de verdade esta mensagem não teria resposta: não é um comando nem uma reserva.)\n\n${AJUDA_GRUPO}` });
   avisarTelaMudou();
 }
 

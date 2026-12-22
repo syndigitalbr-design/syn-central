@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { clinicaIa, recursosControle } from "@/db/schema";
 import { grupoQuer } from "./avisos-grupo";
 import type { Enviar } from "./pausa-humana";
+import { pareceReserva, reservaDoGrupo, type LerReserva } from "./reservas-grupo-ia";
 import { DIAS_SEMANA, cancelarReserva, diaDe, diaNoGrupo, fecharDia, pessoasTxt, quandoNoGrupo, reservaPorCodigo, somarDia, textoListaDoDia } from "./reservas";
 
 /**
@@ -19,6 +20,7 @@ export const AJUDA_GRUPO = [
   "🍽️ *Reservas: o que dá para pedir aqui*",
   "*hoje*, *amanhã*, *20/12* ou *sexta*: lista das reservas do dia",
   "*fechar sexta* ou *abrir sexta*: para (ou volta) de aceitar reservas no dia",
+  "Para *reservar*, escreva do seu jeito com dia, pessoas e nome (horário e telefone, se tiver). Ex.: *mesa pra 6 sexta 20h, nome Carla, aniversário*",
 ].join("\n");
 
 const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -78,14 +80,17 @@ export async function responderComandoReserva(db: Db, clinicaId: string, texto: 
   return dia ? textoListaDoDia(db, clinicaId, dia, teste) : null;
 }
 
-/** Trata a mensagem se for um comando de reserva num grupo de reservas. Devolve true se tratou. */
-export async function comandoDeReserva(db: Db, recursoId: string, texto: string, enviar?: Enviar, agora = new Date()): Promise<boolean> {
+/**
+ * Trata a mensagem num grupo de reservas: um comando ("hoje", "cancelar 4821") ou, desde 21/12/2026, uma
+ * reserva escrita do jeito da equipe (src/lib/reservas-grupo-ia.ts). Devolve true se respondeu.
+ */
+export async function comandoDeReserva(db: Db, recursoId: string, texto: string, enviar?: Enviar, agora = new Date(), o: { autor?: string | null; ler?: LerReserva } = {}): Promise<boolean> {
   const t = sem(texto);
-  if (!t || t.length > 40) return false;
+  if (!t || (t.length > 40 && !pareceReserva(texto))) return false;
   const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, recursoId));
   const cfg = (g?.config ?? {}) as { clinicaId?: string; instancia?: string };
   if (!g || !cfg.clinicaId || !grupoQuer(g, cfg.clinicaId, "reserva")) return false;
-  const r = await responderComandoReserva(db, cfg.clinicaId, texto, { agora });
+  const r = (await responderComandoReserva(db, cfg.clinicaId, texto, { agora })) ?? (await reservaDoGrupo(db, cfg.clinicaId, texto, { agora, autor: o.autor, ler: o.ler }));
   if (r === null) return false;
   if (enviar && cfg.instancia && g.whatsappGrupoId) await enviar(cfg.instancia, g.whatsappGrupoId, r).catch((e) => console.error("[reservas no grupo]", e instanceof Error ? e.message : e));
   return true;
