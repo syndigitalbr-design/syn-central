@@ -211,9 +211,15 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
       .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
       .where(and(eq(eventos.clinicaId, clinicaId), eq(conversas.clinicaId, clinicaId), inArray(eventos.tipo, ["agendamento", "transferencia"]), gte(eventos.criadoEm, desde)));
     for (const e of evs) {
-      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string };
+      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string; mesaGrande?: { quando: string; pessoas: number; nome: string; obs?: string } };
       if (e.tipo === "agendamento" && t.agendado) {
         l.push({ tipo: "agendado", chave: `agenda:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("📅", "Horário combinado pela IA"), `Contato: ${quem(e)}`, d.quando ? `Quando: *${d.quando}*` : null, d.servico ? `Para: ${d.servico}` : null, "Confira e coloque na agenda.") });
+      }
+      // mesa grande (21/12/2026): a IA não reserva, o responsável confirma. Aviso próprio, com os dados do pedido
+      if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia" && d.mesaGrande) {
+        const m = d.mesaGrande;
+        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🍽️", "Pedido de MESA GRANDE: o responsável precisa confirmar"), `Contato: ${quem(e)}`, `📅 ${m.quando}`, `👥 *${m.pessoas} pessoas*`, m.nome ? `🙋 ${m.nome}` : null, m.obs ? `📝 ${m.obs}` : null, "A IA NÃO reservou: combine com o cliente e, se fechar, faça a reserva no painel (aba Reservas).") });
+        continue;
       }
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {
         l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato pediu uma pessoa"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });

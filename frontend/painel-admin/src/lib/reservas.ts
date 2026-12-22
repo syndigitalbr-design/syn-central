@@ -386,7 +386,8 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
         : d.inicio.getTime() < o.agora.getTime()
           ? "Esse dia e horário já passaram."
           : null
-      : conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste }, d.inicio, d.pessoas, ocup, o.agora, fuso);
+      : // o máximo por reserva é só para a IA (21/12/2026): mesa grande quem confirma é a equipe, pelo painel ou pelo grupo
+        conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste, maxPorReserva: d.origem === "ia" ? cfg.maxPorReserva : cfg.lugares }, d.inicio, d.pessoas, ocup, o.agora, fuso);
     if (erro) throw new Error(erro);
     // mesma pessoa, mesmo dia e hora: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
@@ -450,7 +451,8 @@ export async function alterarReserva(
     if (mudouLugar) {
       const { de, ate } = limitesDoDia(diaDe(inicio, fuso), fuso);
       const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso, atual.id)).get(diaDe(inicio, fuso)) ?? 0;
-      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste }, inicio, pessoas, ocup, o.agora, fuso);
+      // sem o máximo por reserva: a IA confere antes (mesa grande vai para o responsável); a equipe pode tudo
+      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: cfg.lugares }, inicio, pessoas, ocup, o.agora, fuso);
       if (erro) throw new Error(erro);
     }
     const [r] = await tx

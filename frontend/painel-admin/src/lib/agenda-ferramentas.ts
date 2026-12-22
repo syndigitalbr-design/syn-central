@@ -112,7 +112,7 @@ export type ContextoFerramentas = {
   criar?: (db: Db, conta: ContaAgenda, e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[] }, fuso?: string) => Promise<string>;
   google?: GoogleAgenda;
 };
-export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" | "remarcou" | "cancelou" | "reservou" | "alterou_reserva" | "cancelou_reserva" };
+export type ResultadoFerramenta = { ok: boolean; texto: string; acao?: "marcou" | "remarcou" | "cancelou" | "reservou" | "alterou_reserva" | "cancelou_reserva" | "passou_responsavel" };
 
 const lerPadrao: LerAgenda = async (db, conta, de, ate) => (await import("./integracoes/google")).ocupadosDaAgenda(db, conta, de, ate);
 const criarPadrao: NonNullable<ContextoFerramentas["criar"]> = async (db, conta, e, fuso) => (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);

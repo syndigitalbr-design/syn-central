@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, reservas } from "@/db/schema";
+import { clinicaIa, eventos, reservas } from "@/db/schema";
 import { lerInicio, quandoLegivel } from "./agenda-ia";
 import type { FerramentaIa, ResultadoFerramenta } from "./agenda-ferramentas";
 import {
@@ -82,6 +82,7 @@ export const BLOCO_RESERVAS_FERRAMENTAS = [
   "9. Reserve EXATAMENTE o dia e a hora que a pessoa pediu (\"hoje\" é a data de hoje). Se não der (dia fechado, lotado, fora do horário), explique e PERGUNTE se ela quer outro dia ou horário. Nunca reserve um dia ou hora diferente sem a pessoa dizer sim.",
   "10. A mesma pessoa pode fazer mais de uma reserva (ex.: \"mais uma mesa no nome do João\"): pedido novo = reservar_mesa de novo, sem mexer na que já existe. Só use alterar_reserva quando ela pedir para MUDAR uma reserva.",
   "11. \"Reservas desta pessoa agora\" (no fim) é a verdade, lida agora. Se uma mensagem sua antiga disse outra coisa, siga a lista sem comentar: nunca fale de correção, erro, registro ou sistema. Não repita as reservas dela a cada mensagem; fale delas só se ela perguntar ou se for preciso.",
+  "12. Mesa grande: se reservar_mesa responder PASSADO AO RESPONSÁVEL, a reserva NÃO foi feita: diga só que anotou e que o responsável vai confirmar. Peça antes o que faltar (dia, horário, pessoas, nome) e chame reservar_mesa mesmo para grupos grandes: é ela que avisa o responsável.",
 ].join("\n");
 
 export const ROTULO_RESERVAS = "Reservas consultadas agora (lugares livres por dia):";
@@ -134,6 +135,31 @@ async function livresPerto(db: Db, c: ContextoReserva, dia?: string) {
   return [...extra, ...l.filter((x) => !extra.includes(x))].slice(0, 8).join("\n");
 }
 
+/**
+ * MESA GRANDE (21/12/2026, pedido do Matheus para a Rock's): acima do máximo por reserva, a IA NÃO reserva.
+ * O próprio painel avisa o responsável no grupo de avisos (evento "transferencia", com dia, hora, pessoas e
+ * nome) e a IA só diz que o responsável vai confirmar. Não depende de a IA lembrar de escrever a marca.
+ */
+async function passarMesaGrande(db: Db, c: ContextoReserva, d: { inicio: Date; pessoas: number; nome: string; obs?: string }, max: number): Promise<ResultadoFerramenta> {
+  const quando = quandoLegivel(d.inicio, c.fuso);
+  if (!c.simulacao && c.conversaId) {
+    const { aguardandoEquipe } = await import("./ia-atendente");
+    if (!(await aguardandoEquipe(db, c.conversaId, c.agora))) {
+      await db.insert(eventos).values({
+        clinicaId: c.clinicaId,
+        conversaId: c.conversaId,
+        tipo: "transferencia",
+        dados: { motivo: `Mesa grande: ${pessoasTxt(d.pessoas)}`, origem: "ia", mesaGrande: { quando, pessoas: d.pessoas, nome: d.nome, obs: d.obs ?? "" } },
+      });
+    }
+  }
+  return {
+    ok: true,
+    acao: "passou_responsavel",
+    texto: `NÃO RESERVADO, PASSADO AO RESPONSÁVEL${c.simulacao ? " (TESTE)" : ""}: mesa para ${pessoasTxt(d.pessoas)} (a IA reserva até ${pessoasTxt(max)}), ${quando}, em nome de ${d.nome || "(sem nome)"}. O responsável já foi avisado e vai confirmar com a pessoa por aqui. Diga isso numa frase curta: anotou o pedido e o responsável vai confirmar. Não diga que está reservado, não ofereça outro dia e não escreva a marca EQUIPE.`,
+  };
+}
+
 export async function executarReserva(db: Db, c: ContextoReserva, nome: string, e: Record<string, unknown>): Promise<ResultadoFerramenta> {
   try {
     if (nome === "ver_reservas_livres") {
@@ -146,6 +172,8 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       const inicio = lerInicio(str(e.inicio, 20), c.fuso);
       if (!inicio) return { ok: false, texto: "ERRO: a data precisa estar no formato AAAA-MM-DD HH:MM. Nada foi reservado." };
       const pessoas = inteiro(e.pessoas);
+      const cfg = await lerConfigReservas(db, c.clinicaId);
+      if (Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300) }, cfg.maxPorReserva);
       if (c.simulacao) {
         // no teste a pessoa é sempre a mesma: a mesma reserva repetida não vira outra
         const igual = (await minhas(db, c)).find((r) => r.inicio.getTime() === inicio.getTime() && r.pessoas === pessoas);
@@ -165,6 +193,8 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       const novo = str(e.novo_inicio, 20) ? lerInicio(str(e.novo_inicio, 20), c.fuso) : undefined;
       if (novo === null) return { ok: false, texto: "ERRO: a nova data precisa estar no formato AAAA-MM-DD HH:MM. Nada mudou." };
       const pessoas = e.pessoas === undefined || e.pessoas === null || e.pessoas === "" ? undefined : inteiro(e.pessoas);
+      const cfg = await lerConfigReservas(db, c.clinicaId);
+      if (pessoas !== undefined && Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) return passarMesaGrande(db, c, { inicio: novo ?? r.inicio, pessoas, nome: r.nome, obs: "quer aumentar uma reserva que já existe" }, cfg.maxPorReserva);
       const x = await alterarReserva(db, c.clinicaId, r.id, { inicio: novo, pessoas, obs: typeof e.obs === "string" ? str(e.obs, 300) : undefined }, { agora: c.agora });
       return { ok: true, acao: "alterou_reserva", texto: `RESERVA ALTERADA: ${resumo(x, c.fuso)}. Agora confirme para a pessoa.` };
     }

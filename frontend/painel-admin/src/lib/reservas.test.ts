@@ -4,6 +4,7 @@ import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { clinicaWhatsapp, contatos, conversas, enviosIa, eventos, recursosControle, reservas } from "@/db/schema";
 import { rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
+import { executarReserva } from "./reservas-ferramentas";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
@@ -109,8 +110,8 @@ describe("reservas no banco", () => {
   it("alterar confere a lotação sem contar a própria reserva e troca o lembrete", async () => {
     const p = await contato("Caio");
     const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Caio", origem: "ia", ...p }, o);
-    const nova = await alterarReserva(db, rocks, r.id, { pessoas: 10 }, o).catch((e: Error) => e);
-    expect(nova).toBeInstanceOf(Error); // 10 > máximo 8
+    const nova = await alterarReserva(db, rocks, r.id, { pessoas: 11 }, o).catch((e: Error) => e);
+    expect(nova).toBeInstanceOf(Error); // 11 > 10 lugares da noite (o máximo por reserva é só para a IA, 21/12/2026)
     const ok = await alterarReserva(db, rocks, r.id, { inicio: bra("2026-12-19", "21:00") }, o);
     expect(ok.inicio.toISOString()).toBe(bra("2026-12-19", "21:00").toISOString());
     const [velho] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
@@ -368,5 +369,42 @@ describe("comandos no grupo de reservas", () => {
     const antes = enviar.mock.calls.length;
     expect(await comandoDeReserva(db, grupo, "alguém viu a chave do freezer?", enviar, AGORA)).toBe(false);
     expect(enviar.mock.calls.length).toBe(antes);
+  });
+});
+
+describe("mesa grande (acima do que a IA reserva sozinha)", () => {
+  it("a IA não reserva: avisa o responsável no grupo de avisos com os dados; a equipe reserva pelo painel", async () => {
+    const grupo = await grupoDeReservas("120363779@g.us");
+    await salvarConfigAvisos(db, null, grupo, { tipos: ["pediu_humano"], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, grupo));
+    const cfgG = g.config as { avisos: object };
+    await db.update(recursosControle).set({ config: { ...cfgG, avisos: { ...cfgG.avisos, desde: new Date(AGORA.getTime() - 3600_000).toISOString() } } }).where(eq(recursosControle.id, grupo));
+
+    const p = await contato("Denilson");
+    const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
+    const r = await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Denilson", obs: "aniversário" });
+    expect(r).toMatchObject({ ok: true, acao: "passou_responsavel" });
+    expect(r.texto).toMatch(/NÃO RESERVADO, PASSADO AO RESPONSÁVEL/);
+    expect(await db.select().from(reservas)).toHaveLength(0);
+    // pedir de novo na mesma conversa não manda outro aviso
+    await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Denilson" });
+    expect(await db.select().from(eventos).where(eq(eventos.tipo, "transferencia"))).toHaveLength(1);
+
+    await eventosHaUmMinuto();
+    const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
+    await rodarAvisos(db, { enviar, n8n: null, agora: () => AGORA });
+    const textos = enviar.mock.calls.map((c) => c[2]);
+    expect(textos).toHaveLength(1);
+    expect(textos[0]).toMatch(/MESA GRANDE[\s\S]*sáb(ado)? 19\/12[\s\S]*9 pessoas[\s\S]*Denilson[\s\S]*aniversário[\s\S]*NÃO reservou/);
+
+    // até o limite a IA reserva normal; a equipe reserva acima do limite pelo painel
+    expect((await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Ana" })).acao).toBe("reservou");
+    await expect(criarReserva(db, rocks, { inicio: bra("2026-12-26", "20:00"), pessoas: 9, nome: "Denilson", origem: "painel" }, o)).resolves.toMatchObject({ pessoas: 9 });
+  });
+
+  it("na conversa de teste não avisa o grupo de verdade", async () => {
+    const r = await executarReserva(db, { clinicaId: rocks, contatoId: null, conversaId: null, telefone: "", agora: AGORA, simulacao: true }, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Teste" });
+    expect(r.texto).toMatch(/PASSADO AO RESPONSÁVEL \(TESTE\)/);
+    expect(await db.select().from(eventos)).toHaveLength(0);
   });
 });

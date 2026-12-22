@@ -211,7 +211,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Campo rotulo="Lugares por noite" name="lugares" type="number" min={1} max={5000} defaultValue={cfg.lugares} ajuda="Total de pessoas que cabem em reservas numa noite." />
-              <Campo rotulo="Máximo de pessoas numa reserva" name="maxPorReserva" type="number" min={1} defaultValue={cfg.maxPorReserva} ajuda="Acima disso, a IA passa para a equipe." />
+              <Campo rotulo="A IA reserva sozinha até (pessoas)" name="maxPorReserva" type="number" min={1} defaultValue={cfg.maxPorReserva} ajuda="Acima disso a IA não reserva: avisa o responsável no grupo de avisos e diz ao cliente que ele vai confirmar. A equipe reserva qualquer tamanho pelo painel." />
               <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" defaultValue={cfg.antecedenciaMin / 60} />
               <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} defaultValue={cfg.diasAFrente} />
               <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} defaultValue={cfg.lembreteHoras} ajuda="0 = sem lembrete." />
