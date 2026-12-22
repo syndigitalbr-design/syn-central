@@ -10,26 +10,33 @@ import type { FalaGrupo } from "@/lib/reservas-teste";
 const hora = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
 const SITUACAO = { digitando: "digitando…", pensando: "a IA está pensando…", esperando: "esperando o cliente terminar de escrever…" } as const;
 
-/** Os dois celulares do teste: o cliente falando com a IA e o grupo simulado recebendo o aviso. */
+/**
+ * Os celulares do teste: o cliente falando com a IA, o grupo 🍽️ Reservas simulado recebendo o aviso e
+ * (22/12/2026) o grupo ✍️ Anotar reservas simulado, onde a equipe lança reserva escrevendo do seu jeito.
+ */
 export function TestarReservas({
   nome,
   conversa,
   grupo,
+  anotar,
   enviar,
   escrever,
+  escreverAnotar,
   recomecar,
 }: {
   nome: string;
   conversa: ConversaTeste;
   grupo: FalaGrupo[];
+  anotar: FalaGrupo[];
   enviar: (texto: string) => Promise<void>;
   escrever: (texto: string) => Promise<void>;
+  escreverAnotar: (texto: string) => Promise<void>;
   recomecar: () => Promise<void>;
 }) {
   const travado = useContext(SomenteLeitura);
   return (
     <div className="space-y-3">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         <Celular
           titulo={`📱 Você, como cliente de ${nome}`}
           legenda="A IA responde com o prompt deste cliente."
@@ -57,6 +64,20 @@ export function TestarReservas({
         >
           {grupo.map((f) => (
             <Balao key={f.id} meu={f.de === "equipe"} nome={f.de === "syn" ? "SYN" : (f.quem ?? "Equipe")} em={f.em} texto={f.texto} />
+          ))}
+        </Celular>
+        <Celular
+          titulo={`✍️ Grupo simulado: Anotar reservas | ${nome}`}
+          legenda="Você é o garçom: escreva a reserva do seu jeito. Lançada, o aviso aparece no grupo de Reservas."
+          rotulo="Mensagem no grupo Anotar reservas"
+          exemplo="Ex.: mesa pra 6 sexta 20h, nome Carla"
+          sugestoes={anotar.length ? [] : ["mesa pra 6 sexta 20h no nome da Carla, aniversário", "reserva amanhã pra 4"]}
+          enviar={escreverAnotar}
+          travado={travado}
+          quantas={anotar.length}
+        >
+          {anotar.map((f) => (
+            <Balao key={f.id} meu={f.de === "equipe"} nome={f.de === "syn" ? `${nome} (IA)` : (f.quem ?? "Equipe")} em={f.em} texto={f.texto} />
           ))}
         </Celular>
       </div>

@@ -73,7 +73,7 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
 export async function AdicionarGrupo({ clinicaId, nomeCliente }: { clinicaId: string; nomeCliente: string }) {
   const banco = await db();
   const [equipe, grupos, padraoSyn, numerosSyn] = await Promise.all([lerEquipe(banco, clinicaId), gruposDeAviso(banco, clinicaId), numeroPadraoSyn(banco), numerosDaSyn(banco)]);
-  const faltam = (Object.keys(MODELOS_GRUPO) as ModeloGrupo[]).filter((k) => !grupos.some((g) => g.modelo === k) && (k !== "reservas" || temExclusiva(nomeCliente, "reservas")));
+  const faltam = (Object.keys(MODELOS_GRUPO) as ModeloGrupo[]).filter((k) => !grupos.some((g) => g.modelo === k) && ((k !== "reservas" && k !== "anotar") || temExclusiva(nomeCliente, "reservas")));
   return (
     <BotaoModal rotulo="+ Adicionar grupo" titulo="Adicionar grupo" className="botao botao-primario px-3.5 py-1.5 text-sm">
       <div className="space-y-4 text-sm">

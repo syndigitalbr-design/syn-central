@@ -65,6 +65,21 @@ export const MODELOS_GRUPO = {
     funcao: "avisos",
     quem: "observadores",
   },
+  // 22/12/2026 (Rock's): a equipe lança reserva aqui, por escrito ou áudio; o aviso vai para o 🍽️ Reservas
+  anotar: {
+    titulo: "Anotar reservas",
+    curto: "A equipe lança reserva por escrito ou áudio; a IA confere e lança.",
+    emoji: "✍️",
+    explica: "Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança a reserva no painel e o aviso vai para o grupo 🍽️ Reservas. Se faltar informação, ela pergunta aqui. Qualquer outro assunto, ela não responde.",
+    nome: (cliente: string) => `✍️ Anotar reservas | ${cliente}`,
+    descricao: (cliente: string) =>
+      `Grupo para a equipe de ${cliente} lançar reservas de mesa, criado pela SYN.\nMande a reserva por escrito ou por áudio, do seu jeito: dia, horário, quantas pessoas e o nome. Ex.: "mesa pra 6 sexta 20h, nome Carla, aniversário".\nA IA lança e o aviso vai para o grupo de Reservas. Se faltar algo, ela pergunta aqui.`,
+    boasVindas: (cliente: string) =>
+      `✅ *Grupo criado!*\nAqui a equipe de ${cliente} lança as reservas de mesa, por escrito ou por áudio. Ex.: _mesa pra 6 sexta 20h, nome Carla, aniversário_.\nSe faltar alguma informação, eu pergunto. Outros assuntos eu não respondo.`,
+    tipos: [] as TipoAviso[],
+    funcao: "avisos",
+    quem: "observadores",
+  },
   ia: {
     titulo: "Fale com a IA",
     curto: "O dono conversa com a IA pelo número da SYN.",
@@ -91,7 +106,7 @@ export const SOCIOS_SYN: Pessoa[] = [
   { nome: "Breno", numero: "5515992016397" },
   { nome: "Matheus", numero: "5515991896694" },
 ];
-export const criadoPeloCliente = (modelo: string) => modelo === "reservas";
+export const criadoPeloCliente = (modelo: string) => modelo === "reservas" || modelo === "anotar";
 const ehModelo = (m: string): m is ModeloGrupo => m in MODELOS_GRUPO;
 
 const chave = (clinicaId: string) => `grupos-equipe:${clinicaId}`;

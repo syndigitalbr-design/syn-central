@@ -5,7 +5,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { recomecarConversaTeste } from "./conversa-teste";
 import { textoAvisoReserva, type DadosReserva } from "./reservas";
 import { AJUDA_GRUPO, responderComandoReserva } from "./reservas-grupo";
-import { reservaDoGrupo, type LerReserva } from "./reservas-grupo-ia";
+import { anotarReserva, type LerAnotacao } from "./reservas-grupo-ia";
 
 /**
  * TESTE DAS RESERVAS NO PAINEL (18/12/2026, pedido do Matheus: "um simulador de grupo"). Dois celulares:
@@ -50,7 +50,7 @@ export async function lerGrupoSimulado(db: Db, clinicaId: string): Promise<FalaG
 }
 
 /** Alguém escreveu no grupo simulado: responde como o número da SYN responderia no de verdade. */
-export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date(), o: { ler?: LerReserva } = {}) {
+export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date()) {
   const t = texto.trim().slice(0, 300);
   if (!t) return;
   const g = pegar(clinicaId);
@@ -58,14 +58,31 @@ export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: 
     g.falas = [...g.falas, { id: crypto.randomUUID(), em: new Date().toISOString(), ...f }].slice(-60);
   };
   por({ de: "equipe", texto: t, quem });
-  const r = (await responderComandoReserva(db, clinicaId, t, { agora, teste: true })) ?? (await reservaDoGrupo(db, clinicaId, t, { agora, teste: true, autor: quem, ler: o.ler }));
-  por({ de: "syn", texto: r ?? `(No grupo de verdade esta mensagem não teria resposta: não é um comando nem uma reserva.)\n\n${AJUDA_GRUPO}` });
+  const r = await responderComandoReserva(db, clinicaId, t, { agora, teste: true });
+  por({ de: "syn", texto: r ?? `(No grupo de verdade esta mensagem não teria resposta: não é um comando.)\n\n${AJUDA_GRUPO}` });
   avisarTelaMudou();
 }
 
-/** Limpa os dois celulares e cancela as reservas de TESTE (as de verdade não mudam). */
+// ── grupo ✍️ Anotar reservas simulado (22/12/2026): a equipe lança a reserva escrevendo do seu jeito ──
+const anotar: Map<string, FalaGrupo[]> = ((globalThis as unknown as { __synAnotarTeste?: Map<string, FalaGrupo[]> }).__synAnotarTeste ??= new Map());
+export const lerAnotarSimulado = (clinicaId: string): FalaGrupo[] => anotar.get(clinicaId) ?? [];
+
+/** Alguém escreveu no Anotar simulado: a IA lança a reserva de TESTE (o aviso aparece no grupo de Reservas simulado) ou fica quieta. */
+export async function escreverNoAnotarSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date(), o: { ler?: LerAnotacao } = {}) {
+  const t = texto.trim().slice(0, 1500);
+  if (!t) return;
+  const por = (f: Omit<FalaGrupo, "id" | "em">) => anotar.set(clinicaId, [...lerAnotarSimulado(clinicaId), { id: crypto.randomUUID(), em: new Date().toISOString(), ...f }].slice(-60));
+  por({ de: "equipe", texto: t, quem });
+  avisarTelaMudou();
+  const r = await anotarReserva(db, clinicaId, t, { agora, quem: `painel:${quem}`, autor: quem, teste: true, ler: o.ler });
+  por({ de: "syn", texto: r ?? "(A IA ficou quieta: não é uma reserva. No grupo de verdade, nada aparece.)" });
+  avisarTelaMudou();
+}
+
+/** Limpa os celulares e cancela as reservas de TESTE (as de verdade não mudam). */
 export async function recomecarTesteReservas(db: Db, clinicaId: string, desde = new Date()) {
   grupos.set(clinicaId, { desde: desde.getTime(), falas: [] });
+  anotar.delete(clinicaId);
   recomecarConversaTeste(chaveTesteReservas(clinicaId));
   await db
     .update(reservas)

@@ -265,6 +265,7 @@ export type DadosReserva = {
   origem: Reserva["origem"];
   motivo?: string;
   antes?: { inicio: string; pessoas: number };
+  anotadaPor?: string;
 };
 
 export const dadosDe = (r: Reserva, acao: DadosReserva["acao"], extra: Partial<DadosReserva> = {}): DadosReserva => ({
@@ -368,6 +369,8 @@ export type NovaReserva = {
   forcar?: boolean;
   /** Sem aviso no grupo de reservas (reservas antigas importadas: a equipe já sabe delas). */
   semAviso?: boolean;
+  /** Quem anotou no grupo "Anotar reservas" (22/12/2026): vai no aviso, "✍️ Anotada por: Flávio". */
+  anotadaPor?: string;
 };
 
 /** Cria a reserva (conferindo as regras e a lotação). Erro em português se não der. */
@@ -420,7 +423,7 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
   if (!r.nova) return r.r;
   const lembreteId = await agendarLembreteReserva(db, cfg, r.r, o.agora).catch(() => null);
   if (lembreteId) await db.update(reservas).set({ lembreteId }).where(eq(reservas.id, r.r.id));
-  if (!d.semAviso) await registrarEvento(db, r.r, dadosDe(r.r, "nova"));
+  if (!d.semAviso) await registrarEvento(db, r.r, dadosDe(r.r, "nova", d.anotadaPor ? { anotadaPor: d.anotadaPor } : {}));
   await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.criar", alvo: r.r.id, depois: { ...dadosDe(r.r, "nova") }, sucesso: true });
   await espelharReserva(db, r.r, fuso);
   avisarTelaMudou();
@@ -525,7 +528,13 @@ export const diaNoGrupo = (dia: string) => porExtenso(diaLegivel(dia));
  * interno), "feita pela IA da SYN" e o cancelamento em vermelho, bem diferente de uma reserva nova.
  */
 export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: string; agora?: Date }): string {
-  const quem = { ia: "🤖 Feita pela IA da SYN, no WhatsApp", painel: "Feita pelo painel da SYN", cliente: "Feita pelo painel da empresa", grupo: "Feita neste grupo" }[d.origem];
+  const quem = {
+    ia: "🤖 Feita pela IA da SYN, no WhatsApp",
+    painel: "Feita pelo painel da SYN",
+    cliente: "Feita pelo painel da empresa",
+    // anotada pela equipe no grupo "Anotar reservas" (22/12/2026): quem anotou, de bater o olho
+    grupo: d.anotadaPor ? `✍️ Anotada por: *${d.anotadaPor}*` : "✍️ Anotada pela equipe",
+  }[d.origem];
   const titulo = {
     nova: `🟢 *Nova reserva de mesa* | ${o.cliente}`,
     alterada: `🟡 *Reserva de mesa ALTERADA* | ${o.cliente}`,

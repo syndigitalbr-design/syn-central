@@ -87,6 +87,19 @@ export async function acaoTesteGrupo(id: string, texto: string): Promise<void> {
   const { escreverNoGrupoSimulado } = await import("@/lib/reservas-teste");
   await escreverNoGrupoSimulado(await db(), id, texto, a.nome.trim().split(/\s+/)[0]);
 }
+/** Grupo ✍️ Anotar reservas simulado (22/12/2026). */
+export async function acaoTesteAnotar(id: string, texto: string): Promise<void> {
+  const a = await exigirEscrita();
+  const { escreverNoAnotarSimulado } = await import("@/lib/reservas-teste");
+  await escreverNoAnotarSimulado(await db(), id, texto, a.nome.trim().split(/\s+/)[0]);
+}
+/** A caixinha "pedir o telefone do cliente" do grupo Anotar reservas. */
+export async function acaoAnotarTelefone(id: string, pedir: boolean, _: Resultado): Promise<Resultado> {
+  const a = await exigirEscrita();
+  const { salvarAnotarPedeTelefone } = await import("@/lib/reservas-grupo-ia");
+  const r = await tentar(pedir ? "Pronto: a IA vai pedir o telefone do cliente." : "Pronto: o telefone fica opcional.", async () => salvarAnotarPedeTelefone(await db(), a.id, id, pedir));
+  return pronto(id, r);
+}
 export async function acaoTesteRecomecar(id: string): Promise<void> {
   await exigirEscrita();
   const { recomecarTesteReservas } = await import("@/lib/reservas-teste");

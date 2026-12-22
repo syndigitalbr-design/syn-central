@@ -5,8 +5,8 @@ import type { Db } from "@/db";
 import { clinicaWhatsapp, contatos, conversas, enviosIa, eventos, recursosControle, reservas } from "@/db/schema";
 import { rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
 import { executarReserva } from "./reservas-ferramentas";
-import { comandoDeReserva } from "./reservas-grupo";
-import { lerPedidoJson, pareceReserva, reservaDoGrupo, type LerReserva, type PedidoGrupo } from "./reservas-grupo-ia";
+import { anotarNoGrupo, comandoDeReserva } from "./reservas-grupo";
+import { anotarReserva, lerLeituraJson, salvarAnotarPedeTelefone, type LerAnotacao, type LeituraAnotar } from "./reservas-grupo-ia";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
@@ -21,9 +21,11 @@ import {
   salvarConfigReservas,
   textoDisponibilidade,
   reservasDoDia,
+  textoAvisoReserva,
   textoListaDoDia,
   validarConfig,
   type ConfigReservas,
+  type DadosReserva,
 } from "./reservas";
 
 // sexta, 18/12/2026, 12:00 em Brasília
@@ -412,51 +414,77 @@ describe("mesa grande (acima do que a IA reserva sozinha)", () => {
   });
 });
 
-describe("reserva escrita no grupo pela equipe", () => {
-  const pedido = (p: Partial<PedidoGrupo>): LerReserva => async () => ({ eReserva: true, dia: "2026-12-19", hora: "20:00", pessoas: 6, nome: "Carla", telefone: "15999990000", obs: "aniversário", ...p });
+describe("grupo ✍️ Anotar reservas", () => {
+  const leitura = (p: Partial<LeituraAnotar>): LerAnotacao => async () => ({ assunto: "reserva", dia: "2026-12-19", hora: "20:00", pessoas: 6, nome: "Carla", telefone: null, obs: "aniversário", ...p });
+  const base = { agora: AGORA, quem: "5515988887777", autor: "Flávio" };
 
-  it("só olha mensagem com cara de reserva (nunca os avisos do sistema)", () => {
-    expect(pareceReserva("mesa pra 6 sexta 20h no nome da Carla")).toBe(true);
-    expect(pareceReserva("Reserva 23/12 Larissa 18 lugares")).toBe(true);
-    expect(pareceReserva("bom dia pessoal, alguém viu a chave?")).toBe(false);
-    expect(pareceReserva("chegou o pedido de 20 caixas")).toBe(false);
-    expect(pareceReserva("🟢 *Nova reserva de mesa* | Rocks\n📅 Quando: *sábado, 19/12 às 20:00*\n👥 Pessoas: *6 pessoas*")).toBe(false);
-    expect(lerPedidoJson('ok {"eReserva": true, "dia": "2026-12-19", "hora": "8h", "pessoas": "6", "nome": "Carla", "telefone": "(15) 99999-0000"}')).toMatchObject({ eReserva: true, hora: null, pessoas: 6, telefone: "15999990000", obs: "" });
-    expect(lerPedidoJson("não sei")).toBeNull();
+  it("lê o JSON da IA com cuidado", () => {
+    expect(lerLeituraJson('ok {"assunto": "reserva", "dia": "2026-12-19", "hora": "8h", "pessoas": "6", "nome": "Carla", "telefone": "(15) 99999-0000"}')).toMatchObject({ assunto: "reserva", hora: null, pessoas: 6, telefone: "15999990000", obs: "" });
+    expect(lerLeituraJson('{"assunto": "piada"}')).toMatchObject({ assunto: "outro" });
+    expect(lerLeituraJson("não sei")).toBeNull();
   });
 
-  it("grava como da equipe (acima do limite da IA), responde com o aviso e não duplica", async () => {
-    const r = await reservaDoGrupo(db, rocks, "mesa pra 30 sábado 20h, Carla, aniversário", { agora: AGORA, autor: "Ana", ler: pedido({ pessoas: 30 }) });
-    expect(r).toMatch(/Nova reserva de mesa[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*✍️ Anotada por: \*Ana\* \(neste grupo\)$/m);
-    expect(r).toMatch(/passou da lotação: 30 de 10/);
+  it("completa: lança como da equipe (acima do limite da IA), responde verde e o aviso leva quem anotou", async () => {
+    const r = await anotarReserva(db, rocks, "mesa pra 30 sábado 20h, Carla, aniversário", { ...base, ler: leitura({ pessoas: 30 }) });
+    expect(r).toMatch(/🟢 ✅ \*Reserva lançada!\*[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*passou da lotação: 30 de 10[\s\S]*aviso já foi para o grupo/);
     const [g] = await db.select().from(reservas);
     expect(g).toMatchObject({ origem: "grupo", pessoas: 30, teste: false });
-    expect(g.telefone).toMatch(/15999990000$/);
-    expect(await db.select().from(eventos).where(eq(eventos.tipo, "reserva"))).toHaveLength(0); // a resposta já é o aviso
-    expect(await reservaDoGrupo(db, rocks, "mesa pra 30 sábado 20h, Carla", { agora: AGORA, ler: pedido({ pessoas: 30 }) })).toMatch(/já estava feita/);
+    const [ev] = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
+    expect(ev.dados).toMatchObject({ acao: "nova", anotadaPor: "Flávio" });
+    expect(textoAvisoReserva(ev.dados as DadosReserva, { cliente: "Rocks" })).toMatch(/✍️ Anotada por: \*Flávio\*$/);
+    // mandou de novo: não duplica
+    expect(await anotarReserva(db, rocks, "mesa pra 30 sábado 20h, Carla", { ...base, ler: leitura({ pessoas: 30 }) })).toMatch(/já estava lançada/);
     expect(await db.select().from(reservas)).toHaveLength(1);
   });
 
-  it("faltou dado: diz o que faltou; sem horário: primeiro horário do dia; não é reserva: fica quieto", async () => {
-    expect(await reservaDoGrupo(db, rocks, "reserva sábado pra 4 pessoas", { agora: AGORA, ler: pedido({ nome: null, pessoas: 4 }) })).toMatch(/faltou o nome/);
-    const semHora = await reservaDoGrupo(db, rocks, "reserva sábado 4 pessoas Bia", { agora: AGORA, ler: pedido({ hora: null, pessoas: 4, nome: "Bia", obs: "" }) });
-    expect(semHora).toMatch(/18:00[\s\S]*horário a confirmar[\s\S]*Sem horário na mensagem/);
-    // escrita pelo celular da própria empresa: não tem nome de pessoa
-    expect(semHora).toMatch(/✍️ Anotada neste grupo, pelo WhatsApp da Rocks Pizzaria/);
-    expect(await reservaDoGrupo(db, rocks, "quantas reservas tem sábado dia 19?", { agora: AGORA, ler: pedido({ eReserva: false }) })).toBeNull();
+  it("faltou: pergunta o que falta e a próxima mensagem da MESMA pessoa completa", async () => {
+    const pendentes: unknown[] = [];
+    const ler: LerAnotacao = async (p) => {
+      pendentes.push(p.pendente);
+      return p.pendente ? { ...p.pendente, assunto: "reserva", nome: "Bia" } : { assunto: "reserva", dia: "2026-12-19", hora: null, pessoas: 4, nome: null, telefone: null, obs: "" };
+    };
+    const r1 = await anotarReserva(db, rocks, "reserva sábado pra 4", { ...base, ler });
+    expect(r1).toMatch(/✋ \*Flávio\*, para lançar a reserva falta \*o horário\* e \*o nome de quem reserva\*/);
+    expect(r1).toMatch(/Já anotei: sábado, 19\/12 · 4 pessoas/);
+    expect(await db.select().from(reservas)).toHaveLength(0);
+    // outra pessoa escrevendo não pega o pendente do Flávio
+    await anotarReserva(db, rocks, "Bia 20h", { ...base, quem: "outra", ler });
+    expect(pendentes[1]).toBeNull();
+    const r2 = await anotarReserva(db, rocks, "Bia, 20h", { ...base, ler: async (p) => ({ ...p.pendente!, assunto: "reserva", nome: "Bia", hora: "20:00" }) });
+    expect(r2).toMatch(/Reserva lançada[\s\S]*Bia/);
   });
 
-  it("no grupo de verdade: a mensagem do garçom vira reserva e a resposta sai no grupo", async () => {
-    const grupo = await grupoDeReservas("120363780@g.us");
+  it("pedir telefone ligado: o telefone vira obrigatório; dia que já passou: pergunta o dia", async () => {
+    await salvarAnotarPedeTelefone(db, null, rocks, true);
+    expect(await anotarReserva(db, rocks, "mesa 6 sábado 20h Carla", { ...base, ler: leitura({}) })).toMatch(/falta \*o telefone do cliente\*/);
+    await salvarAnotarPedeTelefone(db, null, rocks, false);
+    expect(await anotarReserva(db, rocks, "mesa 6 dia 10 20h Carla", { ...base, quem: "x", ler: leitura({ dia: "2026-12-10" }) })).toMatch(/falta \*o dia\*[\s\S]*10\/12 às 20:00 já passou/);
+  });
+
+  it("outro assunto: a IA não responde nada; resposta do próprio sistema nunca é lida", async () => {
+    let chamou = 0;
+    const ler: LerAnotacao = async () => (chamou++, { assunto: "outro", dia: null, hora: null, pessoas: null, nome: null, telefone: null, obs: "" });
+    expect(await anotarReserva(db, rocks, "bom dia pessoal, o forno atrasou", { ...base, ler })).toBeNull();
+    expect(await anotarReserva(db, rocks, "🟢 ✅ *Reserva lançada!*", { ...base, ler })).toBeNull();
+    expect(chamou).toBe(1);
+    // a IA não leu (sem chave, limite, fora do ar): avisa, para ninguém achar que lançou
+    expect(await anotarReserva(db, rocks, "mesa pra 6 sábado 20h Carla", { ...base, ler: async () => null })).toMatch(/⚠️ Não consegui ler/);
+  });
+
+  it("no grupo de verdade: só o grupo Anotar lança; a resposta sai nele", async () => {
+    await db.update(clinicaWhatsapp).set({ instancia: "syn-rocks", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, rocks));
+    const evo = { criarGrupo: async () => "120363781@g.us" } as unknown as Evolution;
+    const id = await criarGrupoWhatsapp(db, evo, null, { nome: "Anotar Rocks", origem: rocks, funcao: "avisos", clinicaId: rocks, participantes: "11988887777" });
+    const [g] = await db.select().from(recursosControle).where(eq(recursosControle.id, id));
+    await db.update(recursosControle).set({ config: { ...g.config, modelo: "anotar", instancia: "syn-rocks" } }).where(eq(recursosControle.id, id));
     const enviar = vi.fn(async (_i: string, _p: string, _t: string) => "ok");
-    const tratou = await comandoDeReserva(db, grupo, "Reserva pra 6 pessoas sábado 20h no nome da Carla, aniversário", enviar, AGORA, { autor: "Ana", ler: pedido({}) });
-    expect(tratou).toBe(true);
-    expect(enviar).toHaveBeenCalledTimes(1);
-    expect(enviar.mock.calls[0][1]).toBe("120363780@g.us");
-    expect(enviar.mock.calls[0][2]).toMatch(/Nova reserva de mesa[\s\S]*\n✍️ Anotada por: \*Ana\* \(neste grupo\)/);
-    // conversa normal do grupo: nada acontece
-    expect(await comandoDeReserva(db, grupo, "pessoal, hoje o forno atrasou uns 10 minutos, avisem as mesas por favor", enviar, AGORA, { ler: pedido({ eReserva: false }) })).toBe(false);
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(await anotarNoGrupo(db, id, "mesa pra 6 sábado 20h Carla", enviar, { agora: AGORA, quem: "1", autor: "Ana", ler: leitura({}) })).toBe(true);
+    expect(enviar.mock.calls[0][1]).toBe("120363781@g.us");
+    expect(enviar.mock.calls[0][2]).toMatch(/Reserva lançada[\s\S]*Ainda não existe o grupo 🍽️ Reservas/);
+    // o grupo 🍽️ Reservas não lança mais por texto livre: só comandos
+    const reservasG = await grupoDeReservas("120363782@g.us");
+    expect(await comandoDeReserva(db, reservasG, "mesa pra 6 sábado 20h no nome da Carla", enviar, AGORA)).toBe(false);
+    expect(await anotarNoGrupo(db, reservasG, "mesa pra 6 sábado 20h Carla", enviar, { agora: AGORA, quem: "1", ler: leitura({}) })).toBe(false);
   });
 });
 

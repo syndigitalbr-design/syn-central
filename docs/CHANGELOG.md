@@ -7,6 +7,8 @@
 
 ## 22/12/2026
 
+- **Reservas de mesa (grupo Anotar reservas)** — **Novo grupo "✍️ Anotar reservas": os garçons mandam a reserva por escrito ou por áudio, do jeito que quiserem, e a IA lança sozinha.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas → passo 2b (e o 3º celular do teste, no passo 1). Se faltar o dia, o horário, as pessoas ou o nome, a IA pergunta ali mesmo, e a próxima mensagem da mesma pessoa completa a reserva. O telefone do cliente só é pedido se o botão "Pedir o telefone" estiver ligado. Reserva lançada: a IA responde "🟢 Reserva lançada" e o aviso vai para o grupo 🍽️ Reservas com "✍️ Anotada por: Flávio". Qualquer outro assunto a IA não responde. O grupo 🍽️ Reservas voltou a ser só de avisos e comandos curtos ("hoje", "sexta"), sem misturar conversa.
+
 - **Reservas de mesa (lista)** — **Corrigido: as reservas de teste não aparecem mais na lista de reservas de verdade.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. Elas já não ocupavam lugar, mas apareciam misturadas na lista do dia. Agora ficam só no teste (o grupo simulado e a conversa de teste). Vale também no painel do cliente.
 
 ## 21/12/2026

@@ -14,7 +14,7 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { webhookNoMotor, type Evolution } from "./integracoes/evolution";
 import { foiEnvioDaIa } from "./envios-ia";
 import { anotarLid } from "./whatsapp/lid";
-import { decidirAudio, TRANSCREVENDO } from "./audio-ia";
+import { decidirAudio, PREFIXO_AUDIO, TRANSCREVENDO } from "./audio-ia";
 import { AUTOR_AUTOMATICA, codigoNoGrupo, ehRespostaAutomatica, humanoAssumiu, type Enviar } from "./pausa-humana";
 import type { Resumir } from "./resumo-humano";
 import { ehMeta, phoneNumberIdDe } from "./whatsapp/meta-entrada";
@@ -453,6 +453,10 @@ async function gravarUma(
     if (c) dono = { clinicaId: c.id, recursoId: null };
   }
   if (!dono) return "ignorado: instância sem dono";
+  // grupo ✍️ Anotar reservas (22/12/2026): áudio da equipe é transcrito e vira reserva
+  const anotar = grupo && dono.recursoId ? await (await import("./reservas-grupo")).grupoDeAnotar(db, dono.recursoId) : null;
+  const ouvirAnotar = !!(anotar && audio && ouvir);
+  if (ouvirAnotar) texto = TRANSCREVENDO;
   // áudio do contato num cliente com "IA ouve áudio" ligado (e no plano): transcreve depois de gravar
   let ouvirEste = false;
   if (audio && !deMim && !grupo && dono.clinicaId) {
@@ -555,7 +559,24 @@ async function gravarUma(
     // grupo de reservas (18/12/2026): "hoje", "amanhã", "cancelar 4821", "fechar sexta"…
     if (grupo && dono.recursoId) {
       const { comandoDeReserva } = await import("./reservas-grupo");
-      await comandoDeReserva(db, dono.recursoId, texto, enviar, new Date(), { autor: deMim ? null : d.pushName?.trim() || null });
+      await comandoDeReserva(db, dono.recursoId, texto, enviar);
+    }
+    // grupo ✍️ Anotar reservas (22/12/2026): texto vira reserva na hora; áudio, depois de transcrito
+    if (anotar && dono.recursoId) {
+      const recursoId = dono.recursoId;
+      const quem = deMim ? "celular-da-empresa" : (k.participant?.split("@")[0].replace(/\D/g, "") || d.pushName?.trim() || "equipe");
+      const autor = deMim ? null : d.pushName?.trim() || null;
+      const { anotarNoGrupo } = await import("./reservas-grupo");
+      if (ouvirAnotar) {
+        const mensagemId = m.id;
+        const id = k.id!;
+        void ouvir!({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagem: d.message, mensagemId, clinicaId: anotar.clinicaId, segundos: audio?.segundos ?? 0 })
+          .then(async () => {
+            const [x] = await db.select({ texto: mensagens.texto }).from(mensagens).where(eq(mensagens.id, mensagemId));
+            if (x?.texto.startsWith(PREFIXO_AUDIO)) await anotarNoGrupo(db, recursoId, x.texto.slice(PREFIXO_AUDIO.length), enviar, { quem, autor });
+          })
+          .catch((e) => console.error("[anotar reservas] áudio", e instanceof Error ? e.message : e));
+      } else if (!audio) await anotarNoGrupo(db, recursoId, texto, enviar, { quem, autor });
     }
     // grupo "Fale com a IA" (09/12/2026): a IA da SYN responde o dono, por fora, sem segurar a entrada
     if (grupo && dono.recursoId && !deMim && enviar) {

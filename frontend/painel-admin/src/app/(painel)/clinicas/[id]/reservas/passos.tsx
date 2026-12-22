@@ -7,16 +7,18 @@ import { TIPOS_AVISO } from "@/lib/avisos-grupo";
 import { lerConversaTeste } from "@/lib/conversa-teste";
 import { gruposDeAviso } from "@/lib/grupos-cliente";
 import type { ConfigReservas } from "@/lib/reservas";
-import { chaveTesteReservas, lerGrupoSimulado } from "@/lib/reservas-teste";
+import { anotarPedeTelefone } from "@/lib/reservas-grupo-ia";
+import { chaveTesteReservas, lerAnotarSimulado, lerGrupoSimulado } from "@/lib/reservas-teste";
 import { CriarGrupo } from "../grupos/criar";
 import { acaoApagarGrupo } from "../grupos/acoes";
-import { acaoReservaModo, acaoTesteGrupo, acaoTesteMensagem, acaoTesteRecomecar } from "./acoes";
+import { acaoAnotarTelefone, acaoReservaModo, acaoTesteAnotar, acaoTesteGrupo, acaoTesteMensagem, acaoTesteRecomecar } from "./acoes";
 
 /** Reservas → os 3 passos (18/12/2026): testar, criar o grupo de verdade e ligar para os clientes. */
 export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: string; nome: string; cfg: ConfigReservas }) {
   const banco = await db();
-  const [grupos, simulado] = await Promise.all([gruposDeAviso(banco, clinicaId), lerGrupoSimulado(banco, clinicaId)]);
+  const [grupos, simulado, pedeTelefone] = await Promise.all([gruposDeAviso(banco, clinicaId), lerGrupoSimulado(banco, clinicaId), anotarPedeTelefone(banco, clinicaId)]);
   const grupo = grupos.find((g) => g.ligado && g.avisos.includes(TIPOS_AVISO.reserva.nome));
+  const grupoAnotar = grupos.find((g) => g.modelo === "anotar");
   const modo = (qual: "ligado" | "teste" | "desligado") => acaoReservaModo.bind(null, clinicaId, qual);
   return (
     <>
@@ -25,8 +27,10 @@ export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: stri
           nome={nome}
           conversa={lerConversaTeste(chaveTesteReservas(clinicaId))}
           grupo={simulado}
+          anotar={lerAnotarSimulado(clinicaId)}
           enviar={acaoTesteMensagem.bind(null, clinicaId)}
           escrever={acaoTesteGrupo.bind(null, clinicaId)}
+          escreverAnotar={acaoTesteAnotar.bind(null, clinicaId)}
           recomecar={acaoTesteRecomecar.bind(null, clinicaId)}
         />
       </Painel>
@@ -65,6 +69,44 @@ export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: stri
               </div>
             </div>
           )}
+        </Painel>
+        <Painel
+          titulo={`2b. Grupo para a equipe anotar reservas${grupoAnotar ? " ✅" : ""}`}
+          descricao="Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança no painel e o aviso vai para o grupo de Reservas (passo 2). Faltou algo, ela pergunta; outro assunto, ela não responde."
+        >
+          <div className="space-y-3 text-sm">
+            {grupoAnotar ? (
+              <>
+                <p>
+                  Pronto: <b>{grupoAnotar.nome}</b>. {grupo ? "Cada reserva lançada ali chega no grupo de Reservas com quem anotou." : "Crie também o grupo de Reservas (passo 2) para os avisos chegarem."}
+                </p>
+                <Formulario
+                  acao={acaoApagarGrupo.bind(null, clinicaId, grupoAnotar.id)}
+                  textoBotao="Apagar o grupo Anotar reservas"
+                  textoEnviando="Apagando no WhatsApp…"
+                  variante="perigo"
+                  className=""
+                  semRascunho
+                  confirmar={`Apagar o grupo "${grupoAnotar.nome}"? O WhatsApp de ${nome} tira todo mundo e sai dele. Depois dá para criar de novo aqui.`}
+                />
+              </>
+            ) : (
+              <CriarGrupo clinicaId={clinicaId} nomeCliente={nome} modelo="anotar" pessoas={[]} numerosSyn={[]} padraoSyn={null} linkPessoas={null} textoBotao="Criar o grupo Anotar reservas" />
+            )}
+            <div className="flex flex-wrap items-center gap-3 border-t-2 border-dashed border-linha pt-3">
+              <span>
+                📞 Telefone do cliente: <b>{pedeTelefone ? "a IA pede" : "opcional (a IA não pede)"}</b>
+              </span>
+              <Formulario
+                key={String(pedeTelefone)}
+                acao={acaoAnotarTelefone.bind(null, clinicaId, !pedeTelefone)}
+                textoBotao={pedeTelefone ? "Não pedir o telefone" : "Pedir o telefone"}
+                variante="secundario"
+                className=""
+                semRascunho
+              />
+            </div>
+          </div>
         </Painel>
         <Painel titulo={`3. Ligar para os clientes${cfg.ligado ? " ✅" : ""}`}>
           <div className="space-y-3 text-sm">
