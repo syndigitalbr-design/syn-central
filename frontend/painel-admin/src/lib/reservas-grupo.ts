@@ -20,7 +20,7 @@ export const AJUDA_GRUPO = [
   "🍽️ *Reservas: o que dá para pedir aqui*",
   "*hoje*, *amanhã*, *20/12* ou *sexta*: lista das reservas do dia",
   "*fechar sexta* ou *abrir sexta*: para (ou volta) de aceitar reservas no dia",
-  "Para *lançar uma reserva*, use o grupo ✍️ Anotar reservas (por escrito ou áudio).",
+  "Para *lançar ou cancelar uma reserva*, use o grupo ✍️ Anotar reservas (por escrito ou áudio).",
 ].join("\n");
 
 const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();

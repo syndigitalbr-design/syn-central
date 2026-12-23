@@ -71,7 +71,7 @@ export function TestarReservas({
           legenda="Você é o garçom: escreva a reserva do seu jeito. Lançada, o aviso aparece no grupo de Reservas."
           rotulo="Mensagem no grupo Anotar reservas"
           exemplo="Ex.: mesa pra 6 sexta 20h, nome Carla"
-          sugestoes={anotar.length ? [] : ["mesa pra 6 sexta 20h no nome da Carla, aniversário", "reserva amanhã pra 4"]}
+          sugestoes={anotar.length ? [] : ["mesa pra 6 sexta 20h no nome da Carla, aniversário", "reserva amanhã pra 4", "cancela a reserva da Carla de sexta"]}
           enviar={escreverAnotar}
           travado={travado}
           quantas={anotar.length}

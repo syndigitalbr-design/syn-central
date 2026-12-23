@@ -70,12 +70,12 @@ export const MODELOS_GRUPO = {
     titulo: "Anotar reservas",
     curto: "A equipe lança reserva por escrito ou áudio; a IA confere e lança.",
     emoji: "✍️",
-    explica: "Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança a reserva no painel e o aviso vai para o grupo 🍽️ Reservas. Se faltar informação, ela pergunta aqui. Qualquer outro assunto, ela não responde.",
+    explica: "Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança a reserva no painel e o aviso vai para o grupo 🍽️ Reservas. Se faltar informação, ela pergunta aqui. Para cancelar, é só pedir: ela mostra a reserva e espera o \"sim\". Qualquer outro assunto, ela não responde.",
     nome: (cliente: string) => `✍️ Anotar reservas | ${cliente}`,
     descricao: (cliente: string) =>
-      `Grupo para a equipe de ${cliente} lançar reservas de mesa, criado pela SYN.\nMande a reserva por escrito ou por áudio, do seu jeito: dia, horário, quantas pessoas e o nome. Ex.: "mesa pra 6 sexta 20h, nome Carla, aniversário".\nA IA lança e o aviso vai para o grupo de Reservas. Se faltar algo, ela pergunta aqui.`,
+      `Grupo para a equipe de ${cliente} lançar reservas de mesa, criado pela SYN.\nMande a reserva por escrito ou por áudio, do seu jeito: dia, horário, quantas pessoas e o nome. Ex.: "mesa pra 6 sexta 20h, nome Carla, aniversário".\nA IA lança e o aviso vai para o grupo de Reservas. Se faltar algo, ela pergunta aqui.\nPara cancelar: "cancela a reserva da Carla de sexta".`,
     boasVindas: (cliente: string) =>
-      `✅ *Grupo criado!*\nAqui a equipe de ${cliente} lança as reservas de mesa, por escrito ou por áudio. Ex.: _mesa pra 6 sexta 20h, nome Carla, aniversário_.\nSe faltar alguma informação, eu pergunto. Outros assuntos eu não respondo.`,
+      `✅ *Grupo criado!*\nAqui a equipe de ${cliente} lança as reservas de mesa, por escrito ou por áudio. Ex.: _mesa pra 6 sexta 20h, nome Carla, aniversário_.\nSe faltar alguma informação, eu pergunto.\nPara cancelar: _cancela a reserva da Carla de sexta_. Outros assuntos eu não respondo.`,
     tipos: [] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",

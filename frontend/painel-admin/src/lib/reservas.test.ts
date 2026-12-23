@@ -562,6 +562,39 @@ describe("grupo ✍️ Anotar reservas", () => {
     expect(await anotarReserva(db, rocks, "mesa pra 6 sábado 20h Carla", { ...base, ler: async () => null })).toMatch(/⚠️ Não consegui ler/);
   });
 
+  it("cancelar (23/12/2026): mostra a reserva, só cancela com o sim da mesma pessoa e avisa quem cancelou", async () => {
+    await anotarReserva(db, rocks, "mesa 6 sábado 20h Carla", { ...base, ler: leitura({}) });
+    const pedido = { assunto: "cancelar" as const, dia: null, hora: null, pessoas: null, nome: "carla", telefone: null, obs: "" };
+    const nunca = vi.fn(async () => ({ ...pedido, assunto: "outro" as const, nome: null }));
+    expect(await anotarReserva(db, rocks, "cancela a Carla", { ...base, ler: async () => pedido })).toMatch(/é para cancelar esta reserva\?[\s\S]*Carla[\s\S]*Responda \*sim\*/);
+    const ativas = async () => (await db.select().from(reservas)).filter((r) => r.status === "confirmada").map((r) => r.nome);
+    expect(await ativas()).toEqual(["Carla"]);
+    // outra pessoa dizendo "sim" não cancela
+    expect(await anotarReserva(db, rocks, "sim", { ...base, quem: "outra", ler: nunca })).toBeNull();
+    expect(await ativas()).toEqual(["Carla"]);
+    // não: deixa como está, e um "sim" depois não vale mais
+    expect(await anotarReserva(db, rocks, "Não.", { ...base, ler: nunca })).toMatch(/não cancelei nada/);
+    expect(await anotarReserva(db, rocks, "sim", { ...base, ler: nunca })).toBeNull();
+    expect(await ativas()).toEqual(["Carla"]);
+    await anotarReserva(db, rocks, "cancela a Carla", { ...base, ler: async () => pedido });
+    expect(await anotarReserva(db, rocks, "Sim!", { ...base, autor: "Ana", ler: nunca })).toMatch(/🔴 \*Reserva cancelada\*/);
+    expect(await ativas()).toEqual([]);
+    expect((await db.select().from(reservas))[0].motivo).toBe("cancelada pela equipe no grupo (Ana)");
+  });
+
+  it("cancelar: várias parecidas escolhe pelo número; não achou ou sem dados não cancela nada; não mistura teste com real", async () => {
+    await anotarReserva(db, rocks, "a", { ...base, ler: leitura({ nome: "João Silva" }) });
+    await anotarReserva(db, rocks, "b", { ...base, ler: leitura({ nome: "João Souza" }) });
+    const pede = (nome: string | null, teste = false) => anotarReserva(db, rocks, "cancela", { ...base, teste, ler: async () => ({ assunto: "cancelar", dia: null, hora: null, pessoas: null, nome, telefone: null, obs: "" }) });
+    expect(await pede("Maria")).toMatch(/Não achei reserva ativa em nome de \*Maria\*/);
+    expect(await pede(null)).toMatch(/qual reserva é para cancelar/);
+    expect(await pede("João", true)).toMatch(/Não achei/);
+    expect(await pede("João")).toMatch(/achei 2 reservas[\s\S]*\*1\*[\s\S]*\*2\*/);
+    expect(await anotarReserva(db, rocks, "sim", { ...base, ler: leitura({}) })).toMatch(/Qual delas/);
+    expect(await anotarReserva(db, rocks, "2", { ...base, ler: leitura({}) })).toMatch(/Reserva cancelada/);
+    expect((await db.select().from(reservas)).filter((r) => r.status === "confirmada")).toHaveLength(1);
+  });
+
   it("no grupo de verdade: só o grupo Anotar lança; a resposta sai nele", async () => {
     await db.update(clinicaWhatsapp).set({ instancia: "syn-rocks", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, rocks));
     const evo = { criarGrupo: async () => "120363781@g.us" } as unknown as Evolution;

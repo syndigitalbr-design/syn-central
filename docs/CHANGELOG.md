@@ -7,7 +7,11 @@
 
 ## 23/12/2026
 
+- **Reservas de mesa (cancelar pelo grupo)** — **Agora a equipe cancela uma reserva escrevendo ou falando no grupo "✍️ Anotar reservas", por exemplo: "cancela a reserva da Carla de sexta".** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. A IA mostra a reserva que achou e só cancela depois do "sim" da mesma pessoa. Se tiver mais de uma parecida, ela lista e a pessoa responde o número. A mesa volta a ficar livre, sai do Google Agenda, e o grupo 🍽️ Reservas recebe o aviso vermelho com o nome de quem cancelou. Funciona igual no teste do painel.
+
 - **Reservas de mesa (grupo Anotar reservas)** — **Corrigido: a IA não anotava as reservas escritas no grupo "✍️ Anotar reservas" porque as mensagens de grupo não chegavam ao painel.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. O número de cada cliente era conectado ignorando os grupos. Agora o painel liga isso sozinho nos números que têm grupo cadastrado (até 1 minuto depois de o painel ligar, e confere de 10 em 10 minutos). Vale também para os comandos no grupo 🍽️ Reservas ("hoje", "fechar sexta"), para "IA 1234" nos grupos de alertas e para o grupo Fale com a IA. Os outros grupos do celular do cliente (família, amigos) continuam fora: o painel não grava nem lê nada deles.
+
+- **Horário da IA (texto da tela)** — **Corrigido o texto da tela de horário: fora do horário a IA fica quieta, ela não manda aviso de fechado.** Link: https://admin.syngroup.online/clinicas → (cliente) → Horário da IA. Só o texto mudou; a IA já funcionava assim.
 
 ## 22/12/2026
 
