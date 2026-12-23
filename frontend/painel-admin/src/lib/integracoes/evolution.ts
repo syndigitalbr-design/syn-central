@@ -407,6 +407,16 @@ export function criarEvolution(cfg: Config) {
       return lista.map((p) => p.id).filter((id): id is string => typeof id === "string");
     },
 
+    /**
+     * Quem está no grupo, com o telefone de verdade (23/12/2026, para marcar com @). O WhatsApp às vezes
+     * usa um código interno ("…@lid") no lugar do número: a marcação tem de usar o endereço que está no grupo.
+     */
+    async pessoasDoGrupo(instancia: string, grupoId: string): Promise<PessoaDoGrupo[]> {
+      const { status, dados } = await chamar("GET", `/group/participants/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`);
+      if (status >= 400) throw new Error(`O WhatsApp não mostrou quem está no grupo (erro ${status}).`);
+      return lerPessoasDoGrupo(dados.participants);
+    },
+
     /** Tira estas pessoas do grupo (o número precisa ser administrador). */
     async removerDoGrupo(instancia: string, grupoId: string, participantes: string[]): Promise<void> {
       const { status, dados } = await chamar("POST", `/group/updateParticipant/${nome(instancia)}?groupJid=${encodeURIComponent(grupoId)}`, { action: "remove", participants: participantes });
@@ -568,6 +578,8 @@ export function criarEvolution(cfg: Config) {
       numero: string,
       texto: string,
       atrasoMs = 1500,
+      /** Endereços do WhatsApp a marcar; o texto precisa ter o "@código" de cada um (23/12/2026). */
+      marcados: string[] = [],
     ): Promise<string | null> {
       // "digitando" refeito em 14/12/2026: ver o bloco "DIGITANDO… REFEITO" acima
       const comDigitando = atrasoMs > 0;
@@ -594,7 +606,7 @@ export function criarEvolution(cfg: Config) {
           chamar(
             "POST",
             `/message/sendText/${nome(instancia)}`,
-            { number: numero, text: texto, delay: atrasoMs },
+            { number: numero, text: texto, delay: atrasoMs, ...(marcados.length ? { mentioned: marcados } : {}) },
             atrasoMs + 15_000,
           ).catch((e: unknown) => {
             registro(null, e instanceof Error ? e.message : String(e));
@@ -811,4 +823,14 @@ export async function evolution(): Promise<Evolution> {
     );
   }
   return criarEvolution({ url, apiKey, webhookUrl: webhookUrl || undefined });
+}
+
+export type PessoaDoGrupo = { id: string; telefone: string | null };
+/** Lê a lista de participantes: o número pode vir no próprio id ou ao lado, quando o id é "…@lid". */
+export function lerPessoasDoGrupo(lista: unknown): PessoaDoGrupo[] {
+  return (Array.isArray(lista) ? (lista as Record<string, unknown>[]) : []).flatMap((p) => {
+    if (typeof p?.id !== "string") return [];
+    const numero = [p.id, p.phoneNumber, p.jid].find((x): x is string => typeof x === "string" && /^\d+(:\d+)?@s\.whatsapp\.net$/.test(x));
+    return [{ id: p.id, telefone: numero ? numero.split(/[@:]/)[0] : null }];
+  });
 }

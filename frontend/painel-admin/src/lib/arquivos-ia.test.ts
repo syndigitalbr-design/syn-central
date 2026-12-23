@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { baseConhecimento, clinicaIa, clinicaWhatsapp, contatos, conversas, enviosIa, mensagens } from "@/db/schema";
+import { baseArquivos, baseConhecimento, clinicaIa, clinicaWhatsapp, contatos, conversas, enviosIa, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import { rodarCarteiro } from "./carteiro-ia";
@@ -33,6 +33,14 @@ describe("marca de arquivo", () => {
   it("sem arquivo liberado, a IA não recebe instrução nenhuma", () => {
     expect(blocoArquivosIa([])).toBe("");
     expect(blocoArquivosIa(["Cardápio"])).toContain("[[SYN:ARQUIVO|Cardápio]]");
+  });
+
+  it("cardápio em várias fotos: todas as marcas saem do texto, na ordem", () => {
+    const nomes = Array.from({ length: 8 }, (_, i) => `Cardápio ${i + 1}`);
+    const r = extrairSinais(`Segue o cardápio 🍕\n${nomes.map((n) => `[[SYN:ARQUIVO|${n}]]`).join("\n")}`);
+    expect(r.texto).toBe("Segue o cardápio 🍕");
+    expect(r.arquivos).toEqual(nomes);
+    expect(blocoArquivosIa(nomes)).toMatch(/uma marca por linha/);
   });
 });
 
@@ -114,6 +122,20 @@ describe("de ponta a ponta (atendente + carteiro)", () => {
     // a cópia do WhatsApp (com ou sem legenda) é reconhecida como da IA
     expect(foiEnvioDaIa(conversa, "[documento] Cardápio")).toBe(true);
     expect(foiEnvioDaIa(conversa, "[documento]")).toBe(true);
+  });
+
+  it("o contato escreve no meio das fotos: todas saem mesmo assim, na ordem (23/12/2026)", async () => {
+    const nomes = ["Cardápio 1", "Cardápio 2", "Cardápio 3"];
+    for (const [i, nome] of nomes.entries()) {
+      const [b] = await db.insert(baseConhecimento).values({ clinicaId: clinica, nome, texto: "foto", origem: "arquivo", iaEnvia: true, criadoEm: new Date(AGORA.getTime() + i) }).returning();
+      await db.insert(baseArquivos).values({ baseId: b.id, clinicaId: clinica, nomeArquivo: `${i}.jpg`, tipo: "image/jpeg", conteudo: "AAAA" });
+    }
+    const f = deps(`Seguem as fotos!\n${nomes.map((n) => `[[SYN:ARQUIVO|${n}]]`).join("\n")}`);
+    await rodarAtendente(db, f.d);
+    for (let i = 0; i < 2; i++) await rodarCarteiro(db, f.depois(60_000), true); // texto e 1ª foto
+    await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "entrada", origem: "paciente", texto: "obrigado!", criadaEm: new Date(AGORA.getTime() + 30_000) });
+    for (let i = 0; i < 4; i++) await rodarCarteiro(db, f.depois(60_000), true);
+    expect(f.enviarMidia.mock.calls.map((c) => [c[2].tipo, c[2].legenda])).toEqual(nomes.map((n) => ["image", n]));
   });
 
   it("não liberado: a marca é ignorada e nenhum arquivo sai", async () => {

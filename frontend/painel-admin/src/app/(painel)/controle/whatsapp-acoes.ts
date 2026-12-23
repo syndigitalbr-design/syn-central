@@ -82,6 +82,7 @@ export async function acaoConfigAvisos(id: string, _: Resultado, f: FormData): P
       horaResumo: Number(f.get("horaResumo")),
       mostrarMensagem: f.get("mostrarMensagem") === "on",
       pausarIa: f.get("pausarIa") === "on",
+      marcar: String(f.get("marcar") ?? ""),
     }),
   );
   revalidatePath("/controle", "layout");

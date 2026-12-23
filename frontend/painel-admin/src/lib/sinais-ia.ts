@@ -27,6 +27,7 @@ export function blocoArquivosIa(nomes: string[]): string {
     "Quando a pessoa pedir um desses arquivos (ex.: \"me manda o cardápio\"), ou as instruções da empresa mandarem enviar, escreva a sua resposta normal (ex.: \"Claro! Segue o cardápio 🍕\") e, na última linha, sozinha, a marca exata com o nome do arquivo como está na lista:",
     "[[SYN:ARQUIVO|nome do arquivo]]",
     `Exemplo: [[SYN:ARQUIVO|${nomes[0]}]]`,
+    "Se o que a pessoa pediu está dividido em vários arquivos da lista (ex.: o cardápio em várias fotos), mande todos os que respondem ao pedido, na ordem da lista: uma marca por linha, no fim da mensagem. Se ela quer só uma parte (ex.: só bebidas), mande só os dessa parte.",
     "O arquivo sai logo depois da sua mensagem. Sem a marca, nada é enviado: nunca diga que mandou um arquivo sem escrever a marca, e nunca mande arquivo que não está nessa lista. Não mande o mesmo arquivo de novo na mesma conversa, a não ser que a pessoa peça.",
   ].join("\n");
 }

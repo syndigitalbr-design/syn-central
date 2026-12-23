@@ -8,7 +8,7 @@ import { exigirAdmin } from "@/lib/auth/sessao";
 import { clinicas } from "@/db/schema";
 import { FUNCOES_GRUPO, listarGruposDoPainel, origensDeGrupo } from "@/lib/controle-whatsapp";
 import { configAvisos, TIPOS_AVISO, ultimosAvisos } from "@/lib/avisos-grupo";
-import { dataHora } from "@/lib/formato";
+import { dataHora, telefone } from "@/lib/formato";
 import { acaoConfigAvisos, acaoCriarGrupo, acaoDesligarGrupo, acaoEditarGrupo, acaoLigarGrupo, acaoListarGruposDoNumero, acaoMontarN8n, acaoTestarAvisos } from "../whatsapp-acoes";
 import { LigarGrupo } from "./ligar";
 
@@ -217,6 +217,14 @@ function AvisosDoGrupo({ grupo, historico }: { grupo: Awaited<ReturnType<typeof 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="mostrarMensagem" defaultChecked={cfg.mostrarMensagem} className="size-4" /> Mostrar o que o contato escreveu
         </label>
+        <AreaTexto
+          rotulo="Marcar com @ quando for urgente"
+          name="marcar"
+          rows={3}
+          defaultValue={cfg.marcar.map((m) => `${m.nome}, ${telefone(m.numero)}`).join("\n")}
+          placeholder={"Ana, (15) 99999-0000\nCarlos, (11) 98888-7777"}
+          ajuda="Um por linha: nome, vírgula e número com DDD. A pessoa precisa estar no grupo. É marcada quando o cliente cancela ou muda uma reserva, pede mesa grande ou mais lugares do que restam, precisa da equipe, espera resposta ou a IA dá erro. Reserva nova não marca ninguém."
+        />
         <p className="text-xs text-tinta-suave">
           Quando pedirem uma pessoa, a IA avisa que a equipe vai entrar em contato e continua tirando dúvidas. Ela para naquela conversa quando alguém de vocês responder pelo WhatsApp da empresa.
         </p>

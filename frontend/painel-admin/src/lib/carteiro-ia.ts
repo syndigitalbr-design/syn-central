@@ -155,8 +155,9 @@ async function enviarParte(
   // 11/12/2026 (pedido do Matheus): a pessoa escreveu DEPOIS que esta resposta foi montada? O que ainda
   // não saiu ficou velho ("O que você precisa?" quando ela já disse). Cancela o resto; o atendente
   // responde de novo, lendo tudo, a partir do que já foi enviado.
+  // Arquivo pedido não fica velho (23/12/2026): "obrigado!" no meio das 8 fotos do cardápio não corta o resto.
   const velha =
-    !motivo && l && parte.mensagemId
+    !motivo && l && parte.mensagemId && !parte.arquivoBaseId
       ? (
           await db
             .select({ id: mensagens.id })
@@ -181,6 +182,13 @@ async function enviarParte(
       .where(eq(enviosIa.id, parte.id));
     await cancelarResto(db, parte, m);
     return;
+  }
+  if (parte.modelo?.tipo === "lembrete") {
+    const { lembreteFoiDesligado } = await import("./reservas");
+    if (await lembreteFoiDesligado(db, parte.clinicaId, parte.id)) {
+      await db.update(enviosIa).set({ status: "cancelada", motivo: "o lembrete de reserva foi desligado" }).where(eq(enviosIa.id, parte.id));
+      return;
+    }
   }
   // parte que é um ARQUIVO da base (18/12/2026, ex.: cardápio em PDF): lê o original guardado
   const arquivo = parte.arquivoBaseId

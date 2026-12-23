@@ -35,6 +35,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     promoverAdmin: vi.fn(async () => {}),
     adicionarAoGrupo: vi.fn(async () => {}),
     participantesDoGrupo: vi.fn(async () => []),
+    pessoasDoGrupo: vi.fn(async () => []),
     removerDoGrupo: vi.fn(async () => {}),
     sairDoGrupo: vi.fn(async () => {}),
     listarGrupos: vi.fn(async () => []),

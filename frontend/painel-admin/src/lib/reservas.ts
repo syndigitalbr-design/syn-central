@@ -71,7 +71,7 @@ export const RESERVAS_PADRAO: ConfigReservas = {
   maxPorReserva: 20,
   antecedenciaMin: 60,
   diasAFrente: 30,
-  lembreteHoras: 3,
+  lembreteHoras: 0, // 23/12/2026 (Matheus): só manda lembrete quem ligar
   lembreteTexto: LEMBRETE_PADRAO,
   fechados: [],
   semAgenda: false,
@@ -250,7 +250,7 @@ export const pessoasTxt = (n: number) => `${n} ${n === 1 ? "pessoa" : "pessoas"}
 
 // ── conferência (pura, testada em reservas.test.ts) ──
 
-/** A noite não comporta mais estas pessoas: a IA passa o pedido ao responsável (22/12/2026). */
+/** A noite não comporta mais estas pessoas: dia cheio = resposta do limite; poucos lugares = responsável (23/12/2026). */
 export class SemLugar extends Error {
   constructor(
     mensagem: string,
@@ -404,6 +404,8 @@ export type DadosReserva = {
   motivo?: string;
   antes?: { inicio: string; pessoas: number };
   anotadaPor?: string;
+  /** Quem mudou ou cancelou foi o cliente, falando com a IA (`origem` é de quem CRIOU a reserva). */
+  porIa?: boolean;
 };
 
 export const dadosDe = (r: Reserva, acao: DadosReserva["acao"], extra: Partial<DadosReserva> = {}): DadosReserva => ({
@@ -480,6 +482,12 @@ async function agendarLembreteReserva(db: Db, cfg: ConfigReservas, r: Reserva, a
     })
     .returning({ id: enviosIa.id });
   return e?.id ?? null;
+}
+
+/** Este envio da fila é o lembrete de uma reserva e a empresa desligou o lembrete depois? Então não sai (23/12/2026). */
+export async function lembreteFoiDesligado(db: Db, clinicaId: string, envioId: string) {
+  const [r] = await db.select({ id: reservas.id }).from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.lembreteId, envioId))).limit(1);
+  return !!r && (await lerConfigReservas(db, clinicaId)).lembreteHoras === 0;
 }
 
 async function tirarLembrete(db: Db, id: string | null, motivo: string) {
@@ -628,7 +636,7 @@ export async function alterarReserva(
   }
   const mudouAlgo = mudouLugar || r.nome !== atual.nome || r.obs !== atual.obs || r.telefone !== atual.telefone;
   if (mudouAlgo) {
-    await registrarEvento(db, final, dadosDe(final, "alterada", { antes: { inicio: atual.inicio.toISOString(), pessoas: atual.pessoas } }));
+    await registrarEvento(db, final, dadosDe(final, "alterada", { antes: { inicio: atual.inicio.toISOString(), pessoas: atual.pessoas }, ...(o.ia ? { porIa: true } : {}) }));
     await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.alterar", alvo: id, antes: { inicio: atual.inicio, pessoas: atual.pessoas }, depois: { inicio: final.inicio, pessoas: final.pessoas }, sucesso: true });
     await espelharReserva(db, final, fuso);
     avisarTelaMudou();
@@ -636,12 +644,12 @@ export async function alterarReserva(
   return final;
 }
 
-export async function cancelarReserva(db: Db, clinicaId: string, id: string, motivo: string, o: { adminId?: string | null; agora: Date }): Promise<Reserva> {
+export async function cancelarReserva(db: Db, clinicaId: string, id: string, motivo: string, o: { adminId?: string | null; agora: Date; ia?: boolean }): Promise<Reserva> {
   const atual = await reservaDoCliente(db, clinicaId, id);
   if (atual.status === "cancelada") return atual;
   const [r] = await db.update(reservas).set({ status: "cancelada", motivo: motivo.trim().slice(0, 200) || null, atualizadoEm: o.agora }).where(eq(reservas.id, id)).returning();
   await tirarLembrete(db, atual.lembreteId, "reserva cancelada");
-  await registrarEvento(db, r, dadosDe(r, "cancelada", { motivo: r.motivo ?? "" }));
+  await registrarEvento(db, r, dadosDe(r, "cancelada", { motivo: r.motivo ?? "", ...(o.ia ? { porIa: true } : {}) }));
   await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.cancelar", alvo: id, depois: { motivo }, sucesso: true });
   await espelharReserva(db, r, (await fusoEEmpresa(db, clinicaId)).fuso);
   avisarTelaMudou();

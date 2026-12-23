@@ -18,6 +18,7 @@ import {
   avisoDeTeste,
   configAvisos,
   criarPassarPeloN8n,
+  lerMarcados,
   montarN8nDoGrupo,
   rodarAvisos,
   salvarConfigAvisos,
@@ -25,7 +26,7 @@ import {
 } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp, editarGrupo } from "./controle-whatsapp";
-import type { Evolution } from "./integracoes/evolution";
+import { lerPessoasDoGrupo, type Evolution } from "./integracoes/evolution";
 import { criarN8n, modeloFluxoAvisos, type N8n } from "./integracoes/n8n";
 import { extrairSinais } from "./sinais-ia";
 
@@ -231,6 +232,37 @@ describe("avisos do atendimento no grupo", () => {
     expect(t).toContain("Voltou depois do follow-up");
     expect(t).toContain("Pessoas que falaram: *1*");
     expect(t).not.toContain("quero sim"); // mostrar a mensagem está desligado
+  });
+
+  it("marcar com @: lê a lista, só marca quem está no grupo e nunca segura o aviso (23/12/2026)", async () => {
+    expect(lerMarcados("Davi Teste Neto, +55 15 99999-0001\n\nLuan (11) 98888-0002\nLuan de novo, 11988880002")).toEqual([
+      { nome: "Davi Teste Neto", numero: "5515999990001" },
+      { nome: "Luan", numero: "5511988880002" },
+    ]);
+    for (const ruim of ["Caio", "Caio, 123", "15 99999-0001"]) expect(() => lerMarcados(ruim)).toThrow(/Não entendi/);
+
+    const base = { tipos: ["pediu_humano"], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true };
+    await salvarConfigAvisos(db, null, grupo, { ...base, marcar: "Davi, 15 99999-0001\nLuan, 11 98888-0002" });
+    await salvarConfigAvisos(db, null, grupo, base); // salvar sem o campo não apaga a lista
+    const m = await conversa(alfa, "Maria");
+    const passar = (min: number) => db.insert(eventos).values({ clinicaId: alfa, conversaId: m.conversa, tipo: "transferencia", dados: { motivo: "show", origem: "ia" }, criadoEm: ha(min) });
+    await passar(20);
+    const f = deps({ pessoas: async () => [{ id: "5515999990001@s.whatsapp.net", telefone: "5515999990001" }] });
+    await rodarAvisos(db, f.d);
+    expect(f.textos()[0]).toMatch(/Motivo: show[\s\S]*👀 @5515999990001$/);
+    expect((f.enviar.mock.calls[0] as unknown[])[3]).toEqual(["5515999990001@s.whatsapp.net"]);
+    const [a] = await db.select().from(avisosGrupo);
+    expect(a).toMatchObject({ status: "enviado", detalhe: "Não marquei Luan: não achei no grupo." });
+    // o WhatsApp não disse quem está no grupo: o aviso sai igual, marcando pelo número
+    await passar(10);
+    const g = deps({ pessoas: async () => Promise.reject(new Error("fora")) });
+    await rodarAvisos(db, g.d);
+    expect(g.textos()[0]).toContain("@5515999990001 @5511988880002");
+    expect(lerPessoasDoGrupo([{ id: "1@lid", phoneNumber: "5515999990001@s.whatsapp.net" }, { id: "2@lid" }, { id: "5511988880002@s.whatsapp.net" }, {}])).toEqual([
+      { id: "1@lid", telefone: "5515999990001" },
+      { id: "2@lid", telefone: null },
+      { id: "5511988880002@s.whatsapp.net", telefone: "5511988880002" },
+    ]);
   });
 
   it("aviso desligado não sai; grupo antigo, nunca ligado aos avisos, fica calado", async () => {

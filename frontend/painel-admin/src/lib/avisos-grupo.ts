@@ -8,7 +8,9 @@ import { registrarAuditoria } from "./auditoria";
 import { etapasDoCliente } from "./cliente/crm";
 import { esperandoResposta } from "./cliente/relatorio";
 import { reais, telefone as formatarTelefone } from "./formato";
+import type { PessoaDoGrupo } from "./integracoes/evolution";
 import type { N8n } from "./integracoes/n8n";
+import { normalizarNumero } from "./regras";
 import { textoAvisoReserva, type DadosReserva } from "./reservas";
 import { frasesDoMotivo, inicioDoDia, lerConfigLimites, limitesDoCliente, pessoasAtendidasHoje, preencher, type ConfigLimites } from "./limites-plano";
 
@@ -27,7 +29,7 @@ export const TIPOS_AVISO = {
   // 18/12/2026 (Rocks Pizzaria): desligado por padrão, para nenhum grupo antigo começar a receber sem querer.
   // Ligado em algum grupo do cliente, a IA passa a fazer reservas (src/lib/reservas.ts).
   reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, hora, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
-  pediu_humano: { nome: "Contato pediu uma pessoa (vendedor ou equipe)", explica: "Pediu para falar com alguém, ou a IA achou melhor passar. A IA para nessa conversa e a pessoa aguarda a resposta.", padrao: true },
+  pediu_humano: { nome: "Contato precisa da equipe (pediu uma pessoa ou a IA passou o assunto)", explica: "Pediu para falar com alguém, ou é um assunto que a IA não resolve: reclamação, show, parceria, oferta de serviço, mesa grande. Vem com o motivo.", padrao: true },
   humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
   followup_voltou: { nome: "Voltou depois do follow-up", explica: "O contato respondeu a mensagem de retomada da IA.", padrao: true },
@@ -40,7 +42,9 @@ export const TIPOS_AVISO = {
 export type TipoAviso = keyof typeof TIPOS_AVISO;
 const TODOS = Object.keys(TIPOS_AVISO) as TipoAviso[];
 
-export type ConfigAvisos = { tipos: Record<TipoAviso, boolean>; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa: boolean; desde: string | null; webhook: string | null };
+export type ConfigAvisos = { tipos: Record<TipoAviso, boolean>; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa: boolean; desde: string | null; webhook: string | null; marcar: Marcado[] };
+/** Quem o grupo marca com @ quando o aviso é urgente (23/12/2026, pedido do Matheus para a Rock's). */
+export type Marcado = { nome: string; numero: string };
 type Recurso = typeof recursosControle.$inferSelect;
 type Bruta = { funcao?: string; clinicaId?: string; instancia?: string; avisos?: Partial<Omit<ConfigAvisos, "tipos">> & { tipos?: Partial<Record<TipoAviso, boolean>> } };
 const bruta = (r: Pick<Recurso, "config">) => r.config as Bruta;
@@ -55,6 +59,7 @@ export function configAvisos(r: Pick<Recurso, "config">): ConfigAvisos {
     pausarIa: a.pausarIa ?? true,
     desde: a.desde ?? null,
     webhook: a.webhook ?? null,
+    marcar: a.marcar ?? [],
   };
 }
 
@@ -69,12 +74,27 @@ async function gravarAvisos(db: Db, g: Recurso, avisos: Partial<ConfigAvisos>) {
   avisarTelaMudou();
 }
 
-export async function salvarConfigAvisos(db: Db, adminId: string | null, id: string, d: { tipos: string[]; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa?: boolean }) {
+/** "Daniel, (15) 99626-6433", um por linha. Erro em português na primeira linha errada. */
+export function lerMarcados(texto: string): Marcado[] {
+  const l: Marcado[] = [];
+  for (const linha of texto.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
+    const m = linha.match(/^(.*?)[\s,;:–-]*(\+?\(?\d[\d\s().-]{8,})$/);
+    const numero = m && normalizarNumero(m[2]);
+    const nome = (m?.[1] ?? "").replace(/[*_~`@]/g, "").trim().slice(0, 60);
+    if (!numero || !nome) throw new Error(`Não entendi "${linha}". Escreva o nome, uma vírgula e o número com DDD (ex.: Ana, 15 99999-0000).`);
+    if (!l.some((x) => x.numero === numero)) l.push({ nome, numero });
+  }
+  if (l.length > 10) throw new Error("Dá para marcar até 10 pessoas.");
+  return l;
+}
+
+export async function salvarConfigAvisos(db: Db, adminId: string | null, id: string, d: { tipos: string[]; minutosEspera: number; horaResumo: number; mostrarMensagem: boolean; pausarIa?: boolean; marcar?: string }) {
   if (!Number.isInteger(d.minutosEspera) || d.minutosEspera < 5 || d.minutosEspera > 1440) throw new Error("O tempo de espera vai de 5 a 1.440 minutos.");
   if (!Number.isInteger(d.horaResumo) || d.horaResumo < 0 || d.horaResumo > 23) throw new Error("A hora do resumo vai de 0 a 23.");
+  const marcar = d.marcar === undefined ? undefined : lerMarcados(d.marcar);
   const g = await grupoPorId(db, id);
   const tipos = Object.fromEntries(TODOS.map((t) => [t, d.tipos.includes(t)])) as Record<TipoAviso, boolean>;
-  await gravarAvisos(db, g, { tipos, minutosEspera: d.minutosEspera, horaResumo: d.horaResumo, mostrarMensagem: d.mostrarMensagem, pausarIa: d.pausarIa ?? true });
+  await gravarAvisos(db, g, { tipos, minutosEspera: d.minutosEspera, horaResumo: d.horaResumo, mostrarMensagem: d.mostrarMensagem, pausarIa: d.pausarIa ?? true, ...(marcar ? { marcar } : {}) });
   await registrarAuditoria(db, { adminId, acao: "controle.grupo.avisos", alvo: id, depois: { ...d }, sucesso: true });
 }
 
@@ -155,7 +175,11 @@ export function criarPassarPeloN8n(base: string, buscar: typeof fetch = fetch): 
 
 // ── montar os avisos ──
 
-export type DepsAvisos = { enviar: (instancia: string, para: string, texto: string) => Promise<unknown>; n8n: PassarPeloN8n | null; agora: () => Date };
+export type DepsAvisos = {
+  enviar: (instancia: string, para: string, texto: string, marcados?: string[]) => Promise<unknown>;
+  /** Quem está no grupo (para marcar com @). Sem isto, ninguém é marcado. */
+  pessoas?: (instancia: string, grupo: string) => Promise<PessoaDoGrupo[]>;
+  n8n: PassarPeloN8n | null; agora: () => Date };
 /** lead_site*: avisos do grupo "Leads do site" (só da SYN, não aparecem na escolha do grupo do cliente). */
 type Aviso = { tipo: TipoAviso | "lead_site" | "lead_site_lembrete" | "formulario"; chave: string; texto: string; dados: Record<string, unknown> };
 
@@ -215,18 +239,18 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
       .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
       .where(and(eq(eventos.clinicaId, clinicaId), eq(conversas.clinicaId, clinicaId), inArray(eventos.tipo, ["agendamento", "transferencia"]), gte(eventos.criadoEm, desde)));
     for (const e of evs) {
-      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string; mesaGrande?: { quando: string; pessoas: number; nome: string; obs?: string } };
+      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string; mesaGrande?: { quando: string; pessoas: number; nome: string; obs?: string; livres?: number } };
       if (e.tipo === "agendamento" && t.agendado) {
         l.push({ tipo: "agendado", chave: `agenda:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("📅", "Horário combinado pela IA"), `Contato: ${quem(e)}`, d.quando ? `Quando: *${d.quando}*` : null, d.servico ? `Para: ${d.servico}` : null, "Confira e coloque na agenda.") });
       }
       // mesa grande (21/12/2026): a IA não reserva, o responsável confirma. Aviso próprio, com os dados do pedido
       if (e.tipo === "transferencia" && mesaAoResponsavel && d.origem === "ia" && d.mesaGrande) {
         const m = d.mesaGrande;
-        l.push({ tipo: tipoMesa, chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🍽️", "Pedido de MESA GRANDE: o responsável precisa confirmar"), `Contato: ${quem(e)}`, `📅 ${m.quando}`, `👥 *${m.pessoas} pessoas*`, m.nome ? `🙋 ${m.nome}` : null, m.obs ? `📝 ${m.obs}` : null, "A IA NÃO reservou: combine com o cliente e, se fechar, faça a reserva no painel (aba Reservas).") });
+        l.push({ tipo: tipoMesa, chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🍽️", m.livres ? "Pedido de reserva SEM LUGAR SUFICIENTE: o responsável precisa ver" : "Pedido de MESA GRANDE: o responsável precisa confirmar"), `Contato: ${quem(e)}`, `📅 ${m.quando}`, `👥 *${m.pessoas} pessoas*`, m.livres ? `⚠️ Nesse dia só ${m.livres === 1 ? "resta *1 lugar*" : `restam *${m.livres} lugares*`}` : null, m.nome ? `🙋 ${m.nome}` : null, m.obs ? `📝 ${m.obs}` : null, "A IA NÃO reservou: combine com o cliente e, se fechar, faça a reserva no painel (aba Reservas).") });
         continue;
       }
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {
-        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato pediu uma pessoa"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
+        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato precisa da equipe"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
       }
     }
   }
@@ -462,11 +486,48 @@ export async function avisarLeadsDoSiteAgora(db: Db, deps: DepsAvisos): Promise<
   if (total.enviados || total.erros) avisarTelaMudou();
 }
 
+/** Precisa de alguém olhando logo? Reserva nova é rotina; mudada ou cancelada pelo cliente, não. */
+export function avisoUrgente(a: Pick<Aviso, "tipo" | "dados">): boolean {
+  if (a.dados.teste === true) return a.tipo === "contato_novo"; // o botão "Mandar aviso de teste"; reserva de teste não
+  if (a.tipo === "pediu_humano" || a.tipo === "ia_erro" || a.tipo === "sem_resposta" || a.dados.mesaGrande) return true;
+  if (a.tipo !== "reserva" || !a.dados.porIa) return false;
+  const d = a.dados as unknown as DadosReserva;
+  // só a observação mudou (ex.: cadeirinha): vai o aviso, sem marcar ninguém
+  return d.acao === "cancelada" || (d.acao === "alterada" && (d.antes?.inicio !== d.inicio || d.antes?.pessoas !== d.pessoas));
+}
+
+/** Mesmo celular? Compara DDD + 8 últimos (o WhatsApp às vezes guarda sem o 9). */
+const mesmoCelular = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4) && a.slice(-8) === b.slice(-8);
+
+/** A linha com os @ e os endereços para o WhatsApp avisar cada um. Só marca quem está mesmo no grupo. */
+async function marcacao(deps: DepsAvisos, cfg: ConfigAvisos, instancia: string, grupo: string) {
+  if (!cfg.marcar.length || !deps.pessoas) return null;
+  let pessoas: PessoaDoGrupo[];
+  try {
+    pessoas = await deps.pessoas(instancia, grupo);
+  } catch {
+    // o aviso não pode depender disto: marca pelo número
+    pessoas = cfg.marcar.map((m) => ({ id: `${m.numero}@s.whatsapp.net`, telefone: m.numero }));
+  }
+  const ids: string[] = [];
+  const fora: string[] = [];
+  for (const m of cfg.marcar) {
+    const p = pessoas.find((x) => x.telefone && mesmoCelular(x.telefone, m.numero));
+    if (p) ids.push(p.id);
+    else fora.push(m.nome);
+  }
+  return {
+    ids,
+    linha: ids.length ? `👀 ${ids.map((id) => `@${id.split(/[@:]/)[0]}`).join(" ")}` : "",
+    detalhe: fora.length ? `Não marquei ${fora.join(", ")}: não achei no grupo.` : null,
+  };
+}
+
 async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, instancia: string, clinicaId: string | null, cliente: string, a: Aviso): Promise<"enviado" | "silenciado" | "erro" | "repetido"> {
   let [vez] = await db.insert(avisosGrupo).values({ recursoId: g.id, clinicaId, tipo: a.tipo, chave: a.chave, texto: a.texto, criadoEm: deps.agora() }).onConflictDoNothing().returning({ id: avisosGrupo.id });
   // reserva de mesa "não pode errar" (18/12/2026): se não saiu (WhatsApp fora do ar etc.), tenta de novo a
   // cada rodada por até 2 h. Só pega a linha que ainda está com erro, então nunca manda duas vezes.
-  if (!vez && a.tipo === "reserva") {
+  if (!vez && (a.tipo === "reserva" || a.dados.mesaGrande)) {
     [vez] = await db
       .update(avisosGrupo)
       .set({ status: "enviando" })
@@ -490,8 +551,12 @@ async function mandar(db: Db, deps: DepsAvisos, g: Recurso, cfg: ConfigAvisos, i
     await fechar({ status: "silenciado", via, detalhe: "O fluxo do n8n escolheu não mandar." });
     return "silenciado";
   }
+  const marca = avisoUrgente(a) ? await marcacao(deps, cfg, instancia, g.whatsappGrupoId!) : null;
+  if (marca?.linha) texto = `${texto}\n\n${marca.linha}`;
+  if (marca?.detalhe) detalhe = [detalhe, marca.detalhe].filter(Boolean).join(" ");
   try {
-    await deps.enviar(instancia, g.whatsappGrupoId!, texto);
+    if (marca?.ids.length) await deps.enviar(instancia, g.whatsappGrupoId!, texto, marca.ids);
+    else await deps.enviar(instancia, g.whatsappGrupoId!, texto);
     await fechar({ status: "enviado", via, texto, detalhe });
     return "enviado";
   } catch (e) {

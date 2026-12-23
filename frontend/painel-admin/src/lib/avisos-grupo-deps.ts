@@ -8,7 +8,8 @@ export async function depsAvisos(db: Db): Promise<DepsAvisos> {
   const [hook, n8n] = await Promise.all([lerChave(db, "N8N_WEBHOOK_WHATSAPP"), lerChave(db, "N8N_URL")]);
   const base = hook || n8n;
   return {
-    enviar: async (instancia, para, texto) => (await evolution()).enviarTexto(instancia, para, texto, 0),
+    enviar: async (instancia, para, texto, marcados) => (await evolution()).enviarTexto(instancia, para, texto, 0, marcados),
+    pessoas: async (instancia, grupo) => (await evolution()).pessoasDoGrupo(instancia, grupo),
     n8n: base ? criarPassarPeloN8n(base) : null,
     agora: () => new Date(),
   };
