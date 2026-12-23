@@ -15,6 +15,7 @@ export default async function LayoutDashboard({ children }: LayoutProps<"/dashbo
           ["lancamentos", "Lançamentos"],
           ["clinicas", "Por cliente"],
           ["resultados", "Resultados dos clientes"],
+          ["tokens", "Tokens da IA"],
           ["whatsapp", "WhatsApp oficial"],
         ]}
       />

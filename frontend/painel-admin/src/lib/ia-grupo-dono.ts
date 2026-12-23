@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, clinicas, gastosIa, mensagens, preferencias, recursosControle } from "@/db/schema";
+import { clinicaIa, clinicas, conversas, gastosIa, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { anotarEnvioDaIa } from "./envios-ia";
@@ -108,7 +108,7 @@ export function modoIaDoGrupo(config: unknown, ligadaGeral: boolean): ModoIaGrup
 const respondendo = new Set<string>();
 const deNovo = new Set<string>();
 
-async function gerarComClaude(db: Db, clinicaId: string, sistema: string, conversa: { role: "user" | "assistant"; content: string }[]) {
+async function gerarComClaude(db: Db, clinicaId: string, sistema: string, conversa: { role: "user" | "assistant"; content: string }[], onde: { conversaId: string; contatoId?: string }) {
   const { lerChave } = await import("./integracoes/chaves");
   const chave = await lerChave(db, "ANTHROPIC_API_KEY");
   if (!chave) throw new Error("falta a chave da Anthropic");
@@ -120,7 +120,9 @@ async function gerarComClaude(db: Db, clinicaId: string, sistema: string, conver
   const u = r.usage;
   await db.insert(gastosIa).values({
     clinicaId,
-    tipo: "outro",
+    tipo: "grupo",
+    conversaId: onde.conversaId,
+    contatoId: onde.contatoId ?? null,
     modelo: MODELO_IA_GRUPO,
     tokensEntrada: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
     tokensSaida: u.output_tokens ?? 0,
@@ -207,6 +209,9 @@ async function responderUmaVez(
   while (conversa[0]?.role === "assistant") conversa.shift();
   if (!conversa.length || conversa[conversa.length - 1].role !== "user") return;
 
+  // o gasto fica ligado a este grupo (23/12/2026)
+  const [cv] = await db.select({ contatoId: conversas.contatoId }).from(conversas).where(eq(conversas.id, conversaId));
+  const onde = { conversaId, contatoId: cv?.contatoId };
   let texto: string;
   if (teste) {
     // a IA do CLIENTE: a última fala de quem escreveu é a mensagem; o resto, o histórico
@@ -214,14 +219,14 @@ async function responderUmaVez(
     const ultima = falas.pop()!;
     const r = deps.simular
       ? await deps.simular(clinicaId, falas, ultima.texto)
-      : await (await import("./simulador")).simular(db, clinicaId, { ...(await promptDoCliente(db, clinicaId)), historico: falas, mensagem: ultima.texto });
+      : await (await import("./simulador")).simular(db, clinicaId, { ...(await promptDoCliente(db, clinicaId)), historico: falas, mensagem: ultima.texto }, undefined, { tipo: "grupo", ...onde });
     if (!r.ok) {
       console.error("[ia do grupo] IA do cliente", r.erro);
       texto = `⚠️ A IA do cliente não respondeu: ${r.erro}`;
     } else texto = r.resposta;
   } else {
   const sistema = `${prompt}\n\nDados da empresa deste grupo:\n- Empresa: ${cli?.nome ?? "?"}${cli?.nicho ? `\n- Ramo: ${cli.nicho}` : ""}${cli?.plano ? `\n- Plano na SYN: ${cli.plano}` : ""}${cli?.responsavel ? `\n- Dono/responsável: ${cli.responsavel}` : ""}\n\nNas mensagens, [Nome] mostra quem escreveu; [Equipe SYN] é gente da SYN.`;
-  texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, clinicaId, sistema, conversa);
+  texto = deps.gerar ? await deps.gerar(sistema, conversa) : await gerarComClaude(db, clinicaId, sistema, conversa, onde);
   }
   if (!texto) return;
   anotarEnvioDaIa(conversaId, texto);

@@ -27,7 +27,9 @@ export type Parcial = { dia: string | null; hora: string | null; pessoas: number
 export type LeituraAnotar = Parcial & { assunto: "reserva" | "cancelar" | "listar" | "outro" };
 /** As últimas falas entre ESTA pessoa e a IA (contexto; 23/12/2026). */
 export type Fala = { de: "pessoa" | "ia"; texto: string };
-export type LerAnotacao = (p: { mensagem: string; pendente: Parcial | null; cancelando?: { nome: string | null; dia: string | null } | null; conversa?: Fala[]; hoje: string; semana: string; clinicaId: string }) => Promise<LeituraAnotar | null>;
+/** Onde a IA foi usada: o grupo de verdade (com a conversa dele) ou o simulador. Vai para o livro de gastos. */
+export type OndeGastou = { tipo: "grupo" | "simulador"; conversaId?: string | null; contatoId?: string | null };
+export type LerAnotacao = (p: { mensagem: string; pendente: Parcial | null; cancelando?: { nome: string | null; dia: string | null } | null; conversa?: Fala[]; hoje: string; semana: string; clinicaId: string; gasto?: OndeGastou }) => Promise<LeituraAnotar | null>;
 
 export const MODELO_ANOTAR = "claude-sonnet-5-5";
 const VALIDADE_MS = 30 * 60_000;
@@ -98,7 +100,7 @@ export function criarLerAnotacao(db: Db, criar: (chave: string) => ClienteIa = c
       },
       { timeout: 20_000, maxRetries: 1 },
     );
-    await contarCusto(db, p.clinicaId, Math.round((custoDoUso(MODELO_ANOTAR, r.usage) ?? 0) * 1_000_000), { tipo: "outro", modelo: MODELO_ANOTAR, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
+    await contarCusto(db, p.clinicaId, Math.round((custoDoUso(MODELO_ANOTAR, r.usage) ?? 0) * 1_000_000), { ...(p.gasto ?? { tipo: "grupo" }), modelo: MODELO_ANOTAR, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
     return lerLeituraJson(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
   };
 }
@@ -255,7 +257,7 @@ async function pedirCancelar(db: Db, clinicaId: string, chave: string, p: Leitur
   ].join("\n\n");
 }
 
-type OpcoesAnotar = { agora: Date; quem: string; autor?: string | null; teste?: boolean; ler?: LerAnotacao; temGrupoReservas?: boolean };
+type OpcoesAnotar = { agora: Date; quem: string; autor?: string | null; teste?: boolean; ler?: LerAnotacao; temGrupoReservas?: boolean; conversaId?: string; contatoId?: string };
 
 const ddmm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
 
@@ -294,7 +296,7 @@ async function entender(db: Db, clinicaId: string, texto: string, o: OpcoesAnota
   // no meio de um cancelamento, os dados de uma reserva pela metade não se misturam
   const pendente = cancelando && !cancelando.conversou ? null : await lerPendente(db, chave, o.agora);
   const ler = o.ler ?? criarLerAnotacao(db);
-  const p = await ler({ mensagem: t, pendente, cancelando: cancelando && { nome: cancelando.nome, dia: cancelando.dia ?? null }, conversa: o.conversa, hoje, semana: DIAS_SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()], clinicaId }).catch((e) => {
+  const p = await ler({ mensagem: t, pendente, cancelando: cancelando && { nome: cancelando.nome, dia: cancelando.dia ?? null }, conversa: o.conversa, hoje, semana: DIAS_SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()], clinicaId, gasto: teste ? { tipo: "simulador" } : { tipo: "grupo", conversaId: o.conversaId, contatoId: o.contatoId } }).catch((e) => {
     console.error("[anotar reservas]", e instanceof Error ? e.message : e);
     return null;
   });

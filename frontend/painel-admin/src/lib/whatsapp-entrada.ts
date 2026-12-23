@@ -314,6 +314,9 @@ export type Ouvir = (p: {
   mensagemId: string;
   clinicaId: string;
   segundos: number;
+  /** De qual conversa (ou grupo) é o áudio: vai para o livro de gastos. */
+  conversaId?: string;
+  contatoId?: string;
 }) => Promise<void>;
 
 const ouvirDeVerdade: Ouvir = async (p) => {
@@ -357,6 +360,8 @@ const ouvirDeVerdade: Ouvir = async (p) => {
       contarCusto(p.db, p.clinicaId, micro, {
         tipo: "audio",
         modelo: "gpt-4o-transcribe",
+        conversaId: p.conversaId,
+        contatoId: p.contatoId,
       }),
   });
 };
@@ -576,6 +581,8 @@ async function gravarUma(
           mensagemId: m.id,
           clinicaId,
           segundos: audio?.segundos ?? 0,
+          conversaId: conversa.id,
+          contatoId: contato.id,
         }),
       )
       .catch((e) =>
@@ -609,17 +616,18 @@ async function gravarUma(
       const recursoId = dono.recursoId;
       const quem = deMim ? "celular-da-empresa" : (k.participant?.split("@")[0].replace(/\D/g, "") || d.pushName?.trim() || "equipe");
       const autor = deMim ? null : d.pushName?.trim() || null;
+      const onde = { conversaId: conversa.id, contatoId: contato.id };
       const { anotarNoGrupo } = await import("./reservas-grupo");
       if (ouvirAnotar) {
         const mensagemId = m.id;
         const id = k.id!;
-        void ouvir!({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagem: d.message, mensagemId, clinicaId: anotar.clinicaId, segundos: audio?.segundos ?? 0 })
+        void ouvir!({ db, instancia, chave: { id, remoteJid: k.remoteJid, fromMe: k.fromMe }, mensagem: d.message, mensagemId, clinicaId: anotar.clinicaId, segundos: audio?.segundos ?? 0, ...onde })
           .then(async () => {
             const [x] = await db.select({ texto: mensagens.texto }).from(mensagens).where(eq(mensagens.id, mensagemId));
-            if (x?.texto.startsWith(PREFIXO_AUDIO)) await anotarNoGrupo(db, recursoId, x.texto.slice(PREFIXO_AUDIO.length), enviar, { quem, autor });
+            if (x?.texto.startsWith(PREFIXO_AUDIO)) await anotarNoGrupo(db, recursoId, x.texto.slice(PREFIXO_AUDIO.length), enviar, { quem, autor, ...onde });
           })
           .catch((e) => console.error("[anotar reservas] áudio", e instanceof Error ? e.message : e));
-      } else if (!audio) await anotarNoGrupo(db, recursoId, texto, enviar, { quem, autor });
+      } else if (!audio) await anotarNoGrupo(db, recursoId, texto, enviar, { quem, autor, ...onde });
     }
     // grupo "Fale com a IA" (09/12/2026): a IA da SYN responde o dono, por fora, sem segurar a entrada
     if (grupo && dono.recursoId && !deMim && enviar) {

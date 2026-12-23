@@ -7,9 +7,11 @@ import { fusoDoCliente, lerInicio } from "./agenda-ia";
 import {
   DIAS_SEMANA,
   alterarReserva,
+  camposDaConfig,
   cancelarReserva,
   criarReserva,
   diaDe,
+  limiteBistro,
   definirLimiteDoDia,
   fecharDia,
   lerConfigReservas,
@@ -18,6 +20,7 @@ import {
   marcarPresenca,
   ocupacaoPorDia,
   reservasDoDia,
+  reservasNoBistro,
   salvarConfigReservas,
   somarDia,
   type ConfigReservas,
@@ -51,6 +54,7 @@ export async function dadosDaTela(clinicaId: string, diaPedido: string | undefin
     cfg,
     lista,
     limite: lugaresDoDia(cfg, dia),
+    bistro: cfg.bistro && { limite: limiteBistro(cfg, dia), feitas: reservasNoBistro(lista) },
     ocupados: lista.filter((r) => !r.teste && (r.status === "confirmada" || r.status === "chegou")).reduce((t, r) => t + r.pessoas, 0),
     proximos: dias.map((d) => ({ dia: d, ocupados: ocup.get(d) ?? 0, limite: lugaresDoDia(cfg, d), aberto: !!cfg.dias[new Date(`${d}T12:00:00Z`).getUTCDay()] && !cfg.fechados.includes(d) })),
   };
@@ -120,6 +124,27 @@ export async function telaFecharDia(q: QuemMexe, dia: string, fechar: boolean): 
   return tentar(fechar ? "Dia fechado: a IA não aceita mais reservas nele." : "Dia aberto de novo para reservas.", async () => fecharDia(await db(), q.adminId, q.clinicaId, dia, fechar));
 }
 
+/**
+ * O que a pessoa mudou, por cima do que está salvo AGORA (23/12/2026). `_veio` são os campos como a tela
+ * dela mostrava: campo igual ao que veio não foi mexido, então vale o do banco (o outro painel pode ter
+ * mudado). Sem `_veio` (tela aberta antes desta versão), vale tudo o que foi enviado.
+ */
+function juntar(f: FormData, atual: ConfigReservas): FormData {
+  let veio: Record<string, string>;
+  try {
+    veio = JSON.parse(txt(f, "_veio")) as Record<string, string>;
+  } catch {
+    return f;
+  }
+  const g = new FormData();
+  const limpo = (v: string) => v.replace(/\r\n/g, "\n").trim();
+  for (const [k, banco] of Object.entries(camposDaConfig(atual))) {
+    const enviado = f.get(k);
+    g.set(k, typeof enviado !== "string" || limpo(enviado) === limpo(String(veio[k] ?? "")) ? banco : enviado);
+  }
+  return g;
+}
+
 /** Um limite do formulário: vazio = null (segue o padrão). */
 const limiteDe = (f: FormData, k: string) => (txt(f, k) ? num(f, k) : null);
 
@@ -127,7 +152,19 @@ const limiteDe = (f: FormData, k: string) => (txt(f, k) ? num(f, k) : null);
 export async function telaLimites(q: QuemMexe, f: FormData): Promise<Resultado> {
   return tentar("Limites salvos. A IA já usa os novos números.", async () => {
     const banco = await db();
-    await salvarConfigReservas(banco, q.adminId, q.clinicaId, { ...(await lerConfigReservas(banco, q.clinicaId)), lugares: num(f, "lugares"), lugaresSemana: DIAS_SEMANA.map((_, i) => limiteDe(f, `limite_${i}`)) });
+    const atual = await lerConfigReservas(banco, q.clinicaId);
+    const g = juntar(f, atual);
+    await salvarConfigReservas(banco, q.adminId, q.clinicaId, { ...atual, lugares: num(g, "lugares"), lugaresSemana: DIAS_SEMANA.map((_, i) => limiteDe(g, `limite_${i}`)) });
+  });
+}
+
+/** Bistrô (sacada): limite de cada dia da semana e até que horas a mesa fica guardada. Tudo vazio = não tem. */
+export async function telaBistro(q: QuemMexe, f: FormData): Promise<Resultado> {
+  return tentar("Bistrô salvo. A IA já usa os novos números.", async () => {
+    const banco = await db();
+    const atual = await lerConfigReservas(banco, q.clinicaId);
+    const g = juntar(f, atual);
+    await salvarConfigReservas(banco, q.adminId, q.clinicaId, { ...atual, bistro: { semana: DIAS_SEMANA.map((_, i) => limiteDe(g, `bistro_${i}`)), ate: txt(g, "bistro_ate") } });
   });
 }
 
@@ -150,18 +187,19 @@ export async function telaConfig(q: QuemMexe, f: FormData): Promise<Resultado> {
   return tentar("Configuração das reservas salva.", async () => {
     const banco = await db();
     const atual = await lerConfigReservas(banco, q.clinicaId);
+    const g = juntar(f, atual);
     const cfg: Partial<ConfigReservas> = {
       ...atual,
       dias: DIAS_SEMANA.map((_, i) => {
-        const abre = txt(f, `d${i}_abre`);
-        const fecha = txt(f, `d${i}_fecha`);
+        const abre = txt(g, `d${i}_abre`);
+        const fecha = txt(g, `d${i}_fecha`);
         return abre && fecha ? { abre, fecha } : null;
       }),
-      maxPorReserva: num(f, "maxPorReserva"),
-      antecedenciaMin: Math.round(num(f, "antecedenciaH") * 60),
-      diasAFrente: num(f, "diasAFrente"),
-      lembreteHoras: num(f, "lembreteHoras"),
-      lembreteTexto: txt(f, "lembreteTexto"),
+      maxPorReserva: num(g, "maxPorReserva"),
+      antecedenciaMin: Math.round(num(g, "antecedenciaH") * 60),
+      diasAFrente: num(g, "diasAFrente"),
+      lembreteHoras: num(g, "lembreteHoras"),
+      lembreteTexto: txt(g, "lembreteTexto"),
     };
     await salvarConfigReservas(banco, q.adminId, q.clinicaId, cfg);
   });

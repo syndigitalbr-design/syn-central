@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { Resultado } from "@/components/formulario";
 import { exigirCliente } from "@/lib/cliente/sessao";
-import { telaAlterar, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaLimiteDoDia, telaLimites, telaPresenca, type QuemMexe } from "@/lib/reservas-tela";
+import { telaAlterar, telaBistro, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaLimiteDoDia, telaLimites, telaPresenca, type QuemMexe } from "@/lib/reservas-tela";
 
 /**
  * Reservas no painel do cliente (18/12/2026). Sempre a empresa de quem está logado: o navegador só manda
@@ -32,6 +32,9 @@ export async function acaoReservaPresenca(reservaId: string, status: "chegou" | 
 }
 export async function acaoReservaFecharDia(dia: string, fechar: boolean, _: Resultado) {
   return pronto(await telaFecharDia(await quem(), dia, fechar));
+}
+export async function acaoReservaBistro(_: Resultado, f: FormData) {
+  return pronto(await telaBistro(await quem(), f));
 }
 export async function acaoReservaLimites(_: Resultado, f: FormData) {
   return pronto(await telaLimites(await quem(), f));

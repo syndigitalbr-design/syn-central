@@ -30,7 +30,8 @@ export function Campo({
   return (
     <label className={`block ${className}`}>
       <span className="mb-1.5 block text-sm font-bold">{rotulo}</span>
-      <input {...props} className={estiloCampo} />
+      {/* campo de número: no celular abre direto o teclado numérico (com vírgula, se aceitar quebrado) */}
+      <input {...(props.type === "number" ? { inputMode: props.step ? ("decimal" as const) : ("numeric" as const) } : {})} {...props} className={estiloCampo} />
       {erro ? (
         <span className="mt-1 block text-sm font-semibold text-falha">{erro}</span>
       ) : ajuda ? (

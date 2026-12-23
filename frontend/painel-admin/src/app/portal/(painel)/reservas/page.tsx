@@ -1,9 +1,10 @@
+import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { TelaReservas } from "@/components/reservas/tela-reservas";
 import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { lerConfigReservas } from "@/lib/reservas";
 import { dadosDaTela } from "@/lib/reservas-tela";
-import { acaoReservaAlterar, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaLimiteDoDia, acaoReservaLimites, acaoReservaPresenca } from "./acoes";
+import { acaoReservaAlterar, acaoReservaBistro, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaLimiteDoDia, acaoReservaLimites, acaoReservaPresenca } from "./acoes";
 
 /** Reservas de mesa (painel do cliente, 18/12/2026). Só aparece no menu com as reservas ligadas pela SYN. */
 export default async function ReservasCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -21,6 +22,8 @@ export default async function ReservasCliente({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4">
       <h1 className="font-titulo text-[22px] font-semibold tracking-tight text-tinta">Reservas</h1>
+      {/* 23/12/2026: o que a SYN muda no admin (e as reservas da IA) aparece aqui em segundos, sem F5 */}
+      <AtualizarSozinho segundos={5} />
       <TelaReservas
         dados={dados}
         endereco="/reservas"
@@ -32,6 +35,7 @@ export default async function ReservasCliente({ searchParams }: { searchParams: 
           fecharDia: (d, f) => acaoReservaFecharDia.bind(null, d, f),
           config: acaoReservaConfig,
           limites: acaoReservaLimites,
+          bistro: acaoReservaBistro,
           limiteDoDia: (d) => acaoReservaLimiteDoDia.bind(null, d),
         }}
       />

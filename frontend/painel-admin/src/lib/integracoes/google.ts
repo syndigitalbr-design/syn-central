@@ -70,6 +70,7 @@ let buscarPadrao: Buscar = (...a) => fetch(...a);
 export function _trocarFetchGoogle(f: Buscar) {
   buscarPadrao = f;
   tokens.clear();
+  idsGoogle.clear();
 }
 
 async function credenciais(db: Db) {
@@ -506,6 +507,74 @@ export async function criarSalaMeet(db: Db, adminId: string) {
   if (!s.meetingUri)
     throw new ErroGoogle("O Google não devolveu o link da reunião.");
   return { link: s.meetingUri, codigo: s.meetingCode ?? "" };
+}
+
+// ── Meet: quem entrou e saiu, e a que horas (23/12/2026). Mesma permissão de criar a sala. ──
+const CHAMADAS = "https://meet.googleapis.com/v2/conferenceRecords";
+export type PresencaMeet = {
+  /** Número da conta Google de quem entrou logado (null = sem login ou por telefone). */
+  usuario: string | null;
+  logado: boolean;
+  nome: string;
+  /** fim null = ainda está na sala */
+  sessoes: { inicio: Date; fim: Date | null }[];
+};
+
+/** Lista todas as páginas de uma consulta do Meet. */
+async function todasAsPaginas<T>(db: Db, dono: string, url: string, campo: string): Promise<T[]> {
+  const itens: T[] = [];
+  let pagina = "";
+  do {
+    const r = await chamar<Record<string, unknown>>(db, dono, "GET", `${url}${url.includes("?") ? "&" : "?"}pageSize=100${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ""}`);
+    itens.push(...((r[campo] as T[] | undefined) ?? []));
+    pagina = String(r.nextPageToken ?? "");
+  } while (pagina && itens.length < 1000);
+  return itens;
+}
+
+/** Entradas e saídas de uma sala criada por `dono`, das chamadas que terminaram depois de `de` ou estão abertas. */
+export async function presencasNaSala(db: Db, dono: string, codigo: string, de: Date): Promise<PresencaMeet[]> {
+  const filtro = encodeURIComponent(`space.meeting_code = "${codigo}"`);
+  const chamadas = await todasAsPaginas<{ name: string; endTime?: string }>(db, dono, `${CHAMADAS}?filter=${filtro}`, "conferenceRecords");
+  const presencas: PresencaMeet[] = [];
+  for (const c of chamadas.filter((c) => !c.endTime || new Date(c.endTime) >= de)) {
+    const pessoas = await todasAsPaginas<{
+      name: string;
+      signedinUser?: { user?: string; displayName?: string };
+      anonymousUser?: { displayName?: string };
+      phoneUser?: { displayName?: string };
+    }>(db, dono, `https://meet.googleapis.com/v2/${c.name}/participants`, "participants");
+    for (const p of pessoas) {
+      const sessoes = await todasAsPaginas<{ startTime?: string; endTime?: string }>(db, dono, `https://meet.googleapis.com/v2/${p.name}/participantSessions`, "participantSessions");
+      presencas.push({
+        usuario: p.signedinUser?.user?.replace(/^users\//, "") ?? null,
+        logado: !!p.signedinUser,
+        nome: (p.signedinUser ?? p.anonymousUser ?? p.phoneUser)?.displayName ?? "",
+        // a chamada acabou: ninguém continua dentro, mesmo se o Google não disse a hora da saída da pessoa
+        sessoes: sessoes.flatMap((s) => (s.startTime ? [{ inicio: new Date(s.startTime), fim: s.endTime ? new Date(s.endTime) : c.endTime ? new Date(c.endTime) : null }] : [])),
+      });
+    }
+  }
+  return presencas;
+}
+
+/** O Google mostra as chamadas dessa conta? (para não dizer "ninguém entrou" sem certeza) */
+export async function temAlgumaChamada(db: Db, dono: string) {
+  const r = await chamar<{ conferenceRecords?: unknown[] }>(db, dono, "GET", `${CHAMADAS}?pageSize=1`);
+  return !!r.conferenceRecords?.length;
+}
+
+const idsGoogle = new Map<string, string>();
+/** O número da conta Google conectada (é ele que o Meet mostra em quem entrou). */
+export async function idDaConta(db: Db, dono: string): Promise<string | null> {
+  const [c] = await db.select({ email: googleContas.email }).from(googleContas).where(eq(googleContas.dono, dono));
+  if (!c) return null;
+  const chave = `${dono}|${c.email}`;
+  const guardado = idsGoogle.get(chave);
+  if (guardado) return guardado;
+  const { sub } = await chamar<{ sub?: string }>(db, dono, "GET", USUARIO);
+  if (sub) idsGoogle.set(chave, sub);
+  return sub ?? null;
 }
 
 // ── Agenda: sempre no Google da SYN ──

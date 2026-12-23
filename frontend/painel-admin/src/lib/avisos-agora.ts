@@ -1,7 +1,7 @@
 /**
  * AVISO NA HORA (23/12/2026, pedido do Matheus: "tá demorando pra chegar no grupo de reservas"). Os avisos
  * dos grupos saíam só na conferência de 30 em 30 s. Quem grava algo urgente (reserva nova, mudada,
- * cancelada, dia lotado) chama `pedirAvisosAgora()` e a conferência roda na mesma hora. A de 30 s continua,
+ * cancelada, mesa grande) chama `pedirAvisosAgora()` e a conferência roda na mesma hora. A de 30 s continua,
  * por segurança. Nunca duplica: cada aviso tem uma chave única no banco (`avisos_grupo`).
  * Fora de produção ninguém liga a conferência, então o pedido não faz nada.
  */

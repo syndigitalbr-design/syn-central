@@ -105,6 +105,23 @@ function iniciarEntrada() {
     }
   }, 10 * 60_000);
   gastos.unref?.();
+  // horas de reunião (23/12/2026): de 30 em 30 s vê no Google Meet quem da equipe entrou e saiu
+  let contandoReunioes = false;
+  const reunioes = setInterval(async () => {
+    if (contandoReunioes) return;
+    contandoReunioes = true;
+    try {
+      const { db } = await import("@/db");
+      const { contarReunioesMeet } = await import("./reunioes-meet");
+      const { avisarTelaMudou } = await import("./ao-vivo");
+      await contarReunioesMeet(await db(), new Date(), avisarTelaMudou);
+    } catch (e) {
+      console.error("[horas do Meet]", e instanceof Error ? e.message : e);
+    } finally {
+      contandoReunioes = false;
+    }
+  }, 30_000);
+  reunioes.unref?.();
 }
 
 export async function iniciarAtendente() {

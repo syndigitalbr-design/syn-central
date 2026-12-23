@@ -226,9 +226,10 @@ describe("a IA reservando (ferramentas)", () => {
     expect(BLOCO_RESERVAS_FERRAMENTAS).toContain("NÃO tem código para a pessoa");
 
     const lotado = await f.executar("reservar_mesa", { inicio: "2026-12-19 21:00", pessoas: 7, nome: "Hugo" });
-    // 22/12/2026: lotou = o responsável é chamado, nada é gravado
-    expect(lotado).toMatchObject({ ok: true, acao: "passou_responsavel" });
-    expect(lotado.texto).toMatch(/^DIA LOTADO, PASSADO AO RESPONSÁVEL[\s\S]*NADA foi reservado/);
+    // 23/12/2026: no limite = resposta pronta, sem chamar ninguém; nada é gravado
+    expect(lotado).toMatchObject({ ok: true });
+    expect(lotado.acao).toBeUndefined();
+    expect(lotado.texto).toMatch(/^LIMITE DO DIA ATINGIDO\. NADA foi reservado[\s\S]*"Infelizmente já atingimos o limite de reservas para sábado, 19\/12 e não estamos pegando mais\. Se você chegar próximo do horário de abertura, talvez tenha lugar livre\. 😊"/);
     expect(await db.select().from(reservas)).toHaveLength(1);
 
     const mudou = await f.executar("alterar_reserva", { pessoas: 6 });
@@ -455,53 +456,49 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
     expect(lugaresDoDia(await lerConfigReservas(db, rocks), "2026-12-19")).toBe(6);
   });
 
-  it("dia lotado: a IA não reserva, e o aviso próprio sai uma vez só", async () => {
-    await ligarAvisos(await grupoDeReservas("120363780@g.us"), ["pediu_humano"]);
-    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Ana", origem: "painel", semAviso: true }, o);
+  it("dia no limite: a IA não reserva, não chama ninguém e nenhum grupo recebe aviso (nem com grupo grande)", async () => {
+    await ligarAvisos(await grupoDeReservas("120363780@g.us"), ["pediu_humano", "reserva"]);
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10, nome: "Ana", origem: "painel", semAviso: true }, o);
     const p = await contato("Bruna");
     const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
-    // já tinha passado outro assunto para a equipe: o aviso de lotado sai do mesmo jeito
-    await db.insert(eventos).values({ clinicaId: rocks, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: "desconto", origem: "ia" }, criadoEm: new Date(AGORA.getTime() - 5 * 3600_000) });
-    for (let i = 0; i < 2; i++) expect(await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 5, nome: "Bruna", obs: "bistrô" })).toMatchObject({ ok: true, acao: "passou_responsavel" });
+    for (const pessoas of [2, 9]) {
+      const r = await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas, nome: "Bruna" });
+      expect(r.acao).toBeUndefined();
+      expect(r.texto).toMatch(/LIMITE DO DIA ATINGIDO[\s\S]*Infelizmente já atingimos o limite de reservas para sábado, 19\/12/);
+    }
     expect(await db.select().from(reservas)).toHaveLength(1);
-    const textos = (await avisos()).map((c) => c[2]).filter((t) => t.includes("LOTADO"));
-    expect(textos).toHaveLength(1);
-    expect(textos[0]).toMatch(/🚨[\s\S]*Bruna[\s\S]*19:00[\s\S]*5 pessoas[\s\S]*bistrô[\s\S]*8 de 10[\s\S]*não\* reservou/);
+    expect(await db.select().from(eventos)).toHaveLength(0);
+    expect(await avisos()).toHaveLength(0);
+    const { BLOCO_RESERVAS_FERRAMENTAS } = await import("./reservas-ferramentas");
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/13\. Dia LOTADO[^\n]*não passe para humano[^\n]*talvez tenha lugar livre[^\n]*Nunca garanta/);
   });
 
-  it("mudar para um dia lotado também chama o responsável e a reserva antiga fica igual", async () => {
+  it("mudar para um dia no limite: não chama ninguém e a reserva antiga fica igual", async () => {
     const p = await contato("Caio");
     const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
     await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-20 19:00", pessoas: 4, nome: "Caio" });
     await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10, nome: "Ana", origem: "painel" }, o);
-    expect((await executarReserva(db, ctx, "alterar_reserva", { novo_inicio: "2026-12-19 19:00" })).acao).toBe("passou_responsavel");
+    const r = await executarReserva(db, ctx, "alterar_reserva", { novo_inicio: "2026-12-19 19:00" });
+    expect(r.acao).toBeUndefined();
+    expect(r.texto).toMatch(/LIMITE DO DIA ATINGIDO[\s\S]*continua valendo: dom 20\/12/);
     expect((await reservasDoDia(db, rocks, "2026-12-20")).map((r) => r.nome)).toEqual(["Caio"]);
+    expect((await db.select().from(eventos)).filter((e) => e.tipo === "transferencia")).toHaveLength(0);
   });
 
-  it("sem grupo de avisos, lotado e mesa grande vão para o grupo de Reservas; com ele, só para o de avisos", async () => {
+  it("mesa grande com lugar no dia: sem grupo de avisos vai para o de Reservas; com ele, só para o de avisos", async () => {
     await ligarAvisos(await grupoDeReservas("120363781@g.us"), ["reserva"]);
-    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10, nome: "Ana", origem: "painel", semAviso: true }, o);
-    const pedir = async (nome: string, pessoas: number) => {
+    const pedir = async (nome: string) => {
       const p = await contato(nome);
-      await executarReserva(db, { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas, nome });
+      await executarReserva(db, { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 9, nome });
     };
-    await pedir("Bruna", 2);
-    await pedir("Denis", 9);
+    await pedir("Denis");
     const l = await avisos();
-    expect(l.map((c) => c[1])).toEqual(["120363781@g.us", "120363781@g.us"]);
-    expect(l.map((c) => c[2]).join()).toMatch(/LOTADO[\s\S]*MESA GRANDE|MESA GRANDE[\s\S]*LOTADO/);
+    expect(l.map((c) => c[1])).toEqual(["120363781@g.us"]);
+    expect(l[0][2]).toMatch(/MESA GRANDE/);
     await db.update(recursosControle).set({ nome: "Reservas 1", slug: "reservas-1" }).where(eq(recursosControle.whatsappGrupoId, "120363781@g.us"));
     await ligarAvisos(await grupoDeReservas("120363782@g.us"), ["pediu_humano"]);
-    await pedir("Eva", 3);
+    await pedir("Eva");
     expect((await avisos()).filter((c) => c[2].includes("Eva")).map((c) => c[1])).toEqual(["120363782@g.us"]);
-  });
-
-  it("no teste, o aviso só aparece no grupo simulado", async () => {
-    const { lerGrupoSimulado } = await import("./reservas-teste");
-    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10, nome: "Ana", origem: "painel", semAviso: true }, o);
-    await executarReserva(db, { clinicaId: rocks, contatoId: null, conversaId: null, telefone: "", agora: AGORA, simulacao: "sempre" }, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 2, nome: "Teste" });
-    expect(await db.select().from(eventos)).toHaveLength(0);
-    expect((await lerGrupoSimulado(db, rocks)).at(-1)?.texto).toMatch(/TESTE[\s\S]*DIA LOTADO/);
   });
 });
 

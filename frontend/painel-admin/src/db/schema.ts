@@ -1241,7 +1241,8 @@ export const contratoArquivos = pgTable("contrato_arquivos", {
  * resumo) vira uma linha que NUNCA é apagada, nem quando a conversa é apagada. Todas as telas de
  * gasto leem daqui. Valores em milionésimos de dólar (o que a Anthropic/OpenAI cobram).
  */
-export const TIPOS_GASTO_IA = ["resposta", "followup", "audio", "simulador", "resumo", "outro"] as const;
+// 23/12/2026: grupo (Anotar reservas e "Fale com a IA"), formulario e analise saíram do "outro" (coluna de texto: não muda a tabela)
+export const TIPOS_GASTO_IA = ["resposta", "followup", "audio", "simulador", "resumo", "grupo", "formulario", "analise", "outro"] as const;
 export const gastosIa = pgTable(
   "gastos_ia",
   {

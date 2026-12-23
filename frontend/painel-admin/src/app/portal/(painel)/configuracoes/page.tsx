@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BellRing, Bot, CalendarCheck, Mic, Check, Clock, Crown, KeyRound, Lock, LogOut, MoonStar, Repeat, Timer } from "lucide-react";
+import { BellRing, Bot, CalendarCheck, Mic, Check, Clock, Crown, KeyRound, Lock, LogOut, MoonStar, Repeat, Timer, UtensilsCrossed } from "lucide-react";
 import { CampoFoto } from "@/components/campo-foto";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
@@ -69,7 +69,9 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
   const sp = await searchParams;
   const aba = ABAS.some(([k]) => k === sp.aba) ? (sp.aba as string) : "ia";
   const cfg = await configuracaoCliente(await db(), c.clinicaId);
-  const { semAgenda } = await (await import("@/lib/reservas")).lerConfigReservas(await db(), c.clinicaId);
+  const { lerConfigReservas, resumoDiasReserva } = await import("@/lib/reservas");
+  const reservas = await lerConfigReservas(await db(), c.clinicaId);
+  const { semAgenda } = reservas;
   const horarios = resumoHorarios(cfg?.horarios);
   const iaLigada = cfg?.modo === "ia";
   const whatsOk = cfg?.whatsapp === "conectado";
@@ -257,6 +259,21 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
               </details>
             }
           />
+
+          {/* 23/12/2026 (Matheus): os horários de reserva são os mesmos do admin (um registro só) */}
+          {reservas.ligado && (
+            <Ajuste
+              Icone={UtensilsCrossed}
+              cor="bg-superficie-2 text-tinta-media"
+              titulo="Dias e horários que aceitam reserva"
+              texto={`${resumoDiasReserva(reservas)}. A IA reserva sozinha até ${reservas.maxPorReserva} pessoas.`}
+              embaixo={
+                <Link href="/reservas#configuracao" className="text-[13px] font-semibold text-azul underline">
+                  Mudar dias, horários, limites e lembrete
+                </Link>
+              }
+            />
+          )}
 
           <Ajuste
             Icone={MoonStar}

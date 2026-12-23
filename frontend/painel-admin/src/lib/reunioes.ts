@@ -2,6 +2,7 @@ import { and, desc, eq, lte } from "drizzle-orm";
 import type { Db } from "@/db";
 import { crmContatos, crmTarefas } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
+import { marcarDuracaoManual } from "./reunioes-meet";
 
 /**
  * REUNIÕES: HISTÓRICO E HORAS (03/12/2026).
@@ -50,13 +51,14 @@ export async function registrarReuniao(
   return t.id;
 }
 
-/** Ajusta quanto tempo a reunião durou (fim = início + minutos). */
+/** Ajusta à mão quanto tempo a reunião durou (fim = início + minutos). A contagem do Meet não mexe mais nela. */
 export async function mudarDuracaoReuniao(db: Db, adminId: string | null, id: string, minutos: number) {
   const m = Math.round(minutos);
   if (!(m > 0 && m <= 24 * 60)) throw new Error("A duração precisa ficar entre 1 minuto e 24 horas.");
   const [t] = await db.select().from(crmTarefas).where(and(eq(crmTarefas.id, id), eq(crmTarefas.tipo, "reuniao")));
   if (!t) throw new Error("Essa reunião não existe mais.");
   await db.update(crmTarefas).set({ fim: new Date(t.inicio.getTime() + m * MIN) }).where(eq(crmTarefas.id, id));
+  await marcarDuracaoManual(db, t);
   await registrarAuditoria(db, { adminId, acao: "crm.reuniao.duracao", alvo: t.titulo, depois: { minutos: m }, sucesso: true });
 }
 

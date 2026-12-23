@@ -5,7 +5,7 @@ import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { Recolhivel } from "@/components/recolhivel";
 import { telefone as formatarTelefone } from "@/lib/formato";
-import { DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, lugaresDoDia, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
+import { camposDaConfig, DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, lugaresDoDia, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
 import type { dadosDaTela } from "@/lib/reservas-tela";
 
 /**
@@ -22,6 +22,8 @@ export type AcoesReservas = {
   config: AcaoFormulario;
   /** Limite de pessoas: o padrão e o de cada dia da semana. */
   limites: AcaoFormulario;
+  /** Bistrô (sacada): limite por dia da semana e até que horas a mesa fica guardada. */
+  bistro: AcaoFormulario;
   /** Limite só de uma data. */
   limiteDoDia: (dia: string) => AcaoFormulario;
   /** Só no admin: colar várias reservas de uma vez (as que estavam soltas no WhatsApp). */
@@ -42,6 +44,8 @@ const COR_STATUS: Record<Reserva["status"], string> = {
 
 export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: AcoesReservas; endereco: string }) {
   const { cfg, dia, hoje, lista, ocupados, limite, proximos, fuso } = dados;
+  // o que a tela mostrava: o servidor só muda o que a pessoa mexeu, sem desfazer o do outro painel
+  const veio = <input type="hidden" name="_veio" value={JSON.stringify(camposDaConfig(cfg))} readOnly />;
   const limiteProprio = cfg.lugaresData[dia];
   const janela = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()];
   const fechado = cfg.fechados.includes(dia);
@@ -84,6 +88,12 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
               <span>
                 <b className="text-lg">{ocupados}</b> de {limite} lugares ocupados · {((n) => (n === 1 ? "1 reserva" : `${n} reservas`))(ativas.filter((r) => !r.teste).length)}
+                {dados.bistro && (
+                  <span className="block text-tinta-suave">
+                    Bistrô (sacada): <b className="text-tinta">{dados.bistro.feitas}</b>
+                    {dados.bistro.limite === null ? (dados.bistro.feitas === 1 ? " reserva" : " reservas") : ` de ${dados.bistro.limite} reservas`}
+                  </span>
+                )}
               </span>
               <Formulario
                 acao={acoes.fecharDia(dia, !fechado)}
@@ -178,9 +188,10 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
 
       <Painel
         titulo="Limite de pessoas por noite"
-        descricao="Quantas pessoas cabem em reservas. A IA usa estes números: passou do limite, ela não reserva, diz que vai chamar o responsável e o grupo recebe o aviso 🚨 DIA LOTADO."
+        descricao="Quantas pessoas cabem em reservas. A IA usa estes números: chegou no limite, ela não reserva mais nesse dia: avisa o cliente que as reservas acabaram e que, chegando perto da abertura, talvez tenha lugar. Não chama o responsável nem avisa o grupo."
       >
         <Formulario key={JSON.stringify([cfg.lugares, cfg.lugaresSemana])} acao={acoes.limites} textoBotao="Salvar limites" className="space-y-3" semRascunho>
+          {veio}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Campo rotulo="Padrão" name="lugares" type="number" min={1} max={5000} required defaultValue={cfg.lugares} />
             {[1, 2, 3, 4, 5, 6, 0].map((i) => (
@@ -188,6 +199,22 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
             ))}
           </div>
           <p className="text-sm text-tinta-suave">Dia vazio segue o padrão. Para mudar uma data só (ex.: um feriado), escolha o dia lá em cima e use “Limite de pessoas só em…”.</p>
+        </Formulario>
+      </Painel>
+
+      <Painel
+        titulo="Bistrô (sacada)"
+        descricao="Para quem tem um lugar com regra própria. Conta as reservas com “Bistrô” ou “sacada” na observação. Completou, ou o cliente vai chegar depois da hora: a IA oferece outro lugar do salão."
+      >
+        <Formulario key={JSON.stringify(cfg.bistro)} acao={acoes.bistro} textoBotao="Salvar bistrô" className="space-y-3" semRascunho>
+          {veio}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[1, 2, 3, 4, 5, 6, 0].map((i) => (
+              <Campo key={i} rotulo={DIAS_SEMANA[i][0].toUpperCase() + DIAS_SEMANA[i].slice(1)} name={`bistro_${i}`} type="number" min={1} max={5000} defaultValue={cfg.bistro?.semana[i] ?? ""} placeholder="sem limite próprio" />
+            ))}
+            <Campo rotulo="Mesa guardada até" name="bistro_ate" type="time" defaultValue={cfg.bistro?.ate ?? "18:30"} />
+          </div>
+          <p className="text-sm text-tinta-suave">Quantas reservas o bistrô aceita em cada dia (número de reservas, não de pessoas). As pessoas delas também contam no limite da noite. Tudo vazio = a casa não tem bistrô.</p>
         </Formulario>
       </Painel>
 
@@ -233,9 +260,11 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
         </Painel>
       )}
 
-      <Painel titulo="Configuração das reservas" faixa="roxo">
+      <div id="configuracao" className="scroll-mt-20">
+      <Painel titulo="Configuração das reservas" descricao="Vale igual no painel da SYN e no da empresa: o que um muda aparece para o outro em segundos." faixa="roxo">
         <Recolhivel chave="reservas-config" rotulo="Configuração">
           <Formulario key={JSON.stringify(cfg)} acao={acoes.config} textoBotao="Salvar configuração" variante="secundario" className="space-y-4" rascunhoId="reservas-config">
+            {veio}
             <fieldset>
               <legend className="mb-1 text-sm font-bold">Dias e horários que aceitam reserva (primeira e última hora de chegada; vazio = não aceita)</legend>
               <div className="divide-y-2 divide-dashed divide-linha">
@@ -249,10 +278,10 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
               </div>
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Campo rotulo="A IA reserva sozinha até (pessoas)" name="maxPorReserva" type="number" min={1} defaultValue={cfg.maxPorReserva} ajuda="Acima disso a IA não reserva: avisa o responsável no grupo de avisos e diz ao cliente que ele vai confirmar. A equipe reserva qualquer tamanho pelo painel." />
-              <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" defaultValue={cfg.antecedenciaMin / 60} />
-              <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} defaultValue={cfg.diasAFrente} />
-              <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} defaultValue={cfg.lembreteHoras} ajuda="0 = sem lembrete." />
+              <Campo rotulo="A IA reserva sozinha até (pessoas)" name="maxPorReserva" type="number" min={1} max={5000} required defaultValue={cfg.maxPorReserva} ajuda="Acima disso a IA não reserva: avisa o responsável no grupo de avisos e diz ao cliente que ele vai confirmar. A equipe reserva qualquer tamanho pelo painel." />
+              <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" required defaultValue={cfg.antecedenciaMin / 60} />
+              <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} required defaultValue={cfg.diasAFrente} />
+              <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} required defaultValue={cfg.lembreteHoras} ajuda="0 = sem lembrete." />
             </div>
             <AreaTexto
               rotulo="Texto do lembrete"
@@ -264,6 +293,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
           </Formulario>
         </Recolhivel>
       </Painel>
+      </div>
     </div>
   );
 }

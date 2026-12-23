@@ -80,7 +80,7 @@ export async function analisarComportamento(db: Db, clinicaId: string, conversas
     { timeout: 120_000, maxRetries: 1 },
   );
   const { contarCusto } = await import("./ia-atendente");
-  await contarCusto(db, clinicaId, Math.round((custoDoUso(MODELO_ANALISE, r.usage) ?? 0) * 1_000_000), { tipo: "outro", modelo: MODELO_ANALISE, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
+  await contarCusto(db, clinicaId, Math.round((custoDoUso(MODELO_ANALISE, r.usage) ?? 0) * 1_000_000), { tipo: "analise", modelo: MODELO_ANALISE, entrada: tokensLidos(r.usage), saida: tokensEscritos(r.usage) });
   const uso = { input: entradaDaFerramenta(r.content) } as { input?: { resumo?: unknown; escolhas?: unknown } };
   return limparAnalise(uso?.input, nichos);
 }

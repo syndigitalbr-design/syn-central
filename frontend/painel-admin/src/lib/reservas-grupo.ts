@@ -110,12 +110,12 @@ export async function anotarNoGrupo(
   recursoId: string,
   texto: string,
   enviar: Enviar | undefined,
-  o: { agora?: Date; quem: string; autor?: string | null; ler?: LerAnotacao },
+  o: { agora?: Date; quem: string; autor?: string | null; ler?: LerAnotacao; conversaId?: string; contatoId?: string },
 ): Promise<boolean> {
   const g = await grupoDeAnotar(db, recursoId);
   if (!g) return false;
   const temGrupoReservas = (await db.select().from(recursosControle)).some((r) => !!r.whatsappGrupoId && grupoQuer(r, g.clinicaId, "reserva"));
-  const r = await anotarReserva(db, g.clinicaId, texto, { agora: o.agora ?? new Date(), quem: o.quem, autor: o.autor, ler: o.ler, temGrupoReservas });
+  const r = await anotarReserva(db, g.clinicaId, texto, { agora: o.agora ?? new Date(), quem: o.quem, autor: o.autor, ler: o.ler, temGrupoReservas, conversaId: o.conversaId, contatoId: o.contatoId });
   if (r === null) return false;
   if (enviar) await enviar(g.instancia, g.jid, r).catch((e) => console.error("[anotar reservas]", e instanceof Error ? e.message : e));
   return true;

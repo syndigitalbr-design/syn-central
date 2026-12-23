@@ -362,10 +362,10 @@ export function recursosComConversas(db: Db) {
     .orderBy(asc(recursosControle.criadoEm));
 }
 
-/** Tokens e custo da IA: de um contato (todas as conversas dele) ou do cliente inteiro. */
+/** Tokens e custo da IA: de um contato ou grupo (todas as conversas dele) ou do cliente inteiro. Sem cliente (Controle), só com o contato. */
 export async function gastoIaConversas(
   db: Db,
-  clinicaId: string,
+  clinicaId: string | null,
   contatoId?: string,
 ) {
   const [r] = await db
@@ -380,8 +380,8 @@ export async function gastoIaConversas(
     .from(gastosIa)
     .where(
       and(
-        eq(gastosIa.clinicaId, clinicaId),
-        contatoId ? eq(gastosIa.contatoId, contatoId) : undefined,
+        clinicaId ? eq(gastosIa.clinicaId, clinicaId) : undefined,
+        contatoId ? eq(gastosIa.contatoId, contatoId) : clinicaId ? undefined : sql`false`,
       ),
     );
   return {

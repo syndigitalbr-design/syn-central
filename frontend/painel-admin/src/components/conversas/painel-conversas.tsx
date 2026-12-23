@@ -142,7 +142,7 @@ export async function PainelConversas({
   const [{ mensagens: historico, temMais }, [gastoCliente, gastoConversa], temAlertas, [aberta]] = await Promise.all([
     atual ? historicoPaginado(banco, dono, atual.id, quantas) : Promise.resolve({ mensagens: [] as Awaited<ReturnType<typeof historicoPaginado>>["mensagens"], temMais: false }),
     // tokens da IA: do cliente inteiro (topo da aba) e da conversa aberta (topo do chat)
-    dono.tipo === "clinica" ? Promise.all([gastoIaConversas(banco, dono.id), atual ? gastoIaConversas(banco, dono.id, atual.id) : null]) : Promise.resolve([null, null] as const),
+    dono.tipo === "clinica" ? Promise.all([gastoIaConversas(banco, dono.id), atual ? gastoIaConversas(banco, dono.id, atual.id) : null]) : Promise.all([null, atual ? gastoIaConversas(banco, null, atual.id) : null]),
     // grupo de alertas: sem ele, o aviso de "humano assumiu" manda criar (09/12/2026)
     dono.tipo === "clinica" ? temGrupoDeAlertas(banco, dono.id).catch(() => true) : Promise.resolve(true),
     // humano assumiu: a IA está parada nesta conversa até esta hora
@@ -183,7 +183,7 @@ export async function PainelConversas({
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
           {lista.length < totalContatos ? `${lista.length} de ` : ""}
           {totalContatos} {so === "grupos" ? (totalContatos === 1 ? "grupo" : "grupos") : totalContatos === 1 ? "contato" : "contatos"}
-          {gastoCliente && gastoCliente.respostas > 0 && (
+          {gastoCliente && gastoCliente.tokens > 0 && (
             <span
               className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
               title={`Soma de todas as respostas da IA deste cliente: ${fmtTokens(gastoCliente.lidos)} lidos (prompt, base, histórico e mensagens) e ${fmtTokens(gastoCliente.escritos)} escritos (as respostas)`}
@@ -343,12 +343,12 @@ export async function PainelConversas({
                       {atual.total === 1 ? "mensagem" : "mensagens"}
                     </p>
                   </div>
-                  {gastoConversa && gastoConversa.respostas > 0 && (
+                  {gastoConversa && (gastoConversa.tokens > 0 || gastoConversa.micro > 0) && (
                     <p
                       className="rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums"
-                      title="Tokens e custo da IA nesta conversa"
+                      title={ehGrupo(atual.telefone) ? "Tokens e custo da IA neste grupo: leitura das mensagens, respostas e áudios (contado desde 23/12/2026)" : "Tokens e custo da IA nesta conversa"}
                     >
-                      IA nesta conversa: {fmtTokens(gastoConversa.tokens)}{" "}
+                      {ehGrupo(atual.telefone) ? "IA neste grupo" : "IA nesta conversa"}: {fmtTokens(gastoConversa.tokens)}{" "}
                       tokens ({fmtTokens(gastoConversa.lidos)} lidos ·{" "}
                       {fmtTokens(gastoConversa.escritos)} escritos) ·{" "}
                       {usd(gastoConversa.micro)}

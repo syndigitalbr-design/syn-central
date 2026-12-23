@@ -14,6 +14,8 @@ import { contaGoogle } from "@/lib/integracoes/google";
 import { AbasOperacao } from "../abas";
 import { acaoCancelarReuniao, acaoChamarParaReuniao, acaoCriarReuniao, acaoDuracaoReuniao, acaoRegistrarReuniao } from "../acoes";
 import { duracaoMin, historicoReunioes, horasEmTexto, totaisDeHoras } from "@/lib/reunioes";
+import { comContagem, lerContagens, type ContagemMeet } from "@/lib/reunioes-meet";
+import { AtualizarSozinho } from "@/components/atualizar-sozinho";
 import { MensagemPronta } from "../mensagens";
 
 const campo = "w-full rounded-xl border-2 border-contorno bg-superficie px-3 py-2 text-sm";
@@ -22,6 +24,18 @@ const quando = (d: Date, semHorario = false) =>
     ? `${d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" })} · sem horário`
     : d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const mesAno = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+/** De onde veio a duração, quando foi o Google Meet que contou. */
+const contada = (c: ContagemMeet | undefined) =>
+  !c || c.manual
+    ? ""
+    : c.ninguem
+      ? " · ninguém entrou na sala: não conta"
+      : c.andamento && c.entrou
+        ? ` · contando desde ${hora(c.entrou)}`
+        : c.entrou && c.saiu
+          ? ` · contada pelo Meet: ${hora(c.entrou)} às ${hora(c.saiu)}`
+          : "";
 const DURACOES = [15, 30, 45, 60, 90, 120, 180, 240];
 
 /**
@@ -40,7 +54,11 @@ export default async function Reunioes() {
     banco.select({ id: admins.id, nome: admins.nome }).from(admins).orderBy(asc(admins.nome)),
     historicoReunioes(banco, agora),
   ]);
-  const tot = totaisDeHoras(historico.map((h) => h.t), agora);
+  // horas contadas pelo Google Meet (23/12/2026): do momento em que a equipe entrou até sair
+  const contagens = await lerContagens(banco, [...new Set([...historico, ...lista.proximas].map((h) => h.t.id))]);
+  const valendo = (t: (typeof historico)[number]["t"]) => comContagem(t, contagens.get(t.id), agora);
+  const rolando = [...contagens.values()].some((c) => c.andamento);
+  const tot = totaisDeHoras(historico.filter((h) => !contagens.get(h.t.id)?.ninguem).map((h) => valendo(h.t)), agora);
   // histórico agrupado por mês
   const porMes = new Map<string, typeof historico>();
   for (const h of historico) {
@@ -54,6 +72,7 @@ export default async function Reunioes() {
     <>
       <Cabecalho titulo="Operação" descricao="Reuniões no Google Meet: a sala sai no seu Google (você é o anfitrião) e a reunião vai para a agenda da SYN, com convite por e-mail para os convidados." />
       <AbasOperacao atual="/operacao/reunioes" />
+      <AtualizarSozinho segundos={rolando ? 20 : 60} />
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2 text-sm">
           <span className={`rounded-full border-2 px-3 py-1 font-bold ${meuGoogle ? "border-ok" : "border-atencao"}`}>
@@ -82,6 +101,9 @@ export default async function Reunioes() {
             </li>
           ))}
         </ul>
+        <p className="text-xs text-tinta-suave">
+          As horas das reuniões criadas aqui são contadas sozinhas: começam quando alguém da equipe entra na sala do Google Meet e param quando todos da equipe saem. Se você mudar a duração à mão, vale a sua.
+        </p>
 
         <Painel faixa="verde" titulo="Nova reunião">
           <Formulario
@@ -150,7 +172,8 @@ export default async function Reunioes() {
             <ul className="divide-y-2 divide-dashed divide-linha">
               {lista.proximas.map(({ t, empresa }) => {
                 const link = t.localOuLink && /^https?:\/\//.test(t.localOuLink) ? t.localOuLink : null;
-                const acontecendo = t.inicio <= agora && (t.fim ?? t.inicio) >= agora;
+                const c = contagens.get(t.id);
+                const acontecendo = c?.andamento || (!c?.saiu && t.inicio <= agora && (t.fim ?? t.inicio) >= agora);
                 return (
                   <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                     <div className="min-w-0 flex-1 basis-60">
@@ -160,7 +183,8 @@ export default async function Reunioes() {
                       </p>
                       <p className="text-xs text-tinta-suave">
                         {quando(t.inicio, t.semHorario)}
-                        {` · ${horasEmTexto(duracaoMin(t))}`}
+                        {` · ${horasEmTexto(duracaoMin(valendo(t)))}`}
+                        {contada(c)}
                         {empresa ? ` · ${empresa}` : ""}
                         {t.googleEventoId ? " · no Google Agenda" : ""}
                       </p>
@@ -257,7 +281,7 @@ export default async function Reunioes() {
                   <summary className="cursor-pointer font-bold">
                     {mes}{" "}
                     <span className="font-normal normal-case text-tinta-suave">
-                      · {itens.length} {itens.length === 1 ? "reunião" : "reuniões"} · {horasEmTexto(itens.reduce((a, h) => a + duracaoMin(h.t), 0))}
+                      · {itens.length} {itens.length === 1 ? "reunião" : "reuniões"} · {horasEmTexto(itens.reduce((a, h) => a + duracaoMin(valendo(h.t)), 0))}
                     </span>
                   </summary>
                   <ul className="mt-2 divide-y-2 divide-dashed divide-linha text-sm">
@@ -269,6 +293,7 @@ export default async function Reunioes() {
                             {quando(t.inicio, t.semHorario)}
                             {empresa ? ` · ${empresa}` : ""}
                             {t.localOuLink && !/^https?:/.test(t.localOuLink) ? ` · ${t.localOuLink}` : ""}
+                            {contada(contagens.get(t.id))}
                           </span>
                         </span>
                         <Formulario

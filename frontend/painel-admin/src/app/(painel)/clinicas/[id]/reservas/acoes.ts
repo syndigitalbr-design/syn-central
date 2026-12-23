@@ -6,7 +6,7 @@ import { exigirEscrita } from "@/lib/auth/sessao";
 import { db } from "@/db";
 import { tentar } from "@/lib/acao";
 import { trocarAgendaPorReservas } from "@/lib/reservas";
-import { telaAlterar, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaImportar, telaLimiteDoDia, telaLimites, telaModo, telaPresenca, type ModoReservas, type QuemMexe } from "@/lib/reservas-tela";
+import { telaAlterar, telaBistro, telaCancelar, telaConfig, telaCriar, telaFecharDia, telaImportar, telaLimiteDoDia, telaLimites, telaModo, telaPresenca, type ModoReservas, type QuemMexe } from "@/lib/reservas-tela";
 
 /** Reservas no admin (18/12/2026): a SYN pode tudo, inclusive ligar e desligar. */
 async function quem(clinicaId: string): Promise<QuemMexe> {
@@ -112,6 +112,9 @@ export async function acaoTrocarAgenda(id: string, trocar: boolean, _: Resultado
   const r = await tentar(trocar ? "Pronto: a Agenda saiu e a Reservas ficou no lugar." : "A Agenda voltou.", async () => trocarAgendaPorReservas(await db(), a.id, id, trocar));
   revalidatePath(`/clinicas/${id}`, "layout");
   return r;
+}
+export async function acaoReservaBistro(id: string, _: Resultado, f: FormData) {
+  return pronto(id, await telaBistro(await quem(id), f));
 }
 export async function acaoReservaLimites(id: string, _: Resultado, f: FormData) {
   return pronto(id, await telaLimites(await quem(id), f));

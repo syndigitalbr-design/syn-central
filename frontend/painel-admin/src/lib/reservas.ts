@@ -49,6 +49,11 @@ export type ConfigReservas = {
   fechados: string[];
   /** Restaurante: a aba Agenda some (admin e painel do cliente) e a Reservas fica no lugar dela. */
   semAgenda: boolean;
+  /**
+   * BISTRÔ, que é a sacada (23/12/2026, Rock's): parte da casa com limite próprio de RESERVAS por noite
+   * (não de pessoas; 0 = domingo; null = sem limite próprio) e hora própria até quando a mesa fica guardada. null = a casa não tem.
+   */
+  bistro: { semana: (number | null)[]; ate: string } | null;
 };
 
 /** Com reservas ligadas e agenda desligada: a regra "você não marca horários" não pode barrar reserva de mesa. */
@@ -70,6 +75,7 @@ export const RESERVAS_PADRAO: ConfigReservas = {
   lembreteTexto: LEMBRETE_PADRAO,
   fechados: [],
   semAgenda: false,
+  bistro: null,
 };
 
 const chaveCfg = (clinicaId: string) => `reservas:${clinicaId}`;
@@ -115,9 +121,18 @@ export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
     lembreteTexto: (c.lembreteTexto ?? LEMBRETE_PADRAO).trim().slice(0, 600) || LEMBRETE_PADRAO,
     fechados: [...new Set((c.fechados ?? []).filter((d) => DIA.test(d)))].sort().slice(-200),
     semAgenda: c.semAgenda === true,
+    bistro: null,
   };
+  if (c.bistro?.semana?.some((v) => v !== null)) {
+    const semana = Array.from({ length: 7 }, (_, i) => c.bistro!.semana[i] ?? null);
+    semana.forEach((v, i) => {
+      if (v !== null && !limiteValido(v)) throw new Error(`Bistrô, ${DIAS_SEMANA[i]}: um número de 1 a 5.000, ou vazio para não ter limite próprio.`);
+    });
+    if (!HORA.test(c.bistro.ate)) throw new Error("Bistrô: diga até que horas a mesa fica guardada (ex.: 18:30).");
+    cfg.bistro = { semana, ate: c.bistro.ate };
+  }
   if (cfg.lugares < 1 || cfg.lugares > LUGARES_MAX) throw new Error("Lugares por noite (padrão): de 1 a 5.000.");
-  if (cfg.maxPorReserva < 1 || cfg.maxPorReserva > LUGARES_MAX) throw new Error("O máximo de pessoas numa reserva vai de 1 a 5.000.");
+  if (cfg.maxPorReserva < 1 || cfg.maxPorReserva > LUGARES_MAX) throw new Error("Diga até quantas pessoas a IA reserva sozinha: um número de 1 a 5.000 (não pode ficar vazio).");
   if (cfg.antecedenciaMin < 0 || cfg.antecedenciaMin > 7 * 24 * 60) throw new Error("A antecedência vai de 0 a 7 dias.");
   if (cfg.diasAFrente < 1 || cfg.diasAFrente > 365) throw new Error("Aceitar reservas de 1 a 365 dias à frente.");
   if (cfg.lembreteHoras < 0 || cfg.lembreteHoras > 72) throw new Error("O lembrete vai de 0 (sem lembrete) a 72 horas antes.");
@@ -163,6 +178,45 @@ export async function trocarAgendaPorReservas(db: Db, adminId: string | null, cl
   return salvarConfigReservas(db, adminId, clinicaId, { ...cfg, semAgenda: trocar });
 }
 
+/** "segunda a domingo: 18:00 às 20:00" (junta os dias seguidos com o mesmo horário; começa na segunda). */
+export function resumoDiasReserva(cfg: Pick<ConfigReservas, "dias">): string {
+  const grupos: { de: number; ate: number; hora: string }[] = [];
+  [1, 2, 3, 4, 5, 6, 0].forEach((d, i) => {
+    const j = cfg.dias[d];
+    if (!j) return;
+    const hora = `${j.abre} às ${j.fecha}`;
+    const g = grupos[grupos.length - 1];
+    if (g && g.hora === hora && g.ate === i - 1) g.ate = i;
+    else grupos.push({ de: i, ate: i, hora });
+  });
+  const nome = (i: number) => DIAS_SEMANA[(i + 1) % 7];
+  return grupos.map((g) => `${nome(g.de)}${g.ate === g.de ? "" : `${g.ate === g.de + 1 ? " e" : " a"} ${nome(g.ate)}`}: ${g.hora}`).join(" · ") || "Nenhum dia aceita reserva";
+}
+
+/**
+ * Os campos da tela como texto (23/12/2026). Vão junto, escondidos, no envio: assim o servidor sabe o que
+ * a pessoa MUDOU de verdade e não desfaz, com uma tela velha, o que o outro painel salvou.
+ */
+export function camposDaConfig(cfg: ConfigReservas): Record<string, string> {
+  const t = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+  const c: Record<string, string> = {
+    maxPorReserva: t(cfg.maxPorReserva),
+    antecedenciaH: t(cfg.antecedenciaMin / 60),
+    diasAFrente: t(cfg.diasAFrente),
+    lembreteHoras: t(cfg.lembreteHoras),
+    lembreteTexto: cfg.lembreteTexto,
+    lugares: t(cfg.lugares),
+    bistro_ate: t(cfg.bistro?.ate ?? "18:30"),
+  };
+  for (let i = 0; i < 7; i++) {
+    c[`d${i}_abre`] = t(cfg.dias[i]?.abre);
+    c[`d${i}_fecha`] = t(cfg.dias[i]?.fecha);
+    c[`limite_${i}`] = t(cfg.lugaresSemana[i]);
+    c[`bistro_${i}`] = t(cfg.bistro?.semana[i]);
+  }
+  return c;
+}
+
 /** Fecha (ou reabre) um dia para reservas: tela e grupo ("fechar sexta"). */
 export async function fecharDia(db: Db, adminId: string | null, clinicaId: string, dia: string, fechar: boolean) {
   if (!DIA.test(dia)) throw new Error("Dia inválido.");
@@ -205,6 +259,29 @@ export class SemLugar extends Error {
   ) {
     super(mensagem);
   }
+}
+
+/** A reserva é no bistrô (sacada)? Fica escrito na observação ("Bistrô"); "não quer sacada" não conta. */
+export const ehBistro = (obs: string | null | undefined) => {
+  const t = (obs ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /bistro|sacada/.test(t) && !/\b(nao|sem|exceto|menos|fora d[ao])\b[^.,;]{0,20}(bistro|sacada)/.test(t);
+};
+export const limiteBistro = (cfg: Pick<ConfigReservas, "bistro">, dia: string) => cfg.bistro?.semana[semanaDe(dia)] ?? null;
+/** Quantas RESERVAS ativas são no bistrô (o limite é de reservas, não de pessoas). */
+export const reservasNoBistro = (l: Reserva[], exceto?: string) => l.filter((r) => r.id !== exceto && (r.status === "confirmada" || r.status === "chegou") && ehBistro(r.obs)).length;
+
+/** Regras do bistrô: null = pode. A hora só vale para a IA; a equipe sabe se pode segurar mais. */
+export function conferirBistro(cfg: ConfigReservas, dia: string, hora: string, feitas: number, ia: boolean): string | null {
+  if (!cfg.bistro) return null;
+  if (ia && hora > cfg.bistro.ate) return `No bistrô (sacada) a mesa fica guardada só até as ${cfg.bistro.ate}, e o pedido é para as ${hora}. Ofereça chegar até as ${cfg.bistro.ate} ou outro lugar do salão.`;
+  const limite = limiteBistro(cfg, dia);
+  if (limite === null || feitas < limite) return null;
+  return `As reservas do bistrô (sacada) já estão completas em ${diaLegivel(dia)}. Ofereça outro lugar do salão.`;
+}
+async function erroDoBistro(db: Db, clinicaId: string, cfg: ConfigReservas, d: { inicio: Date; obs: string }, fuso: string | undefined, ia: boolean, exceto?: string) {
+  if (!cfg.bistro || !ehBistro(d.obs)) return null;
+  const dia = diaDe(d.inicio, fuso);
+  return conferirBistro(cfg, dia, horaDe(d.inicio, fuso), reservasNoBistro(await reservasDoDia(db, clinicaId, dia, fuso), exceto), ia);
 }
 
 /** Só a lotação: a frase do erro, ou null se cabe. */
@@ -297,11 +374,17 @@ export async function textoDisponibilidade(db: Db, clinicaId: string, agora: Dat
   const { de } = limitesDoDia(lista[0], fuso);
   const { ate } = limitesDoDia(lista.at(-1)!, fuso);
   const ocup = await ocupacaoPorDia(db, clinicaId, de, ate, fuso);
+  const noBistro = new Map<string, number>();
+  if (cfg.bistro)
+    for (const r of await db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, false), gte(reservas.inicio, de), lt(reservas.inicio, ate))))
+      noBistro.set(diaDe(r.inicio, fuso), (noBistro.get(diaDe(r.inicio, fuso)) ?? 0) + reservasNoBistro([r]));
   return lista.map((dia) => {
     const j = cfg.dias[semanaDe(dia)];
     if (cfg.fechados.includes(dia) || !j) return `${diaLegivel(dia)}: fechado para reservas`;
     const livres = Math.max(0, lugaresDoDia(cfg, dia) - (ocup.get(dia) ?? 0));
-    return `${diaLegivel(dia)} (${dia}): reservas das ${j.abre} às ${j.fecha}, ${livres > 0 ? `${pessoasTxt(livres)} livres` : "LOTADO"}`;
+    const lim = limiteBistro(cfg, dia);
+    const bistro = lim === null ? null : Math.max(0, lim - (noBistro.get(dia) ?? 0));
+    return `${diaLegivel(dia)} (${dia}): reservas das ${j.abre} às ${j.fecha}, ${livres > 0 ? `${pessoasTxt(livres)} livres` : "LOTADO"}${bistro === null ? "" : bistro > 0 && livres > 0 ? ` (bistrô: mais ${bistro === 1 ? "1 reserva" : `${bistro} reservas`})` : " (bistrô completo)"}`;
   });
 }
 
@@ -449,6 +532,7 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
       : // o máximo por reserva é só para a IA (21/12/2026): mesa grande quem confirma é a equipe, pelo painel ou pelo grupo
         conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste, maxPorReserva: d.origem === "ia" ? cfg.maxPorReserva : LUGARES_MAX }, d.inicio, d.pessoas, ocup, o.agora, fuso);
     if (erro) throw d.forcar ? new Error(erro) : erroDaReserva(erro, cfg, diaDe(d.inicio, fuso), d.pessoas, ocup);
+    const semBistro = d.forcar ? null : await erroDoBistro(tx, clinicaId, cfg, { inicio: d.inicio, obs }, fuso, d.origem === "ia");
     // mesma pessoa, mesmo dia e hora: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
       const [igual] = await tx
@@ -457,6 +541,7 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
         .where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.contatoId, d.contatoId), eq(reservas.inicio, d.inicio), eq(reservas.status, "confirmada")));
       if (igual) return { r: igual, nova: false };
     }
+    if (semBistro) throw new Error(semBistro);
     const conversa = d.conversaId ? { id: d.conversaId, contatoId: d.contatoId ?? null } : d.teste ? null : await conversaDoTelefone(tx, clinicaId, telefone);
     const [nova] = await tx
       .insert(reservas)
@@ -498,7 +583,7 @@ export async function alterarReserva(
   clinicaId: string,
   id: string,
   m: { inicio?: Date; pessoas?: number; nome?: string; telefone?: string; obs?: string },
-  o: { adminId?: string | null; agora: Date },
+  o: { adminId?: string | null; agora: Date; ia?: boolean },
 ): Promise<Reserva> {
   const cfg = await lerConfigReservas(db, clinicaId);
   const { fuso } = await fusoEEmpresa(db, clinicaId);
@@ -514,6 +599,11 @@ export async function alterarReserva(
       // sem o máximo por reserva: a IA confere antes (mesa grande vai para o responsável); a equipe pode tudo
       const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: LUGARES_MAX }, inicio, pessoas, ocup, o.agora, fuso);
       if (erro) throw erroDaReserva(erro, cfg, diaDe(inicio, fuso), pessoas, ocup);
+    }
+    const obsNova = m.obs ?? atual.obs;
+    if (inicio.getTime() !== atual.inicio.getTime() || !ehBistro(atual.obs)) {
+      const erro = await erroDoBistro(tx, clinicaId, cfg, { inicio, obs: obsNova }, fuso, !!o.ia, atual.id);
+      if (erro) throw new Error(erro);
     }
     const [r] = await tx
       .update(reservas)
@@ -608,26 +698,6 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
     d.obs ? `📝 Observação: *${d.obs}*` : null,
     d.acao === "cancelada" && d.motivo ? `Motivo: ${d.motivo}` : null,
     d.acao === "cancelada" ? null : quem,
-  ]
-    .filter((l) => l !== null)
-    .join("\n");
-}
-
-export type PedidoLotado = { quando: string; pessoas: number; nome: string; obs?: string; ocupados: number; limite: number };
-/** Aviso DIA LOTADO (22/12/2026): bem diferente dos outros, porque o cliente está esperando uma resposta. */
-export function textoAvisoLotado(p: PedidoLotado, o: { cliente: string; contato?: string; teste?: boolean }) {
-  return [
-    o.teste ? "🧪 *TESTE* (conversa de teste do painel, nenhum cliente está esperando)" : null,
-    `🚨🚨 *DIA LOTADO: cliente esperando resposta* | ${o.cliente}`,
-    "",
-    o.contato ? `📱 Cliente: ${o.contato}` : null,
-    `📅 Quer: *${p.quando}*`,
-    `👥 *${pessoasTxt(p.pessoas)}*${p.nome ? ` · 🙋 ${p.nome}` : ""}`,
-    p.obs ? `📝 ${p.obs}` : null,
-    `📊 Esse dia já tem *${p.ocupados} de ${p.limite}* pessoas`,
-    "",
-    "❌ A IA *não* reservou. Ela disse que o responsável vai responder.",
-    "👉 Responda o cliente pelo WhatsApp da empresa. Se for encaixar, lance no grupo ✍️ Anotar reservas ou aumente o limite desse dia no painel (aba Reservas).",
   ]
     .filter((l) => l !== null)
     .join("\n");

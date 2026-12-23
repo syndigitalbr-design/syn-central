@@ -58,7 +58,7 @@ export async function registrarGastoFormulario(db: Db, clinicaId: string, uso: U
   const custoUsd = custoDoUso(MODELO_FORMULARIO, uso) ?? 0;
   await db.insert(gastosIa).values({
     clinicaId,
-    tipo: "outro",
+    tipo: "formulario",
     modelo: MODELO_FORMULARIO,
     tokensEntrada: entrada,
     tokensSaida: saida,

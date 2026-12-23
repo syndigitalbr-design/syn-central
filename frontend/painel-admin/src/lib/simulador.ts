@@ -264,6 +264,8 @@ export async function simular(
   clinicaId: string,
   p: PedidoSimulacao,
   criar: (apiKey: string) => ClienteIa = criarClienteIa,
+  /** "Fale com a IA" num grupo de verdade: o gasto fica no grupo, não no simulador (23/12/2026). */
+  onde: { tipo: "simulador" | "grupo"; conversaId?: string; contatoId?: string } = { tipo: "simulador" },
 ): Promise<RespostaSimulacao> {
   if (!p.mensagem.trim()) return { ok: false, erro: "Escreva uma mensagem." };
   const [ia] = await db
@@ -330,7 +332,7 @@ export async function simular(
     const custos = conversa.respostas.map((x) => custoDoUso(ia.modelo, x.usage));
     const custo = custos.some((c) => c === null) ? null : custos.reduce<number>((t, c) => t + (c ?? 0), 0);
     await contarCusto(db, clinicaId, Math.round((custo ?? 0) * 1_000_000), {
-      tipo: "simulador",
+      ...onde,
       modelo: r.model,
       entrada: usoE,
       saida: usoS,
