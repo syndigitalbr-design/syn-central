@@ -7,6 +7,8 @@
 
 ## 22/12/2026
 
+- **Conversas (mais leve)** — **A lista de conversas agora abre com 30 e só carrega mais quando você rola para baixo, no admin e no painel do cliente.** Link: https://admin.syngroup.online/clinicas → (cliente) → Conversas. Antes o admin abria 200 de uma vez, e o painel do cliente lia o texto de todas as mensagens de todas as conversas a cada atualização, o que gastava muita memória do servidor. Os números dos filtros continuam contando todas as conversas. Exportar conversas continua mostrando os contatos (até 500), mas só busca a lista quando a janela abre.
+
 - **Reservas de mesa (limite por dia)** — **Agora dá para dizer quantas pessoas cabem em cada dia da semana ou numa data específica, e a IA respeita.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas → "Limite de pessoas por noite". Tem o padrão e um campo para cada dia da semana (vazio = segue o padrão). Para uma data só, escolha o dia no topo e use "Limite de pessoas só em…". Passou do limite, a IA não reserva: diz que as reservas do dia estão completas e que chamou o responsável, e o grupo recebe o aviso "🚨🚨 DIA LOTADO: cliente esperando resposta". Vale também no painel do cliente.
 
 - **Reservas de mesa (avisos)** — **Corrigido: sem um grupo de avisos, o pedido de mesa grande não chegava a ninguém; agora vai para o grupo 🍽️ Reservas.** Link: https://admin.syngroup.online/controle/grupos. O mesmo vale para o aviso de dia lotado. Quem tem um grupo que recebe "pediu uma pessoa" continua recebendo só nele.

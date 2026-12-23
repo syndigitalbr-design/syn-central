@@ -2,13 +2,17 @@ import Link from "next/link";
 import { ArrowLeft, Bot, PauseCircle, Search, UserRound } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
-import { configuracaoCliente, conversasPainel, DIAS_ANTIGA } from "@/lib/cliente/painel";
+import { CarregarAoRolar } from "@/components/conversas/carregar-ao-rolar";
+import { configuracaoCliente, conversasPainel, DIAS_ANTIGA, fotosDosContatos } from "@/lib/cliente/painel";
 import { desdeConexao } from "@/lib/cliente/conexao";
 import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
 import {
+  comQuantos,
   historicoPaginado,
+  PAGINA_CONTATOS,
   PAGINA_MENSAGENS,
   quantasVer,
+  quantosContatos,
 } from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
@@ -100,7 +104,7 @@ export default async function ConversasCliente({
     resolvidas: todas.filter((x) => x.status === "resolvida").length,
     antigas: todas.filter((x) => x.antiga).length,
   };
-  const lista = todas.filter((x) =>
+  const doFiltro = todas.filter((x) =>
     filtro === "nao_lidas"
       ? x.naoLidas > 0 && !x.antiga
       : filtro === "antigas"
@@ -114,13 +118,18 @@ export default async function ConversasCliente({
             : true,
   );
 
+  // 22/12/2026: a tela recebe 30 conversas e mais 30 a cada vez que se rola até o fim
+  const qt = quantosContatos(sp.qt);
+  const lista = doFiltro.slice(0, qt);
+
   // a conversa aberta: só se o contato for desta clínica (a lista vem filtrada pela sessão)
   const idAberto = texto(sp.c);
   const aberta = /^[0-9a-f-]{36}$/i.test(idAberto)
-    ? ((await conversasPainel(banco, c.clinicaId, "todas")).lista.find(
+    ? ((busca ? (await conversasPainel(banco, c.clinicaId, "todas")).lista : todas).find(
         (x) => x.id === idAberto,
       ) ?? null)
     : null;
+  const fotos = await fotosDosContatos(banco, c.clinicaId, [...lista.map((x) => x.id), ...(aberta ? [aberta.id] : [])]);
   // conversas pesadas (03/12/2026): as 100 mais recentes; "Ver mensagens anteriores" traz mais
   const quantas = quantasVer(sp.ver);
   const desde = await desdeConexao(banco, c.clinicaId);
@@ -141,7 +150,7 @@ export default async function ConversasCliente({
   const ehGrupoAberto = !!aberta?.telefone.endsWith("@g.us");
   const temMais = temMaisTodo && historico.length === historicoTodo.length;
 
-  const link = (o: { filtro?: Filtro; c?: string | null }) => {
+  const link = (o: { filtro?: Filtro; c?: string | null; qt?: number }) => {
     const f = o.filtro ?? filtro;
     const q = new URLSearchParams(
       Object.entries({
@@ -150,7 +159,8 @@ export default async function ConversasCliente({
         c: o.c === undefined ? (aberta?.id ?? "") : (o.c ?? ""),
       }).filter(([, v]) => v),
     );
-    return `/conversas${q.size ? `?${q}` : ""}`;
+    // outro filtro começa de novo com 30; abrir uma conversa não encolhe a lista
+    return comQuantos(`/conversas${q.size ? `?${q}` : ""}`, o.qt ?? (f === filtro ? qt : PAGINA_CONTATOS));
   };
 
   const filtros: [Filtro, string, number][] = [
@@ -241,7 +251,7 @@ export default async function ConversasCliente({
                   : "Nenhuma conversa aqui."}
             </p>
           ) : (
-            <ul className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto">
+            <ul key={`${filtro}|${busca}`} className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto">
               {lista.map((x) => {
                 const atual = aberta?.id === x.id;
                 return (
@@ -252,7 +262,7 @@ export default async function ConversasCliente({
                       aria-current={atual ? "true" : undefined}
                       className={`flex items-center gap-3 px-3.5 py-3 transition ${atual ? "bg-azul/10" : "hover:bg-realce"}`}
                     >
-                      <FotoContato foto={x.foto} className="size-11" />
+                      <FotoContato foto={fotos.get(x.id) ?? null} className="size-11" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">
@@ -291,6 +301,7 @@ export default async function ConversasCliente({
                   </li>
                 );
               })}
+              {doFiltro.length > lista.length && <CarregarAoRolar href={link({ qt: qt + PAGINA_CONTATOS }) + (quantas > PAGINA_MENSAGENS ? `&ver=${quantas}` : "")} />}
             </ul>
           )}
         </section>
@@ -318,7 +329,7 @@ export default async function ConversasCliente({
                 >
                   <ArrowLeft className="size-5" />
                 </Link>
-                <FotoContato foto={aberta.foto} className="size-10" />
+                <FotoContato foto={fotos.get(aberta.id) ?? null} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
                     <NomeContato nome={aberta.grupoSyn ?? aberta.nome} telefone={aberta.telefone} semRotulo />

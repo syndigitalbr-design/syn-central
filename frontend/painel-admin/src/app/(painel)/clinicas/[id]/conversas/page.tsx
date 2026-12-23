@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { quantasVer } from "@/lib/conversas";
+import { quantasVer, quantosContatos } from "@/lib/conversas";
 import { PainelConversas } from "@/components/conversas/painel-conversas";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { AdicionarGrupo } from "../grupos/criar";
@@ -17,7 +17,7 @@ export default async function AbaConversas({
   searchParams,
 }: PageProps<"/clinicas/[id]/conversas">) {
   const { id } = await params;
-  const { c, ver, visao, lista } = await searchParams;
+  const { c, ver, qt, visao, lista } = await searchParams;
   const clinica = await clinicaDaRota(id);
   if (visao === "grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
   if (visao === "config-grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
@@ -60,6 +60,7 @@ export default async function AbaConversas({
         nomeDono={clinica.nome}
         selecionado={typeof c === "string" ? c : undefined}
         ver={quantasVer(ver)}
+        qt={quantosContatos(qt)}
         hrefContato={comContato}
         hrefLista={base}
         avisoLigarGeral={`Ligar a IA de ${clinica.nome}? Ela passa a responder sozinha os pacientes no WhatsApp.`}

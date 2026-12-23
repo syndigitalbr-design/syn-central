@@ -18,34 +18,29 @@ import {
   gastoIaConversas,
   historicoPaginado,
   iaGeral,
+  PAGINA_CONTATOS,
   PAGINA_MENSAGENS,
+  comQuantos,
+  contarContatos,
   listarContatos,
   porQueSemResposta,
   type Dono,
   type MensagemDoHistorico,
 } from "@/lib/conversas";
 import { tokens as fmtTokens, usd } from "@/lib/gasto-ia";
-import { dataHora, haQuanto, hora, telefone } from "@/lib/formato";
+import { haQuanto, hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
 import { AtualizarSozinho } from "../atualizar-sozinho";
 import { Sinal } from "../ui";
+import { ehGrupo, nomeDoContato, numeroVisivel } from "@/lib/nome-contato";
 import { BotaoIa } from "./botao-ia";
+import { CarregarAoRolar } from "./carregar-ao-rolar";
 import { TextoWhatsapp } from "./texto-whatsapp";
 
 /** Quanto tempo entre uma olhada e outra no banco (o n8n grava direto lá). */
 const ATUALIZA_A_CADA_S = 5;
 /** Mensagem do cliente sem resposta depois desse tempo ganha a marca "sem resposta". */
 const SEM_RESPOSTA_APOS_MS = 2 * 60_000;
-
-const ehGrupo = (t: string) => t.endsWith("@g.us");
-// "…@lid": o WhatsApp escondeu o número e mandou só um código interno (não é telefone)
-const ehLid = (t: string) => t.endsWith("@lid");
-const numeroVisivel = (t: string) =>
-  ehLid(t) ? "Número escondido pelo WhatsApp" : telefone(t);
-const nomeDoContato = (c: { nome: string | null; telefone: string; grupoSyn?: string | null }) =>
-  c.grupoSyn ??
-  c.nome ??
-  (ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone));
 
 // em grupo, cada pessoa com a sua cor no nome (como no WhatsApp), sempre a mesma para o mesmo número
 const CORES_AUTOR = ["#2563eb", "#c2410c", "#7c3aed", "#0f766e", "#be185d", "#4d7c0f", "#b45309", "#0369a1"];
@@ -87,12 +82,13 @@ export async function PainelConversas({
   dono,
   nomeDono,
   selecionado,
-  hrefContato,
-  hrefLista,
+  hrefContato: hrefContatoBase,
+  hrefLista: hrefListaBase,
   avisoLigarGeral,
   alturaFixa = false,
   topo,
   ver,
+  qt = PAGINA_CONTATOS,
   so,
   vazio,
   controle,
@@ -111,6 +107,8 @@ export async function PainelConversas({
   topo?: ReactNode;
   /** Quantas mensagens mostrar (`?ver=`); começa com as 100 mais recentes. */
   ver?: number;
+  /** Quantas conversas a lista mostra (`?qt=`); começa com 30 e cresce ao rolar. */
+  qt?: number;
   /** Cliente: a lista dos contatos ou a dos grupos da SYN (10/12/2026). */
   so?: "contatos" | "grupos";
   /** O que mostrar quando a lista está vazia (no lugar do texto padrão). */
@@ -119,8 +117,11 @@ export async function PainelConversas({
   controle?: (c: ContatoDaLista) => ReactNode;
 }) {
   const banco = await db();
-  const [lista, geral, modo] = await Promise.all([
-    listarContatos(banco, dono, 200, { so }),
+  const hrefContato = (id: string) => comQuantos(hrefContatoBase(id), qt);
+  const hrefLista = comQuantos(hrefListaBase, qt);
+  const [lista, totalContatos, geral, modo] = await Promise.all([
+    listarContatos(banco, dono, qt, { so }),
+    contarContatos(banco, dono, so),
     iaGeral(banco, dono),
     dono.tipo === "clinica"
       ? banco
@@ -131,8 +132,10 @@ export async function PainelConversas({
       : Promise.resolve(null),
   ]);
   const respondendo = modo ? modo !== "desligado" : geral;
+  // a conversa aberta pode não estar entre as carregadas (link direto, ou caiu na lista): busca só ela
   const atual = selecionado
-    ? lista.find((c) => c.id === selecionado)
+    ? (lista.find((c) => c.id === selecionado) ??
+      (/^[0-9a-f-]{36}$/i.test(selecionado) ? (await listarContatos(banco, dono, 1, { so, id: selecionado }))[0] : undefined))
     : undefined;
   const quantas = ver ?? PAGINA_MENSAGENS;
   // 21/12/2026: as buscas da conversa aberta saem juntas (antes, uma esperava a outra)
@@ -173,19 +176,13 @@ export async function PainelConversas({
         {lista.length > 0 && (
           <ExportarConversas
             dono={dono}
-            contatos={lista.map((c) => ({
-              id: c.id,
-              nome: nomeDoContato(c),
-              sub: c.grupoSyn ? "Grupo da SYN" : ehGrupo(c.telefone) ? "Grupo do WhatsApp" : numeroVisivel(c.telefone),
-              total: c.total,
-              ultima: c.ultimaEm ? dataHora(c.ultimaEm) : null,
-              grupo: !!c.grupoSyn || ehGrupo(c.telefone),
-            }))}
+            so={so}
           />
         )}
         <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
           Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
-          {lista.length} {so === "grupos" ? (lista.length === 1 ? "grupo" : "grupos") : lista.length === 1 ? "contato" : "contatos"}
+          {lista.length < totalContatos ? `${lista.length} de ` : ""}
+          {totalContatos} {so === "grupos" ? (totalContatos === 1 ? "grupo" : "grupos") : totalContatos === 1 ? "contato" : "contatos"}
           {gastoCliente && gastoCliente.respostas > 0 && (
             <span
               className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
@@ -241,6 +238,7 @@ export async function PainelConversas({
         >
           {/* lista de contatos (no celular, some quando uma conversa está aberta) */}
           <ul
+            key={`${dono.id}|${so ?? ""}`}
             aria-label="Contatos"
             className={`cartao ${coluna} divide-y-2 divide-dashed divide-linha overflow-y-auto ${atual ? "hidden lg:block" : ""}`}
           >
@@ -300,6 +298,9 @@ export async function PainelConversas({
                 </li>
               );
             })}
+            {lista.length < totalContatos && lista.length >= qt && (
+              <CarregarAoRolar href={comQuantos(selecionado ? hrefContatoBase(selecionado) : hrefListaBase, qt + PAGINA_CONTATOS) + (selecionado && ver && ver > PAGINA_MENSAGENS ? `&ver=${ver}` : "")} />
+            )}
           </ul>
 
           {/* histórico */}

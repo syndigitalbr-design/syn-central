@@ -82,13 +82,30 @@ const ultimaDoContato = (campo: "criada_em" | "texto" | "origem") =>
     select mu.criada_em, mu.texto, mu.origem from mensagens mu where mu.conversa_id = cu.id order by mu.criada_em desc limit 1
   ) u where cu.contato_id = "contatos"."id" order by u.criada_em desc limit 1)`);
 
-export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos" } = {}) {
+/** Conversas (22/12/2026): a lista abre com 30 e traz mais 30 cada vez que se rola até o fim. */
+export const PAGINA_CONTATOS = 30;
+/** Quantas conversas mostrar, pelo `?qt=` da URL (30, 60, 90… até 3000). */
+export function quantosContatos(v: unknown) {
+  const n = Math.round(Number(Array.isArray(v) ? v[0] : v));
+  return Number.isFinite(n) && n > PAGINA_CONTATOS ? Math.min(3000, Math.ceil(n / PAGINA_CONTATOS) * PAGINA_CONTATOS) : PAGINA_CONTATOS;
+}
+/** Leva o `qt` no link, para a lista não encolher ao abrir uma conversa. */
+export const comQuantos = (href: string, qt: number) => (qt > PAGINA_CONTATOS ? `${href}${href.includes("?") ? "&" : "?"}qt=${qt}` : href);
+
+/** Quantos contatos (ou grupos) existem ao todo nesta lista. */
+export async function contarContatos(db: Db, dono: Dono, so?: "contatos" | "grupos") {
+  const [r] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(contatos).where(contatoDoDonoSql(dono, so ?? "cliente"));
+  return r?.n ?? 0;
+}
+
+/** `id`: só este contato (a conversa aberta que não está entre as carregadas). `semFoto`: não lê as fotos. */
+export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos"; id?: string; semFoto?: boolean } = {}) {
   // 1) os contatos mais recentes: antes somava TODAS as mensagens do cliente a cada abertura (e a cada
   // 5 s, com a tela atualizando sozinha); agora é uma busca rápida por contato no índice
   const recentes = await db
     .select({ id: contatos.id })
     .from(contatos)
-    .where(contatoDoDonoSql(dono, o.so ?? "cliente"))
+    .where(and(contatoDoDonoSql(dono, o.so ?? "cliente"), o.id ? eq(contatos.id, o.id) : undefined))
     .orderBy(sql`${ultimaDoContato("criada_em")} desc nulls last`, desc(contatos.criadoEm))
     .limit(limite);
   const ids = recentes.map((r) => r.id);
@@ -100,7 +117,7 @@ export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?:
       nome: contatos.nome,
       telefone: contatos.telefone,
       iaLigada: contatos.iaLigada,
-      foto: contatos.foto,
+      foto: o.semFoto ? sql<string | null>`null` : contatos.foto,
       criadoEm: contatos.criadoEm,
       recursoId: contatos.recursoId,
       // grupo da SYN: o nome dele no painel (ex.: "🤖 SYN | Bella")

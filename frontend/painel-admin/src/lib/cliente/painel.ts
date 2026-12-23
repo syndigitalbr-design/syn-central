@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, mensagens, respostasIa, type Horarios } from "@/db/schema";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
@@ -109,6 +109,9 @@ export const DIAS_ANTIGA = 7;
  * Conversas (uma linha por contato): a última mensagem, quantas o contato mandou sem resposta
  * ("não lidas") e a situação: Resolvido (conversa encerrada), Em atendimento (alguém da equipe
  * assumiu), Novo (contato de hoje) ou Com a IA.
+ *
+ * 22/12/2026: o banco devolve só o resumo de cada conversa (antes vinha o texto de todas as mensagens de
+ * todas as conversas, a cada atualização) e as fotos são lidas à parte (`fotosDosContatos`).
  */
 export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas" | "nao_lidas" | "resolvidas", busca = "", agora = new Date()) {
   const desde = await desdeConexao(db, clinicaId);
@@ -117,7 +120,6 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
       id: contatos.id,
       nome: contatos.nome,
       telefone: contatos.telefone,
-      foto: contatos.foto,
       criadoEm: contatos.criadoEm,
       conversaId: sql<string | null>`(select c.id from conversas c where c.contato_id = "contatos"."id" order by c.iniciada_em desc limit 1)`,
       // 10/12/2026: os grupos que a SYN criou para a empresa entram junto, com o nome do grupo
@@ -132,39 +134,41 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
     );
   const ids = linhas.map((l) => l.conversaId).filter((x): x is string => !!x);
   if (!ids.length) return { lista: [], totais: { todas: 0, nao_lidas: 0, resolvidas: 0 } };
+  // "só o WhatsApp atual" vale para os contatos; os grupos da SYN não dependem do WhatsApp da empresa
+  const visivel = (t: "r" | "n" | "s") => (desde ? sql`and (${sql.raw(t)}.criada_em >= ${desde.toISOString()}::timestamptz or ${sql.raw(t)}.recurso_id is not null)` : sql``);
   const [cvs, ultimas] = await Promise.all([
     db.select().from(conversas).where(inArray(conversas.id, ids)),
     db
-      .select({ conversaId: mensagens.conversaId, texto: mensagens.texto, origem: mensagens.origem, criadaEm: mensagens.criadaEm, direcao: mensagens.direcao })
+      .selectDistinctOn([mensagens.conversaId], {
+        conversaId: mensagens.conversaId,
+        texto: sql<string>`left(${mensagens.texto}, 200)`,
+        origem: mensagens.origem,
+        criadaEm: mensagens.criadaEm,
+        // quem respondeu por último (IA ou equipe)
+        resposta: sql<"ia" | "humano" | null>`(select r.origem from mensagens r where r.conversa_id = "mensagens"."conversa_id" and r.origem <> 'paciente' ${visivel("r")} order by r.criada_em desc limit 1)`,
+        // quantas o contato mandou depois da última que saiu
+        naoLidas: sql<number>`(select count(*) from mensagens n where n.conversa_id = "mensagens"."conversa_id" and n.direcao = 'entrada' ${visivel("n")} and n.criada_em > coalesce((select max(s.criada_em) from mensagens s where s.conversa_id = "mensagens"."conversa_id" and s.direcao <> 'entrada' ${visivel("s")}), '-infinity'::timestamptz))`.mapWith(Number),
+      })
       .from(mensagens)
-      // "só o WhatsApp atual" vale para os contatos; os grupos da SYN não dependem do WhatsApp da empresa
       .where(and(inArray(mensagens.conversaId, ids), desde ? or(gte(mensagens.criadaEm, desde), isNotNull(mensagens.recursoId)) : undefined))
-      .orderBy(asc(mensagens.criadaEm)),
+      .orderBy(mensagens.conversaId, desc(mensagens.criadaEm)),
   ]);
-  const porConversa = new Map<string, typeof ultimas>();
-  for (const m of ultimas) {
-    const l = porConversa.get(m.conversaId) ?? [];
-    l.push(m);
-    porConversa.set(m.conversaId, l);
-  }
+  const porConversa = new Map(ultimas.map((m) => [m.conversaId, m]));
+  const cvPorId = new Map(cvs.map((c) => [c.id, c]));
   const hoje = dataParaDia(agora);
   const tudo = linhas
-    .filter((l) => l.conversaId && porConversa.get(l.conversaId)?.length)
+    .filter((l) => l.conversaId && porConversa.has(l.conversaId))
     .map((l) => {
-      const cv = cvs.find((c) => c.id === l.conversaId)!;
-      const ms = porConversa.get(l.conversaId!)!;
-      const ultima = ms.at(-1)!;
-      let naoLidas = 0;
-      for (let i = ms.length - 1; i >= 0 && ms[i].direcao === "entrada"; i--) naoLidas++;
+      const cv = cvPorId.get(l.conversaId!)!;
+      const ultima = porConversa.get(l.conversaId!)!;
       // o selo segue quem respondeu por último (04/12/2026): equipe → "Com a equipe"; IA → "Com a IA"
-      const ultimaResposta = ms.findLast((m) => m.origem !== "paciente");
       const pausada = !!cv.iaPausadaAte && cv.iaPausadaAte > agora;
       const status: StatusConversa =
         cv.status === "encerrada"
           ? "resolvida"
-          : pausada || ultimaResposta?.origem === "humano"
+          : pausada || ultima.resposta === "humano"
             ? "em_atendimento"
-            : ultimaResposta?.origem === "ia"
+            : ultima.resposta === "ia"
               ? "ia"
               : cv.transferida
                 ? "em_atendimento"
@@ -172,7 +176,7 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
                   ? "nova"
                   : "ia";
       const antiga = status !== "resolvida" && agora.getTime() - ultima.criadaEm.getTime() > DIAS_ANTIGA * 86_400_000;
-      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas, status, antiga };
+      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas: ultima.naoLidas, status, antiga };
     })
     .sort((a, b) => b.ultimaEm.getTime() - a.ultimaEm.getTime());
   const termo = busca.trim().toLowerCase();
@@ -180,6 +184,16 @@ export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas"
   const totais = { todas: buscadas.length, nao_lidas: buscadas.filter((c) => c.naoLidas > 0 && !c.antiga).length, resolvidas: buscadas.filter((c) => c.status === "resolvida").length };
   const lista = filtro === "nao_lidas" ? buscadas.filter((c) => c.naoLidas > 0 && !c.antiga) : filtro === "resolvidas" ? buscadas.filter((c) => c.status === "resolvida") : buscadas;
   return { lista, totais };
+}
+
+/** As fotos só dos contatos que vão aparecer (cada foto é uma imagem inteira guardada no banco). */
+export async function fotosDosContatos(db: Db, clinicaId: string, ids: string[]) {
+  if (!ids.length) return new Map<string, string | null>();
+  const l = await db
+    .select({ id: contatos.id, foto: contatos.foto })
+    .from(contatos)
+    .where(and(inArray(contatos.id, ids), or(eq(contatos.clinicaId, clinicaId), sql`${contatos.recursoId} in (select r.id from recursos_controle r where r.config->>'clinicaId' = ${clinicaId})`)));
+  return new Map(l.map((x) => [x.id, x.foto]));
 }
 
 /** Atendimentos: cada conversa (período), com quem atendeu e quantas mensagens. */

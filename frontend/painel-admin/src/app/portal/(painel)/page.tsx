@@ -21,6 +21,7 @@ import {
   atendimentosPorDia,
   configuracaoCliente,
   conversasPainel,
+  fotosDosContatos,
   NOMES_STATUS,
   numerosInicio,
   type StatusConversa,
@@ -197,6 +198,7 @@ export default async function InicioCliente({
   const foto = cfg?.foto || c.fotoUrl;
   const mes = MESES[Number(retorno.mes.slice(5)) - 1];
   const ultimas = conversas.lista.slice(0, 6);
+  const fotos = await fotosDosContatos(banco, c.clinicaId, ultimas.map((x) => x.id));
 
   const frase = !online
     ? "Falta só um passo para a IA começar a atender: conectar o WhatsApp da empresa."
@@ -517,7 +519,7 @@ export default async function InicioCliente({
                           href={`/conversas?c=${x.id}`}
                           className="flex items-center gap-3 py-2.5 hover:opacity-80"
                         >
-                          <FotoContato foto={x.foto} className="size-9" />
+                          <FotoContato foto={fotos.get(x.id) ?? null} className="size-9" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2">
                               <span className="truncate text-[14px] font-medium text-tinta">

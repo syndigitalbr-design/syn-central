@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCopy, Download, Eye, FileText, Search, Users } from "lucide-react";
 import { BotaoModal } from "@/components/modal";
 
@@ -11,7 +11,7 @@ export type ContatoParaExportar = { id: string; nome: string; sub: string; total
  * prévia e baixa (.txt ou .json) ou copia a transcrição: dia, hora, nome de quem escreveu e o texto.
  * Serve para análise e para criar prompts. Quem monta o arquivo é /api/conversas/exportar.
  */
-export function ExportarConversas({ dono, contatos }: { dono: { tipo: "clinica" | "recurso"; id: string }; contatos: ContatoParaExportar[] }) {
+export function ExportarConversas({ dono, so }: { dono: { tipo: "clinica" | "recurso"; id: string }; so?: "contatos" | "grupos" }) {
   return (
     <BotaoModal
       rotulo={
@@ -22,18 +22,38 @@ export function ExportarConversas({ dono, contatos }: { dono: { tipo: "clinica" 
       titulo="📄 Exportar conversas"
       className="botao botao-secundario px-3.5 py-1.5 text-sm"
     >
-      <Escolher dono={dono} contatos={contatos} />
+      <Escolher dono={dono} so={so} />
     </BotaoModal>
   );
 }
 
-function Escolher({ dono, contatos }: { dono: { tipo: "clinica" | "recurso"; id: string }; contatos: ContatoParaExportar[] }) {
+const NENHUM: ContatoParaExportar[] = [];
+
+function Escolher({ dono, so }: { dono: { tipo: "clinica" | "recurso"; id: string }; so?: "contatos" | "grupos" }) {
+  // 22/12/2026: a lista só é lida quando a janela abre (antes ia junto com a tela, a cada 5 segundos)
+  const [lidos, setLidos] = useState<ContatoParaExportar[] | null>(null);
+  const contatos = lidos ?? NENHUM;
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  useEffect(() => {
+    const parar = new AbortController();
+    fetch(`/api/conversas/exportar?${new URLSearchParams({ tipo: dono.tipo, id: dono.id, ...(so ? { so } : {}) })}`, { signal: parar.signal })
+      .then(async (r) => {
+        const b = (await r.json()) as { contatos?: ContatoParaExportar[]; erro?: string };
+        if (!r.ok) throw new Error(b.erro ?? "Não deu para ler os contatos.");
+        setLidos(b.contatos ?? []);
+      })
+      .catch((e) => {
+        if (parar.signal.aborted) return;
+        setLidos([]);
+        setAviso({ ok: false, texto: e instanceof Error ? e.message : "Não deu para ler os contatos." });
+      });
+    return () => parar.abort();
+  }, [dono.tipo, dono.id, so]);
   const [busca, setBusca] = useState("");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [formato, setFormato] = useState<"txt" | "json">("txt");
   const [carregando, setCarregando] = useState<null | "previa" | "baixar" | "copiar">(null);
   const [previa, setPrevia] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
   const visiveis = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -108,7 +128,7 @@ function Escolher({ dono, contatos }: { dono: { tipo: "clinica" | "recurso"; id:
       </div>
 
       <ul className="max-h-[38dvh] space-y-1.5 overflow-y-auto pr-1">
-        {visiveis.length === 0 && <li className="py-6 text-center text-tinta-suave">Nenhum contato com esse nome.</li>}
+        {visiveis.length === 0 && <li className="py-6 text-center text-tinta-suave">{lidos ? "Nenhum contato com esse nome." : "Carregando os contatos…"}</li>}
         {visiveis.map((c) => {
           const on = marcados.has(c.id);
           return (
