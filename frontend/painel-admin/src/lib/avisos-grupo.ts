@@ -74,7 +74,7 @@ async function gravarAvisos(db: Db, g: Recurso, avisos: Partial<ConfigAvisos>) {
   avisarTelaMudou();
 }
 
-/** "Daniel, (15) 99626-6433", um por linha. Erro em português na primeira linha errada. */
+/** "Ana, (15) 99999-0000", um por linha. Erro em português na primeira linha errada. */
 export function lerMarcados(texto: string): Marcado[] {
   const l: Marcado[] = [];
   for (const linha of texto.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
