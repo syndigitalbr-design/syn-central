@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { lerConfigReservas } from "@/lib/reservas";
 import { dadosDaTela } from "@/lib/reservas-tela";
-import { acaoReservaAlterar, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaPresenca } from "./acoes";
+import { acaoReservaAlterar, acaoReservaCancelar, acaoReservaConfig, acaoReservaCriar, acaoReservaFecharDia, acaoReservaLimiteDoDia, acaoReservaLimites, acaoReservaPresenca } from "./acoes";
 
 /** Reservas de mesa (painel do cliente, 18/12/2026). Só aparece no menu com as reservas ligadas pela SYN. */
 export default async function ReservasCliente({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -31,6 +31,8 @@ export default async function ReservasCliente({ searchParams }: { searchParams: 
           presenca: (r, s) => acaoReservaPresenca.bind(null, r, s),
           fecharDia: (d, f) => acaoReservaFecharDia.bind(null, d, f),
           config: acaoReservaConfig,
+          limites: acaoReservaLimites,
+          limiteDoDia: (d) => acaoReservaLimiteDoDia.bind(null, d),
         }}
       />
     </div>

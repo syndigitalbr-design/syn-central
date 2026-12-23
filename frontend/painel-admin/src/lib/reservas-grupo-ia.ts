@@ -6,7 +6,7 @@ import { contarCusto } from "./ia-atendente";
 import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
 import { telefone as formatarTelefone } from "./formato";
-import { DIAS_SEMANA, criarReserva, diaDe, diaNoGrupo, lerConfigReservas, limitesDoDia, ocupacaoPorDia, pessoasTxt, quandoNoGrupo } from "./reservas";
+import { DIAS_SEMANA, criarReserva, diaDe, diaNoGrupo, lerConfigReservas, limitesDoDia, lugaresDoDia, ocupacaoPorDia, pessoasTxt, quandoNoGrupo } from "./reservas";
 import { criarClienteIa, type ClienteIa } from "./simulador";
 
 /**
@@ -192,13 +192,14 @@ export async function anotarReserva(
   );
   const { de, ate } = limitesDoDia(diaDe(r.inicio, fuso), fuso);
   const ocupados = (await ocupacaoPorDia(db, clinicaId, de, ate, fuso)).get(diaDe(r.inicio, fuso)) ?? 0;
+  const limite = lugaresDoDia(cfg, diaDe(r.inicio, fuso));
   return [
     `🟢 ✅ *Reserva lançada!*${teste ? " (🧪 teste)" : ""}`,
     `📅 ${quandoNoGrupo(r.inicio, fuso)}`,
     `👥 ${pessoasTxt(r.pessoas)} · 🙋 *${r.nome}*`,
     r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null,
     r.obs ? `📝 ${r.obs}` : null,
-    !teste && ocupados > cfg.lugares ? `⚠️ A noite passou da lotação: ${ocupados} de ${cfg.lugares} lugares.` : null,
+    !teste && ocupados > limite ? `⚠️ A noite passou do limite: ${ocupados} de ${limite} pessoas.` : null,
     o.temGrupoReservas === false ? "Está no painel (aba Reservas). Ainda não existe o grupo 🍽️ Reservas para receber o aviso." : "📣 O aviso já foi para o grupo 🍽️ Reservas.",
   ]
     .filter(Boolean)

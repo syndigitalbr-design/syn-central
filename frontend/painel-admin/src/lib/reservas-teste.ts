@@ -49,6 +49,13 @@ export async function lerGrupoSimulado(db: Db, clinicaId: string): Promise<FalaG
   return [...avisos, ...g.falas].sort((a, b) => a.em.localeCompare(b.em)).slice(-60);
 }
 
+/** Um aviso que no grupo de verdade viria do atendimento (ex.: dia lotado): aqui só aparece no simulado. */
+export function avisarNoGrupoSimulado(clinicaId: string, texto: string) {
+  const g = pegar(clinicaId);
+  g.falas = [...g.falas, { id: crypto.randomUUID(), em: new Date().toISOString(), de: "syn" as const, texto }].slice(-60);
+  avisarTelaMudou();
+}
+
 /** Alguém escreveu no grupo simulado: responde como o número da SYN responderia no de verdade. */
 export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: string, quem: string, agora = new Date()) {
   const t = texto.trim().slice(0, 300);

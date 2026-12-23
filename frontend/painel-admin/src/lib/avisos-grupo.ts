@@ -9,7 +9,7 @@ import { etapasDoCliente } from "./cliente/crm";
 import { esperandoResposta } from "./cliente/relatorio";
 import { reais, telefone as formatarTelefone } from "./formato";
 import type { N8n } from "./integracoes/n8n";
-import { textoAvisoReserva, type DadosReserva } from "./reservas";
+import { textoAvisoLotado, textoAvisoReserva, type DadosReserva, type PedidoLotado } from "./reservas";
 import { frasesDoMotivo, inicioDoDia, lerConfigLimites, limitesDoCliente, pessoasAtendidasHoje, preencher, type ConfigLimites } from "./limites-plano";
 
 /**
@@ -203,7 +203,11 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
     }
   }
 
-  if (t.agendado || t.pediu_humano) {
+  // sem nenhum grupo que receba "pediu uma pessoa", os pedidos de mesa que dependem do responsável (mesa
+  // grande e dia lotado) vão para o grupo de Reservas: antes não chegavam a ninguém (22/12/2026)
+  const mesaAoResponsavel = t.pediu_humano || (t.reserva && !(await querSinalDeEquipe(db, clinicaId)));
+  const tipoMesa = t.pediu_humano ? ("pediu_humano" as const) : ("reserva" as const);
+  if (t.agendado || mesaAoResponsavel) {
     const evs = await db
       .select({ ...contato, eventoId: eventos.id, tipo: eventos.tipo, dados: eventos.dados, em: eventos.criadoEm, conversaId: conversas.id })
       .from(eventos)
@@ -211,14 +215,19 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
       .innerJoin(contatos, eq(contatos.id, conversas.contatoId))
       .where(and(eq(eventos.clinicaId, clinicaId), eq(conversas.clinicaId, clinicaId), inArray(eventos.tipo, ["agendamento", "transferencia"]), gte(eventos.criadoEm, desde)));
     for (const e of evs) {
-      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string; mesaGrande?: { quando: string; pessoas: number; nome: string; obs?: string } };
+      const d = e.dados as { quando?: string; servico?: string; motivo?: string; origem?: string; mesaGrande?: { quando: string; pessoas: number; nome: string; obs?: string }; lotado?: PedidoLotado };
       if (e.tipo === "agendamento" && t.agendado) {
         l.push({ tipo: "agendado", chave: `agenda:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("📅", "Horário combinado pela IA"), `Contato: ${quem(e)}`, d.quando ? `Quando: *${d.quando}*` : null, d.servico ? `Para: ${d.servico}` : null, "Confira e coloque na agenda.") });
       }
+      // dia lotado (22/12/2026): o cliente quer reservar e não cabe mais; o responsável decide
+      if (e.tipo === "transferencia" && mesaAoResponsavel && d.origem === "ia" && d.lotado) {
+        l.push({ tipo: tipoMesa, chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: textoAvisoLotado(d.lotado, { cliente, contato: quem(e) }) });
+        continue;
+      }
       // mesa grande (21/12/2026): a IA não reserva, o responsável confirma. Aviso próprio, com os dados do pedido
-      if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia" && d.mesaGrande) {
+      if (e.tipo === "transferencia" && mesaAoResponsavel && d.origem === "ia" && d.mesaGrande) {
         const m = d.mesaGrande;
-        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🍽️", "Pedido de MESA GRANDE: o responsável precisa confirmar"), `Contato: ${quem(e)}`, `📅 ${m.quando}`, `👥 *${m.pessoas} pessoas*`, m.nome ? `🙋 ${m.nome}` : null, m.obs ? `📝 ${m.obs}` : null, "A IA NÃO reservou: combine com o cliente e, se fechar, faça a reserva no painel (aba Reservas).") });
+        l.push({ tipo: tipoMesa, chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🍽️", "Pedido de MESA GRANDE: o responsável precisa confirmar"), `Contato: ${quem(e)}`, `📅 ${m.quando}`, `👥 *${m.pessoas} pessoas*`, m.nome ? `🙋 ${m.nome}` : null, m.obs ? `📝 ${m.obs}` : null, "A IA NÃO reservou: combine com o cliente e, se fechar, faça a reserva no painel (aba Reservas).") });
         continue;
       }
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {

@@ -10,9 +10,11 @@ import {
   cancelarReserva,
   criarReserva,
   diaDe,
+  definirLimiteDoDia,
   fecharDia,
   lerConfigReservas,
   limitesDoDia,
+  lugaresDoDia,
   marcarPresenca,
   ocupacaoPorDia,
   reservasDoDia,
@@ -48,8 +50,9 @@ export async function dadosDaTela(clinicaId: string, diaPedido: string | undefin
     dia,
     cfg,
     lista,
+    limite: lugaresDoDia(cfg, dia),
     ocupados: lista.filter((r) => !r.teste && (r.status === "confirmada" || r.status === "chegou")).reduce((t, r) => t + r.pessoas, 0),
-    proximos: dias.map((d) => ({ dia: d, ocupados: ocup.get(d) ?? 0, aberto: !!cfg.dias[new Date(`${d}T12:00:00Z`).getUTCDay()] && !cfg.fechados.includes(d) })),
+    proximos: dias.map((d) => ({ dia: d, ocupados: ocup.get(d) ?? 0, limite: lugaresDoDia(cfg, d), aberto: !!cfg.dias[new Date(`${d}T12:00:00Z`).getUTCDay()] && !cfg.fechados.includes(d) })),
   };
 }
 
@@ -117,6 +120,22 @@ export async function telaFecharDia(q: QuemMexe, dia: string, fechar: boolean): 
   return tentar(fechar ? "Dia fechado: a IA não aceita mais reservas nele." : "Dia aberto de novo para reservas.", async () => fecharDia(await db(), q.adminId, q.clinicaId, dia, fechar));
 }
 
+/** Um limite do formulário: vazio = null (segue o padrão). */
+const limiteDe = (f: FormData, k: string) => (txt(f, k) ? num(f, k) : null);
+
+/** O padrão e o limite de cada dia da semana (22/12/2026). */
+export async function telaLimites(q: QuemMexe, f: FormData): Promise<Resultado> {
+  return tentar("Limites salvos. A IA já usa os novos números.", async () => {
+    const banco = await db();
+    await salvarConfigReservas(banco, q.adminId, q.clinicaId, { ...(await lerConfigReservas(banco, q.clinicaId)), lugares: num(f, "lugares"), lugaresSemana: DIAS_SEMANA.map((_, i) => limiteDe(f, `limite_${i}`)) });
+  });
+}
+
+/** O limite só desta data. */
+export async function telaLimiteDoDia(q: QuemMexe, dia: string, f: FormData): Promise<Resultado> {
+  return tentar(txt(f, "limite") ? "Limite deste dia salvo." : "Este dia voltou a seguir o limite normal.", async () => definirLimiteDoDia(await db(), q.adminId, q.clinicaId, dia, limiteDe(f, "limite")));
+}
+
 export type ModoReservas = "ligado" | "teste" | "desligado";
 /** Ligar para os clientes, só teste ou desligar (só a SYN; o painel do cliente não tem esse botão). */
 export async function telaModo(q: QuemMexe, modo: ModoReservas): Promise<Resultado> {
@@ -138,7 +157,6 @@ export async function telaConfig(q: QuemMexe, f: FormData): Promise<Resultado> {
         const fecha = txt(f, `d${i}_fecha`);
         return abre && fecha ? { abre, fecha } : null;
       }),
-      lugares: num(f, "lugares"),
       maxPorReserva: num(f, "maxPorReserva"),
       antecedenciaMin: Math.round(num(f, "antecedenciaH") * 60),
       diasAFrente: num(f, "diasAFrente"),

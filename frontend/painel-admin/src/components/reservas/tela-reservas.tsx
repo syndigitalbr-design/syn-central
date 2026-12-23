@@ -5,7 +5,7 @@ import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { Recolhivel } from "@/components/recolhivel";
 import { telefone as formatarTelefone } from "@/lib/formato";
-import { DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
+import { DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, lugaresDoDia, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
 import type { dadosDaTela } from "@/lib/reservas-tela";
 
 /**
@@ -20,6 +20,10 @@ export type AcoesReservas = {
   presenca: (id: string, status: "chegou" | "nao_veio" | "confirmada") => AcaoFormulario;
   fecharDia: (dia: string, fechar: boolean) => AcaoFormulario;
   config: AcaoFormulario;
+  /** Limite de pessoas: o padrão e o de cada dia da semana. */
+  limites: AcaoFormulario;
+  /** Limite só de uma data. */
+  limiteDoDia: (dia: string) => AcaoFormulario;
   /** Só no admin: colar várias reservas de uma vez (as que estavam soltas no WhatsApp). */
   importar?: AcaoFormulario;
   /** Só no admin: tirar a aba Agenda e deixar a Reservas no lugar. */
@@ -37,10 +41,11 @@ const COR_STATUS: Record<Reserva["status"], string> = {
 };
 
 export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: AcoesReservas; endereco: string }) {
-  const { cfg, dia, hoje, lista, ocupados, proximos, fuso } = dados;
+  const { cfg, dia, hoje, lista, ocupados, limite, proximos, fuso } = dados;
+  const limiteProprio = cfg.lugaresData[dia];
   const janela = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()];
   const fechado = cfg.fechados.includes(dia);
-  const pct = Math.min(100, Math.round((ocupados / Math.max(1, cfg.lugares)) * 100));
+  const pct = Math.min(100, Math.round((ocupados / Math.max(1, limite)) * 100));
   const ir = (d: string) => `${endereco}?dia=${d}`;
   const ativas = lista.filter((r) => r.status !== "cancelada");
   const canceladas = lista.filter((r) => r.status === "cancelada");
@@ -78,7 +83,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
               <span>
-                <b className="text-lg">{ocupados}</b> de {cfg.lugares} lugares ocupados · {((n) => (n === 1 ? "1 reserva" : `${n} reservas`))(ativas.filter((r) => !r.teste).length)}
+                <b className="text-lg">{ocupados}</b> de {limite} lugares ocupados · {((n) => (n === 1 ? "1 reserva" : `${n} reservas`))(ativas.filter((r) => !r.teste).length)}
               </span>
               <Formulario
                 acao={acoes.fecharDia(dia, !fechado)}
@@ -92,6 +97,25 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
             <div className="mt-1.5 h-3 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" aria-hidden>
               <div className={`h-full ${pct >= 100 ? "bg-falha" : pct >= 80 ? "bg-atencao" : "bg-ok"}`} style={{ width: `${pct}%` }} />
             </div>
+            <Formulario
+              key={`${dia}-${limiteProprio ?? ""}`}
+              acao={acoes.limiteDoDia(dia)}
+              textoBotao="Salvar limite do dia"
+              variante="secundario"
+              className="mt-2 flex flex-wrap items-end gap-2 [&_button]:px-3 [&_button]:py-1.5 [&_button]:text-sm"
+              semRascunho
+            >
+              <Campo
+                rotulo={`Limite de pessoas só em ${diaLegivel(dia)}`}
+                name="limite"
+                type="number"
+                min={1}
+                max={5000}
+                defaultValue={limiteProprio ?? ""}
+                placeholder={`${lugaresDoDia({ ...cfg, lugaresData: {} }, dia)} (o normal)`}
+                ajuda={limiteProprio ? "Este dia tem limite próprio. Para voltar ao normal, apague e salve." : "Vazio = o limite normal deste dia da semana."}
+              />
+            </Formulario>
           </div>
 
           {ativas.length === 0 ? (
@@ -142,8 +166,8 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
                     {diaLegivel(p.dia)}
                     {p.dia === hoje ? " (hoje)" : ""}
                   </span>
-                  <span className={!p.aberto ? "text-tinta-suave" : p.ocupados >= cfg.lugares ? "font-bold text-falha" : ""}>
-                    {!p.aberto ? "fechado" : p.ocupados >= cfg.lugares ? "LOTADO" : `${p.ocupados} de ${cfg.lugares}`}
+                  <span className={!p.aberto ? "text-tinta-suave" : p.ocupados >= p.limite ? "font-bold text-falha" : ""}>
+                    {!p.aberto ? "fechado" : p.ocupados >= p.limite ? `LOTADO (${p.ocupados} de ${p.limite})` : `${p.ocupados} de ${p.limite}`}
                   </span>
                 </Link>
               </li>
@@ -151,6 +175,21 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
           </ul>
         </Painel>
       </div>
+
+      <Painel
+        titulo="Limite de pessoas por noite"
+        descricao="Quantas pessoas cabem em reservas. A IA usa estes números: passou do limite, ela não reserva, diz que vai chamar o responsável e o grupo recebe o aviso 🚨 DIA LOTADO."
+      >
+        <Formulario key={JSON.stringify([cfg.lugares, cfg.lugaresSemana])} acao={acoes.limites} textoBotao="Salvar limites" className="space-y-3" semRascunho>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Campo rotulo="Padrão" name="lugares" type="number" min={1} max={5000} required defaultValue={cfg.lugares} />
+            {[1, 2, 3, 4, 5, 6, 0].map((i) => (
+              <Campo key={i} rotulo={DIAS_SEMANA[i][0].toUpperCase() + DIAS_SEMANA[i].slice(1)} name={`limite_${i}`} type="number" min={1} max={5000} defaultValue={cfg.lugaresSemana[i] ?? ""} placeholder={`${cfg.lugares} (padrão)`} />
+            ))}
+          </div>
+          <p className="text-sm text-tinta-suave">Dia vazio segue o padrão. Para mudar uma data só (ex.: um feriado), escolha o dia lá em cima e use “Limite de pessoas só em…”.</p>
+        </Formulario>
+      </Painel>
 
       {acoes.importar && (
         <Painel
@@ -210,7 +249,6 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
               </div>
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Campo rotulo="Lugares por noite" name="lugares" type="number" min={1} max={5000} defaultValue={cfg.lugares} ajuda="Total de pessoas que cabem em reservas numa noite." />
               <Campo rotulo="A IA reserva sozinha até (pessoas)" name="maxPorReserva" type="number" min={1} defaultValue={cfg.maxPorReserva} ajuda="Acima disso a IA não reserva: avisa o responsável no grupo de avisos e diz ao cliente que ele vai confirmar. A equipe reserva qualquer tamanho pelo painel." />
               <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" defaultValue={cfg.antecedenciaMin / 60} />
               <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} defaultValue={cfg.diasAFrente} />

@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaIa, eventos, reservas } from "@/db/schema";
+import { clinicaIa, clinicas, eventos, reservas } from "@/db/schema";
 import { lerInicio, quandoLegivel } from "./agenda-ia";
 import type { FerramentaIa, ResultadoFerramenta } from "./agenda-ferramentas";
 import {
@@ -11,6 +11,8 @@ import {
   type Simulacao,
   lerConfigReservas,
   pessoasTxt,
+  SemLugar,
+  textoAvisoLotado,
   reservaPorCodigo,
   reservasDoContato,
   textoDisponibilidade,
@@ -75,14 +77,15 @@ export const BLOCO_RESERVAS_FERRAMENTAS = [
   "2. Nunca diga que tem lugar sem conferir: use a lista \"Reservas consultadas agora\" ou ver_reservas_livres com a data.",
   "3. Se algum dado ficou em dúvida (ex.: \"sábado\" sem dizer qual, \"umas 8\"), confirme antes numa frase curta. Com tudo claro e a pessoa querendo reservar, chame reservar_mesa NA MESMA resposta.",
   "4. Não escreva \"reservado\", \"confirmado\", \"garantido\" nem \"está feito\" antes de a ferramenta responder RESERVADO. Depois, confirme numa frase curta com dia, hora, pessoas e nome. Se as instruções da empresa tiverem uma frase pronta para confirmar a reserva, use essa frase.",
-  "5. Se a ferramenta der ERRO (lotado, dia fechado, fora do horário), não diga que reservou: explique em uma frase e ofereça outro horário ou dia com lugar.",
+  "5. Se a ferramenta der ERRO (dia fechado, fora do horário), não diga que reservou: explique em uma frase e ofereça outro horário ou dia com lugar.",
   "6. Mudar: alterar_reserva. Cancelar: cancelar_reserva (antes, pergunte se prefere mudar o dia).",
   "7. Mensagens curtas. Nunca fale de ferramentas, sistema, códigos ou números internos: a reserva NÃO tem código para a pessoa. Para mudar ou cancelar, ela só precisa avisar por aqui.",
   "8. Memória: uma marca [[SYN:FEITO|...]] no fim de uma mensagem SUA anterior é o registro do que você fez de verdade (por exemplo, reservou). Se a pessoa pedir para confirmar, confirme. Nunca escreva essa marca.",
-  "9. Reserve EXATAMENTE o dia e a hora que a pessoa pediu (\"hoje\" é a data de hoje). Se não der (dia fechado, lotado, fora do horário), explique e PERGUNTE se ela quer outro dia ou horário. Nunca reserve um dia ou hora diferente sem a pessoa dizer sim.",
+  "9. Reserve EXATAMENTE o dia e a hora que a pessoa pediu (\"hoje\" é a data de hoje). Se não der (dia fechado, fora do horário), explique e PERGUNTE se ela quer outro dia ou horário. Nunca reserve um dia ou hora diferente sem a pessoa dizer sim.",
   "10. A mesma pessoa pode fazer mais de uma reserva (ex.: \"mais uma mesa no nome do João\"): pedido novo = reservar_mesa de novo, sem mexer na que já existe. Só use alterar_reserva quando ela pedir para MUDAR uma reserva.",
   "11. \"Reservas desta pessoa agora\" (no fim) é a verdade, lida agora. Se uma mensagem sua antiga disse outra coisa, siga a lista sem comentar: nunca fale de correção, erro, registro ou sistema. Não repita as reservas dela a cada mensagem; fale delas só se ela perguntar ou se for preciso.",
   "12. Mesa grande: se reservar_mesa responder PASSADO AO RESPONSÁVEL, a reserva NÃO foi feita: diga só que anotou e que o responsável vai confirmar. Peça antes o que faltar (dia, horário, pessoas, nome) e chame reservar_mesa mesmo para grupos grandes: é ela que avisa o responsável.",
+  "13. Dia LOTADO ou com menos lugares do que a pessoa precisa: não recuse e não encerre. Peça só o que faltar (horário, pessoas, nome) e chame reservar_mesa mesmo assim: é ela que chama o responsável. Quando ela responder DIA LOTADO, PASSADO AO RESPONSÁVEL, diga numa frase que as reservas desse dia já estão completas e que você chamou o responsável, que vai responder por aqui. Nunca prometa que vai ter mesa. Isto vale mesmo que as instruções da empresa digam outra coisa sobre dia completo.",
 ].join("\n");
 
 export const ROTULO_RESERVAS = "Reservas consultadas agora (lugares livres por dia):";
@@ -160,6 +163,32 @@ async function passarMesaGrande(db: Db, c: ContextoReserva, d: { inicio: Date; p
   };
 }
 
+/**
+ * DIA LOTADO (22/12/2026, pedido do Matheus para a Rock's): não cabe mais no limite do dia. A IA não
+ * reserva, chama o responsável e o grupo recebe um aviso próprio. Pedir de novo o mesmo dia e hora não
+ * repete o aviso (24 h). No teste, o aviso só aparece no grupo simulado.
+ */
+async function passarLotado(db: Db, c: ContextoReserva, d: { inicio: Date; pessoas: number; nome: string; obs?: string }, e: SemLugar): Promise<ResultadoFerramenta> {
+  const lotado = { quando: quandoLegivel(d.inicio, c.fuso), pessoas: d.pessoas, nome: d.nome, obs: d.obs ?? "", ocupados: e.ocupados, limite: e.limite };
+  if (c.simulacao) {
+    const [cl] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, c.clinicaId));
+    const { avisarNoGrupoSimulado } = await import("./reservas-teste");
+    avisarNoGrupoSimulado(c.clinicaId, textoAvisoLotado(lotado, { cliente: cl?.nome ?? "", teste: true }));
+  } else if (c.conversaId) {
+    const [ja] = await db
+      .select({ id: eventos.id })
+      .from(eventos)
+      .where(and(eq(eventos.conversaId, c.conversaId), eq(eventos.tipo, "transferencia"), gte(eventos.criadoEm, new Date(c.agora.getTime() - 24 * 3600_000)), sql`${eventos.dados}->'lotado'->>'quando' = ${lotado.quando}`, sql`${eventos.dados}->'lotado'->>'pessoas' = ${String(lotado.pessoas)}`))
+      .limit(1);
+    if (!ja) await db.insert(eventos).values({ clinicaId: c.clinicaId, conversaId: c.conversaId, tipo: "transferencia", dados: { motivo: `Dia lotado: ${lotado.quando}, ${pessoasTxt(d.pessoas)}`, origem: "ia", lotado } });
+  }
+  return {
+    ok: true,
+    acao: "passou_responsavel",
+    texto: `DIA LOTADO, PASSADO AO RESPONSÁVEL${c.simulacao ? " (TESTE)" : ""}: ${lotado.quando}, mesa para ${pessoasTxt(d.pessoas)}, em nome de ${d.nome || "(sem nome)"}. NADA foi reservado nem mudado. O responsável já foi avisado. Diga numa frase curta que as reservas desse dia já estão completas e que você chamou o responsável, que vai responder por aqui. Não prometa mesa, não diga números e não escreva a marca EQUIPE.`,
+  };
+}
+
 export async function executarReserva(db: Db, c: ContextoReserva, nome: string, e: Record<string, unknown>): Promise<ResultadoFerramenta> {
   try {
     if (nome === "ver_reservas_livres") {
@@ -184,7 +213,11 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
         c.clinicaId,
         { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300), telefone: c.simulacao ? "" : c.telefone, contatoId: c.contatoId, conversaId: c.conversaId, origem: "ia", teste: !!c.simulacao },
         { agora: c.agora },
-      );
+      ).catch((err) => {
+        if (err instanceof SemLugar) return err;
+        throw err;
+      });
+      if (r instanceof SemLugar) return passarLotado(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300) }, r);
       return { ok: true, acao: "reservou", texto: `RESERVADO de verdade${r.teste ? " (TESTE, não ocupa lugar)" : ""}: ${resumo(r, c.fuso)}. Agora confirme para a pessoa.` };
     }
     if (nome === "alterar_reserva") {
@@ -195,7 +228,11 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       const pessoas = e.pessoas === undefined || e.pessoas === null || e.pessoas === "" ? undefined : inteiro(e.pessoas);
       const cfg = await lerConfigReservas(db, c.clinicaId);
       if (pessoas !== undefined && Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) return passarMesaGrande(db, c, { inicio: novo ?? r.inicio, pessoas, nome: r.nome, obs: "quer aumentar uma reserva que já existe" }, cfg.maxPorReserva);
-      const x = await alterarReserva(db, c.clinicaId, r.id, { inicio: novo, pessoas, obs: typeof e.obs === "string" ? str(e.obs, 300) : undefined }, { agora: c.agora });
+      const x = await alterarReserva(db, c.clinicaId, r.id, { inicio: novo, pessoas, obs: typeof e.obs === "string" ? str(e.obs, 300) : undefined }, { agora: c.agora }).catch((err) => {
+        if (err instanceof SemLugar) return err;
+        throw err;
+      });
+      if (x instanceof SemLugar) return passarLotado(db, c, { inicio: novo ?? r.inicio, pessoas: pessoas ?? r.pessoas, nome: r.nome, obs: `já tem reserva (${resumo(r, c.fuso)}) e quer mudar` }, x);
       return { ok: true, acao: "alterou_reserva", texto: `RESERVA ALTERADA: ${resumo(x, c.fuso)}. Agora confirme para a pessoa.` };
     }
     if (nome === "cancelar_reserva") {
