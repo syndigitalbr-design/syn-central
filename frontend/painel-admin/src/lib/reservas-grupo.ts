@@ -4,7 +4,7 @@ import { clinicaIa, recursosControle } from "@/db/schema";
 import { grupoQuer } from "./avisos-grupo";
 import type { Enviar } from "./pausa-humana";
 import { anotarReserva, type LerAnotacao } from "./reservas-grupo-ia";
-import { DIAS_SEMANA, cancelarReserva, diaDe, diaNoGrupo, fecharDia, pessoasTxt, quandoNoGrupo, reservaPorCodigo, somarDia, textoListaDoDia } from "./reservas";
+import { DIAS_SEMANA, cancelarReserva, diaDe, diaNoGrupo, fecharDia, fichaReserva, reservaPorCodigo, somarDia, textoListaDoDia } from "./reservas";
 
 /**
  * COMANDOS NO GRUPO DE RESERVAS (18/12/2026, pedido do Matheus: "facilitar pelo WhatsApp"). A equipe da
@@ -65,7 +65,7 @@ export async function responderComandoReserva(db: Db, clinicaId: string, texto: 
     const r = await reservaPorCodigo(db, clinicaId, cancelar[1], o.agora);
     if (!r || (teste && !r.teste)) return `Não achei reserva ${teste ? "de teste" : "ativa"} com o código ${cancelar[1]}.`;
     await cancelarReserva(db, clinicaId, r.id, "cancelada pela equipe no grupo", { agora: o.agora });
-    return `✅ Reserva cancelada: ${quandoNoGrupo(r.inicio, fuso)}, ${pessoasTxt(r.pessoas)}, *${r.nome}*. O lugar voltou a ficar livre.${r.teste ? "" : " Avise o cliente, se precisar."}`;
+    return [`🔴 *Reserva cancelada*${r.teste ? " (🧪 teste)" : ""}`, fichaReserva(r, fuso), `🪑 O lugar voltou a ficar livre.${r.teste ? "" : "\n📣 Avise o cliente, se precisar."}`].join("\n\n");
   }
   const abreFecha = t.match(/^(fechar|abrir)\s+(.+)$/);
   if (abreFecha) {

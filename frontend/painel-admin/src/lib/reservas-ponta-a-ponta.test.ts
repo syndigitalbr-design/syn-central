@@ -112,7 +112,7 @@ describe("reservas ponta a ponta: do botão Criar grupo até a resposta no grupo
     expect(resposta).toHaveBeenCalledTimes(1);
     expect(resposta.mock.calls[0][0]).toBe(ROCKS);
     expect(resposta.mock.calls[0][1]).toBe(JID);
-    expect(resposta.mock.calls[0][2]).toMatch(/19:00 · 4 pessoas · \*Ana\*/);
+    expect(resposta.mock.calls[0][2]).toMatch(/🙋 \*Ana\*\n🕒 19:00 · 👥 4 pessoas/);
 
     // 5. a mesma mensagem chegando 2 vezes (WhatsApp repete) não responde em dobro
     const repetida = noGrupo("ajuda");

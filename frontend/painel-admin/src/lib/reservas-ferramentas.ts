@@ -1,3 +1,4 @@
+import { pedirAvisosAgora } from "./avisos-agora";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicas, eventos, reservas } from "@/db/schema";
@@ -154,6 +155,7 @@ async function passarMesaGrande(db: Db, c: ContextoReserva, d: { inicio: Date; p
         tipo: "transferencia",
         dados: { motivo: `Mesa grande: ${pessoasTxt(d.pessoas)}`, origem: "ia", mesaGrande: { quando, pessoas: d.pessoas, nome: d.nome, obs: d.obs ?? "" } },
       });
+      pedirAvisosAgora();
     }
   }
   return {
@@ -180,7 +182,10 @@ async function passarLotado(db: Db, c: ContextoReserva, d: { inicio: Date; pesso
       .from(eventos)
       .where(and(eq(eventos.conversaId, c.conversaId), eq(eventos.tipo, "transferencia"), gte(eventos.criadoEm, new Date(c.agora.getTime() - 24 * 3600_000)), sql`${eventos.dados}->'lotado'->>'quando' = ${lotado.quando}`, sql`${eventos.dados}->'lotado'->>'pessoas' = ${String(lotado.pessoas)}`))
       .limit(1);
-    if (!ja) await db.insert(eventos).values({ clinicaId: c.clinicaId, conversaId: c.conversaId, tipo: "transferencia", dados: { motivo: `Dia lotado: ${lotado.quando}, ${pessoasTxt(d.pessoas)}`, origem: "ia", lotado } });
+    if (!ja) {
+      await db.insert(eventos).values({ clinicaId: c.clinicaId, conversaId: c.conversaId, tipo: "transferencia", dados: { motivo: `Dia lotado: ${lotado.quando}, ${pessoasTxt(d.pessoas)}`, origem: "ia", lotado } });
+      pedirAvisosAgora();
+    }
   }
   return {
     ok: true,

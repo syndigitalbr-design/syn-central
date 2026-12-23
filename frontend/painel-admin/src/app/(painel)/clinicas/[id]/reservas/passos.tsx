@@ -72,7 +72,7 @@ export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: stri
         </Painel>
         <Painel
           titulo={`2b. Grupo para a equipe anotar reservas${grupoAnotar ? " ✅" : ""}`}
-          descricao="Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança no painel e o aviso vai para o grupo de Reservas (passo 2). Faltou algo, ela pergunta. Para cancelar, é só pedir (ex.: cancela a reserva da Carla de sexta) e responder sim. Outro assunto, ela não responde."
+          descricao="Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança no painel e o aviso vai para o grupo de Reservas (passo 2). Faltou algo, ela pergunta. Para cancelar, é só pedir e dizer o dia: a IA lista as reservas dele e a pessoa escolhe. Para só ver, peça as reservas do dia. Outro assunto, ela não responde."
         >
           <div className="space-y-3 text-sm">
             {grupoAnotar ? (

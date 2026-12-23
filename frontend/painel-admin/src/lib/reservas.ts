@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { clinicaIa, clinicas, contatos, conversas, enviosIa, eventos, preferencias, reservas } from "@/db/schema";
 import { fusoMs, lerInicio, quandoLegivel } from "./agenda-ia";
 import { avisarTelaMudou } from "./ao-vivo";
+import { pedirAvisosAgora } from "./avisos-agora";
 import { registrarAuditoria } from "./auditoria";
 import { telefone as formatarTelefone } from "./formato";
 import { normalizarNumero } from "./regras";
@@ -404,6 +405,7 @@ async function tirarLembrete(db: Db, id: string | null, motivo: string) {
 
 async function registrarEvento(db: Db, r: Reserva, d: DadosReserva) {
   await db.insert(eventos).values({ clinicaId: r.clinicaId, conversaId: r.conversaId, tipo: "reserva", dados: d });
+  pedirAvisosAgora();
 }
 
 export type NovaReserva = {
@@ -631,6 +633,17 @@ export function textoAvisoLotado(p: PedidoLotado, o: { cliente: string; contato?
     .join("\n");
 }
 
+// ── visual das mensagens nos grupos (23/12/2026, Matheus: "na correria do dia a dia"): um dado por linha ──
+const situacaoNoGrupo = (r: Pick<Reserva, "status">) => (r.status === "chegou" ? "✅ já chegou" : r.status === "nao_veio" ? "🚫 não veio" : null);
+/** Uma reserva sozinha, com o dia. */
+export const fichaReserva = (r: Reserva, fuso?: string) =>
+  [`📅 ${quandoNoGrupo(r.inicio, fuso)}`, `👥 ${pessoasTxt(r.pessoas)}`, `🙋 *${r.nome}*`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, r.obs ? `📝 ${r.obs}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n");
+/** Várias do mesmo dia: numeradas, com uma linha em branco entre elas. */
+export const listaReservas = (l: Reserva[], fuso?: string) =>
+  l
+    .map((r, i) => [`*${i + 1}* · 🙋 *${r.nome}*`, `🕒 ${horaDe(r.inicio, fuso)} · 👥 ${pessoasTxt(r.pessoas)}`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, r.obs ? `📝 ${r.obs}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n"))
+    .join("\n\n");
+
 /** Lista de um dia para o grupo ("hoje", "amanhã", "20/12"). */
 export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, teste = false) {
   const cfg = await lerConfigReservas(db, clinicaId);
@@ -640,11 +653,9 @@ export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, te
   const estado = cfg.fechados.includes(dia) || !cfg.dias[semanaDe(dia)] ? " (fechado para novas reservas)" : "";
   return [
     `${teste ? "🧪 " : ""}📋 *Reservas de ${diaNoGrupo(dia)}* | ${empresa}${estado}`,
-    ...(l.length
-      ? l.map((r) => `${horaDe(r.inicio, fuso)} · ${pessoasTxt(r.pessoas)} · *${r.nome}*${r.telefone ? ` (${formatarTelefone(r.telefone)})` : ""}${r.obs ? ` · ${r.obs}` : ""}${r.status === "chegou" ? " · ✅ chegou" : r.status === "nao_veio" ? " · não veio" : ""}`)
-      : ["Nenhuma reserva."]),
-    `Total: *${pessoasTxt(total)}* de ${lugaresDoDia(cfg, dia)} lugares`,
-  ].join("\n");
+    l.length ? listaReservas(l, fuso) : "Nenhuma reserva nesse dia.",
+    `📊 Total: *${l.length} ${l.length === 1 ? "reserva" : "reservas"}* · *${total} de ${lugaresDoDia(cfg, dia)}* pessoas`,
+  ].join("\n\n");
 }
 
 /** O cliente usa reservas? (liga as ferramentas da IA e a aba no painel do cliente) */

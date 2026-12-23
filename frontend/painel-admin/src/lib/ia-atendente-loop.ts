@@ -1,3 +1,4 @@
+import { ligarAvisosAgora, umaPorVez } from "./avisos-agora";
 import type { DepsAtendente } from "./ia-atendente";
 
 /**
@@ -69,23 +70,17 @@ function iniciarEntrada() {
   setTimeout(rodar, 20_000).unref?.();
   global_.__synEntrada = setInterval(rodar, ENTRADA_MS);
   global_.__synEntrada.unref?.();
-  // avisos do atendimento nos grupos (29/11/2026), a cada 30 s
-  let avisando = false;
-  const avisos = setInterval(async () => {
-    if (avisando) return;
-    avisando = true;
-    try {
-      const { db } = await import("@/db");
-      const { depsAvisos } = await import("./avisos-grupo-deps");
-      const { rodarAvisos } = await import("./avisos-grupo");
-      const banco = await db();
-      await rodarAvisos(banco, await depsAvisos(banco));
-    } catch (e) {
-      console.error("[avisos do grupo]", e instanceof Error ? e.message : e);
-    } finally {
-      avisando = false;
-    }
-  }, 30_000);
+  // avisos do atendimento nos grupos (29/11/2026): a cada 30 s e, desde 23/12/2026, na hora em que uma
+  // reserva é gravada (avisos-agora.ts)
+  const conferirAvisos = umaPorVez(async () => {
+    const { db } = await import("@/db");
+    const { depsAvisos } = await import("./avisos-grupo-deps");
+    const { rodarAvisos } = await import("./avisos-grupo");
+    const banco = await db();
+    await rodarAvisos(banco, await depsAvisos(banco));
+  });
+  ligarAvisosAgora(conferirAvisos);
+  const avisos = setInterval(conferirAvisos, 30_000);
   avisos.unref?.();
   // fotos de perfil dos contatos (Conversas), de minuto em minuto
   const fotos = setInterval(async () => {

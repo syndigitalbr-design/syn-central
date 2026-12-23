@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
-import { clinicaWhatsapp, mensagens, reservas } from "@/db/schema";
+import { clinicaIa, clinicaRegras, clinicaWhatsapp, mensagens, reservas } from "@/db/schema";
 import { PREFIXO_AUDIO } from "./audio-ia";
 import { rodarAvisos } from "./avisos-grupo";
 import { criarClinica } from "./clinicas";
 import { criarGrupoDoModelo } from "./grupos-cliente";
 import type { Evolution } from "./integracoes/evolution";
+import { dentroDoHorario } from "./regras";
 import { RESERVAS_PADRAO, salvarConfigReservas } from "./reservas";
 import { receberEvento, type Ouvir } from "./whatsapp-entrada";
 
@@ -61,6 +62,13 @@ describe("grupo ✍️ Anotar reservas, do botão até o aviso", () => {
     const rocks = await criarClinica(db, null, { nome: "Rock's Pizzaria", nicho: "estetica" });
     await salvarConfigReservas(db, null, rocks, { ...RESERVAS_PADRAO, ligado: true });
     await db.update(clinicaWhatsapp).set({ instancia: ROCKS, status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, rocks));
+    // os grupos funcionam a qualquer hora (23/12/2026): aqui a IA está desligada e fora do horário o tempo todo
+    const outroDia = (["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const)[new Date(Date.now() - 3 * 86_400_000).getUTCDay()];
+    const fechado = { [outroDia]: [["03:00", "03:01"]] } as unknown as typeof clinicaRegras.$inferInsert.horarios;
+    await db.insert(clinicaRegras).values({ clinicaId: rocks, horarios: fechado }).onConflictDoUpdate({ target: clinicaRegras.clinicaId, set: { horarios: fechado } });
+    await db.update(clinicaIa).set({ modoResposta: "desligado", ligada: false }).where(eq(clinicaIa.clinicaId, rocks));
+    const [regras] = await db.select().from(clinicaRegras).where(eq(clinicaRegras.clinicaId, rocks));
+    expect(dentroDoHorario(regras.horarios, new Date())).toBe(false);
     const evo = evoFalsa();
 
     // os dois botões: criados pelo número da Rock's
@@ -97,7 +105,7 @@ describe("grupo ✍️ Anotar reservas, do botão até o aviso", () => {
     ia.respostas.push(JSON.stringify({ assunto: "reserva", dia: amanha, hora: null, pessoas: 4, nome: null, telefone: null, obs: "" }));
     await receberEvento(db, noAnotar({ conversation: "reserva pra 4 depois de amanhã" }), enviar);
     expect(enviar).toHaveBeenCalledTimes(1);
-    expect(enviar.mock.calls[0][2]).toMatch(/✋ \*Flávio\*, para lançar a reserva falta \*o horário\* e \*o nome de quem reserva\*/);
+    expect(enviar.mock.calls[0][2]).toMatch(/✋ \*Flávio\*, a reserva ainda \*não foi lançada\*[\s\S]*❌ \*Horário: falta\*\n✅ Pessoas: 4\n❌ \*Nome: falta\*/);
 
     // 4. outro assunto: nenhuma resposta
     enviar.mockClear();
