@@ -82,6 +82,21 @@ describe("entrada direta do WhatsApp no painel", () => {
     expect(await receberEvento(db, { ...evento("5511@s.whatsapp.net", "x"), instance: "nao-existe" })).toBe("ignorado: instância sem dono");
   });
 
+  it("grupo que não é do painel não é nem gravado; com a IA ligada nele, é (22/12/2026)", async () => {
+    const { ligarIaNoGrupo } = await import("./quem-responde");
+    expect(await receberEvento(db, evento("120363555@g.us", "churrasco domingo"))).toBe("ignorado: grupo fora do painel");
+    expect(await db.select().from(contatos)).toHaveLength(0);
+    expect(await db.select().from(mensagens)).toHaveLength(0);
+    await ligarIaNoGrupo(db, null, clinica, "120363555@g.us", true);
+    expect(await receberEvento(db, evento("120363555@g.us", "oi"))).toBe("gravada");
+  });
+
+  it("dois números nossos no mesmo grupo: só o número do grupo trata", async () => {
+    await db.insert(recursosControle).values({ tipo: "grupo_whatsapp", nome: "G", slug: "g", whatsappGrupoId: "120363777@g.us", config: { instancia: "syn-outra" } });
+    expect(await receberEvento(db, evento("120363777@g.us", "oi"))).toBe("ignorado: grupo de outro número");
+    expect(await db.select().from(mensagens)).toHaveLength(0);
+  });
+
   it("de ponta a ponta: um número novo manda mensagem e a IA do painel responde para ele", async () => {
     await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true, prompt: "Você é a Bia.", modelo: "claude-haiku-5-5", esperaSegundos: 0, ritmoModo: "padrao" }).where(eq(clinicaIa.clinicaId, clinica));
     await receberEvento(db, evento("5541955554444@s.whatsapp.net", "Oi, quanto custa?"));
@@ -104,6 +119,7 @@ describe("apontar as instâncias para o painel", () => {
       status: vi.fn(async () => "conectado"),
       webhook: vi.fn(async () => ({ ativo: true, url: "https://webhook.syngroup.online/webhook/x", eventos: ["MESSAGES_UPSERT"] })),
       definirWebhook: vi.fn(async () => undefined),
+      ouvirGrupos: vi.fn(async () => true),
     }) as unknown as Evolution;
 
   it("painel não se alcança pela rede interna: NÃO mexe em nada (continua no n8n)", async () => {
@@ -133,6 +149,22 @@ describe("apontar as instâncias para o painel", () => {
     const [w] = await db.select().from(clinicaWhatsapp).where(eq(clinicaWhatsapp.clinicaId, clinica));
     expect(w.webhookUrl).toContain("/api/whatsapp/entrada/");
     expect(await destinoDoWebhook(db)).toBe(w.webhookUrl);
+  });
+
+  it("liga as mensagens de grupo SÓ no número que tem grupo no painel (22/12/2026)", async () => {
+    const painel = (async () => new Response("{}")) as unknown as typeof fetch;
+    const sem = evoFalsa();
+    await prepararEntrada(db, sem, painel);
+    expect(sem.ouvirGrupos).not.toHaveBeenCalled();
+    await db.insert(recursosControle).values({ tipo: "grupo_whatsapp", nome: "Anotar", slug: "anotar", whatsappGrupoId: "120363888@g.us", config: { instancia: "syn-teste-syn" } });
+    const com = evoFalsa();
+    await prepararEntrada(db, com, painel);
+    expect(com.ouvirGrupos).toHaveBeenCalledWith("syn-teste-syn");
+    // a Evolution recusou: avisa no /api/saude, mas as mensagens privadas continuam no painel
+    const ruim = { ...evoFalsa(), ouvirGrupos: vi.fn(async () => Promise.reject(new Error("erro 500"))) } as unknown as Evolution;
+    const r = await prepararEntrada(db, ruim, painel);
+    expect(r.ok).toBe(true);
+    expect(r.detalhe).toContain("Grupos sem chegar: syn-teste-syn");
   });
 
   it("contato no endereço novo (@lid) com o número junto: anota para o digitando ir aos dois (14/12/2026)", async () => {

@@ -82,6 +82,25 @@ describe("Evolution", () => {
   });
 });
 
+describe("ouvirGrupos (22/12/2026)", () => {
+  it("liga só os grupos e mantém as outras opções como estavam", async () => {
+    const f = vi.fn<Fetch>(async (url) =>
+      String(url).includes("/settings/find/") ? resposta(200, { rejectCall: true, msgCall: "", groupsIgnore: true, alwaysOnline: false, readMessages: true, readStatus: false, syncFullHistory: false, wavoipToken: "" }) : resposta(201, {}),
+    );
+    expect(await evo(f).ouvirGrupos("syn-a")).toBe(true);
+    expect(String(f.mock.calls[1][0])).toBe("https://evo.teste/settings/set/syn-a");
+    expect(JSON.parse(String(f.mock.calls[1][1]?.body))).toEqual({ rejectCall: true, groupsIgnore: false, alwaysOnline: false, readMessages: true, readStatus: false, syncFullHistory: false });
+  });
+  it("já ligado: não mexe; erro na leitura: não grava nada por cima", async () => {
+    const ok = vi.fn<Fetch>(async () => resposta(200, { groupsIgnore: false }));
+    expect(await evo(ok).ouvirGrupos("syn-a")).toBe(false);
+    expect(ok).toHaveBeenCalledTimes(1);
+    const ruim = vi.fn<Fetch>(async () => resposta(404, {}));
+    await expect(evo(ruim).ouvirGrupos("syn-a")).rejects.toThrow(/não mostrou as opções/);
+    expect(ruim).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("perfil do WhatsApp conectado", () => {
   it("lê o formato novo (lista plana)", async () => {
     const f = vi.fn<Fetch>(async () =>

@@ -48,6 +48,7 @@ function evoFalsa(sobrescrever: Partial<Evolution> = {}): Evolution {
     })),
     numeroTemWhatsapp: vi.fn(async () => true),
     webhook: vi.fn(async () => null),
+    ouvirGrupos: vi.fn(async () => true),
     definirWebhook: vi.fn(async () => {}),
     baixarMidia: vi.fn(async () => null),
     apagar: vi.fn(async () => true),

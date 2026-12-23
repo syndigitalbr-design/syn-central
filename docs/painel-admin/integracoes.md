@@ -33,6 +33,7 @@ Cabeçalho: `apikey: <EVOLUTION_API_KEY>`. Código: `src/lib/integracoes/evoluti
 | Método e caminho | Quando | Para quê |
 |---|---|---|
 | `POST /instance/create` | Clínica → WhatsApp → Conectar | Cria a instância `syn-<slug-da-clínica>` (Baileys, com QR Code, ignora grupos). Se `N8N_WEBHOOK_WHATSAPP` estiver preenchido, já liga o webhook com os eventos `MESSAGES_UPSERT` e `CONNECTION_UPDATE` |
+| `GET /settings/find/{instância}` e `POST /settings/set/{instância}` | Ao criar um grupo e de 10 em 10 min (`prepararEntrada`) | Desliga o "ignorar grupos" só nos números que têm grupo no painel, sem mudar as outras opções. A entrada descarta os grupos que não são do painel, sem gravar |
 | `GET /instance/connect/{instância}` | Gerar QR Code | Pega o QR Code (o mesmo que a Evolution mostra no manager) |
 | `GET /instance/connectionState/{instância}` | A cada 3 s com o QR aberto | Confere se conectou |
 | `GET /instance/fetchInstances` | Verificar a chave | Conta quantas conexões existem (prova que a chave funciona) |

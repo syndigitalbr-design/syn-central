@@ -94,6 +94,26 @@ export async function destinoDoWebhook(db: Db): Promise<string | undefined> {
   return (await lerChave(db, "N8N_WEBHOOK_WHATSAPP")) || undefined;
 }
 
+/** Os números que têm grupo no painel, ou a IA ligada em algum grupo do próprio cliente. */
+async function instanciasComGrupo(db: Db): Promise<Set<string>> {
+  const usa = new Set<string>();
+  const grupos = await db
+    .select({ config: recursosControle.config })
+    .from(recursosControle)
+    .where(and(isNotNull(recursosControle.whatsappGrupoId), isNull(recursosControle.excluidoEm)));
+  for (const g of grupos) {
+    const i = (g.config as { instancia?: string } | null)?.instancia;
+    if (i) usa.add(i);
+  }
+  const { lerGrupos } = await import("./quem-responde");
+  const clientes = await db.select({ id: clinicaWhatsapp.clinicaId, i: clinicaWhatsapp.instancia }).from(clinicaWhatsapp).where(isNotNull(clinicaWhatsapp.instancia));
+  for (const c of clientes) {
+    const cfg = await lerGrupos(db, c.id);
+    if (cfg.modo === "todos" || (cfg.modo === "escolhidos" && cfg.liberados.length)) usa.add(c.i!);
+  }
+  return usa;
+}
+
 /**
  * Confere se o painel se alcança pelo endereço interno e, se sim, aponta o webhook de TODAS as
  * instâncias (clientes e Controle) para ele e desliga o WF 02 do n8n. Roda quando o painel liga e
@@ -142,7 +162,9 @@ export async function prepararEntrada(
   const instancias = [
     ...new Set([...deClientes, ...doControle].map((x) => x.i!)),
   ];
+  const comGrupo = await instanciasComGrupo(db);
   const erros: string[] = [];
+  const semGrupos: string[] = [];
   for (const i of instancias) {
     try {
       if ((await evo.status(i)) === "inexistente") continue;
@@ -154,6 +176,16 @@ export async function prepararEntrada(
         .where(eq(clinicaWhatsapp.instancia, i));
     } catch (e) {
       erros.push(`${i}: ${e instanceof Error ? e.message : e}`);
+      continue;
+    }
+    // só os números que têm grupo no painel recebem mensagem de grupo (22/12/2026)
+    if (comGrupo.has(i)) {
+      try {
+        if (await evo.ouvirGrupos(i)) console.log(`[entrada whatsapp] ${i}: mensagens de grupo ligadas`);
+      } catch (e) {
+        console.error(`[entrada whatsapp] grupos de ${i}`, e instanceof Error ? e.message : e);
+        semGrupos.push(i);
+      }
     }
   }
   // o WF 02 do n8n respondia uma mensagem fixa (só para um número): desliga, já que o painel
@@ -171,7 +203,7 @@ export async function prepararEntrada(
     em,
     detalhe: erros.length
       ? `Mensagens direto no painel, menos: ${erros.join("; ")}`
-      : "As mensagens do WhatsApp chegam direto no painel.",
+      : `As mensagens do WhatsApp chegam direto no painel.${semGrupos.length ? ` Grupos sem chegar: ${semGrupos.join(", ")}.` : ""}`,
   };
   await gravarPreferencia(db, CHAVE_SITUACAO, s);
   return { ...s, instancias };
@@ -426,7 +458,7 @@ async function gravarUma(
     null;
   if (grupo) {
     const [r] = await db
-      .select({ id: recursosControle.id })
+      .select({ id: recursosControle.id, config: recursosControle.config })
       .from(recursosControle)
       .where(
         and(
@@ -434,7 +466,12 @@ async function gravarUma(
           isNull(recursosControle.excluidoEm),
         ),
       );
-    if (r) dono = { clinicaId: null, recursoId: r.id };
+    if (r) {
+      // dois números nossos no mesmo grupo: só o número do grupo trata (senão um responderia ao outro)
+      const doGrupo = (r.config as { instancia?: string } | null)?.instancia;
+      if (doGrupo && doGrupo !== instancia) return "ignorado: grupo de outro número";
+      dono = { clinicaId: null, recursoId: r.id };
+    }
   }
   if (!dono) {
     // API oficial (03/12/2026): o "meta:<Phone Number ID>" acha o cliente pelo número na Meta
@@ -453,6 +490,12 @@ async function gravarUma(
     if (c) dono = { clinicaId: c.id, recursoId: null };
   }
   if (!dono) return "ignorado: instância sem dono";
+  // 22/12/2026: grupo que não é do painel (família, amigos, fornecedores do dono) não é nem gravado.
+  // Só entra se a IA do cliente estiver ligada nele.
+  if (grupo && dono.clinicaId) {
+    const { grupoLiberado, lerGrupos } = await import("./quem-responde");
+    if (!grupoLiberado(await lerGrupos(db, dono.clinicaId), telefone)) return "ignorado: grupo fora do painel";
+  }
   // grupo ✍️ Anotar reservas (22/12/2026): áudio da equipe é transcrito e vira reserva
   const anotar = grupo && dono.recursoId ? await (await import("./reservas-grupo")).grupoDeAnotar(db, dono.recursoId) : null;
   const ouvirAnotar = !!(anotar && audio && ouvir);

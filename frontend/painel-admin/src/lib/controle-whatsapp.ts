@@ -410,6 +410,10 @@ export async function criarGrupoWhatsapp(
       "Esse é o próprio número que cria o grupo: ele já entra sozinho, como administrador. Coloque pelo menos outra pessoa.",
     );
   const jid = await evo.criarGrupo(origem.instancia, d.nome.trim(), outros, d.descricao);
+  // o que escreverem no grupo precisa chegar ao painel; se falhar agora, a conferência de 10 em 10 min tenta de novo
+  await Promise.resolve()
+    .then(() => evo.ouvirGrupos(origem.instancia))
+    .catch((e) => console.error("[grupo novo] ouvir grupos", e instanceof Error ? e.message : e));
   return gravarGrupo(db, adminId, d, jid, origem, true);
 }
 

@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 23/12/2026
+
+- **Reservas de mesa (grupo Anotar reservas)** — **Corrigido: a IA não anotava as reservas escritas no grupo "✍️ Anotar reservas" porque as mensagens de grupo não chegavam ao painel.** Link: https://admin.syngroup.online/clinicas → (cliente) → Reservas. O número de cada cliente era conectado ignorando os grupos. Agora o painel liga isso sozinho nos números que têm grupo cadastrado (até 1 minuto depois de o painel ligar, e confere de 10 em 10 minutos). Vale também para os comandos no grupo 🍽️ Reservas ("hoje", "fechar sexta"), para "IA 1234" nos grupos de alertas e para o grupo Fale com a IA. Os outros grupos do celular do cliente (família, amigos) continuam fora: o painel não grava nem lê nada deles.
+
 ## 22/12/2026
 
 - **Conversas (mais leve)** — **A lista de conversas agora abre com 30 e só carrega mais quando você rola para baixo, no admin e no painel do cliente.** Link: https://admin.syngroup.online/clinicas → (cliente) → Conversas. Antes o admin abria 200 de uma vez, e o painel do cliente lia o texto de todas as mensagens de todas as conversas a cada atualização, o que gastava muita memória do servidor. Os números dos filtros continuam contando todas as conversas. Exportar conversas continua mostrando os contatos (até 500), mas só busca a lista quando a janela abre.

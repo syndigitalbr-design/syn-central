@@ -687,6 +687,32 @@ export function criarEvolution(cfg: Config) {
       );
     },
 
+    /**
+     * Faz a instância ENTREGAR as mensagens de grupo (22/12/2026: toda instância nasce com "ignorar
+     * grupos", e o grupo Anotar reservas nunca chegava ao painel). Vale na hora, sem reconectar. A
+     * Evolution troca TODAS as opções de uma vez, então lê as atuais e muda só esta. Quem descarta os
+     * grupos que não são do painel é a entrada (whatsapp-entrada.ts). Devolve true se precisou ligar.
+     */
+    async ouvirGrupos(instancia: string): Promise<boolean> {
+      const { status, dados } = await chamar("GET", `/settings/find/${nome(instancia)}`);
+      if (status >= 400) throw new Error(`A Evolution não mostrou as opções do número (erro ${status}).`);
+      const s = (dados ?? {}) as Record<string, unknown>;
+      if (s.groupsIgnore === false) return false;
+      const texto = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+      const r = await chamar("POST", `/settings/set/${nome(instancia)}`, {
+        rejectCall: s.rejectCall === true,
+        msgCall: texto(s.msgCall),
+        groupsIgnore: false,
+        alwaysOnline: s.alwaysOnline === true,
+        readMessages: s.readMessages === true,
+        readStatus: s.readStatus === true,
+        syncFullHistory: s.syncFullHistory === true,
+        wavoipToken: texto(s.wavoipToken),
+      });
+      if (r.status >= 400) throw new Error(`A Evolution não ligou as mensagens de grupo (erro ${r.status}).`);
+      return true;
+    },
+
     /** Para onde a instância manda as mensagens (null = sem webhook ou instância inexistente). */
     async webhook(instancia: string): Promise<WebhookEvolution | null> {
       const { status, dados } = await chamar(
