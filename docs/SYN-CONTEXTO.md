@@ -30,10 +30,11 @@
   - Dashboard financeiro, Contratos, Auditoria e Configurações: aparência, acessos, APIs,
     comportamento da IA, painel do cliente.
 - **Painel do cliente:**
-  - Início, Conversas (carregam aos poucos), CRM, Relatórios, Painéis BI (PRO e ELITE), Minha IA,
-    WhatsApp, Contrato e Configurações.
+  - Início, Conversas (carregam aos poucos), CRM, Agenda, **Datas especiais** (24/12/2026: dia aberto
+    fora do padrão e happy hour a mais, sem mexer no prompt), Relatórios, Painéis BI (PRO e ELITE),
+    Minha IA, WhatsApp, Contrato e Configurações.
   - Um login por cliente, criado pela SYN.
-- **Banco:** migrations até a `0061` (0061: reservas de mesa, tabela `reservas`; 0060: arquivos da base que a IA manda; 0059: modo humanizado é o padrão de todos; 0056: `clinica_whatsapp.conectado_em`; 0057: convidados e local da agenda; 0058: horário da agenda separado do das Regras) (0053: prospecção com IA; 0054: Google Agenda do próprio cliente e fuso da agenda). Lista em [painel-admin/banco.md](painel-admin/banco.md).
+- **Banco:** migrations até a `0064` (0064: datas especiais do cliente, 24/12/2026; 0061: reservas de mesa, tabela `reservas`; 0060: arquivos da base que a IA manda; 0059: modo humanizado é o padrão de todos; 0056: `clinica_whatsapp.conectado_em`; 0057: convidados e local da agenda; 0058: horário da agenda separado do das Regras) (0053: prospecção com IA; 0054: Google Agenda do próprio cliente e fuso da agenda). Lista em [painel-admin/banco.md](painel-admin/banco.md).
 - **O que mudou, dia a dia:** [CHANGELOG.md](CHANGELOG.md).
 
 ## 0. Mapa da documentação

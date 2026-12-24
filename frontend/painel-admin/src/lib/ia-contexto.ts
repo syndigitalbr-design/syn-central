@@ -14,6 +14,7 @@ import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { BLOCO_AGENDA_FERRAMENTAS } from "./agenda-ferramentas";
 import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
+import { blocoDatasEspeciais, lerDatasEspeciais } from "./datas-especiais";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -392,7 +393,10 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const prioridade = blocoPrioridade(cats);
   // agenda real (Google conectado): UM bloco só de agenda, DEPOIS do prompt da empresa (04/12/2026)
   const real = !!ia?.agenda && !!(await contaAgendaDoCliente(db, clinicaId));
-  const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), new Date(Date.now() - fusoMs(ia.fuso)).toISOString().slice(0, 10), real) : "";
+  const hoje = new Date(Date.now() - fusoMs(ia?.fuso)).toISOString().slice(0, 10);
+  const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), hoje, real) : "";
+  // datas especiais (24/12/2026): o próprio cliente cadastra; vão DEPOIS do prompt, com ou sem agenda
+  const datas = blocoDatasEspeciais(await lerDatasEspeciais(db, clinicaId), hoje);
   const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
   // reservas de mesa (18/12/2026): com elas ligadas, "sem agenda" deixa claro que reserva de mesa pode
   const { iaReserva, lerConfigReservas, BLOCO_SEM_AGENDA_COM_RESERVA } = await import("./reservas");
@@ -400,7 +404,7 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const { BLOCO_RESERVAS_FERRAMENTAS, blocoReservasLivres } = await import("./reservas-ferramentas");
   const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? (comReservas ? BLOCO_SEM_AGENDA_COM_RESERVA : BLOCO_SEM_AGENDA) : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
-  const fixo = [...extras, prompt, ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const fixo = [...extras, prompt, ...(datas ? [datas] : []), ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
   return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora, simulacao) : ""].filter(Boolean);
 }

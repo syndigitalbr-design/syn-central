@@ -4,7 +4,7 @@ import { clinicaIa, reservas } from "@/db/schema";
 import { lerInicio } from "./agenda-ia";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
-import { criarReserva, diaDe, lerConfigReservas, type ConfigReservas } from "./reservas";
+import { criarReserva, diaDe, janelaDoDia, lerConfigReservas, type ConfigReservas } from "./reservas";
 
 /**
  * COLAR VÁRIAS RESERVAS (21/12/2026, pedido do Matheus: subir as reservas reais da Rock's que estavam
@@ -47,7 +47,7 @@ export function lerLinhas(texto: string, agora: Date, cfg: Pick<ConfigReservas, 
       let hora = m[4] !== undefined ? `${doisDig(+m[4])}:${m[5] ?? "00"}` : "";
       if (hora && (+hora.slice(0, 2) > 23 || +hora.slice(3) > 59)) return { linha, erro: "Hora inválida (use 20:00)." };
       if (!hora) {
-        hora = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()]?.abre ?? "19:00";
+        hora = janelaDoDia(cfg, dia)?.abre ?? "19:00";
         obs.push("horário a confirmar");
       }
       let pessoas: number | undefined;

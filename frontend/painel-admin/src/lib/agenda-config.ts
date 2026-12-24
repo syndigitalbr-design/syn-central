@@ -4,6 +4,7 @@ import {
   clinicaAgenda,
   type BloqueioAgenda,
   type CombinadosAgenda,
+  type DataEspecial,
   type Horarios,
   type ProfissionalAgenda,
   type ServicoAgenda,
@@ -33,6 +34,8 @@ export type ConfigAgenda = {
   convidados: string[];
   /** Endereço ou link que vai no evento. */
   local: string;
+  /** Só leitura (24/12/2026): datas especiais, salvas à parte (src/lib/datas-especiais.ts). */
+  datasEspeciais?: DataEspecial[];
 };
 
 export const AGENDA_PADRAO: ConfigAgenda = {
@@ -226,6 +229,7 @@ export async function lerConfigAgenda(
     lembreteTexto: r.lembreteTexto,
     convidados: r.convidados,
     local: r.local,
+    datasEspeciais: r.datasEspeciais,
   };
 }
 

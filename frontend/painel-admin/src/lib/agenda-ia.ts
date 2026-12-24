@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { clinicaAgenda, clinicaIa, type BloqueioAgenda, type Horarios } from "@/db/schema";
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { minutosDoBloco } from "./agenda-resumo";
+import { aberturasDoDia } from "./datas-especiais";
 
 const QUINZE_MIN = 15 * 60_000;
 import { avisarTelaMudou } from "./ao-vivo";
@@ -70,6 +71,8 @@ export function horariosLivres(p: {
   intervaloMin?: number;
   /** Dias fechados (feriado, férias…). */
   bloqueios?: BloqueioAgenda[];
+  /** Datas especiais "abre" (24/12/2026): nesse dia vale este horário, e não o do dia da semana. */
+  aberturas?: Record<string, [string, string][]>;
   /** Fuso do cliente (padrão Brasília). */
   fuso?: string;
 }): Date[] {
@@ -85,14 +88,16 @@ export function horariosLivres(p: {
     const meiaNoite = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + d) + FUSO;
     const dataDia = new Date(meiaNoite - FUSO);
     const dia = DIAS[dataDia.getUTCDay()];
-    if (p.bloqueios?.length && diaFechado(`${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`, p.bloqueios)) continue;
+    const dataTexto = `${dataDia.getUTCFullYear()}-${dois(dataDia.getUTCMonth() + 1)}-${dois(dataDia.getUTCDate())}`;
+    if (p.bloqueios?.length && diaFechado(dataTexto, p.bloqueios)) continue;
+    const faixas = p.aberturas?.[dataTexto] ?? horarios[dia] ?? [];
     // em blocos (05/12/2026, "marcou 8h, dura 20 min, intervalo de 40: o próximo livre é 9h"): cada
     // horário livre começa depois do anterior + atendimento + intervalo (arredondado para 15 min). Se um
     // compromisso do Google atrapalha, o próximo começa logo depois dele + intervalo. Assim aparecem
     // TODOS os horários que cabem, e não só os que caíam numa grade fixa.
     const bloco = minutosDoBloco(dur / 60_000, folga / 60_000) * 60_000;
     const redondo = (t: number) => meiaNoite + Math.ceil((t - meiaNoite) / QUINZE_MIN) * QUINZE_MIN;
-    for (const [abre, fecha] of horarios[dia] ?? []) {
+    for (const [abre, fecha] of faixas) {
       const inicioDia = meiaNoite + minutos(abre) * 60_000;
       const fimDia = meiaNoite + minutos(fecha) * 60_000;
       // antecedência: pula para o primeiro bloco depois do mínimo (mantém 8h, 9h, 10h…)
@@ -226,7 +231,7 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
  * fechados e, para serviços com outra duração (até 3 durações diferentes), uma lista própria.
  */
 export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horarios>, agora: Date, duracaoMin: number, cfg: ConfigAgenda, fuso?: string) {
-  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso };
+  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, aberturas: aberturasDoDia(cfg.datasEspeciais), fuso };
   const porDuracao = new Map<number, string[]>();
   for (const s of cfg.servicos) if (s.duracaoMin !== duracaoMin) porDuracao.set(s.duracaoMin, [...(porDuracao.get(s.duracaoMin) ?? []), s.nome]);
   const outras = [...porDuracao].slice(0, 3).map(([d, nomes]) => ({ nomes: nomes.join(", "), duracaoMin: d, livres: horariosLivres({ ...base, duracaoMin: d }) }));

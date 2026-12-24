@@ -54,7 +54,17 @@ export type ConfigReservas = {
    * (não de pessoas; 0 = domingo; null = sem limite próprio) e hora própria até quando a mesa fica guardada. null = a casa não tem.
    */
   bistro: { semana: (number | null)[]; ate: string } | null;
+  /**
+   * SÓ LEITURA (24/12/2026): dias abertos fora do padrão, vindos das Datas especiais do cliente
+   * (src/lib/datas-especiais.ts). Nesse dia vale esta janela, e não a do dia da semana. Nunca é salvo aqui.
+   */
+  extras?: Record<string, Janela>;
 };
+
+/** Janela de reservas de um dia (AAAA-MM-DD): a da data especial, senão a do dia da semana; null = não aceita. */
+export function janelaDoDia(cfg: Pick<ConfigReservas, "dias" | "extras">, dia: string): Janela | null {
+  return cfg.extras?.[dia] ?? cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()] ?? null;
+}
 
 /** Com reservas ligadas e agenda desligada: a regra "você não marca horários" não pode barrar reserva de mesa. */
 export const BLOCO_SEM_AGENDA_COM_RESERVA =
@@ -148,6 +158,13 @@ export type Simulacao = boolean | "sempre";
 export const iaReserva = (cfg: ConfigReservas, simulacao: Simulacao = false) => cfg.ligado || simulacao === "sempre" || (simulacao && cfg.soTeste);
 
 export async function lerConfigReservas(db: Db, clinicaId: string): Promise<ConfigReservas> {
+  const cfg = await lerConfigReservasSalva(db, clinicaId);
+  const { janelasDeReserva, lerDatasEspeciais } = await import("./datas-especiais");
+  const extras = janelasDeReserva(await lerDatasEspeciais(db, clinicaId), cfg.dias);
+  return Object.keys(extras).length ? { ...cfg, extras } : cfg;
+}
+
+async function lerConfigReservasSalva(db: Db, clinicaId: string): Promise<ConfigReservas> {
   const [r] = await db.select({ valor: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chaveCfg(clinicaId)));
   if (!r) return { ...RESERVAS_PADRAO, dias: [...RESERVAS_PADRAO.dias] };
   try {
@@ -306,9 +323,9 @@ export function conferirReserva(cfg: ConfigReservas, inicio: Date, pessoas: numb
   }
   if (dia > somarDia(diaDe(agora, fuso), cfg.diasAFrente)) return `Só dá para reservar até ${cfg.diasAFrente} dias à frente.`;
   if (cfg.fechados.includes(dia)) return `${diaLegivel(dia)} está fechado para reservas.`;
-  const j = cfg.dias[semanaDe(dia)];
+  const j = janelaDoDia(cfg, dia);
   if (!j) return `Não aceitamos reserva na ${DIAS_SEMANA[semanaDe(dia)]}.`;
-  if (hora < j.abre || hora > j.fecha) return `Na ${DIAS_SEMANA[semanaDe(dia)]}, as reservas são das ${j.abre} às ${j.fecha}.`;
+  if (hora < j.abre || hora > j.fecha) return `${cfg.extras?.[dia] ? `Em ${diaLegivel(dia)}` : `Na ${DIAS_SEMANA[semanaDe(dia)]}`}, as reservas são das ${j.abre} às ${j.fecha}.`;
   return faltaLugar(cfg, dia, pessoas, ocupados);
 }
 
@@ -379,7 +396,7 @@ export async function textoDisponibilidade(db: Db, clinicaId: string, agora: Dat
     for (const r of await db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, false), gte(reservas.inicio, de), lt(reservas.inicio, ate))))
       noBistro.set(diaDe(r.inicio, fuso), (noBistro.get(diaDe(r.inicio, fuso)) ?? 0) + reservasNoBistro([r]));
   return lista.map((dia) => {
-    const j = cfg.dias[semanaDe(dia)];
+    const j = janelaDoDia(cfg, dia);
     if (cfg.fechados.includes(dia) || !j) return `${diaLegivel(dia)}: fechado para reservas`;
     const livres = Math.max(0, lugaresDoDia(cfg, dia) - (ocup.get(dia) ?? 0));
     const lim = limiteBistro(cfg, dia);
@@ -728,7 +745,7 @@ export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, te
   const { fuso, empresa } = await fusoEEmpresa(db, clinicaId);
   const l = (await reservasDoDia(db, clinicaId, dia, fuso, teste)).filter((r) => r.status !== "cancelada");
   const total = l.reduce((t, r) => t + r.pessoas, 0);
-  const estado = cfg.fechados.includes(dia) || !cfg.dias[semanaDe(dia)] ? " (fechado para novas reservas)" : "";
+  const estado = cfg.fechados.includes(dia) || !janelaDoDia(cfg, dia) ? " (fechado para novas reservas)" : "";
   return [
     `${teste ? "🧪 " : ""}📋 *Reservas de ${diaNoGrupo(dia)}* | ${empresa}${estado}`,
     l.length ? listaReservas(l, fuso) : "Nenhuma reserva nesse dia.",

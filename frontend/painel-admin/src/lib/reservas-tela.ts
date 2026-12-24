@@ -17,6 +17,7 @@ import {
   lerConfigReservas,
   limitesDoDia,
   lugaresDoDia,
+  janelaDoDia,
   marcarPresenca,
   ocupacaoPorDia,
   reservasDoDia,
@@ -56,7 +57,7 @@ export async function dadosDaTela(clinicaId: string, diaPedido: string | undefin
     limite: lugaresDoDia(cfg, dia),
     bistro: cfg.bistro && { limite: limiteBistro(cfg, dia), feitas: reservasNoBistro(lista) },
     ocupados: lista.filter((r) => !r.teste && (r.status === "confirmada" || r.status === "chegou")).reduce((t, r) => t + r.pessoas, 0),
-    proximos: dias.map((d) => ({ dia: d, ocupados: ocup.get(d) ?? 0, limite: lugaresDoDia(cfg, d), aberto: !!cfg.dias[new Date(`${d}T12:00:00Z`).getUTCDay()] && !cfg.fechados.includes(d) })),
+    proximos: dias.map((d) => ({ dia: d, ocupados: ocup.get(d) ?? 0, limite: lugaresDoDia(cfg, d), aberto: !!janelaDoDia(cfg, d) && !cfg.fechados.includes(d) })),
   };
 }
 

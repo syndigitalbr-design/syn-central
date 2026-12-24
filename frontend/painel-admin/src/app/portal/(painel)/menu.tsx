@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Bot, CalendarDays, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, UtensilsCrossed, X } from "lucide-react";
+import { Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, UtensilsCrossed, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -12,6 +12,7 @@ const ITENS: [string, string, typeof House][] = [
   ["/agenda", "Agenda", CalendarDays],
   // 18/12/2026: só aparece para quem tem as reservas de mesa ligadas pela SYN
   ["/reservas", "Reservas", UtensilsCrossed],
+  ["/datas-especiais", "Datas especiais", CalendarHeart],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/minha-ia", "Minha IA", Bot],
   ["/formulario", "Formulários", ClipboardList],

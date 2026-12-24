@@ -5,6 +5,7 @@ import { clinicaIa, clinicas, contatos, eventos } from "@/db/schema";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { duracaoDoServico, lerConfigAgenda, servicoDaLista } from "./agenda-config";
 import { horariosDaAgenda } from "./agenda-horario";
+import { aberturasDoDia } from "./datas-especiais";
 import { cancelarHorario, googleAgendaPadrao, horariosDoContato, remarcarHorario, agendarLembrete, type GoogleAgenda } from "./agenda-contato";
 import { esquecerAgenda, horariosLivres, janelaDeDias, lerInicio, livresComConfig, quandoLegivel, type Intervalo, type LerAgenda } from "./agenda-ia";
 import { avancarSozinho } from "./cliente/crm";
@@ -127,7 +128,7 @@ async function conferirLivre(db: Db, c: ContextoFerramentas, inicio: Date, durac
   const r = { horarios: await horariosDaAgenda(db, c.clinicaId) };
   let ocupados: Intervalo[] = await (c.ler ?? lerPadrao)(db, c.conta, c.agora, new Date(c.agora.getTime() + (cfg.diasAFrente + 1) * 86_400_000));
   if (ignorar) ocupados = ocupados.filter((o) => o.inicio.getTime() !== ignorar.getTime());
-  const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: duracao, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso: c.fuso });
+  const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: duracao, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, aberturas: aberturasDoDia(cfg.datasEspeciais), fuso: c.fuso });
   if (livres.some((l) => l.getTime() === inicio.getTime())) return { livre: true as const };
   const dia = quandoLegivel(inicio, c.fuso).slice(0, 9);
   const noDia = livres.filter((l) => quandoLegivel(l, c.fuso).slice(0, 9) === dia).map((l) => quandoLegivel(l, c.fuso).slice(-5));
@@ -147,7 +148,7 @@ export async function executarFerramenta(db: Db, c: ContextoFerramentas, nome: s
         const dia = janela.find((d) => d.data === data);
         if (!dia) return { ok: true, texto: `${data} está fora do prazo de agendamento (dá para marcar de ${janela[0].rotulo} até ${janela.at(-1)!.rotulo}). Não ofereça horário nesse dia.` };
         if (dia.fechado) return { ok: true, texto: `${dia.rotulo}: FECHADO (sem atendimento). Não ofereça horário nesse dia.` };
-        const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: dur, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, fuso: c.fuso }).filter((l) => janelaDeDias(l, 1, c.fuso)[0].data === data);
+        const livres = horariosLivres({ ocupados, horarios: r?.horarios ?? {}, agora: c.agora, duracaoMin: dur, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, aberturas: aberturasDoDia(cfg.datasEspeciais), fuso: c.fuso }).filter((l) => janelaDeDias(l, 1, c.fuso)[0].data === data);
         return { ok: true, texto: `${dia.rotulo}, horários LIVRES (${dur} min): ${livres.length ? livres.map((l) => quandoLegivel(l, c.fuso).slice(-5)).join(", ") : "nenhum (dia cheio ou fora do expediente)"}. Não existe outro horário livre nesse dia.` };
       }
       return { ok: true, texto: livresComConfig(ocupados, r?.horarios ?? {}, c.agora, dur, cfg, c.fuso) };

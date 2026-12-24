@@ -1,0 +1,1 @@
+ALTER TABLE "clinica_agenda" ADD COLUMN "datas_especiais" jsonb DEFAULT '[]'::jsonb NOT NULL;

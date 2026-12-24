@@ -16,6 +16,7 @@ const ABAS: [string, string][] = [
   ["ia", "IA"],
   ["agenda", "Agenda"],
   ["reservas", "Reservas"],
+  ["datas", "Datas especiais"],
   ["base", "Base de dados"],
   ["followup", "Follow-up"],
   ["formulario", "Formulário"],
