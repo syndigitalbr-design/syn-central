@@ -205,6 +205,8 @@ export async function cadastrarLinhas(
   canalPadrao: string,
   acao: "crm.importar" | "crm.minerar" = "crm.importar",
   primeira = 1,
+  /** Com quem os leads ficam (24/12/2026: quem traz com a IA já recebe os seus). Vazio = sem dono. */
+  responsavelId?: string,
 ): Promise<ResultadoImportacao> {
   const existentes = await db.select({ empresa: crmContatos.empresa, telefone: crmContatos.telefone, whatsapp: crmContatos.whatsapp, email: crmContatos.email }).from(crmContatos);
   const fones = new Set(existentes.flatMap((e) => [e.telefone, e.whatsapp]).filter(Boolean).map((t) => soDigitos(t!).slice(-9)));
@@ -242,6 +244,7 @@ export async function cadastrarLinhas(
         // origem da própria linha (cadastro rápido) ou a escolhida para todas
         canalOrigem: pegar(l, "canal") || canalPadrao,
         etapa: "lead_frio",
+        responsavelId,
       });
       r.criados++;
       if (fone9.length >= 8) fones.add(fone9);

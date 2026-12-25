@@ -92,6 +92,6 @@ export async function puxarDoMonte(db: Db, adminId: string | null, para: string,
   const quantos = Math.max(1, Math.min(200, Math.floor(n)));
   const { lista } = await triagem(db, f);
   const ids = lista.slice(0, quantos).map((l) => l.id);
-  if (!ids.length) throw new Error("O monte está vazio: traga leads com a IA na aba Prospecção.");
+  if (!ids.length) throw new Error("Não tem lead sem dono. Traga mais com a IA em Prospecção → Trazer leads.");
   return distribuir(db, adminId, ids, para);
 }

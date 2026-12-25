@@ -107,6 +107,7 @@ export const ACOES: Record<string, Acao> = {
   "crm.modelo.criar": { rotulo: "Criou modelo de mensagem", frase: "criou o modelo de mensagem {alvo}", tipo: "criou" },
   "crm.modelo.editar": { rotulo: "Alterou modelo de mensagem", frase: "alterou o modelo de mensagem {alvo}", tipo: "alterou" },
   "crm.modelo.excluir": { rotulo: "Excluiu modelo de mensagem", frase: "excluiu o modelo de mensagem {alvo}", tipo: "apagou" },
+  "crm.prospeccao.desfazer": { rotulo: "Desfez um clique da Prospecção", frase: "desfez o último registro do lead {alvo}", tipo: "alterou" },
   "crm.adiar": { rotulo: "Adiou follow-ups", frase: "adiou o próximo contato de leads", tipo: "alterou" },
   "crm.responsavel": { rotulo: "Trocou responsável de leads", frase: "trocou o responsável de leads", tipo: "alterou" },
   "crm.importar": { rotulo: "Importou leads de planilha", frase: "importou leads de uma planilha", tipo: "criou" },

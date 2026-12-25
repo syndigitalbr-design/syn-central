@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import { contatos, conversas, mensagens } from "@/db/schema";
@@ -85,6 +86,19 @@ describe("a lista de conversas abre com 30 e cresce ao rolar (22/12/2026)", () =
     expect((await listarContatos(db, dono, 1, { so: "contatos", id: cts[0].id })).map((c) => c.nome)).toEqual(["C0"]);
     expect(await listarContatos(db, { tipo: "clinica", id: outro }, 1, { so: "contatos", id: cts[0].id })).toEqual([]);
     expect((await listarContatos(db, dono, 1, { semFoto: true }))[0].foto).toBeNull();
+
+    // 23/12/2026: blocos de 30 lidos sozinhos, e a busca procura em todas (nome sem acento ou telefone)
+    const { blocoDeConversas } = await import("./conversas-lista");
+    const b1 = await blocoDeConversas(db, dono, { so: "contatos", bloco: 1 });
+    expect([b1.total, b1.linhas.length, b1.linhas[0].nome, b1.linhas[14].nome]).toEqual([45, 15, "C14", "C0"]);
+    expect(b1.linhas[0].texto).toHaveLength(160);
+    expect((await blocoDeConversas(db, dono, { so: "contatos", bloco: 2 })).linhas).toEqual([]);
+    await db.update(contatos).set({ nome: "João da Conceição 100%", telefone: "5515999990001" }).where(eq(contatos.id, cts[0].id));
+    const achar = async (busca: string, d: { tipo: "clinica"; id: string } = dono) => (await blocoDeConversas(db, d, { so: "contatos", bloco: 0, busca })).linhas.map((l) => l.nome);
+    for (const busca of ["joao", "CONCEICAO joão", "(15) 99999-0001", "100%", "99990001"]) expect(await achar(busca), busca).toEqual(["João da Conceição 100%"]);
+    expect(await achar("ninguém")).toEqual([]);
+    expect(await achar("joao", { tipo: "clinica", id: outro })).toEqual([]);
+    await db.update(contatos).set({ nome: "C0" }).where(eq(contatos.id, cts[0].id));
 
     // painel do cliente: só o resumo de cada conversa (sem o texto inteiro nem as fotos)
     const { lista } = await conversasPainel(db, id, "todas", "", quando(45, 0));

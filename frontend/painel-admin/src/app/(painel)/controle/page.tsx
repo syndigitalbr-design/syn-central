@@ -1,4 +1,4 @@
-import { quantasVer, quantosContatos } from "@/lib/conversas";
+import { quantasVer } from "@/lib/conversas";
 import Link from "next/link";
 import { PainelConversas } from "@/components/conversas/painel-conversas";
 import { db } from "@/db";
@@ -11,7 +11,7 @@ const TIPO = { grupo_whatsapp: "Grupo WhatsApp", grupo_telegram: "Grupo Telegram
 export default async function ConversasControle({ searchParams }: PageProps<"/controle">) {
   // confere o login aqui também: o layout nem sempre roda de novo (Next.js)
   await exigirAdmin();
-  const { r, c, ver, qt } = await searchParams;
+  const { r, c, ver } = await searchParams;
   const recursos = await recursosComConversas(await db());
   // abre primeiro um grupo do WhatsApp (é onde as conversas do Controle acontecem)
   const ordenados = [...recursos].sort((a, b) => Number(b.tipo === "grupo_whatsapp") - Number(a.tipo === "grupo_whatsapp"));
@@ -50,7 +50,6 @@ export default async function ConversasControle({ searchParams }: PageProps<"/co
         nomeDono={atual.nome}
         selecionado={typeof c === "string" ? c : undefined}
         ver={quantasVer(ver)}
-        qt={quantosContatos(qt)}
         hrefContato={(contato) => `/controle?r=${atual.id}&c=${contato}`}
         hrefLista={`/controle?r=${atual.id}`}
         avisoLigarGeral={`Ligar a IA em ${atual.nome}? Ela passa a responder sozinha nesse grupo/número do WhatsApp.`}

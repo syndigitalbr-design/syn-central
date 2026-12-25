@@ -99,7 +99,7 @@ export function LeadsComIa({
       setAviso(r);
       if (r?.ok) {
         setColado("");
-        setAviso({ ok: `${r.ok} Eles estão na Triagem (Metas → Triagem), esperando alguém puxar.` });
+        setAviso({ ok: `${r.ok} Já estão em Para chamar, com você.` });
       }
     });
 
@@ -272,7 +272,7 @@ export function LeadsComIa({
             <div className="flex flex-wrap items-end gap-3">
               <label className="min-w-56 flex-1 text-sm">
                 <span className="mb-1 block font-bold">
-                  Nome do grupo (para achar na Triagem)
+                  Nome do grupo (para saber de onde vieram)
                 </span>
                 <input
                   className={campo}

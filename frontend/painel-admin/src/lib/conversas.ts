@@ -92,22 +92,37 @@ export function quantosContatos(v: unknown) {
 /** Leva o `qt` no link, para a lista não encolher ao abrir uma conversa. */
 export const comQuantos = (href: string, qt: number) => (qt > PAGINA_CONTATOS ? `${href}${href.includes("?") ? "&" : "?"}qt=${qt}` : href);
 
-/** Quantos contatos (ou grupos) existem ao todo nesta lista. */
-export async function contarContatos(db: Db, dono: Dono, so?: "contatos" | "grupos") {
-  const [r] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(contatos).where(contatoDoDonoSql(dono, so ?? "cliente"));
+export const COM_ACENTO = "ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç";
+export const SEM_ACENTO = "AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc";
+/** Busca da lista de Conversas (23/12/2026): nome (sem ligar para acento, palavras em qualquer ordem) ou telefone. */
+function buscaSql(busca?: string) {
+  const b = (busca ?? "").trim().slice(0, 80);
+  if (!b) return undefined;
+  const nome = sql`lower(translate(coalesce((select rb.nome from recursos_controle rb where rb.id = "contatos"."recurso_id"), ${contatos.nome}, ''), ${COM_ACENTO}, ${SEM_ACENTO}))`;
+  const palavras = b.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/);
+  const porNome = and(...palavras.map((p) => sql`strpos(${nome}, ${p}) > 0`));
+  const digitos = b.replace(/\D/g, "");
+  // "(15) 99999-0000" também acha; número com 3 dígitos ou mais e sem letra
+  return digitos.length >= 3 && !/\p{L}/u.test(b) ? or(porNome, sql`strpos(${contatos.telefone}, ${digitos}) > 0`) : porNome;
+}
+
+/** Quantos contatos (ou grupos) existem ao todo nesta lista (com `busca`, só os encontrados). */
+export async function contarContatos(db: Db, dono: Dono, so?: "contatos" | "grupos", busca?: string) {
+  const [r] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(contatos).where(and(contatoDoDonoSql(dono, so ?? "cliente"), buscaSql(busca)));
   return r?.n ?? 0;
 }
 
-/** `id`: só este contato (a conversa aberta que não está entre as carregadas). `semFoto`: não lê as fotos. */
-export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos"; id?: string; semFoto?: boolean } = {}) {
+/** `id`: só este contato (a conversa aberta que não está entre as carregadas). `semFoto`: não lê as fotos. `pular`: começa depois de tantos. */
+export async function listarContatos(db: Db, dono: Dono, limite = 200, o: { so?: "contatos" | "grupos"; id?: string; semFoto?: boolean; pular?: number; busca?: string } = {}) {
   // 1) os contatos mais recentes: antes somava TODAS as mensagens do cliente a cada abertura (e a cada
   // 5 s, com a tela atualizando sozinha); agora é uma busca rápida por contato no índice
   const recentes = await db
     .select({ id: contatos.id })
     .from(contatos)
-    .where(and(contatoDoDonoSql(dono, o.so ?? "cliente"), o.id ? eq(contatos.id, o.id) : undefined))
-    .orderBy(sql`${ultimaDoContato("criada_em")} desc nulls last`, desc(contatos.criadoEm))
-    .limit(limite);
+    .where(and(contatoDoDonoSql(dono, o.so ?? "cliente"), o.id ? eq(contatos.id, o.id) : undefined, buscaSql(o.busca)))
+    .orderBy(sql`${ultimaDoContato("criada_em")} desc nulls last`, desc(contatos.criadoEm), contatos.id)
+    .limit(limite)
+    .offset(o.pular ?? 0);
   const ids = recentes.map((r) => r.id);
   if (!ids.length) return [];
   // 2) os detalhes só desses

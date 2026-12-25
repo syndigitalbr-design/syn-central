@@ -16,7 +16,7 @@ export function ExportarConversas({ dono, so }: { dono: { tipo: "clinica" | "rec
     <BotaoModal
       rotulo={
         <>
-          <FileText aria-hidden className="size-4" /> Exportar conversas
+          <FileText aria-hidden className="size-4" /> <span>Exportar<span className="max-sm:sr-only"> conversas</span></span>
         </>
       }
       titulo="📄 Exportar conversas"

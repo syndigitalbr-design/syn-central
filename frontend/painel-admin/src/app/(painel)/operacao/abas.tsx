@@ -13,17 +13,17 @@ const ABAS: [string, string | null][] = [
   ["Relatórios", "/operacao/relatorios"],
 ];
 
-/** Prospecção, Triagem e Prospectar ficam numa aba só (09/12/2026): os 3 passos no topo dela. */
+/** Prospecção: tudo numa tela só desde 24/12/2026 (antes eram Trazer leads, Triagem e Prospectar). */
 export function AbasOperacao({ atual }: { atual: string }) {
   return (
     <nav aria-label="Partes da Operação" className="mb-3 flex flex-wrap gap-1.5">
       {ABAS.map(([nome, href]) =>
         href ? (
-          <Link key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula shrink-0">
+          <Link key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula aba-botao shrink-0">
             {nome}
           </Link>
         ) : (
-          <span key={nome} className="pilula shrink-0 cursor-not-allowed opacity-50" title="Chega nas próximas etapas da Operação">
+          <span key={nome} className="pilula aba-botao shrink-0 cursor-not-allowed opacity-50" title="Chega nas próximas etapas da Operação">
             {nome}
           </span>
         ),

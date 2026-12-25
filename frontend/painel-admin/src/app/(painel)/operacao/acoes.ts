@@ -8,6 +8,7 @@ import { db } from "@/db";
 import type { Resultado } from "@/components/formulario";
 import { tentar } from "@/lib/acao";
 import { exigirEscrita } from "@/lib/auth/sessao";
+import type { ParaDesfazer } from "@/lib/crm-prospeccao-base";
 import {
   adicionarNota,
   atualizarContato,
@@ -24,6 +25,9 @@ import {
  */
 function atualizarOperacao() {
   revalidatePath("/operacao", "layout");
+  levarAoGoogle();
+}
+function levarAoGoogle() {
   after(async () => {
     const { sincronizarSemErro } = await import("@/lib/crm-google");
     await sincronizarSemErro(await db());
@@ -536,6 +540,8 @@ export async function acaoSalvarLeadsIa(
       })),
       "google",
       "crm.minerar",
+      1,
+      admin.id, // 24/12/2026: já caem em "Para chamar" de quem trouxe
     );
     atualizarOperacao();
     const partes = [`${r.criados} ${r.criados === 1 ? "lead salvo" : "leads salvos"}`];
@@ -554,6 +560,28 @@ export async function acaoResultadoRapido(contatoId: string, canal: string, resu
   const r = await tentar("Registrado.", async () => registrarRapido(await db(), admin.id, contatoId, { canal, resultado, quando }));
   atualizarOperacao();
   return r;
+}
+
+// ── Prospecção numa tela só (24/12/2026) ──
+/**
+ * Um clique em "Mandei por…", "Respondeu" etc. NÃO manda remontar as telas (era o que deixava lento):
+ * a própria lista tira o lead na hora, e o painel ao vivo atualiza quem mais estiver olhando.
+ */
+export async function acaoMarcarProspeccao(contatoId: string, canal: string, resultado: string, quando?: string): Promise<{ erro?: string; desfazer?: ParaDesfazer }> {
+  const admin = await exigirEscrita();
+  const { marcarProspeccao } = await import("@/lib/crm-prospeccao");
+  let desfazer: ParaDesfazer | undefined;
+  const r = await tentar("ok", async () => {
+    desfazer = await marcarProspeccao(await db(), admin.id, contatoId, { canal, resultado, quando });
+  });
+  levarAoGoogle();
+  return { erro: r?.erro, desfazer };
+}
+
+export async function acaoDesfazerProspeccao(dados: ParaDesfazer): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { desfazerProspeccao } = await import("@/lib/crm-prospeccao");
+  return tentar("Desfeito.", async () => desfazerProspeccao(await db(), admin.id, dados));
 }
 
 // ── Metas refeitas e triagem (09/12/2026) ──
@@ -603,5 +631,5 @@ export async function acaoPuxar(para: string, n: number, grupo: string, nicho: s
     feitos = await puxarDoMonte(await db(), admin.id, destino, n, { grupo: grupo || undefined, nicho: nicho || undefined });
   });
   atualizarOperacao();
-  return r?.erro ? r : { ok: `${feitos} ${feitos === 1 ? "lead puxado" : "leads puxados"}. Eles aparecem em Prospectar.` };
+  return r?.erro ? r : { ok: `${feitos} ${feitos === 1 ? "lead puxado" : "leads agora são seus"}. Estão em Para chamar.` };
 }

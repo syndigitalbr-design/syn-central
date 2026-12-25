@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { quantasVer, quantosContatos } from "@/lib/conversas";
+import { quantasVer } from "@/lib/conversas";
 import { PainelConversas } from "@/components/conversas/painel-conversas";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { AdicionarGrupo } from "../grupos/criar";
@@ -17,7 +17,7 @@ export default async function AbaConversas({
   searchParams,
 }: PageProps<"/clinicas/[id]/conversas">) {
   const { id } = await params;
-  const { c, ver, qt, visao, lista } = await searchParams;
+  const { c, ver, visao, lista } = await searchParams;
   const clinica = await clinicaDaRota(id);
   if (visao === "grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
   if (visao === "config-grupos") redirect(`/clinicas/${id}/conversas?lista=grupos`);
@@ -53,14 +53,13 @@ export default async function AbaConversas({
   );
   return (
     // 03/12/2026: menos rolagem: no computador as conversas cabem na tela e cada lado rola sozinho
-    <div className="lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem]">
+    <div className="lg:h-[calc(100dvh-10rem)] lg:min-h-[28rem]">
       <PainelConversas
         alturaFixa
         dono={{ tipo: "clinica", id }}
         nomeDono={clinica.nome}
         selecionado={typeof c === "string" ? c : undefined}
         ver={quantasVer(ver)}
-        qt={quantosContatos(qt)}
         hrefContato={comContato}
         hrefLista={base}
         avisoLigarGeral={`Ligar a IA de ${clinica.nome}? Ela passa a responder sozinha os pacientes no WhatsApp.`}

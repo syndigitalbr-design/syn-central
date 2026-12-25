@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ExportarConversas } from "./exportar";
 import type { ContatoDaLista } from "@/lib/conversas";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft, BellOff, Headset, UserRound, Users } from "lucide-react";
+import { ArrowLeft, BellOff, UserRound, Users } from "lucide-react";
 import {
   acaoApagarConversa,
   acaoIaContato,
@@ -20,7 +20,6 @@ import {
   iaGeral,
   PAGINA_CONTATOS,
   PAGINA_MENSAGENS,
-  comQuantos,
   contarContatos,
   listarContatos,
   porQueSemResposta,
@@ -28,13 +27,14 @@ import {
   type MensagemDoHistorico,
 } from "@/lib/conversas";
 import { tokens as fmtTokens, usd } from "@/lib/gasto-ia";
-import { haQuanto, hora, telefone } from "@/lib/formato";
+import { hora, telefone } from "@/lib/formato";
 import { sinalModo } from "@/lib/rotulos";
 import { AtualizarSozinho } from "../atualizar-sozinho";
 import { Sinal } from "../ui";
 import { ehGrupo, nomeDoContato, numeroVisivel } from "@/lib/nome-contato";
 import { BotaoIa } from "./botao-ia";
-import { CarregarAoRolar } from "./carregar-ao-rolar";
+import { ListaConversas } from "./lista-conversas";
+import { linhaDaConversa } from "@/lib/conversas-lista";
 import { TextoWhatsapp } from "./texto-whatsapp";
 
 /** Quanto tempo entre uma olhada e outra no banco (o n8n grava direto lá). */
@@ -82,13 +82,12 @@ export async function PainelConversas({
   dono,
   nomeDono,
   selecionado,
-  hrefContato: hrefContatoBase,
-  hrefLista: hrefListaBase,
+  hrefContato,
+  hrefLista,
   avisoLigarGeral,
   alturaFixa = false,
   topo,
   ver,
-  qt = PAGINA_CONTATOS,
   so,
   vazio,
   controle,
@@ -107,8 +106,6 @@ export async function PainelConversas({
   topo?: ReactNode;
   /** Quantas mensagens mostrar (`?ver=`); começa com as 100 mais recentes. */
   ver?: number;
-  /** Quantas conversas a lista mostra (`?qt=`); começa com 30 e cresce ao rolar. */
-  qt?: number;
   /** Cliente: a lista dos contatos ou a dos grupos da SYN (10/12/2026). */
   so?: "contatos" | "grupos";
   /** O que mostrar quando a lista está vazia (no lugar do texto padrão). */
@@ -117,10 +114,8 @@ export async function PainelConversas({
   controle?: (c: ContatoDaLista) => ReactNode;
 }) {
   const banco = await db();
-  const hrefContato = (id: string) => comQuantos(hrefContatoBase(id), qt);
-  const hrefLista = comQuantos(hrefListaBase, qt);
   const [lista, totalContatos, geral, modo] = await Promise.all([
-    listarContatos(banco, dono, qt, { so }),
+    listarContatos(banco, dono, PAGINA_CONTATOS, { so }),
     contarContatos(banco, dono, so),
     iaGeral(banco, dono),
     dono.tipo === "clinica"
@@ -157,14 +152,14 @@ export async function PainelConversas({
 
   // altura fixa: a coluna ocupa o pai (lg:h-full) e cada lado rola sozinho; no celular continua como antes
   const coluna = alturaFixa
-    ? "max-h-[72dvh] lg:h-full lg:max-h-none"
-    : "max-h-[72dvh]";
+    ? "max-h-[78dvh] lg:h-full lg:max-h-none"
+    : "max-h-[78dvh]";
 
   return (
     <div
       className={
         alturaFixa
-          ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0"
+          ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-2.5 lg:space-y-0"
           : "space-y-3"
       }
     >
@@ -179,35 +174,24 @@ export async function PainelConversas({
             so={so}
           />
         )}
-        <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`}>
-          Só leitura · atualiza sozinho a cada {ATUALIZA_A_CADA_S} s ·{" "}
-          {lista.length < totalContatos ? `${lista.length} de ` : ""}
+        <p className={`text-sm text-tinta-suave ${topo ? "lg:ml-auto" : ""}`} title={`Só leitura. Atualiza sozinho a cada ${ATUALIZA_A_CADA_S} segundos.`}>
           {totalContatos} {so === "grupos" ? (totalContatos === 1 ? "grupo" : "grupos") : totalContatos === 1 ? "contato" : "contatos"}
           {gastoCliente && gastoCliente.tokens > 0 && (
             <span
-              className="ml-2 inline-block rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 font-bold text-tinta"
-              title={`Soma de todas as respostas da IA deste cliente: ${fmtTokens(gastoCliente.lidos)} lidos (prompt, base, histórico e mensagens) e ${fmtTokens(gastoCliente.escritos)} escritos (as respostas)`}
+              className="ml-2 hidden rounded-full border-2 border-linha bg-superficie-2 px-2 py-0.5 text-xs font-bold text-tinta sm:inline-block"
+              title={`Soma de todas as respostas da IA deste cliente: ${fmtTokens(gastoCliente.lidos)} lidos (prompt, base, histórico e mensagens) e ${fmtTokens(gastoCliente.escritos)} escritos (as respostas), em ${gastoCliente.respostas} respostas`}
             >
-              IA no total: {fmtTokens(gastoCliente.tokens)} tokens (
-              {fmtTokens(gastoCliente.lidos)} lidos ·{" "}
-              {fmtTokens(gastoCliente.escritos)} escritos) ·{" "}
-              {usd(gastoCliente.micro)} · {gastoCliente.respostas}{" "}
-              {gastoCliente.respostas === 1 ? "resposta" : "respostas"}
+              IA no total: {fmtTokens(gastoCliente.tokens)} tokens · {usd(gastoCliente.micro)}
             </span>
           )}
         </p>
         {so === "grupos" ? null : modo ? (
           <Link
             href={`/clinicas/${dono.id}/ia`}
-            className="botao botao-secundario gap-2.5 px-3.5 py-1.5 text-sm"
+            className="botao botao-secundario px-3 py-1.5 text-sm"
             title="Trocar o modo na aba IA"
           >
-            <Sinal estado={sinalModo[modo][0]} rotulo={sinalModo[modo][1]} />
-            <span className="text-left leading-tight">
-              <span className="block text-[0.8em] font-semibold text-tinta-suave">
-                Trocar o modo na aba IA →
-              </span>
-            </span>
+            <Sinal estado={sinalModo[modo][0]} rotulo={`${sinalModo[modo][1]} →`} />
           </Link>
         ) : (
           <BotaoIa
@@ -236,81 +220,27 @@ export async function PainelConversas({
         <div
           className={`grid gap-4 lg:grid-cols-[320px_1fr] ${alturaFixa ? "lg:min-h-0 lg:flex-1" : ""}`}
         >
-          {/* lista de contatos (no celular, some quando uma conversa está aberta) */}
-          <ul
+          {/* lista de contatos (no celular, some quando uma conversa está aberta); só o que está à vista fica carregado */}
+          <ListaConversas
             key={`${dono.id}|${so ?? ""}`}
-            aria-label="Contatos"
-            className={`cartao ${coluna} divide-y-2 divide-dashed divide-linha overflow-y-auto ${atual ? "hidden lg:block" : ""}`}
-          >
-            {lista.map((c) => {
-              const aberto = c.id === atual?.id;
-              const Icone = ehGrupo(c.telefone)
-                ? Users
-                : c.nome
-                  ? null
-                  : UserRound;
-              return (
-                <li key={c.id}>
-                  <Link
-                    href={hrefContato(c.id)}
-                    scroll={false}
-                    aria-current={aberto ? "true" : undefined}
-                    className={`item-lista flex gap-3 px-3 py-2 ${aberto ? "bg-superficie-2" : ""}`}
-                  >
-                    <AvatarContato c={c} Icone={Icone} />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-bold">
-                          {nomeDoContato(c)}
-                        </span>
-                        {c.ultimaEm && (
-                          <span className="shrink-0 text-xs text-tinta-suave">
-                            {haQuanto(c.ultimaEm, agora)}
-                          </span>
-                        )}
-                      </span>
-                      <span className="block truncate text-sm text-tinta-suave">
-                        {c.ultimaOrigem && c.ultimaOrigem !== "paciente" && (
-                          <strong>{nomeDeQuem(c.ultimaOrigem, dono)}: </strong>
-                        )}
-                        {c.ultimoTexto ?? "Sem mensagens"}
-                      </span>
-                      <span className="flex flex-wrap gap-1 empty:hidden [&:not(:empty)]:mt-1">
-                        {c.transferida && (
-                          <span className="inline-flex items-center gap-1 rounded-full border-2 border-contorno bg-atencao px-1.5 text-[11px] font-bold text-[#211d3a]">
-                            <Headset aria-hidden className="size-3" /> esperando
-                            humano
-                          </span>
-                        )}
-                        {c.iaLigada && c.pausadaAte && c.pausadaAte > agora && (
-                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">
-                            IA parada nesta conversa
-                          </span>
-                        )}
-                        {!c.iaLigada && (
-                          <span className="rounded-full border-2 border-contorno bg-superficie px-1.5 text-[11px] font-bold">
-                            Resposta desligada aqui
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-            {lista.length < totalContatos && lista.length >= qt && (
-              <CarregarAoRolar href={comQuantos(selecionado ? hrefContatoBase(selecionado) : hrefListaBase, qt + PAGINA_CONTATOS) + (selecionado && ver && ver > PAGINA_MENSAGENS ? `&ver=${ver}` : "")} />
-            )}
-          </ul>
+            dono={dono}
+            so={so}
+            primeiras={lista.map((c) => linhaDaConversa(c, agora))}
+            total={totalContatos}
+            aberta={atual?.id}
+            modeloHref={hrefContato("__ID__")}
+            className={`${coluna} ${atual ? "hidden lg:flex" : ""}`}
+          />
 
           {/* histórico */}
           <section
-            className={`cartao flex ${coluna} min-h-80 flex-col ${atual ? "" : "hidden lg:flex"}`}
+            // celular: a conversa aberta ocupa a tela inteira, como no WhatsApp (23/12/2026)
+            className={`cartao flex ${coluna} min-h-80 flex-col ${atual ? "max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:h-dvh max-lg:max-h-none max-lg:rounded-none max-lg:border-0 max-lg:shadow-none" : "hidden lg:flex"}`}
             aria-label="Histórico"
           >
             {atual ? (
               <>
-                <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-linha px-3 py-2">
+                <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b-2 border-dashed border-linha px-3 py-1.5">
                   <Link
                     href={hrefLista}
                     scroll={false}
@@ -329,7 +259,7 @@ export async function PainelConversas({
                           : UserRound
                     }
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-sm:basis-[60%]">
                     <p className="truncate font-extrabold">
                       {nomeDoContato(atual)}
                     </p>
@@ -345,13 +275,10 @@ export async function PainelConversas({
                   </div>
                   {gastoConversa && (gastoConversa.tokens > 0 || gastoConversa.micro > 0) && (
                     <p
-                      className="rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums"
-                      title={ehGrupo(atual.telefone) ? "Tokens e custo da IA neste grupo: leitura das mensagens, respostas e áudios (contado desde 23/12/2026)" : "Tokens e custo da IA nesta conversa"}
+                      className="hidden rounded-full border-2 border-linha bg-superficie-2 px-2.5 py-0.5 text-xs font-bold tabular-nums sm:block"
+                      title={`${ehGrupo(atual.telefone) ? "Tokens e custo da IA neste grupo: leitura das mensagens, respostas e áudios (contado desde 23/12/2026)" : "Tokens e custo da IA nesta conversa"}. ${fmtTokens(gastoConversa.lidos)} lidos e ${fmtTokens(gastoConversa.escritos)} escritos.`}
                     >
-                      {ehGrupo(atual.telefone) ? "IA neste grupo" : "IA nesta conversa"}: {fmtTokens(gastoConversa.tokens)}{" "}
-                      tokens ({fmtTokens(gastoConversa.lidos)} lidos ·{" "}
-                      {fmtTokens(gastoConversa.escritos)} escritos) ·{" "}
-                      {usd(gastoConversa.micro)}
+                      IA: {fmtTokens(gastoConversa.tokens)} tokens · {usd(gastoConversa.micro)}
                     </p>
                   )}
                   {/* parada por humano assumiu/pediu uma pessoa = desligado; ligar aqui religa e avisa o grupo */}
@@ -374,7 +301,7 @@ export async function PainelConversas({
                   />}
                   <Formulario
                     acao={acaoApagarConversa.bind(null, dono, atual.id)}
-                    textoBotao="Apagar conversa"
+                    textoBotao="Apagar"
                     textoEnviando="Apagando…"
                     variante="discreto"
                     confirmar={`Apagar TODA a conversa com ${nomeDoContato(atual)}? As mensagens somem do painel e a IA esquece tudo o que foi falado. No celular, apague a conversa no próprio WhatsApp. Não dá para desfazer.`}
@@ -424,7 +351,7 @@ export async function PainelConversas({
                   </p>
                 )}
                 {/* coluna invertida: abre já no fim e continua no fim quando chega mensagem nova */}
-                <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto rounded-b-[inherit] bg-superficie-2/40 px-3 py-3">
+                <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain rounded-b-[inherit] max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-superficie-2/40 px-3 py-3">
                   <ol className="space-y-2">
                     {temMais && atual && (
                       <li className="text-center">

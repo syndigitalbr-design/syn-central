@@ -62,7 +62,7 @@ export default async function Metas({ searchParams }: PageProps<"/operacao/metas
   const agora = new Date();
 
   // a triagem foi para Prospecção → 2. Triagem (09/12/2026); o endereço antigo leva para lá
-  if (aba === "triagem") redirect("/operacao/prospeccao/triagem");
+  if (aba === "triagem") redirect("/operacao/prospeccao?de=sem_dono");
 
   // ── METAS ──
   const [p, metas, atividades] = await Promise.all([painelMetas(banco, agora), listarMetas(banco), atividadesDaEquipe(banco, agora)]);

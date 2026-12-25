@@ -269,6 +269,34 @@ h3 {
     box-shadow: 2px 2px 0 var(--sombra);
   }
 
+  /* Abas do cliente com cara de botão (23/12/2026): contorno e fundo sempre, sobe no mouse e afunda no clique */
+  .aba-botao {
+    padding: 0.28rem 0.7rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .aba-botao:not([aria-current]) {
+    background: var(--superficie);
+    color: var(--tinta);
+    border-color: var(--linha-forte);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+  }
+  .aba-botao:not([aria-current]):hover {
+    background: var(--superficie-2);
+    border-color: var(--contorno);
+    transform: translateY(-1px);
+  }
+  .aba-botao:active {
+    transform: translateY(1px);
+  }
+  /* celular: abas menores, para sobrar tela para o conteúdo */
+  @media (max-width: 639px) {
+    .aba-botao {
+      padding: 0.22rem 0.6rem;
+      font-size: 0.8125rem;
+    }
+  }
+
   /* Item de lista que reage ao mouse */
   .item-lista {
     transition: background-color 120ms ease;

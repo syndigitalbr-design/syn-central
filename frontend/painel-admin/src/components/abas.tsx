@@ -17,9 +17,9 @@ export function Abas({
 }) {
   const caminho = usePathname();
   return (
-    <nav aria-label={rotulo} className="mb-3">
+    <nav aria-label={rotulo} className="mb-2.5">
       {/* quebra linha quando não cabe (nada de arrastar para o lado) */}
-      <ul className="flex flex-wrap gap-1">
+      <ul className="flex flex-wrap gap-1.5">
         {itens.map(([sufixo, texto]) => {
           const href = sufixo ? `${base}/${sufixo}` : base;
           const falta = alertas[sufixo];
@@ -29,7 +29,7 @@ export function Abas({
                 href={href}
                 aria-current={caminho === href ? "page" : undefined}
                 title={falta ? `Falta: ${falta}` : undefined}
-                className={`pilula px-3 text-[15px] ${falta ? "!border-[#b4403a]" : ""}`}
+                className={`pilula aba-botao ${falta ? "!border-[#b4403a]" : ""}`}
               >
                 {texto}
                 {falta && <span aria-label={`Falta: ${falta}`} className="size-2 rounded-full bg-[#b4403a]" />}
