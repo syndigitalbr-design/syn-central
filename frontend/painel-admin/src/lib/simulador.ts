@@ -1,6 +1,6 @@
 import { extrairSinais } from "./sinais-ia";
 import Anthropic from "@anthropic-ai/sdk";
-import { ROTULO_AGORA } from "./agenda-ia";
+import { blocoAgora, ROTULO_AGORA } from "./agenda-ia";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa } from "@/db/schema";
@@ -12,7 +12,7 @@ import {
   type UsoIa,
 } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
-import { AVISO_CONFIRMOU_SEM_MARCAR, AVISO_RESERVA_SEM_FAZER, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, TEXTO_SEGURO_SEM_RESERVAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
+import { avisoJaValendo, AVISO_CONFIRMOU_SEM_MARCAR, AVISO_RESERVA_SEM_FAZER, AVISO_SEM_AGENDA_CONFIRMOU, TEXTO_SEGURO_SEM_MARCAR, TEXTO_SEGURO_SEM_RESERVAR, confirmouSemMarcar, type FerramentaIa, type ResultadoFerramenta } from "./agenda-ferramentas";
 
 /**
  * Simulador de prompt (aba IA): o painel pergunta direto à Claude (API da Anthropic, chave em
@@ -28,6 +28,22 @@ export const MAX_TOKENS = 2048;
 
 /** `nota` (05/12/2026): o que a IA fez de verdade naquela mensagem (ex.: marcou), para ela não esquecer. */
 export type FalaSimulada = { de: "cliente" | "ia"; texto: string; em: string; nota?: string };
+
+/**
+ * Mensagens de dias anteriores ganham o dia na frente (26/12/2026, Rock's: a IA leu um "amanhã" escrito 6 dias
+ * antes como se fosse de agora). Só na 1ª fala do contato de cada dia que já passou.
+ */
+export function marcarDias(falas: FalaSimulada[], agora: Date, fuso?: string): FalaSimulada[] {
+  const dia = (d: Date) => blocoAgora(d, fuso).match(/([^ ]+, \d{2}\/\d{2})\/\d{4}/)?.[1] ?? "";
+  let anterior = dia(agora);
+  const hoje = anterior;
+  return falas.map((f) => {
+    const d = f.em ? dia(new Date(f.em)) : hoje;
+    if (f.de !== "cliente" || d === hoje || d === anterior) return f;
+    anterior = d;
+    return { ...f, texto: `[mensagem de ${d}] ${f.texto}` };
+  });
+}
 
 /** O que a IA fez pelas ferramentas nesta resposta, numa linha ("" se nada). */
 export function notaDasAcoes(acoes: { ok: boolean; acao?: string; texto: string }[]) {
@@ -210,7 +226,10 @@ export function montarPedidoIa(
   };
 }
 
-export type Ferramentas = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta> };
+export type Ferramentas = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta>;
+  /** O que esta pessoa já tem gravado de verdade: falar disso não é confirmação falsa (26/12/2026). */
+  jaValendo?: () => Promise<string[]>;
+};
 type Resposta = Anthropic.Beta.Messages.BetaMessage;
 export const textoDa = (r: Resposta) => r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
 
@@ -218,13 +237,15 @@ export const textoDa = (r: Resposta) => r.content.flatMap((b) => (b.type === "te
  * Conversa com a IA deixando ela usar as ferramentas (04/12/2026: marcar de verdade na agenda). A IA pede
  * uma ferramenta → o painel executa → devolve o resultado → ela continua, até escrever a resposta final.
  * Rede de segurança: se ela disser "marcado" sem nenhuma ferramenta ter marcado, volta UMA vez com um
- * aviso para ela marcar de verdade ou reescrever. Sem ferramentas, é um pedido só (igual a antes).
+ * aviso para ela marcar de verdade ou reescrever. Se a pessoa JÁ tem algo gravado (26/12/2026: a reserva foi
+ * feita numa resposta que não saiu, porque ela escreveu de novo), o aviso mostra a lista, e a IA pode confirmar. Sem ferramentas, é um pedido só (igual a antes).
  */
 export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof montarPedidoIa>, ferramentas: Ferramentas | null, maxVoltas = 5) {
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [...pedido.messages];
   const respostas: Resposta[] = [];
   const acoes: ResultadoFerramenta[] = [];
   let corrigiu = false;
+  let jaTem: string[] = [];
   // 18/12/2026: só reservas de mesa (sem agenda) = o aviso e a frase segura falam de reserva
   const nomes = ferramentas?.lista.map((f) => f.name) ?? [];
   const soReserva = nomes.includes("reservar_mesa") && !nomes.includes("marcar_horario");
@@ -248,12 +269,13 @@ export async function conversarIa(cliente: ClienteIa, pedido: ReturnType<typeof 
     const texto = textoDa(r);
     if (podeVoltar && !corrigiu && r.stop_reason !== "refusal" && confirmouSemMarcar(texto, acoes)) {
       corrigiu = true;
+      jaTem = (await ferramentas?.jaValendo?.().catch(() => [])) ?? [];
       // 04/12/2026: vale também SEM ferramentas (Google não conectado): aí nada pode ter sido marcado
-      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: aviso });
+      messages.push({ role: "assistant", content: r.content as Anthropic.Beta.Messages.BetaContentBlockParam[] }, { role: "user", content: jaTem.length ? avisoJaValendo(aviso, jaTem) : aviso });
       continue;
     }
     // 04/12/2026 (conversa do Matheus): mesmo avisada, disse "marcado" sem marcar → frase segura no lugar
-    if (corrigiu && ferramentas && confirmouSemMarcar(texto, acoes)) return { r, respostas, acoes, texto: soReserva ? TEXTO_SEGURO_SEM_RESERVAR : TEXTO_SEGURO_SEM_MARCAR };
+    if (corrigiu && ferramentas && !jaTem.length && confirmouSemMarcar(texto, acoes)) return { r, respostas, acoes, texto: soReserva ? TEXTO_SEGURO_SEM_RESERVAR : TEXTO_SEGURO_SEM_MARCAR };
     return { r, respostas, acoes, texto };
   }
 }

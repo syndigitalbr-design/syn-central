@@ -186,7 +186,7 @@ describe("avisos do atendimento no grupo", () => {
     expect(t).toContain("Novo contato atendido pela IA");
     expect(t).toContain('Mensagem: "Oi, quero preço"');
     expect(t).toContain("Quando: *terça 9h*");
-    expect(t).toContain("Motivo: reclamação");
+    expect(t).toContain("Situação: reclamação");
     expect(t).toContain("Valor: *R$");
     expect(t).toContain("não conseguiu responder");
     expect(t).not.toContain("Segredo");
@@ -249,7 +249,7 @@ describe("avisos do atendimento no grupo", () => {
     await passar(20);
     const f = deps({ pessoas: async () => [{ id: "5515999990001@s.whatsapp.net", telefone: "5515999990001" }] });
     await rodarAvisos(db, f.d);
-    expect(f.textos()[0]).toMatch(/Motivo: show[\s\S]*👀 @5515999990001$/);
+    expect(f.textos()[0]).toMatch(/Situação: show[\s\S]*👀 @5515999990001$/);
     expect((f.enviar.mock.calls[0] as unknown[])[3]).toEqual(["5515999990001@s.whatsapp.net"]);
     const [a] = await db.select().from(avisosGrupo);
     expect(a).toMatchObject({ status: "enviado", detalhe: "Não marquei Luan: não achei no grupo." });

@@ -58,6 +58,8 @@ export type ConfigReservas = {
    * (não de pessoas; 0 = domingo; null = sem limite próprio) e hora própria até quando a mesa fica guardada. null = a casa não tem.
    */
   bistro: { semana: (number | null)[]; ate: string } | null;
+  /** As mesas da casa, como a pessoa escreveu: "1 a 20 (4 lugares), 21 a 30 (6)" (26/12/2026). Vazio = não informado: a IA não sugere número. */
+  mesas: string;
   /**
    * SÓ LEITURA (24/12/2026): dias abertos fora do padrão, vindos das Datas especiais do cliente
    * (src/lib/datas-especiais.ts). Nesse dia vale esta janela, e não a do dia da semana. Nunca é salvo aqui.
@@ -90,6 +92,7 @@ export const RESERVAS_PADRAO: ConfigReservas = {
   fechados: [],
   semAgenda: false,
   bistro: null,
+  mesas: "",
 };
 
 const chaveCfg = (clinicaId: string) => `reservas:${clinicaId}`;
@@ -98,6 +101,19 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const LUGARES_MAX = 5000;
 const limiteValido = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= LUGARES_MAX;
 const minutosDe = (h: string) => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+
+export type MesaDaCasa = { numero: number; lugares: number | null };
+/** "1 a 20 (4 lugares), 21, 22 (6)" → a lista de mesas. Erro em português se um pedaço não der para entender. */
+export function lerListaMesas(texto: string): MesaDaCasa[] {
+  const l = new Map<number, MesaDaCasa>();
+  for (const p of texto.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(?:mesas?\s*)?(\d{1,3})(?:\s*(?:a|até|ate|-)\s*(\d{1,3}))?(?:\s*\(\s*(\d{1,3})\s*(?:lugar(?:es)?|pessoas?)?\s*\))?$/i.exec(p);
+    const [de, ate] = m ? [+m[1], +(m[2] ?? m[1])] : [1, 0];
+    if (!m || ate < de) throw new Error(`Mesas da casa: não entendi "${p.slice(0, 40)}". Escreva assim: 1 a 20 (4 lugares), 21 a 30 (6 lugares).`);
+    for (let n = de; n <= ate; n++) l.set(n, { numero: n, lugares: m[3] ? +m[3] : null });
+  }
+  return [...l.values()].sort((a, b) => a.numero - b.numero);
+}
 
 /** Confere e arruma a configuração (erro em português se algo não serve). */
 export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
@@ -136,7 +152,9 @@ export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
     fechados: [...new Set((c.fechados ?? []).filter((d) => DIA.test(d)))].sort().slice(-200),
     semAgenda: c.semAgenda === true,
     bistro: null,
+    mesas: (typeof c.mesas === "string" ? c.mesas : "").replace(/\s+/g, " ").trim().slice(0, 1000),
   };
+  lerListaMesas(cfg.mesas);
   if (c.bistro?.semana?.some((v) => v !== null)) {
     const semana = Array.from({ length: 7 }, (_, i) => c.bistro!.semana[i] ?? null);
     semana.forEach((v, i) => {
@@ -235,6 +253,7 @@ export function camposDaConfig(cfg: ConfigReservas): Record<string, string> {
     lembreteTexto: cfg.lembreteTexto,
     lugares: t(cfg.lugares),
     bistro_ate: t(cfg.bistro?.ate ?? "18:30"),
+    mesas: cfg.mesas,
   };
   for (let i = 0; i < 7; i++) {
     c[`d${i}_abre`] = t(cfg.dias[i]?.abre);
@@ -298,6 +317,50 @@ export const ehBistro = (obs: string | null | undefined) => {
 export const limiteBistro = (cfg: Pick<ConfigReservas, "bistro">, dia: string) => cfg.bistro?.semana[semanaDe(dia)] ?? null;
 /** Quantas RESERVAS ativas são no bistrô (o limite é de reservas, não de pessoas). */
 export const reservasNoBistro = (l: Reserva[], exceto?: string) => l.filter((r) => r.id !== exceto && (r.status === "confirmada" || r.status === "chegou") && ehBistro(r.obs)).length;
+
+/**
+ * NÚMERO DA MESA (26/12/2026, caso real da Rock's: "reserve a mesa 31"). Fica escrito na observação
+ * ("Mesa 31 · aniversário"), então aparece na tela, nos avisos e no Google. "Mesa para 4", "mesa 4 pessoas",
+ * "mesa 20h" e "não quero a mesa 31" não são número de mesa.
+ */
+const MESA_NA_OBS = /(?<!(?:^|[^\p{L}])(?:não|nao|sem|exceto|menos)(?=[^\p{L}])[^.,;·]{0,20})(?<!\p{L})(?:mesa\s*(?:n[uú]mero|n[ºo°]?\.?|#)?\s*(\d{1,3})|mesas\s*(?:n[uú]meros?|n[ºo°]?\.?|#)?\s*(\d{1,3}(?:\s*(?:,|e)\s*\d{1,3})*))(?![\d\p{L}:/])(?!\s*(?:pessoas?|pess|pax|lugares|cadeiras|adultos?|crianças?|criancas?)(?!\p{L}))/giu;
+/** Os números de mesa escritos na observação, sem repetir. */
+export const mesasDe = (obs: string | null | undefined) => [...new Set([...(obs ?? "").matchAll(MESA_NA_OBS)].flatMap((m) => (m[1] ?? m[2]).match(/\d+/g)!.map((n) => String(+n))))];
+export const mesasTxt = (l: string[]) => (l.length > 1 ? `mesas ${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : `mesa ${l[0]}`);
+/** A observação com estes números de mesa na frente (troca os que já estavam; lista vazia = tira o número). */
+export function comMesas(mesas: string[], obs: string) {
+  const resto = semHoraAConfirmar(obs).replace(MESA_NA_OBS, "").replace(/\s{2,}/g, " ").replace(/^[\s·,;.-]+|[\s·,;-]+$/g, "");
+  const m = mesas.length ? mesasTxt(mesas) : "";
+  return [m && m[0].toUpperCase() + m.slice(1), resto].filter(Boolean).join(" · ");
+}
+/** As mesas pedidas nesta observação que outra reserva ativa do mesmo dia já tem. */
+export const mesasOcupadas = (l: Reserva[], obs: string, exceto?: string) => {
+  const dadas = new Set(l.filter((r) => r.id !== exceto && (r.status === "confirmada" || r.status === "chegou")).flatMap((r) => mesasDe(r.obs)));
+  return mesasDe(obs).filter((n) => dadas.has(n));
+};
+/** Mesma mesa, ou uma das duas sem número. Números diferentes = são duas reservas ("mais uma mesa, a 32"). */
+export const mesmaMesa = (a: string, b: string) => !mesasDe(a).length || !mesasDe(b).length || mesasDe(a).join() === mesasDe(b).join();
+/**
+ * Só para a IA: ela não dá a mesma mesa a duas pessoas (a equipe pode: sabe quem sai e quem chega) nem uma
+ * mesa que a casa não tem. O erro já traz até 3 mesas livres perto da pedida, em que o grupo cabe.
+ */
+async function erroDaMesa(db: Db, clinicaId: string, cfg: ConfigReservas, d: { dia: string; obs: string; pessoas: number; teste: boolean }, fuso: string | undefined, exceto?: string) {
+  const pedidas = mesasDe(d.obs);
+  if (!pedidas.length) return null;
+  const l = await reservasDoDia(db, clinicaId, d.dia, fuso);
+  if (d.teste) l.push(...(await reservasDoDia(db, clinicaId, d.dia, fuso, true)));
+  const casa = lerListaMesas(cfg.mesas);
+  const dadas = mesasOcupadas(l, d.obs, exceto);
+  const semEssa = casa.length ? pedidas.filter((n) => !casa.some((m) => m.numero === +n)) : [];
+  if (!dadas.length && !semEssa.length) return null;
+  const motivo = dadas.length ? `${mesasTxt(dadas).replace(/^m/, "M")}: já reservada para outra pessoa em ${diaLegivel(d.dia)}, não pode ser dada de novo.` : `${mesasTxt(semEssa).replace(/^m/, "M")}: esse número não existe na casa.`;
+  const livres = casa
+    .filter((m) => !pedidas.includes(String(m.numero)) && (m.lugares === null || m.lugares >= d.pessoas) && !mesasOcupadas(l, `mesa ${m.numero}`, exceto).length)
+    .sort((a, b) => (a.lugares ?? 0) - (b.lugares ?? 0) || Math.abs(a.numero - +pedidas[0]) - Math.abs(b.numero - +pedidas[0]))
+    .slice(0, 3)
+    .map((m) => m.numero);
+  return `${motivo} ${livres.length ? `Sugira à pessoa uma destas mesas livres nesse dia: ${livres.join(", ")}.` : "Pergunte se ela quer outro número ou se a equipe escolhe a mesa."}`;
+}
 
 /** Limite do bistrô: null = pode. "Mesa guardada até" é só um aviso que a IA dá ao cliente (26/12/2026). */
 export function conferirBistro(cfg: ConfigReservas, dia: string, feitas: number): string | null {
@@ -588,10 +651,12 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
     const semBistro = d.forcar ? null : await erroDoBistro(tx, clinicaId, cfg, { inicio, obs }, fuso);
     // mesmo contato, dia, nome e número de pessoas: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
-      const igual = (await reservasDoDia(tx, clinicaId, dia, fuso, !!d.teste)).find((x) => x.contatoId === d.contatoId && x.status === "confirmada" && x.pessoas === d.pessoas && mesmoNome(x.nome, nome));
+      const igual = (await reservasDoDia(tx, clinicaId, dia, fuso, !!d.teste)).find((x) => x.contatoId === d.contatoId && x.status === "confirmada" && x.pessoas === d.pessoas && mesmoNome(x.nome, nome) && mesmaMesa(x.obs, obs));
       if (igual) return { r: igual, nova: false };
     }
     if (semBistro) throw new Error(semBistro);
+    const semMesa = d.origem === "ia" ? await erroDaMesa(tx, clinicaId, cfg, { dia, obs, pessoas: d.pessoas, teste: !!d.teste }, fuso) : null;
+    if (semMesa) throw new Error(semMesa);
     const conversa = d.conversaId ? { id: d.conversaId, contatoId: d.contatoId ?? null } : d.teste ? null : await conversaDoTelefone(tx, clinicaId, telefone);
     const [nova] = await tx
       .insert(reservas)
@@ -654,6 +719,10 @@ export async function alterarReserva(
     const obsNova = m.obs ?? atual.obs;
     if (inicio.getTime() !== atual.inicio.getTime() || !ehBistro(atual.obs)) {
       const erro = await erroDoBistro(tx, clinicaId, cfg, { inicio, obs: obsNova }, fuso, atual.id);
+      if (erro) throw new Error(erro);
+    }
+    if (o.ia && (inicio.getTime() !== atual.inicio.getTime() || mesasDe(obsNova).join() !== mesasDe(atual.obs).join())) {
+      const erro = await erroDaMesa(tx, clinicaId, cfg, { dia: diaDe(inicio, fuso), obs: obsNova, pessoas, teste: atual.teste }, fuso, atual.id);
       if (erro) throw new Error(erro);
     }
     const [r] = await tx

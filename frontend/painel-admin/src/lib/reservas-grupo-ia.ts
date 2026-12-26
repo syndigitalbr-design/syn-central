@@ -5,7 +5,7 @@ import { contarCusto } from "./ia-atendente";
 import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
 import { telefone as formatarTelefone } from "./formato";
-import { DIAS_SEMANA, cancelarReserva, criarReserva, diaDe, diaNoGrupo, fichaReserva, inicioDoDia, lerConfigReservas, limitesDoDia, listaReservas, lugaresDoDia, mesmoNome, ocupacaoPorDia, reservasDoDia, textoListaDoDia } from "./reservas";
+import { DIAS_SEMANA, cancelarReserva, criarReserva, diaDe, diaNoGrupo, fichaReserva, inicioDoDia, lerConfigReservas, limitesDoDia, listaReservas, lugaresDoDia, mesasOcupadas, mesasTxt, mesmoNome, ocupacaoPorDia, reservasDoDia, textoListaDoDia } from "./reservas";
 import { criarClienteIa, type ClienteIa } from "./simulador";
 
 /**
@@ -53,7 +53,7 @@ const SISTEMA = [
   '- dia: entenda "hoje", "amanhã", "sexta" (a próxima, contando hoje), "dia 23" (deste mês, ou do próximo se já passou), "23/12", usando "hoje" e "diaDaSemanaDeHoje". Sem dia = null.',
   '- Reserva NÃO tem horário. Se a mensagem disser uma hora ("20h", "às 8", "oito e meia"), ignore: ela nunca é o número de pessoas, nunca é o dia e não vai para a obs. Uma mensagem que só traz a hora é "outro".',
   "- pessoas: número de pessoas ou lugares (\"6 pax\", \"mesa pra seis\"). nome: em nome de quem é a reserva (nunca quem escreveu, a não ser que diga que é pra ele). telefone: só os dígitos, se tiver.",
-  '- obs: o que importa para a mesa (aniversário, área, "lá fora", "bistrô", cadeirinha), curto. Sem nada = "".',
+  '- obs: o que importa para a mesa (aniversário, área, "lá fora", "bistrô", cadeirinha), curto. Número da mesa entra aqui: "mesa 31" ou "na 31" (falando da mesa) = obs "Mesa 31", nunca 31 pessoas. Sem nada = "".',
   "- Áudio transcrito pode ter erros e números por extenso (\"seis pessoas\", \"dia vinte e dois\"): entenda.",
 ].join("\n");
 
@@ -356,6 +356,7 @@ async function entender(db: Db, clinicaId: string, texto: string, o: OpcoesAnota
   const ja = mesmas.find((r) => r.pessoas === p.pessoas);
   if (ja) return ["✅ Essa reserva *já estava lançada*. Não lancei outra.", fichaReserva(ja, fuso)].join("\n\n");
 
+  const mesaDada = mesasOcupadas(await doDiaNoBanco(db, clinicaId, p.dia!, fuso, teste), p.obs);
   const cfg = await lerConfigReservas(db, clinicaId);
   const r = await criarReserva(
     db,
@@ -370,6 +371,7 @@ async function entender(db: Db, clinicaId: string, texto: string, o: OpcoesAnota
     `🟢 ✅ *Reserva lançada!*${teste ? " (🧪 teste)" : ""}`,
     fichaReserva(r, fuso),
     mesmas.length ? `⚠️ Nesse dia já tinha outra reserva de *${mesmas[0].nome}* (${mesmas.map((r) => `${r.pessoas} ${r.pessoas === 1 ? "pessoa" : "pessoas"}`).join(", ")}). Se for a mesma, peça para cancelar a repetida.` : null,
+    mesaDada.length ? `⚠️ *${mesasTxt(mesaDada).replace(/^m/, "M")}*: outra reserva desse dia já tinha esse número. Confira qual fica com ele.` : null,
     !teste && ocupados > limite ? `⚠️ A noite passou do limite: ${ocupados} de ${limite} pessoas.` : null,
     o.temGrupoReservas === false ? "Está no painel (aba Reservas). Ainda não existe o grupo 🍽️ Reservas para receber o aviso." : "📣 O aviso já foi para o grupo 🍽️ Reservas.",
   ]

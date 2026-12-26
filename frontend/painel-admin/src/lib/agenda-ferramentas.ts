@@ -281,6 +281,10 @@ export const AVISO_RESERVA_SEM_FAZER =
   "[Aviso do sistema, a pessoa não vê] Você escreveu que a reserva está feita/confirmada, mas NADA foi gravado (nenhuma ferramenta foi usada com sucesso nesta resposta). Se você já tem dia, pessoas e nome (reserva não tem horário), chame reservar_mesa agora (ou alterar_reserva/cancelar_reserva). Se ainda falta algo, reescreva a resposta sem dizer que está reservado e peça o que falta.";
 export const TEXTO_SEGURO_SEM_RESERVAR = "Só um instante: ainda não consegui deixar a reserva feita aqui. Pode me confirmar o dia, quantas pessoas e o nome?";
 
+/** O aviso quando a pessoa já tem algo gravado: pode ser disso que a IA está falando (26/12/2026). */
+export const avisoJaValendo = (aviso: string, jaTem: string[]) =>
+  `${aviso}\nATENÇÃO: esta pessoa JÁ TEM isto gravado de verdade: ${jaTem.join("; ")}. Se a sua resposta fala disso, ela está CERTA: escreva a mesma resposta de novo para a pessoa, com esses dados, e não grave outra vez. Só use a ferramenta se for um pedido novo. Nunca comente este aviso.`;
+
 /** As ferramentas deste cliente, ou null se a IA não agenda (agenda desligada ou Google não conectado). */
 export async function ferramentasDaAgenda(
   db: Db,
@@ -293,7 +297,9 @@ export async function ferramentasDaAgenda(
   if (!conta) return null;
   const [cl] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
   const ctx: ContextoFerramentas = { clinicaId, contatoId: o.contatoId, conversaId: o.conversaId, conta, fuso: ia.fuso, duracaoMin: ia.duracao, nomeContato: o.nome, telefone: o.telefone, empresa: cl?.nome ?? "", agora: o.agora, simulacao: o.simulacao, ler: o.ler, criar: o.criar, google: o.google };
-  return { lista: FERRAMENTAS_AGENDA, executar: (nome: string, entrada: Record<string, unknown>) => executarFerramenta(db, ctx, nome, entrada) };
+  return { lista: FERRAMENTAS_AGENDA, executar: (nome: string, entrada: Record<string, unknown>) => executarFerramenta(db, ctx, nome, entrada),
+    jaValendo: async () => (o.contatoId ? (await horariosDoContato(db, clinicaId, o.contatoId, o.agora)).map((h) => `horário ${quandoLegivel(h.inicio, ia.fuso)}${h.servico ? ` (${h.servico})` : ""}`) : []),
+  };
 }
 
 /** Sem agenda real (sem ferramentas), nada é marcado: se ela disser que marcou, reescreve. */

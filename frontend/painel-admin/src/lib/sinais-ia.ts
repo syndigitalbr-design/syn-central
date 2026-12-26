@@ -47,8 +47,11 @@ export const BLOCO_SINAL_AGENDA = [
 
 export const BLOCO_SINAL_EQUIPE = [
   "Registro interno de pedido de atendimento humano (a pessoa nunca vê):",
-  "Se a pessoa pedir claramente para falar com alguém da equipe, ou se você não puder resolver e disser que a equipe vai cuidar, escreva a sua resposta normal e, na última linha, sozinha, a marca exata:",
-  "[[SYN:EQUIPE|motivo em poucas palavras]]",
+  "Passe para a equipe sempre que: (a) a pessoa pedir para falar com alguém; (b) você NÃO SOUBER a resposta, não tiver certeza ou a informação não estiver nas suas instruções; (c) ela pedir algo que você não consegue ou não pode fazer; (d) você já perguntou e continua sem entender o que ela quer.",
+  "Nesses casos não invente, não chute, não repita a mesma pergunta e não diga só que não sabe. Escreva a sua resposta (responda o que souber e diga que a equipe vai ver o resto) e, na última linha, sozinha, a marca exata, com a situação explicada em 1 ou 2 frases curtas, para quem não leu a conversa (o que a pessoa quer e o que falta responder ou resolver):",
+  "[[SYN:EQUIPE|situação em 1 ou 2 frases]]",
+  "Exemplo: [[SYN:EQUIPE|Quer trazer uma banda própria no aniversário de sábado. Não sei se a casa permite.]]",
+  "Não passe para a equipe: o que você sabe responder, uma simples dúvida que você resolve perguntando uma vez, conversa fiada, e os casos em que outra regra manda não avisar a equipe (ex.: dia de reserva lotado).",
   "Nessa resposta, avise UMA vez que alguém da equipe vai entrar em contato em breve e que, enquanto isso, você continua à disposição para tirar dúvidas. Você NÃO sai da conversa: continue respondendo normalmente até alguém da equipe falar com a pessoa.",
   "Escreva a marca uma vez só por pedido e nunca fale dela.",
 ].join("\n");
@@ -63,14 +66,26 @@ export const BLOCO_CONVERSA_VIVA = [
   "- Antes de responder, leia TODAS as mensagens da pessoa desde a sua última resposta. No WhatsApp ela escreve enquanto você digita, e pode já ter dito o que quer.",
   "- NUNCA pergunte o que ela já disse (o que precisa, nome, serviço, quantidade, dia, horário…). Use o que ela disse.",
   "- Se uma mensagem sua ficou velha ou pela metade porque ela escreveu no meio, não repita, não se explique e não peça desculpa: siga do ponto em que a conversa está, respondendo ao que ela disse por último.",
+  "- Uma marca [mensagem de domingo, 20/12] mostra que aquilo é ANTIGO: o \"hoje\", o \"amanhã\" e os pedidos dali eram daquele dia e já passaram. Não retome, não ofereça e não comente esse assunto, a não ser que a pessoa fale dele agora. Nunca escreva essa marca.",
   "- Se ela mandou várias coisas, responda tudo numa sequência natural, como uma pessoa faria.",
 ].join("\n");
 
 export const BLOCO_AGUARDANDO_EQUIPE = [
   "Situação desta conversa: você já avisou que alguém da equipe vai entrar em contato, e a equipe já foi avisada.",
-  "Continue atendendo normalmente: tire dúvidas, dê informações e ajude no que puder. Não repita o aviso a cada mensagem e não escreva a marca EQUIPE de novo.",
+  "Continue atendendo normalmente: tire dúvidas, dê informações e ajude no que puder. Não repita o aviso a cada mensagem e não escreva a marca EQUIPE de novo para o MESMO assunto. Se surgir OUTRO assunto que você não sabe responder ou resolver, passe também esse, com a situação dele.",
   "Se a pessoa perguntar pela equipe, diga que já foram avisados e vão falar com ela em breve.",
 ].join("\n");
+
+/**
+ * O mesmo assunto de um pedido já passado à equipe? (metade das palavras em comum) Evita avisar o grupo a
+ * cada mensagem, sem esconder uma dúvida nova (26/12/2026).
+ */
+export function mesmoAssunto(a: string, b: string) {
+  const palavras = (t: string) => new Set((t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((p) => !/^(quer|para|pessoa|cliente|sobre|como|esta|sabe|saber|equipe|informacao|falta|confirmar)$/.test(p)));
+  const [x, y] = [palavras(a), palavras(b)];
+  if (!x.size || !y.size) return true;
+  return [...x].filter((p) => y.has(p)).length >= Math.min(x.size, y.size) / 2;
+}
 
 const limpo = (v: string | undefined, max: number) =>
   (v ?? "")
@@ -102,7 +117,7 @@ export function extrairSinais(
       if (/^cancelado$/i.test(t))
         cancelado = limpo(a, 160) || "cancelou pelo WhatsApp";
       if (/^equipe$/i.test(t))
-        equipe = limpo(a, 160) || "pediu atendimento humano";
+        equipe = limpo(a, 300) || "pediu atendimento humano";
       if (/^arquivo$/i.test(t) && limpo(a, 120) && !arquivos.includes(limpo(a, 120)))
         arquivos.push(limpo(a, 120));
       return "";

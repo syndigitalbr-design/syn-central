@@ -286,6 +286,14 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
               <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} required defaultValue={cfg.lembreteHoras} ajuda="Conta a partir da hora em que a casa abre. 0 = sem lembrete." />
             </div>
             <AreaTexto
+              rotulo="Mesas da casa (opcional)"
+              name="mesas"
+              rows={2}
+              defaultValue={cfg.mesas}
+              placeholder="1 a 20 (4 lugares), 21 a 30 (6 lugares), 31"
+              ajuda="Os números das mesas e quantas pessoas cabem em cada uma. Se o cliente pedir uma mesa já reservada, a IA sugere outra livre desta lista. Vazio = ela só pergunta se ele quer outro número."
+            />
+            <AreaTexto
               rotulo="Texto do lembrete"
               name="lembreteTexto"
               rows={3}

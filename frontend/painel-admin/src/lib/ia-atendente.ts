@@ -37,7 +37,7 @@ import {
 } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { avancarSozinho } from "./cliente/crm";
-import { BLOCO_AGUARDANDO_EQUIPE, extrairSinais } from "./sinais-ia";
+import { BLOCO_AGUARDANDO_EQUIPE, extrairSinais, mesmoAssunto } from "./sinais-ia";
 import { registrarAuditoria } from "./auditoria";
 import {
   custoDoUso,
@@ -73,7 +73,7 @@ export type CriarEvento = (
 const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
   (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
 import { montarSistema } from "./ia-contexto";
-import { conversarIa, montarPedidoIa, notaDasAcoes, type ClienteIa, type FalaSimulada } from "./simulador";
+import { conversarIa, marcarDias, montarPedidoIa, notaDasAcoes, type ClienteIa, type FalaSimulada } from "./simulador";
 
 /** Marca a nota do que a IA fez, guardada no motivo da resposta (respondida não usa motivo). */
 const PREFIXO_NOTA = "fez: ";
@@ -724,7 +724,7 @@ async function atenderConversa(
     const pararDigitando = await digitandoEnquantoPensa(db, deps, l.w, l.contato.telefone, ultima.id);
     const conversa = await conversarIa(
       deps.claude(chave),
-      montarPedidoIa(l.ia.modelo, sistema, falas, nova.texto),
+      montarPedidoIa(l.ia.modelo, sistema, marcarDias(falas, agora, l.ia.agendaFuso), nova.texto),
       ferramentas,
     ).finally(pararDigitando);
     const r = conversa.r;
@@ -980,7 +980,8 @@ async function registrarSinais(
       });
       await avancarSozinho(db, p.clinicaId, p.contatoId, "agendado");
     }
-    if (p.equipe && !(await aguardandoEquipe(db, p.conversaId))) {
+    // já esperando a equipe: só avisa de novo se for outro assunto (26/12/2026)
+    if (p.equipe && !((await aguardandoEquipe(db, p.conversaId)) && (await jaPassouAssunto(db, p.conversaId, p.equipe)))) {
       // pediu uma pessoa (ou a IA passou), 05/12/2026: a IA NÃO para mais aqui. Ela avisa uma vez que
       // a equipe vai entrar em contato e segue tirando dúvidas; para só quando alguém da empresa
       // responder pelo celular (humano assumiu). Antes pausava na hora e cortava a própria resposta.
@@ -994,6 +995,15 @@ async function registrarSinais(
   } catch (e) {
     console.error("[sinais da IA]", e instanceof Error ? e.message : e);
   }
+}
+
+/** Este assunto já foi para a equipe nas últimas 24 h? Depois de 5 pedidos na conversa, não avisa mais (sem enxurrada). */
+async function jaPassouAssunto(db: Db, conversaId: string, situacao: string) {
+  const l = await db
+    .select({ dados: eventos.dados })
+    .from(eventos)
+    .where(and(eq(eventos.conversaId, conversaId), eq(eventos.tipo, "transferencia"), gt(eventos.criadoEm, new Date(Date.now() - 24 * 3600_000))));
+  return l.length >= 5 || l.some((e) => mesmoAssunto((e.dados as { motivo?: string }).motivo ?? "", situacao));
 }
 
 /**

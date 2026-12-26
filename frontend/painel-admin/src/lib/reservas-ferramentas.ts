@@ -18,7 +18,12 @@ import {
   iaReserva,
   mesmoNome,
   type Simulacao,
+  comMesas,
   lerConfigReservas,
+  mesasDe,
+  mesasTxt,
+  mesmaMesa,
+  reservasDoDia,
   pessoasTxt,
   SemLugar,
   reservasDoContato,
@@ -37,7 +42,7 @@ import {
 export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
   {
     name: "ver_reservas_livres",
-    description: "Consulta AGORA os lugares livres para reserva de mesa. Com `data`, só aquele dia; sem, os próximos dias. Também mostra as reservas que esta pessoa já tem.",
+    description: "Consulta AGORA os lugares livres para reserva de mesa. Com `data`, só aquele dia; sem, os próximos dias. Também mostra as mesas (pelo número) já dadas nesse dia e as reservas que esta pessoa já tem.",
     input_schema: { type: "object", properties: { data: { type: "string", description: "Dia no formato AAAA-MM-DD (opcional)." } } },
   },
   {
@@ -51,6 +56,7 @@ export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
         pessoas: { type: "integer", description: "Quantas pessoas (só o número)." },
         nome: { type: "string", description: "Nome de quem reserva. Se o nome já está em \"Sobre a pessoa desta conversa\", use esse." },
         obs: { type: "string", description: "Observação que a pessoa deu (aniversário, cadeirinha, área preferida). Se ela quer o bistrô ou a sacada, escreva \"Bistrô\". Vazio se nada." },
+        mesa: { type: "string", description: "Número da mesa que a pessoa pediu (ex.: \"31\" ou \"31 e 32\"). Só se ela pediu uma mesa pelo número; não é o número de pessoas." },
       },
       required: ["dia", "pessoas", "nome"],
     },
@@ -67,6 +73,8 @@ export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
         novo_dia: { type: "string", description: "Novo dia AAAA-MM-DD (opcional)." },
         pessoas: { type: "integer", description: "Novo número de pessoas (opcional)." },
         obs: { type: "string", description: "Nova observação (opcional)." },
+        mesa: { type: "string", description: "Número da mesa que a pessoa quer agora (opcional; \"nenhuma\" tira o número). Sem isto, a reserva fica com a mesa que já tinha." },
+        mesa_atual: { type: "string", description: "Número da mesa da reserva que vai mudar, se ela tiver mais de uma igual no mesmo dia (opcional)." },
       },
     },
   },
@@ -75,7 +83,7 @@ export const FERRAMENTAS_RESERVA: FerramentaIa[] = [
     description: "Cancela a reserva da pessoa. Use só depois de ela confirmar que quer cancelar (pergunte antes se prefere mudar o dia).",
     input_schema: {
       type: "object",
-      properties: { reserva: { type: "string", description: "Dia AAAA-MM-DD da reserva que vai cancelar, se a pessoa tiver mais de uma (opcional)." }, nome: { type: "string", description: "Em nome de quem está a reserva que vai cancelar, se ela tiver mais de uma no mesmo dia (opcional)." }, pessoas_atual: { type: "integer", description: "Quantas pessoas essa reserva tem, se ela tiver mais de uma no mesmo dia e no mesmo nome (opcional)." }, motivo: { type: "string", description: "Motivo em poucas palavras." } },
+      properties: { reserva: { type: "string", description: "Dia AAAA-MM-DD da reserva que vai cancelar, se a pessoa tiver mais de uma (opcional)." }, nome: { type: "string", description: "Em nome de quem está a reserva que vai cancelar, se ela tiver mais de uma no mesmo dia (opcional)." }, pessoas_atual: { type: "integer", description: "Quantas pessoas essa reserva tem, se ela tiver mais de uma no mesmo dia e no mesmo nome (opcional)." }, mesa_atual: { type: "string", description: "Número da mesa da reserva que vai cancelar, se ela tiver mais de uma igual no mesmo dia (opcional)." }, motivo: { type: "string", description: "Motivo em poucas palavras." } },
       required: ["motivo"],
     },
   },
@@ -103,6 +111,7 @@ export const BLOCO_RESERVAS_FERRAMENTAS = [
   "12. Mesa grande: se reservar_mesa responder PASSADO AO RESPONSÁVEL, a reserva NÃO foi feita: diga só que anotou e que o responsável vai confirmar. Peça antes o que faltar (dia, pessoas, nome) e chame reservar_mesa mesmo para grupos grandes: é ela que avisa o responsável.",
   `13. Dia LOTADO (nenhum lugar livre): as reservas desse dia chegaram ao limite. Não reserve, não peça mais dados, não diga que vai confirmar com o responsável, não passe para humano, não avise a equipe e não escreva a marca EQUIPE. Responda: "${fraseLimite("[dia]")}" Nunca garanta que haverá mesa nem diga quantos lugares restam. Se a pessoa quiser outro dia, siga normalmente com o outro dia. Isto vale mesmo que as instruções da empresa ou uma mensagem antiga da conversa digam outra coisa sobre dia completo.`,
   "14. Dia com ALGUNS lugares livres, mas menos do que a pessoa precisa (ex.: restam 2 e ela quer 6): não é dia lotado. Junte dia, pessoas e nome e chame reservar_mesa (ou alterar_reserva): ela passa o pedido ao responsável. Não diga quantos lugares restam.",
+  "15. NÚMERO DA MESA: \"mesa 31\" é a mesa de número 31, NUNCA 31 pessoas (\"mesa para 31\" é que são pessoas). Se a pessoa pedir uma mesa pelo número, coloque em `mesa` e reserve com ela; falta só o que ela ainda não disse (quantas pessoas, dia, nome). Ao confirmar, diga o número da mesa. Uma mesa que já está reservada nesse dia NUNCA é reservada de novo: avise que ela já está ocupada e, na mesma mensagem, sugira as mesas livres que a ferramenta mostrar (nunca sugira um número que ela não mostrou). Sem sugestão da ferramenta, pergunte se a pessoa quer outro número ou se a equipe escolhe. Para ver se uma mesa está livre, use ver_reservas_livres com o dia. Não ofereça escolher o número se ela não falar disso. Vale mais que as instruções da empresa: nunca diga que não escolhe nem não reserva o número da mesa.",
 ].join("\n");
 
 export const ROTULO_RESERVAS = "Reservas consultadas agora (lugares livres por dia):";
@@ -136,7 +145,15 @@ const inteiro = (v: unknown) => (typeof v === "number" ? v : typeof v === "strin
 const lerDiaIa = (v: unknown, fuso?: string) => inicioDoDia(str(v, 10), fuso);
 // 21/12/2026 (Matheus: "por que a IA jogou o código de cancelar pro cliente?"): o código da reserva é só
 // da equipe (é o "cancelar 4821" do grupo). A IA nem vê o código, então não tem como repassar.
-const resumo = (r: Pick<Reserva, "inicio" | "pessoas" | "nome">, fuso?: string) => `${diaLegivel(diaDe(r.inicio, fuso))}, mesa para ${pessoasTxt(r.pessoas)}, em nome de ${r.nome}`;
+const resumo = (r: Pick<Reserva, "inicio" | "pessoas" | "nome" | "obs">, fuso?: string) => `${diaLegivel(diaDe(r.inicio, fuso))}, mesa para ${pessoasTxt(r.pessoas)}, em nome de ${r.nome}${mesasDe(r.obs).length ? ` (${mesasTxt(mesasDe(r.obs)).replace(/^mesas?/, "$& número")})` : ""}`;
+/** Os números de mesa que a IA mandou no campo `mesa`. */
+const lerMesas = (v: unknown) => [...new Set((String(v ?? "").match(/\d+/g) ?? []).filter((n) => n.length < 4).map((n) => String(+n)))];
+/** Observação do pedido: o número da mesa vai na frente, venha no campo `mesa` ou já escrito na observação. */
+const obsDoPedido = (e: Record<string, unknown>) => {
+  const obs = str(e.obs, 280);
+  const mesas = lerMesas(e.mesa);
+  return mesas.length || mesasDe(obs).length ? comMesas(mesas.length ? mesas : mesasDe(obs), obs) : obs;
+};
 
 /** As reservas ativas "desta pessoa" (no teste: as de teste das últimas 6 h). */
 async function minhas(db: Db, c: ContextoReserva): Promise<Reserva[]> {
@@ -147,6 +164,15 @@ async function minhas(db: Db, c: ContextoReserva): Promise<Reserva[]> {
     .from(reservas)
     .where(and(eq(reservas.clinicaId, c.clinicaId), eq(reservas.teste, true), isNull(reservas.contatoId), eq(reservas.status, "confirmada"), gte(reservas.criadoEm, new Date(c.agora.getTime() - 6 * 3600_000))))
     .orderBy(desc(reservas.criadoEm));
+}
+
+/** As que esta pessoa cancelou na última hora: a IA pode ter cancelado numa resposta que não chegou a sair. */
+async function canceladasAgora(db: Db, c: ContextoReserva): Promise<Reserva[]> {
+  if (!c.contatoId) return [];
+  return db
+    .select()
+    .from(reservas)
+    .where(and(eq(reservas.clinicaId, c.clinicaId), eq(reservas.contatoId, c.contatoId), eq(reservas.status, "cancelada"), gte(reservas.atualizadoEm, new Date(c.agora.getTime() - 3600_000))));
 }
 
 /**
@@ -162,11 +188,13 @@ async function qual(db: Db, c: ContextoReserva, e: Record<string, unknown>): Pro
   // nome escrito diferente do gravado não esconde a reserva; se sobrar mais de uma, pergunta
   const l = doNome.length ? doNome : doDia;
   if (l.length < 2) return l[0] ?? null;
+  const daMesa = lerMesas(e.mesa_atual).length ? l.filter((r) => mesasDe(r.obs).join() === lerMesas(e.mesa_atual).join()) : [];
+  if (daMesa.length === 1) return daMesa[0];
   const doTamanho = l.filter((r) => r.pessoas === inteiro(e.pessoas_atual));
   if (doTamanho.length === 1) return doTamanho[0];
   // iguais no dia, no nome e no tamanho: tanto faz qual
   if (l.every((r) => resumo(r, c.fuso) === resumo(l[0], c.fuso))) return l[0];
-  return `ERRO: a pessoa tem mais de uma reserva: ${l.map((r) => resumo(r, c.fuso)).join("; ")}. Nada mudou. Se já está claro qual é, chame de novo com \`reserva\` (o dia), \`nome\` e \`pessoas_atual\`; se não, pergunte a ela.`;
+  return `ERRO: a pessoa tem mais de uma reserva: ${l.map((r) => resumo(r, c.fuso)).join("; ")}. Nada mudou. Se já está claro qual é, chame de novo com \`reserva\` (o dia), \`nome\`, \`pessoas_atual\` e \`mesa_atual\`; se não, pergunte a ela.`;
 }
 
 async function livresPerto(db: Db, c: ContextoReserva, dia?: string) {
@@ -235,26 +263,29 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       const dia = /^\d{4}-\d{2}-\d{2}$/.test(str(e.data, 10)) ? str(e.data, 10) : undefined;
       const livres = await textoDisponibilidade(db, c.clinicaId, c.agora, 14, dia);
       const dela = await minhas(db, c);
+      const dadas = dia ? (await reservasDoDia(db, c.clinicaId, dia, c.fuso)).filter((r) => r.status === "confirmada" || r.status === "chegou").flatMap((r) => mesasDe(r.obs)) : [];
+      if (dadas.length) livres.push(`Mesas (número) já reservadas nesse dia: ${[...new Set(dadas)].join(", ")}. Não diga à pessoa quais são as outras; use só para responder sobre a mesa que ela pediu.`);
       return { ok: true, texto: [...livres, dela.length ? `Reservas desta pessoa: ${dela.map((r) => resumo(r, c.fuso)).join("; ")}` : "Esta pessoa não tem reserva."].join("\n") };
     }
     if (nome === "reservar_mesa") {
       const inicio = lerDiaIa(e.dia, c.fuso);
       if (!inicio) return { ok: false, texto: "ERRO: o dia precisa estar no formato AAAA-MM-DD. Nada foi reservado." };
       const pessoas = inteiro(e.pessoas);
+      const obs = obsDoPedido(e);
       const cfg = await lerConfigReservas(db, c.clinicaId);
       if (Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) {
         if (await diaCompleto(db, c, cfg, inicio)) return limiteAtingido(c, inicio);
-        return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300) }, cfg.maxPorReserva);
+        return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs }, cfg.maxPorReserva);
       }
       if (c.simulacao) {
         // no teste a pessoa é sempre a mesma: a mesma reserva repetida não vira outra
-        const igual = (await minhas(db, c)).find((r) => diaDe(r.inicio, c.fuso) === diaDe(inicio, c.fuso) && r.pessoas === pessoas && mesmoNome(r.nome, str(e.nome, 80)));
-        if (igual) return { ok: true, acao: "reservou", texto: `RESERVADO (TESTE, não ocupa lugar): ${resumo(igual, c.fuso)}. Agora confirme para a pessoa.` };
+        const igual = (await minhas(db, c)).find((r) => diaDe(r.inicio, c.fuso) === diaDe(inicio, c.fuso) && r.pessoas === pessoas && mesmoNome(r.nome, str(e.nome, 80)) && mesmaMesa(r.obs, obs));
+        if (igual && (!mesasDe(obs).length || mesasDe(igual.obs).length)) return { ok: true, acao: "reservou", texto: `RESERVADO (TESTE, não ocupa lugar): ${resumo(igual, c.fuso)}. Agora confirme para a pessoa.` };
       }
-      const r = await criarReserva(
+      let r = await criarReserva(
         db,
         c.clinicaId,
-        { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300), telefone: c.simulacao ? "" : c.telefone, contatoId: c.contatoId, conversaId: c.conversaId, origem: "ia", teste: !!c.simulacao },
+        { inicio, pessoas, nome: str(e.nome, 80), obs, telefone: c.simulacao ? "" : c.telefone, contatoId: c.contatoId, conversaId: c.conversaId, origem: "ia", teste: !!c.simulacao },
         { agora: c.agora },
       ).catch((err) => {
         if (err instanceof SemLugar) return err;
@@ -263,8 +294,10 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       if (r instanceof SemLugar) {
         const livres = r.limite - r.ocupados;
         if (livres <= 0) return limiteAtingido(c, inicio);
-        return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs: str(e.obs, 300), livres }, cfg.maxPorReserva);
+        return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs, livres }, cfg.maxPorReserva);
       }
+      // a reserva já existia sem número e agora a pessoa disse a mesa: anota nela, em vez de perder o pedido
+      if (mesasDe(obs).length && !mesasDe(r.obs).length) r = await alterarReserva(db, c.clinicaId, r.id, { obs: comMesas(mesasDe(obs), r.obs) }, { agora: c.agora, ia: true });
       return { ok: true, acao: "reservou", texto: `RESERVADO de verdade${r.teste ? " (TESTE, não ocupa lugar)" : ""}: ${resumo(r, c.fuso)}. Agora confirme para a pessoa.` };
     }
     if (nome === "alterar_reserva") {
@@ -279,7 +312,11 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
         if (await diaCompleto(db, c, cfg, novo ?? r.inicio, r.id)) return limiteAtingido(c, novo ?? r.inicio, r);
         return passarMesaGrande(db, c, { inicio: novo ?? r.inicio, pessoas, nome: r.nome, obs: "quer aumentar uma reserva que já existe" }, cfg.maxPorReserva);
       }
-      const x = await alterarReserva(db, c.clinicaId, r.id, { inicio: novo, pessoas, obs: typeof e.obs === "string" ? str(e.obs, 300) : undefined }, { agora: c.agora, ia: true }).catch((err) => {
+      // a mesa que ela já tinha não se perde quando só a observação muda
+      const [obsPedida, mesaPedida] = [str(e.obs, 280), str(e.mesa, 40)];
+      const mesas = mesaPedida ? lerMesas(mesaPedida) : mesasDe(obsPedida).length ? mesasDe(obsPedida) : mesasDe(r.obs);
+      const obs = mesaPedida || typeof e.obs === "string" ? (mesas.length || mesasDe(r.obs).length ? comMesas(mesas, typeof e.obs === "string" ? obsPedida : r.obs) : typeof e.obs === "string" ? obsPedida : undefined) : undefined;
+      const x = await alterarReserva(db, c.clinicaId, r.id, { inicio: novo, pessoas, obs }, { agora: c.agora, ia: true }).catch((err) => {
         if (err instanceof SemLugar) return err;
         throw err;
       });
@@ -311,7 +348,9 @@ export async function ferramentasDeReserva(db: Db, clinicaId: string, o: Omit<Co
   if (!iaReserva(await lerConfigReservas(db, clinicaId), o.simulacao)) return null;
   const [ia] = await db.select({ fuso: clinicaIa.agendaFuso }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
   const ctx: ContextoReserva = { ...o, clinicaId, fuso: ia?.fuso };
-  return { lista: FERRAMENTAS_RESERVA, executar: (nome: string, entrada: Record<string, unknown>) => executarReserva(db, ctx, nome, entrada) };
+  return { lista: FERRAMENTAS_RESERVA, executar: (nome: string, entrada: Record<string, unknown>) => executarReserva(db, ctx, nome, entrada),
+    jaValendo: async () => [...(await minhas(db, ctx)).map((r) => `reserva ${resumo(r, ctx.fuso)}`), ...(await canceladasAgora(db, ctx)).map((r) => `reserva CANCELADA: ${resumo(r, ctx.fuso)}`)],
+  };
 }
 
 /**
@@ -326,7 +365,7 @@ export async function blocoReservasDaPessoa(db: Db, clinicaId: string, o: Omit<C
   return ["Reservas desta pessoa agora (lidas agora do sistema):", ...(l.length ? l.map((r) => `- ${resumo(r, ia?.fuso)}${semHoraAConfirmar(r.obs) ? ` (${semHoraAConfirmar(r.obs)})` : ""}`) : ["- nenhuma"])].join("\n");
 }
 
-type Ferr = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta> };
+type Ferr = { lista: FerramentaIa[]; executar: (nome: string, entrada: Record<string, unknown>) => Promise<ResultadoFerramenta>; jaValendo?: () => Promise<string[]> };
 /** Agenda + reservas juntas para a IA (cada ferramenta vai para quem a conhece). */
 export function juntarFerramentas(...fs: (Ferr | null)[]): Ferr | null {
   const l = fs.filter((f): f is Ferr => !!f);
@@ -335,5 +374,6 @@ export function juntarFerramentas(...fs: (Ferr | null)[]): Ferr | null {
   return {
     lista: l.flatMap((f) => f.lista),
     executar: (nome, entrada) => (l.find((f) => f.lista.some((t) => t.name === nome)) ?? l[0]).executar(nome, entrada),
+    jaValendo: async () => (await Promise.all(l.map((f) => f.jaValendo?.() ?? []))).flat(),
   };
 }

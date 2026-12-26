@@ -201,6 +201,7 @@ export async function telaConfig(q: QuemMexe, f: FormData): Promise<Resultado> {
       diasAFrente: num(g, "diasAFrente"),
       lembreteHoras: num(g, "lembreteHoras"),
       lembreteTexto: txt(g, "lembreteTexto"),
+      mesas: txt(g, "mesas"),
     };
     await salvarConfigReservas(banco, q.adminId, q.clinicaId, cfg);
   });

@@ -29,7 +29,7 @@ export const TIPOS_AVISO = {
   // 18/12/2026 (Rocks Pizzaria): desligado por padrão, para nenhum grupo antigo começar a receber sem querer.
   // Ligado em algum grupo do cliente, a IA passa a fazer reservas (src/lib/reservas.ts).
   reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
-  pediu_humano: { nome: "Contato precisa da equipe (pediu uma pessoa ou a IA passou o assunto)", explica: "Pediu para falar com alguém, ou é um assunto que a IA não resolve: reclamação, show, parceria, oferta de serviço, mesa grande. Vem com o motivo.", padrao: true },
+  pediu_humano: { nome: "Contato precisa da equipe (pediu uma pessoa ou a IA passou o assunto)", explica: "Pediu para falar com alguém, ou é algo que a IA não sabe responder ou não resolve: dúvida sem resposta, reclamação, show, parceria, mesa grande. Vem com a situação explicada.", padrao: true },
   humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
   followup_voltou: { nome: "Voltou depois do follow-up", explica: "O contato respondeu a mensagem de retomada da IA.", padrao: true },
@@ -250,7 +250,7 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
         continue;
       }
       if (e.tipo === "transferencia" && t.pediu_humano && d.origem === "ia") {
-        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato precisa da equipe"), `Contato: ${quem(e)}`, d.motivo ? `Motivo: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
+        l.push({ tipo: "pediu_humano", chave: `pessoa:${e.eventoId}`, dados: { contato: e.nome, telefone: e.telefone, ...d }, texto: juntar(titulo("🙋", "Contato precisa da equipe"), `Contato: ${quem(e)}`, d.motivo ? `📋 Situação: ${d.motivo}` : null, fala(await ultimaDoContato(db, e.conversaId, e.em)), await linhaDaPausa(db, e.conversaId)) });
       }
     }
   }

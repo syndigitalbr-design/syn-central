@@ -804,6 +804,119 @@ describe("reserva de mesa não tem horário (26/12/2026)", () => {
   });
 });
 
+describe("a reserva foi feita, mas a resposta não saiu (26/12/2026)", () => {
+  const cliente = (textos: string[]) => {
+    const create = vi.fn(async (_p: { messages: { content: unknown }[] }) => ({ model: "m", stop_reason: "end_turn", content: [{ type: "text", text: textos.shift() ?? "" }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    return { create, ia: { beta: { messages: { create } } } as never };
+  };
+  const conversar = async (p: Awaited<ReturnType<typeof contato>>, textos: string[]) => {
+    const { conversarIa, montarPedidoIa } = await import("./simulador");
+    const { ferramentasDeReserva } = await import("./reservas-ferramentas");
+    const f = (await ferramentasDeReserva(db, rocks, { ...p, agora: AGORA }))!;
+    const c = cliente(textos);
+    return { r: await conversarIa(c.ia, montarPedidoIa("claude-haiku-5-5", "x", [], "4 pessoas"), f), create: c.create };
+  };
+  const PRONTO = "Prontinho, Lia! Sua mesa para 4 pessoas está reservada para sábado, 19/12.";
+
+  it("ela mandou outra mensagem no meio: a IA confirma a reserva que já existe, em vez de dizer que não conseguiu", async () => {
+    const p = await contato("Lia");
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Lia", origem: "ia", ...p }, o);
+    const { r, create } = await conversar(p, [PRONTO, PRONTO]);
+    expect(r.texto).toBe(PRONTO);
+    expect(String(create.mock.calls[1][0].messages.at(-1)!.content)).toMatch(/JÁ TEM isto gravado de verdade: reserva sáb 19\/12, mesa para 4 pessoas, em nome de Lia/);
+    expect(await db.select().from(reservas)).toHaveLength(1);
+  });
+
+  it("cancelou numa resposta que não saiu: pode dizer que está cancelada; sem reserva nenhuma, continua sem mentir", async () => {
+    const p = await contato("Lia");
+    const semNada = await conversar(p, [PRONTO, PRONTO]);
+    expect(semNada.r.texto).toMatch(/ainda não consegui/);
+    const x = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Lia", origem: "ia", ...p }, o);
+    await cancelarReserva(db, rocks, x.id, "viagem", { agora: AGORA, ia: true });
+    const fim = "Prontinho, sua reserva foi cancelada!";
+    expect((await conversar(p, [fim, fim])).r.texto).toBe(fim);
+  });
+
+  it("mensagem de outro dia vai com o dia na frente; a de hoje e as da IA, não", async () => {
+    const { marcarDias } = await import("./simulador");
+    const f = (de: "cliente" | "ia", texto: string, em: string) => ({ de, texto, em });
+    const l = marcarDias([f("cliente", "mesa para amanhã", "2026-12-13T00:11:00Z"), f("cliente", "por favor", "2026-12-13T00:12:00Z"), f("ia", "Lotado", "2026-12-13T00:13:00Z"), f("cliente", "Bom dia", "2026-12-18T13:00:00Z")], AGORA);
+    expect(l.map((x) => x.texto)).toEqual(["[mensagem de sábado, 12/12] mesa para amanhã", "por favor", "Lotado", "Bom dia"]);
+  });
+});
+
+describe("número da mesa (26/12/2026)", () => {
+  it("lê o número certo da observação e não confunde com pessoas, hora ou negativa", async () => {
+    const { mesasDe, comMesas } = await import("./reservas");
+    const casos: [string, string[]][] = [["mesa 31", ["31"]], ["Aniversário, mesa número 31", ["31"]], ["mesa nº 7", ["7"]], ["Mesas 31 e 32 · bolo", ["31", "32"]], ["mesas 5, 6 e 7", ["5", "6", "7"]], ["mesa 31, 2 crianças", ["31"]], ["mesa para 4", []], ["mesa 4 pessoas", []], ["mesa 40 pessoas", []], ["mesa 20h", []], ["mesa 20:00", []], ["não quer a mesa 31", []], ["sobremesa 3", []], ["", []]];
+    for (const [t, n] of casos) expect([t, mesasDe(t)]).toEqual([t, n]);
+    expect(comMesas(["32"], "Mesa 31 · aniversário")).toBe("Mesa 32 · aniversário");
+    expect(comMesas([], "Mesa 31 · aniversário")).toBe("aniversário");
+    expect(comMesas(["31", "32"], "")).toBe("Mesas 31 e 32");
+  });
+
+  it("a IA reserva a mesa 31, não dá a mesma a outra pessoa, troca e não perde o número", async () => {
+    const [a, b] = [await contato("Toni"), await contato("Bia")];
+    const ctx = (p: typeof a) => ({ clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA });
+    const obs = async (nome: string) => (await db.select().from(reservas).where(eq(reservas.nome, nome))).map((r) => r.obs);
+    // primeiro sem número; depois ela diz a mesa: a mesma reserva ganha o número
+    await executarReserva(db, ctx(a), "reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "Toni" });
+    const r = await executarReserva(db, ctx(a), "reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "Toni", mesa: "31" });
+    expect(r).toMatchObject({ ok: true, acao: "reservou" });
+    expect(r.texto).toMatch(/mesa número 31/);
+    expect(await obs("Toni")).toEqual(["Mesa 31"]);
+    // outra pessoa pede a mesma
+    const n = await executarReserva(db, ctx(b), "reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "Bia", mesa: "31", obs: "aniversário" });
+    expect(n.ok).toBe(false);
+    expect(n.texto).toMatch(/Mesa 31: já reservada para outra pessoa[^\n]*Pergunte se ela quer outro número/);
+    expect(await obs("Bia")).toEqual([]);
+    expect((await executarReserva(db, ctx(b), "ver_reservas_livres", { data: "2026-12-19" })).texto).toMatch(/já reservadas nesse dia: 31\./);
+    await executarReserva(db, ctx(b), "reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "Bia", mesa: "32", obs: "aniversário" });
+    expect(await obs("Bia")).toEqual(["Mesa 32 · aniversário"]);
+    // mudar para a 31 não pode; mudar só a observação mantém a 32; "nenhuma" tira
+    expect((await executarReserva(db, ctx(b), "alterar_reserva", { mesa: "31" })).ok).toBe(false);
+    await executarReserva(db, ctx(b), "alterar_reserva", { obs: "cadeirinha" });
+    expect(await obs("Bia")).toEqual(["Mesa 32 · cadeirinha"]);
+    await executarReserva(db, ctx(b), "alterar_reserva", { pessoas: 3 });
+    expect(await obs("Bia")).toEqual(["Mesa 32 · cadeirinha"]);
+    await executarReserva(db, ctx(b), "alterar_reserva", { mesa: "nenhuma" });
+    expect(await obs("Bia")).toEqual(["cadeirinha"]);
+    // "mais uma mesa, a 33", mesmo nome e tamanho: é outra reserva
+    await executarReserva(db, ctx(a), "reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "Toni", mesa: "33" });
+    expect((await obs("Toni")).sort()).toEqual(["Mesa 31", "Mesa 33"]);
+    expect((await executarReserva(db, ctx(a), "cancelar_reserva", { motivo: "x" })).ok).toBe(false);
+    expect((await executarReserva(db, ctx(a), "cancelar_reserva", { motivo: "x", mesa_atual: "33" })).texto).toMatch(/CANCELADA[^\n]*mesa número 33/);
+    // a equipe pode repetir a mesa (ela sabe quem sai e quem chega)
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Equipe", obs: "mesa 31", origem: "painel" }, o);
+    expect(await obs("Equipe")).toEqual(["mesa 31"]);
+  });
+});
+
+describe("mesas da casa: a IA sugere outra (26/12/2026)", () => {
+  it("lê a lista escrita pela pessoa e recusa o que não entende", async () => {
+    const { lerListaMesas } = await import("./reservas");
+    expect(lerListaMesas("1 a 3 (4 lugares), 10-11 (6); mesa 31")).toEqual([{ numero: 1, lugares: 4 }, { numero: 2, lugares: 4 }, { numero: 3, lugares: 4 }, { numero: 10, lugares: 6 }, { numero: 11, lugares: 6 }, { numero: 31, lugares: null }]);
+    expect(lerListaMesas("")).toEqual([]);
+    expect(() => lerListaMesas("varanda")).toThrow(/não entendi "varanda"/);
+    expect(() => lerListaMesas("9 a 3")).toThrow(/não entendi/);
+  });
+
+  it("mesa ocupada: não reserva e sugere as livres perto, em que o grupo cabe; número que não existe também", async () => {
+    await salvarConfigReservas(db, null, rocks, { ...(await lerConfigReservas(db, rocks)), lugares: 60, mesas: "28 a 30 (2 lugares), 31 a 34 (4 lugares), 40 (8 lugares)" });
+    const p = await contato("Bia");
+    const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
+    for (const n of ["31", "32"]) await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: `Dono ${n}`, obs: `mesa ${n}`, origem: "painel" }, o);
+    const r = await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Bia", mesa: "31" });
+    expect(r.ok).toBe(false);
+    expect(r.texto).toMatch(/Mesa 31: já reservada[^\n]*mesas livres nesse dia: 33, 34, 40\./);
+    expect((await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Bia", mesa: "99" })).texto).toMatch(/não existe na casa[^\n]*33, 34|não existe na casa[^\n]*34, 33/);
+    expect((await db.select().from(reservas).where(eq(reservas.nome, "Bia")))).toHaveLength(0);
+    expect(await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Bia", mesa: "33" })).toMatchObject({ ok: true });
+    // em outro dia a 31 está livre
+    expect(await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-20", pessoas: 4, nome: "Bia", mesa: "31" })).toMatchObject({ ok: true });
+  });
+});
+
 describe("a lista da tela mostra só reservas de verdade", () => {
   it("reserva de teste não aparece na lista do dia nem ocupa lugar", async () => {
     await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "painel" }, o);

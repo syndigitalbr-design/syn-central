@@ -67,6 +67,18 @@ describe("atendente de IA no WhatsApp", () => {
     expect(await db.select().from(crmCliente)).toMatchObject([{ contatoId: contato, etapa: "agendado" }]);
   });
 
+  it("a IA não sabe: passa a situação à equipe; o mesmo assunto não repete, uma dúvida nova avisa de novo (26/12/2026)", async () => {
+    const perguntar = async (texto: string, situacao: string) => {
+      await chegou(texto);
+      await rodarAtendente(db, deps({ texto: `Vou confirmar com a equipe.\n[[SYN:EQUIPE|${situacao}]]` }).d);
+    };
+    await perguntar("Posso levar uma banda?", "Quer trazer uma banda própria no aniversário de sábado. Não sei se a casa permite.");
+    await perguntar("E aí, e a banda?", "Perguntou de novo da banda no aniversário.");
+    await perguntar("Vocês têm nota fiscal para empresa?", "Precisa de nota fiscal no CNPJ da empresa. Não sei como emitir.");
+    const l = (await db.select().from(eventos).where(eq(eventos.tipo, "transferencia"))).map((e) => (e.dados as { motivo: string }).motivo);
+    expect(l.sort()).toEqual(["Precisa de nota fiscal no CNPJ da empresa. Não sei como emitir.", "Quer trazer uma banda própria no aniversário de sábado. Não sei se a casa permite."]);
+  });
+
   it("contato manda mensagem → a IA responde com o prompt PUBLICADO, pelo WhatsApp, e fica em Conversas", async () => {
     const f = deps();
     await chegou("Vocês abrem sábado?");
