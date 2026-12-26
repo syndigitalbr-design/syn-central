@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEquipe } from "./equipe-ao-vivo";
+import { LinkRapido } from "./link-rapido";
 import { Building2, ContactRound, FileSignature, House, LayoutDashboard, ScrollText, Server, Settings } from "lucide-react";
 
 // cada seção com a sua cor (amarelo / turquesa / roxo claro), para o menu não ficar só roxo
@@ -69,7 +69,7 @@ export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloquea
         const ativo = caminho === href || caminho.startsWith(`${href}/`);
         const aqui = equipe.filter((p) => p.rota === href || p.rota.startsWith(`${href}/`));
         return (
-          <Link
+          <LinkRapido
             key={href}
             href={ativo ? href : (ultima[href] ?? href)}
             aria-current={ativo ? "page" : undefined}
@@ -119,7 +119,7 @@ export function Navegacao({ vertical = false, selos = {}, urgentes = {}, bloquea
                 )}
               </span>
             )}
-          </Link>
+          </LinkRapido>
         );
       })}
     </nav>

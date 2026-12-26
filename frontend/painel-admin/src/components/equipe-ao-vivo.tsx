@@ -16,6 +16,8 @@ const Contexto = createContext<Posicao[]>([]);
 export const useEquipe = () => use(Contexto);
 
 const ENVIO_MS = 50;
+/** Sozinho no painel ninguém vê a seta: manda bem menos (26/12/2026; eram ~20 envios por segundo). */
+const ENVIO_SOZINHO_MS = 3_000;
 const CAMPO_MS = 150;
 const SOME_APOS_MS = 60_000;
 const conteudo = (): HTMLElement | null => document.getElementById("conteudo-painel");
@@ -73,18 +75,35 @@ function aplicarValor(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectEle
 export function EquipeAoVivo({ children }: { children: ReactNode }) {
   const rota = usePathname();
   const [outros, setOutros] = useState<Posicao[]>([]);
+  // o mesmo que `outros`, mas só muda quando alguém entra, sai ou troca de tela (não a cada mexida do mouse)
+  const [equipe, setEquipe] = useState<Posicao[]>([]);
+  const acompanhado = useRef(false);
   const ultimoEnvio = useRef(0);
   const pendente = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ultimaPosicao = useRef<{ area: "conteudo" | "menu" | null; x: number; y: number }>({ area: null, x: 0, y: 0 });
 
   // recebe as posições dos outros
   useEffect(() => {
+    let atuais: Posicao[] = [];
+    const resumo = (l: Posicao[]) => l.map((p) => [p.id, p.nome, p.foto, p.cor, p.rota, p.titulo].join("|")).join("\n");
+    const receber = (lista: Posicao[]) => {
+      if (!lista.length && !atuais.length) return;
+      if (resumo(lista) !== resumo(atuais)) setEquipe(lista);
+      atuais = lista;
+      setOutros(lista);
+      // chegou alguém: a seta volta a ir na hora
+      if (lista.length && !acompanhado.current) {
+        clearTimeout(pendente.current);
+        pendente.current = undefined;
+      }
+      acompanhado.current = lista.length > 0;
+    };
     const ao = (e: Event) => {
       const { lista, eu } = (e as CustomEvent<{ lista: Posicao[]; eu: string | null }>).detail;
-      setOutros(lista.filter((p) => p.id !== eu));
+      receber(lista.filter((p) => p.id !== eu));
     };
     window.addEventListener("syn:cursores", ao);
-    const limpar = setInterval(() => setOutros((l) => l.filter((p) => Date.now() - p.em < SOME_APOS_MS)), 10_000);
+    const limpar = setInterval(() => receber(atuais.filter((p) => Date.now() - p.em < SOME_APOS_MS)), 10_000);
     return () => {
       window.removeEventListener("syn:cursores", ao);
       clearInterval(limpar);
@@ -101,7 +120,7 @@ export function EquipeAoVivo({ children }: { children: ReactNode }) {
       fetch("/api/presenca/cursor", { method: "POST", body: corpo, headers: { "content-type": "application/json" }, keepalive: saiu }).catch(() => {});
     };
     const agendar = () => {
-      const falta = ENVIO_MS - (Date.now() - ultimoEnvio.current);
+      const falta = (acompanhado.current ? ENVIO_MS : ENVIO_SOZINHO_MS) - (Date.now() - ultimoEnvio.current);
       if (falta <= 0) return mandar();
       if (!pendente.current) {
         pendente.current = setTimeout(() => {
@@ -210,7 +229,7 @@ export function EquipeAoVivo({ children }: { children: ReactNode }) {
         el.removeAttribute("data-equipe");
         el.style.removeProperty("--cor-equipe");
       });
-      for (const p of outros) {
+      for (const p of equipe) {
         document.querySelectorAll<HTMLAnchorElement>("a[href^='/']").forEach((a) => {
           if (a.closest('nav[aria-label="Seções do painel"]') || a.closest("[data-sem-equipe]")) return;
           const href = a.getAttribute("href")!.split(/[?#]/)[0];
@@ -227,17 +246,18 @@ export function EquipeAoVivo({ children }: { children: ReactNode }) {
       }
     };
     marcar();
+    if (!equipe.length) return;
     const obs = new MutationObserver(() => marcar());
     const alvo = conteudo();
     if (alvo) obs.observe(alvo, { childList: true, subtree: true });
     return () => obs.disconnect();
-  }, [outros, rota]);
+  }, [equipe, rota]);
 
   return (
-    <Contexto value={outros}>
+    <Contexto value={equipe}>
       {children}
       <Ponteiros outros={outros.filter((p) => p.rota === rota && p.area)} />
-      <OndeEstao outros={outros} rota={rota} />
+      <OndeEstao outros={equipe} rota={rota} />
     </Contexto>
   );
 }

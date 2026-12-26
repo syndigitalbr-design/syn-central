@@ -52,6 +52,8 @@ export function FormularioEntrar() {
     }
     const abrir = () => router.push("/inicio");
     if (r.ok) {
+      // busca o painel já; a animação só manda montar quando o ✓ está parado (leve em computador antigo)
+      router.prefetch("/inicio", { kind: "full" as NonNullable<Parameters<typeof router.prefetch>[1]>["kind"] });
       if (motor.current) motor.current.acertou(abrir);
       else abrir();
       return;
@@ -69,14 +71,14 @@ export function FormularioEntrar() {
       <label className="block" data-some>
         <span className="mb-1.5 block text-sm font-bold">E-mail</span>
         <span className="login-caixa">
-          <input name="email" type="email" autoComplete="username" required autoFocus className={`campo-vivo ${estiloCampo}`} />
+          <input name="email" type="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" required autoFocus className={`campo-vivo ${estiloCampo}`} />
         </span>
       </label>
       <div data-some>
         <label className="block">
           <span className="mb-1.5 block text-sm font-bold">Senha</span>
           <span className="login-caixa">
-            <input name="senha" type="password" autoComplete="current-password" required className={`campo-vivo ${estiloCampo}`} />
+            <input name="senha" type="password" autoComplete="current-password" enterKeyHint="go" required className={`campo-vivo ${estiloCampo}`} />
           </span>
         </label>
         {/* o espaço da mensagem abre enquanto a linha afunda; o texto entra depois */}

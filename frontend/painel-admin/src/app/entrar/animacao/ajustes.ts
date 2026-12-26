@@ -21,6 +21,7 @@ export const AJUSTES = {
     peso: 7, // quanto maior, mais letras para chegar no afundamento máximo
     balanco: 70, // força da balançada a cada tecla (px por segundo)
     mola: { rigidez: 420, freio: 17 },
+    molaEditando: { rigidez: 1200, freio: 65 }, // ao editar no meio da senha: fica reta rápido, sem balançar
   },
 
   botao: { troca: 200, giro: 700 },
@@ -52,7 +53,8 @@ export const AJUSTES = {
     circulo: 550,
     check: 850,
     solido: 950,
-    espera: 1200,
+    calmaMax: 900, // ✓ parado: espera no máximo isto o computador terminar de montar o painel
+    espera: 1200, // daqui para baixo só vale a diferença entre os tempos (a abertura)
     impulso: 1350,
     abre: 1650,
     afundaPx: 7,

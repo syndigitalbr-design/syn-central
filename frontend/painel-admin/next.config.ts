@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
       { source: "/crm/:caminho*", destination: "/operacao/:caminho*", permanent: false, missing: foraDoCliente },
     ];
   },
+  // telas carregadas antes do clique (components/link-rapido.tsx) valem no máximo 30 s
+  experimental: { staleTimes: { static: 30 } },
   serverExternalPackages: ["@electric-sql/pglite"],
   // a pasta do painel é a raiz (o build roda sempre de dentro dela)
   outputFileTracingRoot: process.cwd(),

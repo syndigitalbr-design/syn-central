@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkRapido } from "./link-rapido";
 
 export function Abas({
   base,
@@ -25,7 +25,7 @@ export function Abas({
           const falta = alertas[sufixo];
           return (
             <li key={href}>
-              <Link
+              <LinkRapido
                 href={href}
                 aria-current={caminho === href ? "page" : undefined}
                 title={falta ? `Falta: ${falta}` : undefined}
@@ -33,7 +33,7 @@ export function Abas({
               >
                 {texto}
                 {falta && <span aria-label={`Falta: ${falta}`} className="size-2 rounded-full bg-[#b4403a]" />}
-              </Link>
+              </LinkRapido>
             </li>
           );
         })}

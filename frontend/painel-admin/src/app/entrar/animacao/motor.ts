@@ -48,7 +48,7 @@ function preenchidoPeloNavegador(el: HTMLInputElement): boolean {
   }
 }
 
-/** Troca o texto do botão: o atual sobe e some com desfoque, o novo entra por baixo. */
+/** Troca o texto do botão: o atual sobe e some, o novo entra por baixo. */
 function trocarTexto(botao: HTMLElement, novo: TextoBotao, simples: boolean) {
   const ordem: TextoBotao[] = ["entrar", "entrando", "certo"];
   const atual = (botao.dataset.texto as TextoBotao | undefined) ?? "entrar";
@@ -57,8 +57,8 @@ function trocarTexto(botao: HTMLElement, novo: TextoBotao, simples: boolean) {
   botao.setAttribute("aria-label", novo === "certo" ? "Tudo certo" : novo === "entrando" ? "Entrando" : "Entrar");
   const sobe = ordem.indexOf(novo) > ordem.indexOf(atual) ? 1 : -1;
   const op: KeyframeAnimationOptions = { duration: AJUSTES.botao.troca, easing: "ease-out", fill: "forwards" };
-  const longe = (d: number) => (simples ? {} : { transform: `translateY(${d * 90}%)`, filter: "blur(3px)" });
-  const perto = simples ? {} : { transform: "translateY(0)", filter: "blur(0)" };
+  const longe = (d: number) => (simples ? {} : { transform: `translateY(${d * 90}%)` });
+  const perto = simples ? {} : { transform: "translateY(0)" };
   for (const nome of ordem) {
     const el = botao.querySelector<HTMLElement>(`[data-rotulo="${nome}"]`);
     if (!el || (nome !== novo && nome !== atual)) continue;
@@ -185,6 +185,10 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
   let erroLargada: number[] = [];
   let avisar: ((v: boolean) => void) | null = null;
   let cor: "normal" | "falha" = "normal";
+  // mexendo no meio da senha (clicou nela, moveu o cursor ou selecionou): a linha fica reta e firme, e o
+  // toque, o cursor e a seleção do navegador caem exatamente em cima das bolinhas
+  let editando = false;
+  let selecao: { a: number; b: number } | null = null; // antes de cada tecla
   let quedaAte = 0;
   let timers: number[] = [];
 
@@ -320,6 +324,7 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
     let apoio = 0; // 0 = na altura do texto, 1 = encostada na linha
     let junta = 0;
     let alvo = afundaCom(bolinhas.filter((b) => b.pousou).length, campo.w, abaixo);
+    if (editando) alvo = 0;
     if (fase === "esperando") alvo *= AJUSTES.esperando.tensao;
     let vivo = false;
 
@@ -349,7 +354,7 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
       }
     }
     if (fase !== "erro" || erroFeito.lancou) {
-      passoMola(mola, alvo, relogio < fimDaVolta ? E.molaVolta : D.mola, dt);
+      passoMola(mola, alvo, relogio < fimDaVolta ? E.molaVolta : editando ? D.molaEditando : D.mola, dt);
       if (Math.abs(mola.pos - alvo) > 0.05 || Math.abs(mola.vel) > 1) vivo = true;
       else {
         mola.pos = alvo;
@@ -563,6 +568,7 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
   /** Bolinhas caindo de cima do campo (senha preenchida pelo navegador ou colada). */
   function animarQueda(atraso: number) {
     zerar();
+    editando = false;
     const n = senha.value.length;
     const caem = Math.min(n, AJUSTES.maxBolinhas);
     const entre = intervaloQueda(caem);
@@ -657,16 +663,21 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
         b.pousou = true;
       }
     }
+    // o que entrou e o que saiu, também quando a letra troca um pedaço selecionado
     const fim = senha.selectionStart ?? n;
-    if (n > antes) {
-      const k = n - antes;
-      const novas = Array.from({ length: k }, (_, i) => nova(senha.value[fim - k + i]));
-      bolinhas.splice(Math.max(0, fim - k), 0, ...novas);
-    } else if (n < antes) {
-      bolinhas.splice(Math.min(fim, n), antes - n).forEach(tirar);
+    const inicio = Math.min(selecao?.a ?? fim, fim);
+    const entrou = selecao ? fim - inicio : Math.max(0, n - antes);
+    const saiu = antes + entrou - n;
+    selecao = null;
+    if (saiu >= 0 && inicio + saiu <= antes) {
+      const novas = Array.from({ length: entrou }, (_, i) => nova(senha.value[inicio + i]));
+      bolinhas.splice(inicio, saiu, ...novas).forEach(tirar);
     }
+    if (bolinhas.length !== n) acertarQuantidade();
+    // voltou a escrever no fim (ou apagou tudo): a linha volta a sentir o peso
+    if (!n || (entrou > 0 && fim === n)) editando = false;
     abaixo = espacoAbaixo();
-    mola.vel += n >= antes ? D.balanco : -D.balanco * 0.6;
+    if (!editando) mola.vel += n >= antes ? D.balanco : -D.balanco * 0.6;
     acordar();
   });
 
@@ -697,6 +708,20 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
   const mexeuCursor = () => {
     if (document.activeElement !== senha) return;
     piscar.currentTime = 0;
+    const [a, b] = [senha.selectionStart ?? 0, senha.selectionEnd ?? 0];
+    if (a !== b || b < senha.value.length) editando = true;
+    acordar();
+  };
+  const antesDeDigitar = () => {
+    selecao = { a: senha.selectionStart ?? 0, b: senha.selectionEnd ?? 0 };
+  };
+  const tocou = () => {
+    if (fase !== "digitando" || !senha.value) return;
+    editando = true;
+    acordar();
+  };
+  const saiuDoCampo = () => {
+    editando = false;
     acordar();
   };
   const redesenhar = () => acordar();
@@ -719,7 +744,9 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
     [senha, "pointerup", mexeuCursor],
     [senha, "scroll", redesenhar],
     [senha, "focus", redesenhar],
-    [senha, "blur", redesenhar],
+    [senha, "blur", saiuDoCampo],
+    [senha, "beforeinput", antesDeDigitar],
+    [senha, "pointerdown", tocou],
     [senha, "pointerenter", redesenhar],
     [senha, "pointerleave", redesenhar],
     [window, "resize", remedir as EventListener],
@@ -748,6 +775,7 @@ function motorCompleto(raiz: HTMLElement, form: HTMLElement, email: HTMLInputEle
   return {
     enviando: seguro(() => {
       pularParaFim();
+      editando = false;
       fase = "esperando";
       senha.readOnly = true;
       trocarTexto(botao, "entrando", false);
@@ -873,6 +901,8 @@ function montarPalco(raiz: HTMLElement) {
   frente.append(copia);
   palco.append(frente, aviso);
   document.body.append(palco);
+  // a tela original ficou escondida atrás: a rodinha do "Entrando" não precisa continuar girando
+  raiz.getAnimations({ subtree: true }).forEach((a) => a.effect?.getTiming().iterations === Infinity && a.cancel());
   aviso.textContent = "Tudo certo. Abrindo o painel.";
   return { palco, frente, copia };
 }
@@ -890,9 +920,77 @@ function quandoPainelPronto(palco: HTMLElement, pronto: () => void) {
   const ver = () => {
     if (painelPronto()) return pronto();
     if (performance.now() - inicio > AJUSTES.certo.desisteDeEsperar) return location.assign("/inicio");
-    if (palco.isConnected) requestAnimationFrame(ver);
+    if (palco.isConnected) setTimeout(ver, 40);
   };
   ver();
+}
+
+/** Espera o computador terminar de montar o painel (3 quadros seguidos em dia), no máximo `calmaMax`. */
+function quandoCalmo(pronto: () => void) {
+  const inicio = performance.now();
+  let antes = inicio;
+  let emDia = 0;
+  const ver = (agora: number) => {
+    emDia = agora - antes < 30 ? emDia + 1 : 0;
+    antes = agora;
+    if (emDia >= 3 || agora - inicio > AJUSTES.certo.calmaMax) pronto();
+    else requestAnimationFrame(ver);
+  };
+  requestAnimationFrame(ver);
+}
+
+/**
+ * A janela redonda que abre para o painel, sem redesenhar nada: quatro folhas lisas em volta de um
+ * quadrado com um furo. Só mudam de lugar e de tamanho (transform), trabalho da placa de vídeo.
+ * Fica montada atrás da cópia do login; a função devolvida faz a abertura.
+ */
+function prepararAbertura(palco: HTMLElement, cx: number, cy: number, r: number) {
+  const C = AJUSTES.certo;
+  const L = palco.offsetWidth;
+  const A = palco.offsetHeight;
+  const M = 240; // meio lado do quadrado; o furo tem 2 px a menos, para a borda ficar lisa
+  const meio = (raio: number) => (raio / (M - 2)) * M;
+  const [m0, m1, m2] = [meio(r), meio(r * C.encolhe), meio(Math.hypot(Math.max(cx, L - cx), Math.max(cy, A - cy)) + 20)];
+  const peca = (classe: string, estilo: Partial<CSSStyleDeclaration>, em: (m: number) => string) => {
+    const el = criar(classe);
+    Object.assign(el.style, estilo, { transform: em(m0) });
+    return { el, em };
+  };
+  const cheia = { width: `${L}px`, height: `${A}px` };
+  const quadrado = { left: `${cx - M}px`, top: `${cy - M}px`, width: `${2 * M}px`, height: `${2 * M}px` };
+  // as folhas entram 1 px por baixo do quadrado, para não aparecer emenda
+  const tampa = [
+    peca("folha", cheia, (m) => `translate(${cx - m + 1 - L}px, 0px)`),
+    peca("folha", cheia, (m) => `translate(${cx + m - 1}px, 0px)`),
+    peca("folha", cheia, (m) => `translate(0px, ${cy - m + 1 - A}px)`),
+    peca("folha", cheia, (m) => `translate(0px, ${cy + m - 1}px)`),
+    peca("furo", quadrado, (m) => `scale(${m / M})`),
+  ];
+  const anel = peca("anel", quadrado, (m) => `scale(${m / M})`);
+  anel.el.style.opacity = "0";
+  palco.prepend(...tampa.map((p) => p.el));
+  palco.append(anel.el);
+
+  return (somem: Element[]) => {
+    palco.dataset.abrindo = "";
+    palco.style.pointerEvents = "none";
+    const impulso = C.impulso - C.espera;
+    const duration = C.abre - C.espera;
+    const offset = impulso / duration;
+    for (const el of somem) el.animate({ opacity: [1, 0] }, { duration: impulso, fill: "forwards", easing: "ease-out" });
+    const animacoes = [...tampa, anel].map(({ el, em }) =>
+      el.animate(
+        [
+          { transform: em(m0), easing: "ease-out" },
+          { transform: em(m1), offset, easing: "cubic-bezier(0.5, 0, 0.9, 0.55)" },
+          { transform: em(m2) },
+        ],
+        { duration, fill: "forwards" },
+      ),
+    );
+    anel.el.animate([{ opacity: 0 }, { opacity: 1, offset }, { opacity: 0 }], { duration, fill: "forwards" });
+    Promise.all(animacoes.map((a) => a.finished)).finally(() => palco.remove());
+  };
 }
 
 function cenaCerta(
@@ -903,8 +1001,6 @@ function cenaCerta(
   const C = AJUSTES.certo;
   const { campo, raioBola } = inicial;
   const { palco, frente, copia } = montarPalco(raiz);
-  const largura = palco.offsetWidth;
-  const altura = palco.offsetHeight;
 
   const cartao = copia.querySelector<HTMLElement>(".cartao")!;
   const senha = copia.querySelector<HTMLElement>("input[data-oculto], input[type=password]")!;
@@ -918,36 +1014,48 @@ function cenaCerta(
   const volta = 2 * Math.PI * r;
   const grossura = Math.max(3, campo.borda);
 
-  // tudo que se mexe fica neste desenho, na frente da cópia
-  const tela = svg("svg", { "aria-hidden": "true", fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }) as SVGSVGElement;
-  const disco = svg("circle", { cx: `${cx}`, cy: `${cy}`, r: `${r}` }) as SVGElement;
-  disco.style.fill = "var(--superficie)";
-  const tinta = svg("circle", { cx: `${cx}`, cy: `${cy}`, r: `${r}`, opacity: "0" }) as SVGElement;
-  tinta.style.fill = "color-mix(in srgb, var(--ok) 18%, transparent)";
-  disco.style.opacity = "0";
-  const linha = svg("path") as SVGElement;
-  linha.style.stroke = "var(--ok)";
-  const brilho = svg("path", { stroke: "#fff", "stroke-width": `${grossura}`, opacity: "0" });
-  const visto = svg("path", { "stroke-width": `${r * 0.16}`, opacity: "0", d: caminho(vertices(cx, cy, r)) }) as SVGElement;
-  visto.style.stroke = "var(--tinta)";
-  tela.append(disco, tinta, linha, brilho);
+  // Tudo que se mexe é pintado num canvas só do tamanho do cartão: a página em si não muda nada a cada
+  // quadro, então o navegador não recalcula estilos nem redesenha a tela (travava computador antigo)
+  const cor = (nome: string) => {
+    frente.style.color = `var(${nome})`;
+    return getComputedStyle(frente).color;
+  };
+  const [verde, preto, papel] = [cor("--ok"), cor("--tinta"), cor("--superficie")];
+  frente.style.color = "";
+  const [x0, y0, lado, alto] = [Math.floor(rc.left) - 24, Math.floor(rc.top) - 24, Math.ceil(rc.width) + 48, Math.ceil(rc.height) + 48];
+  const nitidez = Math.min(2, devicePixelRatio || 1);
+  const tela = document.createElement("canvas");
+  tela.width = Math.round(lado * nitidez);
+  tela.height = Math.round(alto * nitidez);
+  Object.assign(tela.style, { left: `${x0}px`, top: `${y0}px`, width: `${lado}px`, height: `${alto}px` });
+  const c = tela.getContext("2d")!;
+  c.setTransform(nitidez, 0, 0, nitidez, -x0 * nitidez, -y0 * nitidez);
+  c.lineCap = c.lineJoin = "round";
+  const riscar = (pts: Ponto[], cor: string, espessura: number) => {
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+    c.strokeStyle = cor;
+    c.lineWidth = espessura;
+    c.stroke();
+  };
+  const redondo = (x: number, y: number, raio: number) => {
+    c.beginPath();
+    c.arc(x, y, raio, 0, 2 * Math.PI);
+  };
 
   const n0 = inicial.bolas.length;
   const total = Math.min(AJUSTES.maxBolinhas, Math.max(C.minBolinhas, n0));
-  const bolas = Array.from({ length: total }, (_, i) => {
-    const el = svg("circle", { r: `${raioBola}` }) as SVGElement;
-    el.style.fill = "var(--tinta)";
-    tela.append(el);
-    const q0 = i < n0 ? limitar((inicial.bolas[i].x - rs.left) / campo.w, 0.03, 0.97) : 0;
-    return { el, q0, extra: i >= n0 };
-  });
+  const bolas = Array.from({ length: total }, (_, i) => ({
+    q0: i < n0 ? limitar((inicial.bolas[i].x - rs.left) / campo.w, 0.03, 0.97) : 0,
+    extra: i >= n0,
+  }));
   // as que faltam entram logo depois da última, com o mesmo espaço
   const passo = n0 > 1 ? bolas[1].q0 - bolas[0].q0 : 0.04;
   for (let i = n0; i < total; i++) bolas[i].q0 = (i ? bolas[i - 1].q0 : 0.04) + passo;
   const sobra = bolas[total - 1].q0;
   const cabe = sobra > 0.94 ? 0.94 / sobra : 1;
-  const noVisto = redistribuir(vertices(cx, cy, r), total);
-  tela.append(visto);
+  const doVisto = vertices(cx, cy, r);
+  const noVisto = redistribuir(doVisto, total);
   palco.append(tela);
 
   trocarTexto(botao, "certo", false);
@@ -956,26 +1064,18 @@ function cenaCerta(
   );
   // a borda original dá lugar à linha verde
   senha.style.clipPath = `inset(-8px -8px ${campo.r}px -8px)`;
-  navegar();
 
-  const N = 72;
+  const N = 40;
   const baseY = campo.h - campo.borda / 2;
-  const caber = (x: number, y: number) => Math.hypot(Math.max(x, largura - x), Math.max(y, altura - y));
-  const raioFinal = caber(cx, cy) + 20;
   const noArco = (q: number, comprimento: number, angulo: number, fundo: number, dentro = 0) => pontoDoArco(cx, fundo, comprimento, angulo, q, dentro);
 
   let t = 0;
   let antes = performance.now();
-  const comeco = antes;
-  let pronto = false;
 
   const quadro = (agora: number) => {
-    const dt = Math.min(PASSO_MAX, Math.max(0, agora - antes));
+    t += Math.min(PASSO_MAX, Math.max(0, agora - antes));
     antes = agora;
-    // segura no ✓ até o painel estar pronto por baixo
-    pronto ||= painelPronto();
-    t = pronto || t + dt < C.espera ? t + dt : C.espera - 1;
-    if (!pronto && agora - comeco > C.desisteDeEsperar) return location.assign("/inicio");
+    c.clearRect(x0, y0, lado, alto);
 
     // linha → U → círculo
     const afunda = inicial.afunda + C.afundaPx * Math.sin(Math.PI * trecho(t, 0, C.some));
@@ -984,67 +1084,81 @@ function cenaCerta(
     const angulo = mistura((8 * Math.max(afunda, 1)) / campo.w, 2 * Math.PI, enrola);
     const comprimento = mistura(campo.w, volta, enrola);
     const fundo = mistura(rs.top + baseY + afunda, cy + r, enrola);
-    linha.setAttribute("stroke-width", String(mistura(campo.borda, grossura, trecho(t, 0, C.circulo))));
     if (t < C.circulo) {
-      const campoPts = redistribuir(linhaDoCampo(campo, afunda), N).map((p) => ({ x: p.x + rs.left, y: p.y + rs.top }));
-      linha.setAttribute("d", caminho(campoPts.map((p, i) => {
+      const naLinha = solta < 1 ? redistribuir(linhaDoCampo(campo, afunda), N) : null;
+      const pts = Array.from({ length: N }, (_, i) => {
         const a = noArco(i / (N - 1), comprimento, angulo, fundo);
-        return { x: mistura(p.x, a.x, solta), y: mistura(p.y, a.y, solta) };
-      })));
+        const p = naLinha?.[i];
+        return p ? { x: mistura(p.x + rs.left, a.x, solta), y: mistura(p.y + rs.top, a.y, solta) } : a;
+      });
+      riscar(pts, verde, mistura(campo.borda, grossura, trecho(t, 0, C.circulo)));
+    } else {
+      redondo(cx, cy, r);
+      c.fillStyle = papel;
+      c.fill();
+      c.globalAlpha = 0.18 * freia(trecho(t, C.circulo, C.check));
+      c.fillStyle = verde;
+      c.fill();
+      c.globalAlpha = 1;
+      c.strokeStyle = verde;
+      c.lineWidth = grossura;
+      c.stroke();
+      // brilho: nasce no topo e desce pelos dois lados
+      const p = trecho(t, C.circulo, C.solido);
+      if (p > 0 && p < 1) {
+        const fim = p * (Math.PI + 0.9);
+        const [a0, a1] = [limitar(fim - 0.9, 0, Math.PI), limitar(fim, 0, Math.PI)];
+        const topo = -Math.PI / 2;
+        c.globalAlpha = Math.min(1, (1 - p) * 4);
+        c.strokeStyle = "#fff";
+        for (const [de, ate] of [[topo + a0, topo + a1], [topo - a1, topo - a0]]) {
+          c.beginPath();
+          c.arc(cx, cy, r, de, ate);
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+      }
     }
 
     // bolinhas: na linha, por dentro do círculo e depois no desenho do ✓
     const apoio = trecho(t, C.afunda, C.some + 60);
     const alinhar = trecho(t, C.circulo, C.check);
-    bolas.forEach((b, i) => {
-      const q = b.q0 * mistura(1, cabe, enrola);
-      const xCampo = q * campo.w;
-      const cede = descida(campo, xCampo, afunda);
-      const y0 = i < n0 ? inicial.bolas[i].y - rs.top - descida(campo, xCampo, inicial.afunda) : campo.h / 2;
-      const noCampo = { x: rs.left + xCampo, y: rs.top + mistura(y0, campo.h - campo.borda - raioBola - 1, apoio) + cede };
-      const a = noArco(q, comprimento, angulo, fundo, raioBola + grossura / 2 + 2);
-      let x = mistura(noCampo.x, a.x, solta);
-      let y = mistura(noCampo.y, a.y, solta);
-      const p = suave(limitar(alinhar * 1.25 - (i / total) * 0.25));
-      x = mistura(x, noVisto[i].x, p);
-      y = mistura(y, noVisto[i].y, p);
+    const visiveis = 1 - trecho(t, C.check, C.solido);
+    c.fillStyle = preto;
+    c.globalAlpha = visiveis;
+    if (visiveis > 0) bolas.forEach((b, i) => {
       const cresce = b.extra ? trecho(t, C.some, C.circulo) : 1;
-      b.el.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(cresce * mistura(1, 1.15, p)).toFixed(3)})`);
-      b.el.style.opacity = String(1 - trecho(t, C.check, C.solido));
+      if (!cresce) return;
+      const q = b.q0 * mistura(1, cabe, enrola);
+      const a = noArco(q, comprimento, angulo, fundo, raioBola + grossura / 2 + 2);
+      let { x, y } = a;
+      if (solta < 1) {
+        const xCampo = q * campo.w;
+        const yBola = i < n0 ? inicial.bolas[i].y - rs.top - descida(campo, xCampo, inicial.afunda) : campo.h / 2;
+        const yCampo = rs.top + mistura(yBola, campo.h - campo.borda - raioBola - 1, apoio) + descida(campo, xCampo, afunda);
+        x = mistura(rs.left + xCampo, a.x, solta);
+        y = mistura(yCampo, a.y, solta);
+      }
+      const p = suave(limitar(alinhar * 1.25 - (i / total) * 0.25));
+      redondo(mistura(x, noVisto[i].x, p), mistura(y, noVisto[i].y, p), raioBola * cresce * mistura(1, 1.15, p));
+      c.fill();
     });
-
-    if (t >= C.circulo && t < C.impulso) {
-      // brilho: nasce no topo e desce pelos dois lados
-      tinta.setAttribute("opacity", String(freia(trecho(t, C.circulo, C.check))));
-      const p = trecho(t, C.circulo, C.solido);
-      const fim = p * (Math.PI + 0.9);
-      const [a0, a1] = [limitar(fim - 0.9, 0, Math.PI), limitar(fim, 0, Math.PI)];
-      const naBorda = (a: number, lado: number) => `${cx + lado * r * Math.sin(a)} ${cy - r * Math.cos(a)}`;
-      brilho.setAttribute("opacity", p > 0 && p < 1 ? String(Math.min(1, (1 - p) * 4)) : "0");
-      brilho.setAttribute("d", [-1, 1].map((l) => `M${naBorda(a0, l)}A${r} ${r} 0 0 ${l > 0 ? 1 : 0} ${naBorda(a1, l)}`).join(""));
-    }
 
     // ✓ sólido, com um "pop"
     const surge = trecho(t, C.check, C.solido);
-    const pop = 1 + 0.14 * Math.sin(Math.PI * trecho(t, C.check, C.solido + 60));
-    const some = trecho(t, C.espera, C.impulso);
-    visto.setAttribute("opacity", String(surge * (1 - some)));
-    visto.setAttribute("transform", `translate(${cx} ${cy}) scale(${pop}) translate(${-cx} ${-cy})`);
-
-    // impulso e abertura: o círculo vira uma janela para o painel
-    if (t >= C.circulo) {
-      const pega = freia(trecho(t, C.espera, C.impulso));
-      const abre = trecho(t, C.impulso, C.abre);
-      const raio = mistura(r * mistura(1, C.encolhe, pega), raioFinal, abre ** 2.4);
-      linha.setAttribute("d", `M${cx} ${cy - raio}a${raio} ${raio} 0 1 1 -0.01 0Z`);
-      if (t >= C.espera) {
-        frente.style.clipPath = `path(evenodd,"M0 0H${largura}V${altura}H0ZM${cx - raio} ${cy}a${raio} ${raio} 0 1 0 ${2 * raio} 0a${raio} ${raio} 0 1 0 ${-2 * raio} 0Z")`;
-        disco.style.opacity = String(1 - some);
-        tinta.setAttribute("opacity", String(1 - some));
-        if (abre > 0) palco.style.pointerEvents = "none";
-      }
+    if (surge > 0) {
+      const pop = 1 + 0.14 * Math.sin(Math.PI * trecho(t, C.check, C.solido + 60));
+      c.globalAlpha = surge;
+      riscar(doVisto.map((v) => ({ x: cx + (v.x - cx) * pop, y: cy + (v.y - cy) * pop })), preto, r * 0.16 * pop);
     }
-    if (t >= C.abre) return palco.remove();
+    c.globalAlpha = 1;
+
+    // ✓ pronto: daqui até abrir, nada mais é redesenhado. Só agora o painel é montado, atrás da cópia
+    if (t >= C.solido + 60) {
+      const abrir = prepararAbertura(palco, cx, cy, r);
+      navegar();
+      return quandoPainelPronto(palco, () => quandoCalmo(() => abrir([frente, tela])));
+    }
     requestAnimationFrame(seguroCena);
   };
   const seguroCena = (agora: number) => {
@@ -1053,6 +1167,7 @@ function cenaCerta(
     } catch (e) {
       console.warn("Animação do login desligada:", e);
       palco.remove();
+      navegar(); // só abre uma vez, mesmo se já tiver sido chamado
     }
   };
   requestAnimationFrame(seguroCena);

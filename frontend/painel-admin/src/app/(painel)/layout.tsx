@@ -1,5 +1,7 @@
 import { EquipeAoVivo } from "@/components/equipe-ao-vivo";
+import Link from "next/link";
 import { LogOut } from "lucide-react";
+import { Fluidez } from "@/components/fluidez";
 import { ProvedorAoVivo } from "@/components/ao-vivo";
 import { ChamadoReuniao } from "@/components/chamado-reuniao";
 import { acaoChamadoVisto } from "./acoes-chamado";
@@ -30,7 +32,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
   const urgentes = { "/operacao": await pedidosDoSiteEsperando(await db()).then((l) => l.length).catch(() => 0) };
 
   const ola = (
-    <a
+    <Link
       href="/configuracoes"
       className="flex items-center gap-3 rounded-2xl border-2 border-contorno bg-acao p-2 text-acao-texto shadow-[3px_3px_0_var(--sombra)] transition-transform hover:-translate-y-0.5"
     >
@@ -41,7 +43,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         </span>
         <span className="block truncate text-xs opacity-75">{admin.email}</span>
       </p>
-    </a>
+    </Link>
   );
 
   const rodape = (
@@ -60,18 +62,19 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
     <ProvedorPresenca>
       <ProvedorAoVivo>
       <EquipeAoVivo>
+      <Fluidez />
       <ChamadoReuniao marcarVisto={acaoChamadoVisto} />
       {/* estilo de visual escolhido em Configurações → Aparência (display: contents não muda o layout) */}
       <div data-estilo={estilo} className="contents">
       {/* celular: barra fina no topo + gaveta */}
       <GavetaCelular
         topo={
-          <a href="/configuracoes" className="flex items-center gap-2 text-lateral-tinta">
+          <Link href="/configuracoes" className="flex items-center gap-2 text-lateral-tinta">
             <Avatar nome={admin.nome} foto={admin.fotoUrl} tamanho="size-9" />
             <span className="truncate font-titulo text-lg font-extrabold">
               Olá, {primeiroNome}! <span className="aceno inline-block">👋</span>
             </span>
-          </a>
+          </Link>
         }
       >
         {ola}

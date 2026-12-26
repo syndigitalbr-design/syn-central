@@ -65,9 +65,9 @@ export function BotaoModal({
           aria-modal="true"
           aria-label={titulo}
         >
-          <button type="button" aria-label="Fechar" className="absolute inset-0 bg-black/60" onClick={() => setAberto(false)} />
+          <button type="button" aria-label="Fechar" className="fundo-entra absolute inset-0 bg-black/60" onClick={() => setAberto(false)} />
           <div
-            className={`cartao relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto p-4 sm:p-5 ${cheioNoCelular ? "max-sm:flex max-sm:h-full max-sm:max-h-none max-sm:flex-col max-sm:rounded-none max-sm:border-0 max-sm:p-3" : ""}`}
+            className={`janela-entra cartao relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain p-4 sm:p-5 ${cheioNoCelular ? "max-sm:flex max-sm:h-full max-sm:max-h-none max-sm:flex-col max-sm:rounded-none max-sm:border-0 max-sm:p-3" : ""}`}
           >
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="font-titulo text-xl font-extrabold">{titulo}</h2>

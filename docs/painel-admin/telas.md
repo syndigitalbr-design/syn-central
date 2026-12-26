@@ -36,6 +36,9 @@ Campos e-mail e senha + botão **Entrar**. 5 senhas erradas seguidas bloqueiam a
 por 15 minutos. Não existe cadastro pela tela nem login com Google (de propósito).
 Depois de entrar, abre a tela **Início**.
 
+**Editar a senha:** clicar no campo, pôr o cursor no meio ou selecionar deixa a linha reta e firme; ela volta a
+afundar ao digitar no fim ou ao sair do campo.
+
 **Animação (26/12/2026, `src/app/entrar/animacao/`):** a borda de baixo da senha é uma linha elástica e as
 bolinhas têm peso. Senha errada (`senhaErrada` na resposta de `entrar`): a linha afunda, arremessa as bolinhas,
 o campo já fica livre e a mensagem entra. Senha certa (`ok`): a linha vira um círculo com ✓, que se abre

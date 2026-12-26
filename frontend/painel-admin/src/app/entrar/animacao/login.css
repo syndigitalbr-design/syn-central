@@ -63,6 +63,18 @@
   -webkit-text-fill-color: transparent !important;
   caret-color: transparent !important;
 }
+/* selecionar mostra só a marca, sem uma segunda fileira de bolinhas */
+.campo-vivo[data-oculto]::selection {
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  background: color-mix(in srgb, var(--tinta) 28%, transparent);
+}
+/* celular: letra de 16px, para o iPhone não dar zoom na tela ao tocar no campo */
+@media (pointer: coarse) {
+  .campo-vivo {
+    font-size: 16px;
+  }
+}
 /* o "olho" próprio do Edge mostraria um texto que está escondido */
 [data-anim="on"] .campo-vivo::-ms-reveal {
   display: none;
@@ -147,12 +159,28 @@
   inset: 0;
   overflow: hidden;
   background: var(--papel);
+  will-change: opacity;
 }
-.login-palco > svg {
+.login-palco > canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  will-change: opacity;
+}
+/* a abertura: folhas lisas em volta de um furo redondo (só mudam de lugar e de tamanho) */
+.login-palco > :is(.folha, .furo, .anel) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.login-palco > .folha {
+  background: var(--papel);
+}
+.login-palco > .furo {
+  background: radial-gradient(circle closest-side, transparent 237.5px, var(--papel) 238.5px);
+}
+.login-palco > .anel {
+  border: 10px solid var(--ok);
+  border-radius: 50%;
 }
 .login-palco .cartao {
   animation: none !important;

@@ -361,10 +361,65 @@ h3 {
   /* o site de vendas (.site-syn) anima sempre, a pedido do Matheus (27/11/2026): o Windows dele
      está com "animações" desligado e o site ficava parado */
   /* a barrinha do aviso (.aviso-barrinha) também continua: mostra quanto tempo falta */
-  *:not(.site-syn):not(.site-syn *):not(.aviso-barrinha) {
+  /* e o painel admin (data-anima, posto em app/layout.tsx), pelo mesmo motivo (26/12/2026) */
+  :root:not([data-anima]) *:not(.site-syn):not(.site-syn *):not(.aviso-barrinha) {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* FLUIDEZ DO PAINEL (26/12/2026): só transform e opacity, para rodar liso também no celular */
+a,
+button,
+label,
+summary,
+input,
+select {
+  /* sem a espera do toque duplo no celular */
+  touch-action: manipulation;
+}
+@keyframes fundo-entra {
+  from { opacity: 0; }
+}
+@keyframes janela-entra {
+  from { opacity: 0; transform: translateY(14px) scale(0.975); }
+}
+@keyframes gaveta-entra {
+  from { transform: translateX(-100%); }
+}
+.fundo-entra {
+  animation: fundo-entra 0.18s ease-out;
+}
+.janela-entra,
+.cartao[role="dialog"] {
+  animation: janela-entra 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gaveta-entra {
+  animation: gaveta-entra 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* a próxima tela está vindo: barrinha no topo e o link clicado já marcado */
+@keyframes barra-indo {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.92); }
+}
+.barra-indo {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 3px;
+  background: var(--acao);
+  transform-origin: left;
+  pointer-events: none;
+  animation: barra-indo 6s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+.pilula[data-indo]:not([aria-current]) {
+  background: var(--superficie-2);
+  border-color: var(--acao);
+  color: var(--tinta);
+}
+nav[aria-label="Seções do painel"] a[data-indo]:not([aria-current]) {
+  background: var(--lateral-realce);
+  color: var(--lateral-tinta);
 }
 
 /* Equipe ao vivo (25/11/2026): borda na cor do sócio em tudo que leva para onde ele está */

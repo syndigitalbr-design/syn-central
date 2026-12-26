@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LinkRapido } from "@/components/link-rapido";
 
 /** Abas da Operação (plano em docs/specs/2026-11-23-prospeccao.md); as que ainda não existem aparecem apagadas. */
 const ABAS: [string, string | null][] = [
@@ -19,9 +19,9 @@ export function AbasOperacao({ atual }: { atual: string }) {
     <nav aria-label="Partes da Operação" className="mb-3 flex flex-wrap gap-1.5">
       {ABAS.map(([nome, href]) =>
         href ? (
-          <Link key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula aba-botao shrink-0">
+          <LinkRapido key={nome} href={href} aria-current={href === atual ? "page" : undefined} className="pilula aba-botao shrink-0">
             {nome}
-          </Link>
+          </LinkRapido>
         ) : (
           <span key={nome} className="pilula aba-botao shrink-0 cursor-not-allowed opacity-50" title="Chega nas próximas etapas da Operação">
             {nome}

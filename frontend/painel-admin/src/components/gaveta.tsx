@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
@@ -11,6 +11,15 @@ import { Menu, X } from "lucide-react";
 export function GavetaCelular({ topo, children }: { topo: ReactNode; children: ReactNode }) {
   const [aberta, setAberta] = useState(false);
   const caminho = usePathname();
+  const janela = useRef<HTMLDivElement>(null);
+  /** Fecha deslizando de volta (26/12/2026). */
+  const fechar = () => {
+    const [fundo, menu] = janela.current?.children ?? [];
+    if (!menu) return setAberta(false);
+    const op: KeyframeAnimationOptions = { duration: 170, easing: "ease-in", fill: "forwards" };
+    fundo.animate({ opacity: 0 }, op);
+    menu.animate({ transform: "translateX(-100%)" }, op).finished.finally(() => setAberta(false));
+  };
 
   // fecha ao trocar de tela
   useEffect(() => {
@@ -52,12 +61,12 @@ export function GavetaCelular({ topo, children }: { topo: ReactNode; children: R
       </header>
 
       {aberta && (
-        <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/60" onClick={() => setAberta(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[82vw] max-w-xs flex-col gap-4 overflow-y-auto border-r-2 border-contorno bg-lateral p-4">
+        <div ref={janela} className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Fechar menu" className="fundo-entra absolute inset-0 bg-black/60" onClick={fechar} />
+          <div className="gaveta-entra absolute inset-y-0 left-0 flex w-[82vw] max-w-xs flex-col gap-4 overflow-y-auto overscroll-contain border-r-2 border-contorno bg-lateral p-4">
             <button
               type="button"
-              onClick={() => setAberta(false)}
+              onClick={fechar}
               aria-label="Fechar menu"
               className="grid size-9 place-items-center self-end rounded-full text-lateral-suave hover:bg-lateral-realce"
             >
