@@ -10,6 +10,7 @@ import { Avatar } from "@/components/avatar";
 import { GavetaCelular } from "@/components/gaveta";
 import { Navegacao } from "@/components/navegacao";
 import { ProvedorPresenca, QuemOnline } from "@/components/presenca";
+import { RolagemSuave } from "@/components/rolagem-suave";
 import { BotaoTema } from "@/components/tema";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { sairDoPainel } from "../entrar/acoes";
@@ -63,6 +64,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
       <ProvedorAoVivo>
       <EquipeAoVivo>
       <Fluidez />
+      <RolagemSuave />
       <ChamadoReuniao marcarVisto={acaoChamadoVisto} />
       {/* estilo de visual escolhido em Configurações → Aparência (display: contents não muda o layout) */}
       <div data-estilo={estilo} className="contents">
@@ -94,7 +96,7 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         </aside>
 
         {/* relative: nada posicionado lá dentro escapa e cria uma segunda rolagem na página */}
-        <main id="conteudo-painel" className="relative min-w-0 px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
+        <main id="conteudo-painel" className="relative min-w-0 bg-papel px-3 py-3 sm:px-4 md:min-h-0 md:overflow-y-auto md:px-6 md:py-4" style={{ scrollbarGutter: "stable" }}>
           <div className="mx-auto max-w-[1280px]">
             {admin.papel === "leitura" && (
               <p className="mb-3 rounded-xl border-2 border-contorno bg-atencao/30 px-3 py-1.5 text-sm font-bold">

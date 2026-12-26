@@ -304,6 +304,10 @@ h3 {
   .item-lista:hover {
     background: var(--superficie-2);
   }
+  /* rolando: o realce das linhas que passam debaixo do mouse não anima uma por uma */
+  [data-rolando] .item-lista {
+    transition: none;
+  }
 
   .codigo {
     border-radius: 6px;
@@ -314,15 +318,21 @@ h3 {
 }
 
 /* Lâmpada "viva" (Servidor): pulso suave só quando está ok */
+/* só transform e opacity: com box-shadow a tela era repintada 75 vezes por segundo, até parada (26/12/2026) */
 @keyframes pulso {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
+  from { opacity: 0.6; }
+  to { opacity: 0; transform: scale(3); }
 }
 .lampada-viva {
+  position: relative;
+}
+.lampada-viva::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ok);
+  pointer-events: none;
   animation: pulso 1.2s ease-out infinite;
 }
 
