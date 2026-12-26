@@ -845,6 +845,23 @@ describe("a reserva foi feita, mas a resposta não saiu (26/12/2026)", () => {
   });
 });
 
+describe("cancelar sem pedir confirmação (26/12/2026)", () => {
+  it("a regra manda cancelar na hora; com duas reservas, a ferramenta não cancela nenhuma sem saber qual", async () => {
+    const { BLOCO_RESERVAS_FERRAMENTAS, FERRAMENTAS_RESERVA } = await import("./reservas-ferramentas");
+    expect(FERRAMENTAS_RESERVA.find((f) => f.name === "cancelar_reserva")!.description).toMatch(/NA HORA[^.]*sem pedir confirmação/);
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/chame cancelar_reserva NA MESMA resposta/);
+    expect(BLOCO_RESERVAS_FERRAMENTAS).not.toMatch(/antes, pergunte se prefere mudar/);
+    const p = await contato("Lia");
+    const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
+    for (const dia of ["2026-12-19", "2026-12-20"]) await executarReserva(db, ctx, "reservar_mesa", { dia, pessoas: 2, nome: "Lia" });
+    expect((await executarReserva(db, ctx, "cancelar_reserva", { motivo: "x" })).ok).toBe(false);
+    expect((await db.select().from(reservas)).every((r) => r.status === "confirmada")).toBe(true);
+    expect((await executarReserva(db, ctx, "cancelar_reserva", { motivo: "x", reserva: "2026-12-20" })).acao).toBe("cancelou_reserva");
+    // sobrou uma: cancela direto
+    expect((await executarReserva(db, ctx, "cancelar_reserva", { motivo: "x" })).acao).toBe("cancelou_reserva");
+  });
+});
+
 describe("número da mesa (26/12/2026)", () => {
   it("lê o número certo da observação e não confunde com pessoas, hora ou negativa", async () => {
     const { mesasDe, comMesas } = await import("./reservas");
