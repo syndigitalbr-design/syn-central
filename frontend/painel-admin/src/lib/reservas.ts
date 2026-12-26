@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicas, contatos, conversas, enviosIa, eventos, preferencias, reservas } from "@/db/schema";
-import { fusoMs, lerInicio, quandoLegivel } from "./agenda-ia";
+import { fusoMs, lerInicio } from "./agenda-ia";
 import { avisarTelaMudou } from "./ao-vivo";
 import { pedirAvisosAgora } from "./avisos-agora";
 import { registrarAuditoria } from "./auditoria";
@@ -20,11 +20,15 @@ import { espelharReserva } from "./reservas-google";
  *  - A tela Reservas (admin e painel do cliente) e o grupo de reservas ("cancelar 4821", "hoje") usam as
  *    mesmas funções daqui. Toda reserva nova, alterada ou cancelada vira um evento "reserva", e o grupo
  *    de reservas recebe o aviso (src/lib/avisos-grupo.ts, tipo "reserva").
+ *  - SEM HORÁRIO (26/12/2026, Matheus: "não precisa mais do horário pra reservar mesa"): a reserva vale para
+ *    o DIA. A coluna `inicio` continua no banco, sempre com 12:00 (inicioDoDia); as antigas guardam a hora que
+ *    tinham, que não aparece em lugar nenhum. Aqui tudo se compara pelo dia (diaDe), nunca por `inicio`.
  *  - "Não pode errar": a conferência e a gravação acontecem numa trava do banco por cliente, então duas
  *    reservas ao mesmo tempo nunca passam da lotação. Reserva de TESTE (conversa de teste) não ocupa lugar.
  */
 
 export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
+/** `abre` = quando a casa abre (o lembrete conta a partir dela); `fecha` = até que horas a IA aceita reserva para o próprio dia. */
 export type Janela = { abre: string; fecha: string };
 export type ConfigReservas = {
   ligado: boolean;
@@ -39,10 +43,10 @@ export type ConfigReservas = {
   /** Limite só de uma data (AAAA-MM-DD). Vence o do dia da semana e o padrão. */
   lugaresData: Record<string, number>;
   maxPorReserva: number;
-  /** Antecedência mínima, em minutos. */
+  /** Quantos minutos antes de `fecha` a IA para de aceitar reserva para o dia. */
   antecedenciaMin: number;
   diasAFrente: number;
-  /** Lembrete no WhatsApp do cliente, horas antes (0 = sem lembrete). */
+  /** Lembrete no WhatsApp do cliente, horas antes de a casa abrir (0 = sem lembrete). */
   lembreteHoras: number;
   lembreteTexto: string;
   /** Dias fechados para reserva (AAAA-MM-DD). */
@@ -105,7 +109,7 @@ export function validarConfig(c: Partial<ConfigReservas>): ConfigReservas {
       const d = c.dias?.[i];
       if (!d) return null;
       if (!HORA.test(d.abre) || !HORA.test(d.fecha)) throw new Error(`Horário inválido na ${DIAS_SEMANA[i]}: use HH:MM (ex.: 19:00).`);
-      if (minutosDe(d.fecha) <= minutosDe(d.abre)) throw new Error(`Na ${DIAS_SEMANA[i]}, a última reserva precisa ser depois da primeira.`);
+      if (minutosDe(d.fecha) <= minutosDe(d.abre)) throw new Error(`Na ${DIAS_SEMANA[i]}, a hora de parar de aceitar reserva precisa ser depois da hora de abrir.`);
       return { abre: d.abre, fecha: d.fecha };
     }),
     lugares: n(c.lugares, RESERVAS_PADRAO.lugares),
@@ -195,19 +199,26 @@ export async function trocarAgendaPorReservas(db: Db, adminId: string | null, cl
   return salvarConfigReservas(db, adminId, clinicaId, { ...cfg, semAgenda: trocar });
 }
 
-/** "segunda a domingo: 18:00 às 20:00" (junta os dias seguidos com o mesmo horário; começa na segunda). */
-export function resumoDiasReserva(cfg: Pick<ConfigReservas, "dias">): string {
+/** Até que horas a IA aceita reserva para o próprio dia (já tirando a antecedência); null = só até a véspera. */
+export function limiteNoDia(cfg: { antecedenciaMin?: number }, j: Janela): string | null {
+  const m = minutosDe(j.fecha) - (cfg.antecedenciaMin ?? 0);
+  return m < 0 ? null : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** "segunda a domingo (no próprio dia, até as 20:00)" (junta os dias seguidos iguais; começa na segunda). */
+export function resumoDiasReserva(cfg: Pick<ConfigReservas, "dias"> & { antecedenciaMin?: number }): string {
   const grupos: { de: number; ate: number; hora: string }[] = [];
   [1, 2, 3, 4, 5, 6, 0].forEach((d, i) => {
     const j = cfg.dias[d];
     if (!j) return;
-    const hora = `${j.abre} às ${j.fecha}`;
+    const ate = limiteNoDia(cfg, j);
+    const hora = ate ? `no próprio dia, até as ${ate}` : "só até a véspera";
     const g = grupos[grupos.length - 1];
     if (g && g.hora === hora && g.ate === i - 1) g.ate = i;
     else grupos.push({ de: i, ate: i, hora });
   });
   const nome = (i: number) => DIAS_SEMANA[(i + 1) % 7];
-  return grupos.map((g) => `${nome(g.de)}${g.ate === g.de ? "" : `${g.ate === g.de + 1 ? " e" : " a"} ${nome(g.ate)}`}: ${g.hora}`).join(" · ") || "Nenhum dia aceita reserva";
+  return grupos.map((g) => `${nome(g.de)}${g.ate === g.de ? "" : `${g.ate === g.de + 1 ? " e" : " a"} ${nome(g.ate)}`} (${g.hora})`).join(" · ") || "Nenhum dia aceita reserva";
 }
 
 /**
@@ -256,7 +267,8 @@ export async function definirLimiteDoDia(db: Db, adminId: string | null, clinica
 
 const local = (d: Date, fuso?: string) => new Date(d.getTime() - fusoMs(fuso));
 export const diaDe = (d: Date, fuso?: string) => local(d, fuso).toISOString().slice(0, 10);
-export const horaDe = (d: Date, fuso?: string) => local(d, fuso).toISOString().slice(11, 16);
+/** O dia da reserva (AAAA-MM-DD) como vai para a coluna `inicio`: sempre 12:00, uma hora só interna. */
+export const inicioDoDia = (dia: string, fuso?: string) => lerInicio(`${dia} 12:00`, fuso);
 const semanaDe = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay();
 export const somarDia = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Quantas pessoas cabem neste dia: o limite da data, senão o do dia da semana, senão o padrão. */
@@ -287,18 +299,17 @@ export const limiteBistro = (cfg: Pick<ConfigReservas, "bistro">, dia: string) =
 /** Quantas RESERVAS ativas são no bistrô (o limite é de reservas, não de pessoas). */
 export const reservasNoBistro = (l: Reserva[], exceto?: string) => l.filter((r) => r.id !== exceto && (r.status === "confirmada" || r.status === "chegou") && ehBistro(r.obs)).length;
 
-/** Regras do bistrô: null = pode. A hora só vale para a IA; a equipe sabe se pode segurar mais. */
-export function conferirBistro(cfg: ConfigReservas, dia: string, hora: string, feitas: number, ia: boolean): string | null {
+/** Limite do bistrô: null = pode. "Mesa guardada até" é só um aviso que a IA dá ao cliente (26/12/2026). */
+export function conferirBistro(cfg: ConfigReservas, dia: string, feitas: number): string | null {
   if (!cfg.bistro) return null;
-  if (ia && hora > cfg.bistro.ate) return `No bistrô (sacada) a mesa fica guardada só até as ${cfg.bistro.ate}, e o pedido é para as ${hora}. Ofereça chegar até as ${cfg.bistro.ate} ou outro lugar do salão.`;
   const limite = limiteBistro(cfg, dia);
   if (limite === null || feitas < limite) return null;
   return `As reservas do bistrô (sacada) já estão completas em ${diaLegivel(dia)}. Ofereça outro lugar do salão.`;
 }
-async function erroDoBistro(db: Db, clinicaId: string, cfg: ConfigReservas, d: { inicio: Date; obs: string }, fuso: string | undefined, ia: boolean, exceto?: string) {
+async function erroDoBistro(db: Db, clinicaId: string, cfg: ConfigReservas, d: { inicio: Date; obs: string }, fuso: string | undefined, exceto?: string) {
   if (!cfg.bistro || !ehBistro(d.obs)) return null;
   const dia = diaDe(d.inicio, fuso);
-  return conferirBistro(cfg, dia, horaDe(d.inicio, fuso), reservasNoBistro(await reservasDoDia(db, clinicaId, dia, fuso), exceto), ia);
+  return conferirBistro(cfg, dia, reservasNoBistro(await reservasDoDia(db, clinicaId, dia, fuso), exceto));
 }
 
 /** Só a lotação: a frase do erro, ou null se cabe. */
@@ -311,21 +322,27 @@ function faltaLugar(cfg: ConfigReservas, dia: string, pessoas: number, ocupados:
 const erroDaReserva = (erro: string, cfg: ConfigReservas, dia: string, pessoas: number, ocupados: number) =>
   erro === faltaLugar(cfg, dia, pessoas, ocupados) ? new SemLugar(erro, ocupados, lugaresDoDia(cfg, dia)) : new Error(erro);
 
-/** Erro em português se a reserva não pode ser feita; null se pode. `ocupados` = pessoas já reservadas no dia (sem esta). */
-export function conferirReserva(cfg: ConfigReservas, inicio: Date, pessoas: number, ocupados: number, agora: Date, fuso?: string): string | null {
+/** Já passou da hora de a IA aceitar reserva para este dia (`fecha` menos a antecedência)? */
+export function encerrou(cfg: Pick<ConfigReservas, "dias" | "extras" | "antecedenciaMin">, dia: string, agora: Date, fuso?: string) {
+  const j = janelaDoDia(cfg, dia);
+  return !!j && agora.getTime() + cfg.antecedenciaMin * 60_000 > lerInicio(`${dia} ${j.fecha}`, fuso)!.getTime();
+}
+
+/**
+ * Erro em português se a reserva não pode ser feita; null se pode. Só o DIA de `inicio` importa. `ocupados` =
+ * pessoas já reservadas no dia (sem esta). `equipe` = quem reserva é a casa: a hora de encerrar é só para a IA.
+ */
+export function conferirReserva(cfg: ConfigReservas, inicio: Date, pessoas: number, ocupados: number, agora: Date, fuso?: string, equipe = false): string | null {
   if (!cfg.ligado) return "As reservas estão desligadas para esta empresa.";
   if (!Number.isInteger(pessoas) || pessoas < 1) return "Diga quantas pessoas (um número de 1 para cima).";
   if (pessoas > cfg.maxPorReserva) return `Reserva pelo sistema vai até ${pessoasTxt(cfg.maxPorReserva)}. Para mais, a equipe precisa combinar direto.`;
   const dia = diaDe(inicio, fuso);
-  const hora = horaDe(inicio, fuso);
-  if (inicio.getTime() < agora.getTime() + cfg.antecedenciaMin * 60_000) {
-    return inicio.getTime() < agora.getTime() ? "Esse dia e horário já passaram." : `A reserva precisa ser feita com pelo menos ${cfg.antecedenciaMin >= 60 ? `${Math.round((cfg.antecedenciaMin / 60) * 10) / 10} h` : `${cfg.antecedenciaMin} min`} de antecedência.`;
-  }
+  if (dia < diaDe(agora, fuso)) return "Esse dia já passou.";
   if (dia > somarDia(diaDe(agora, fuso), cfg.diasAFrente)) return `Só dá para reservar até ${cfg.diasAFrente} dias à frente.`;
   if (cfg.fechados.includes(dia)) return `${diaLegivel(dia)} está fechado para reservas.`;
   const j = janelaDoDia(cfg, dia);
   if (!j) return `Não aceitamos reserva na ${DIAS_SEMANA[semanaDe(dia)]}.`;
-  if (hora < j.abre || hora > j.fecha) return `${cfg.extras?.[dia] ? `Em ${diaLegivel(dia)}` : `Na ${DIAS_SEMANA[semanaDe(dia)]}`}, as reservas são das ${j.abre} às ${j.fecha}.`;
+  if (!equipe && encerrou(cfg, dia, agora, fuso)) return `As reservas para ${diaLegivel(dia)} já encerraram.`;
   return faltaLugar(cfg, dia, pessoas, ocupados);
 }
 
@@ -351,19 +368,24 @@ export function limitesDoDia(dia: string, fuso?: string) {
   return { de, ate: new Date(de.getTime() + 86_400_000) };
 }
 
-/** As reservas DE VERDADE do dia (22/12/2026: as de teste ficam só no teste, nunca na lista da tela). */
+/** O que a importação escrevia quando a linha vinha sem hora: sem horário na reserva, não quer dizer mais nada. */
+export const semHoraAConfirmar = (obs: string) => obs.replace(/^horário a confirmar( · )?/, "");
+
+/** As reservas DE VERDADE do dia, na ordem em que foram feitas (22/12/2026: as de teste ficam só no teste, nunca na lista da tela). */
 export async function reservasDoDia(db: Db, clinicaId: string, dia: string, fuso?: string, teste = false): Promise<Reserva[]> {
   const { de, ate } = limitesDoDia(dia, fuso);
-  return db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, teste), gte(reservas.inicio, de), lt(reservas.inicio, ate))).orderBy(asc(reservas.inicio), asc(reservas.criadoEm));
+  const l = await db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, teste), gte(reservas.inicio, de), lt(reservas.inicio, ate))).orderBy(asc(reservas.criadoEm));
+  return l.map((r) => ({ ...r, obs: semHoraAConfirmar(r.obs) }));
 }
 
-/** Reservas ativas daqui para a frente de um contato (a próxima primeiro). */
+/** Reservas ativas de hoje em diante de um contato (a próxima primeiro). A de hoje vale até o fim do dia. */
 export async function reservasDoContato(db: Db, clinicaId: string, contatoId: string, agora: Date) {
+  const { fuso } = await fusoEEmpresa(db, clinicaId);
   return db
     .select()
     .from(reservas)
-    .where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.contatoId, contatoId), eq(reservas.status, "confirmada"), gte(reservas.inicio, new Date(agora.getTime() - 3 * 3600_000))))
-    .orderBy(asc(reservas.inicio));
+    .where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.contatoId, contatoId), eq(reservas.status, "confirmada"), gte(reservas.inicio, limitesDoDia(diaDe(agora, fuso), fuso).de)))
+    .orderBy(asc(reservas.inicio), asc(reservas.criadoEm));
 }
 
 /** Uma reserva ativa pelo código (a mais próxima, se houver mais de uma com o mesmo). */
@@ -396,12 +418,12 @@ export async function textoDisponibilidade(db: Db, clinicaId: string, agora: Dat
     for (const r of await db.select().from(reservas).where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.teste, false), gte(reservas.inicio, de), lt(reservas.inicio, ate))))
       noBistro.set(diaDe(r.inicio, fuso), (noBistro.get(diaDe(r.inicio, fuso)) ?? 0) + reservasNoBistro([r]));
   return lista.map((dia) => {
-    const j = janelaDoDia(cfg, dia);
-    if (cfg.fechados.includes(dia) || !j) return `${diaLegivel(dia)}: fechado para reservas`;
+    if (cfg.fechados.includes(dia) || !janelaDoDia(cfg, dia)) return `${diaLegivel(dia)}: fechado para reservas`;
+    if (encerrou(cfg, dia, agora, fuso)) return `${diaLegivel(dia)} (${dia}): encerrado, não aceita mais reserva para este dia`;
     const livres = Math.max(0, lugaresDoDia(cfg, dia) - (ocup.get(dia) ?? 0));
     const lim = limiteBistro(cfg, dia);
     const bistro = lim === null ? null : Math.max(0, lim - (noBistro.get(dia) ?? 0));
-    return `${diaLegivel(dia)} (${dia}): reservas das ${j.abre} às ${j.fecha}, ${livres > 0 ? `${pessoasTxt(livres)} livres` : "LOTADO"}${bistro === null ? "" : bistro > 0 && livres > 0 ? ` (bistrô: mais ${bistro === 1 ? "1 reserva" : `${bistro} reservas`})` : " (bistrô completo)"}`;
+    return `${diaLegivel(dia)} (${dia}): ${livres > 0 ? `${pessoasTxt(livres)} livres` : "LOTADO"}${bistro === null ? "" : bistro > 0 && livres > 0 ? ` (bistrô: mais ${bistro === 1 ? "1 reserva" : `${bistro} reservas`})` : " (bistrô completo)"}`;
   });
 }
 
@@ -433,7 +455,7 @@ export const dadosDe = (r: Reserva, acao: DadosReserva["acao"], extra: Partial<D
   pessoas: r.pessoas,
   nome: r.nome,
   telefone: r.telefone,
-  obs: r.obs,
+  obs: semHoraAConfirmar(r.obs),
   teste: r.teste,
   origem: r.origem,
   ...extra,
@@ -475,16 +497,19 @@ export function textoDoLembreteReserva(modelo: string, r: Pick<Reserva, "nome" |
   const primeiro = r.nome.trim().split(/\s+/)[0] || "tudo bem";
   return modelo
     .replaceAll("{nome}", primeiro)
-    .replaceAll("{quando}", quandoLegivel(r.inicio, fuso))
+    .replaceAll("{quando}", quandoNoGrupo(r.inicio, fuso))
     .replaceAll("{pessoas}", pessoasTxt(r.pessoas))
     .replaceAll("{empresa}", empresa || "nossa casa");
 }
 
 async function agendarLembreteReserva(db: Db, cfg: ConfigReservas, r: Reserva, agora: Date) {
   if (r.teste || !cfg.lembreteHoras || !r.conversaId || r.status !== "confirmada") return null;
-  const quando = new Date(r.inicio.getTime() - cfg.lembreteHoras * 3600_000);
-  if (quando.getTime() < agora.getTime() + 30 * 60_000) return null; // feita em cima da hora: sem lembrete
   const { fuso, empresa } = await fusoEEmpresa(db, r.clinicaId);
+  // a reserva não tem hora: o lembrete conta a partir da hora em que a casa abre nesse dia
+  const dia = diaDe(r.inicio, fuso);
+  const abre = lerInicio(`${dia} ${janelaDoDia(cfg, dia)?.abre ?? "18:00"}`, fuso)!;
+  const quando = new Date(abre.getTime() - cfg.lembreteHoras * 3600_000);
+  if (quando.getTime() < agora.getTime() + 30 * 60_000) return null; // feita em cima da hora: sem lembrete
   const [e] = await db
     .insert(enviosIa)
     .values({
@@ -495,7 +520,7 @@ async function agendarLembreteReserva(db: Db, cfg: ConfigReservas, r: Reserva, a
       texto: textoDoLembreteReserva(cfg.lembreteTexto, r, empresa, fuso),
       iniciarEm: quando,
       digitarMs: 2_500,
-      modelo: { tipo: "lembrete", variaveis: [r.nome.trim().split(/\s+/)[0] || "tudo bem", `reserva de mesa para ${pessoasTxt(r.pessoas)}`, quandoLegivel(r.inicio, fuso), empresa || "nossa empresa"] },
+      modelo: { tipo: "lembrete", variaveis: [r.nome.trim().split(/\s+/)[0] || "tudo bem", `reserva de mesa para ${pessoasTxt(r.pessoas)}`, quandoNoGrupo(r.inicio, fuso), empresa || "nossa empresa"] },
     })
     .returning({ id: enviosIa.id });
   return e?.id ?? null;
@@ -517,6 +542,7 @@ async function registrarEvento(db: Db, r: Reserva, d: DadosReserva) {
 }
 
 export type NovaReserva = {
+  /** Qualquer momento do dia: só o DIA vale (é gravado com inicioDoDia). */
   inicio: Date;
   pessoas: number;
   nome: string;
@@ -528,7 +554,7 @@ export type NovaReserva = {
   teste?: boolean;
   /**
    * Reserva que a equipe JÁ combinou com o cliente (ex.: importar as reservas antigas, 21/12/2026): entra
-   * mesmo passando do máximo por reserva, da lotação ou fora dos dias/horários. Só não aceita dia que já passou.
+   * mesmo passando do máximo por reserva, da lotação ou fora dos dias. Só não aceita dia que já passou.
    */
   forcar?: boolean;
   /** Sem aviso no grupo de reservas (reservas antigas importadas: a equipe já sabe delas). */
@@ -545,25 +571,24 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
   const obs = (d.obs ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
   const cfg = await lerConfigReservas(db, clinicaId);
   const { fuso } = await fusoEEmpresa(db, clinicaId);
+  const dia = diaDe(d.inicio, fuso);
+  const inicio = inicioDoDia(dia, fuso)!;
   const r = await comTrava(db, clinicaId, async (tx) => {
-    const { de, ate } = limitesDoDia(diaDe(d.inicio, fuso), fuso);
-    const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso)).get(diaDe(d.inicio, fuso)) ?? 0;
+    const { de, ate } = limitesDoDia(dia, fuso);
+    const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso)).get(dia) ?? 0;
     const erro = d.forcar
       ? !Number.isInteger(d.pessoas) || d.pessoas < 1
         ? "Diga quantas pessoas (um número de 1 para cima)."
-        : d.inicio.getTime() < o.agora.getTime()
-          ? "Esse dia e horário já passaram."
+        : dia < diaDe(o.agora, fuso)
+          ? "Esse dia já passou."
           : null
       : // o máximo por reserva é só para a IA (21/12/2026): mesa grande quem confirma é a equipe, pelo painel ou pelo grupo
-        conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste, maxPorReserva: d.origem === "ia" ? cfg.maxPorReserva : LUGARES_MAX }, d.inicio, d.pessoas, ocup, o.agora, fuso);
-    if (erro) throw d.forcar ? new Error(erro) : erroDaReserva(erro, cfg, diaDe(d.inicio, fuso), d.pessoas, ocup);
-    const semBistro = d.forcar ? null : await erroDoBistro(tx, clinicaId, cfg, { inicio: d.inicio, obs }, fuso, d.origem === "ia");
-    // mesma pessoa, mesmo dia e hora: é a mesma reserva (a IA repetiu), não cria outra
+        conferirReserva({ ...cfg, ligado: cfg.ligado || !!d.teste, maxPorReserva: d.origem === "ia" ? cfg.maxPorReserva : LUGARES_MAX }, inicio, d.pessoas, ocup, o.agora, fuso, d.origem !== "ia");
+    if (erro) throw d.forcar ? new Error(erro) : erroDaReserva(erro, cfg, dia, d.pessoas, ocup);
+    const semBistro = d.forcar ? null : await erroDoBistro(tx, clinicaId, cfg, { inicio, obs }, fuso);
+    // mesmo contato, dia, nome e número de pessoas: é a mesma reserva (a IA repetiu), não cria outra
     if (d.contatoId) {
-      const [igual] = await tx
-        .select()
-        .from(reservas)
-        .where(and(eq(reservas.clinicaId, clinicaId), eq(reservas.contatoId, d.contatoId), eq(reservas.inicio, d.inicio), eq(reservas.status, "confirmada")));
+      const igual = (await reservasDoDia(tx, clinicaId, dia, fuso, !!d.teste)).find((x) => x.contatoId === d.contatoId && x.status === "confirmada" && x.pessoas === d.pessoas && mesmoNome(x.nome, nome));
       if (igual) return { r: igual, nova: false };
     }
     if (semBistro) throw new Error(semBistro);
@@ -574,7 +599,7 @@ export async function criarReserva(db: Db, clinicaId: string, d: NovaReserva, o:
         clinicaId,
         contatoId: d.contatoId ?? conversa?.contatoId ?? null,
         conversaId: conversa?.id ?? null,
-        inicio: d.inicio,
+        inicio,
         pessoas: d.pessoas,
         nome,
         telefone,
@@ -602,7 +627,7 @@ async function reservaDoCliente(db: Db, clinicaId: string, id: string) {
   return r;
 }
 
-/** Muda dia/hora, pessoas, nome, telefone ou observação (confere a lotação de novo). */
+/** Muda o dia, pessoas, nome, telefone ou observação (confere a lotação de novo). */
 export async function alterarReserva(
   db: Db,
   clinicaId: string,
@@ -615,19 +640,20 @@ export async function alterarReserva(
   const res = await comTrava(db, clinicaId, async (tx) => {
     const atual = await reservaDoCliente(tx, clinicaId, id);
     if (atual.status === "cancelada") throw new Error("Essa reserva foi cancelada. Faça uma nova.");
-    const inicio = m.inicio ?? atual.inicio;
+    // o mesmo dia não é mudança (a reserva antiga fica com a hora que tinha, sem aviso no grupo)
+    const inicio = m.inicio && diaDe(m.inicio, fuso) !== diaDe(atual.inicio, fuso) ? inicioDoDia(diaDe(m.inicio, fuso), fuso)! : atual.inicio;
     const pessoas = m.pessoas ?? atual.pessoas;
     const mudouLugar = inicio.getTime() !== atual.inicio.getTime() || pessoas !== atual.pessoas;
     if (mudouLugar) {
       const { de, ate } = limitesDoDia(diaDe(inicio, fuso), fuso);
       const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso, atual.id)).get(diaDe(inicio, fuso)) ?? 0;
       // sem o máximo por reserva: a IA confere antes (mesa grande vai para o responsável); a equipe pode tudo
-      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: LUGARES_MAX }, inicio, pessoas, ocup, o.agora, fuso);
+      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: LUGARES_MAX }, inicio, pessoas, ocup, o.agora, fuso, !o.ia);
       if (erro) throw erroDaReserva(erro, cfg, diaDe(inicio, fuso), pessoas, ocup);
     }
     const obsNova = m.obs ?? atual.obs;
     if (inicio.getTime() !== atual.inicio.getTime() || !ehBistro(atual.obs)) {
-      const erro = await erroDoBistro(tx, clinicaId, cfg, { inicio, obs: obsNova }, fuso, !!o.ia, atual.id);
+      const erro = await erroDoBistro(tx, clinicaId, cfg, { inicio, obs: obsNova }, fuso, atual.id);
       if (erro) throw new Error(erro);
     }
     const [r] = await tx
@@ -687,12 +713,12 @@ export async function marcarPresenca(db: Db, clinicaId: string, id: string, stat
 
 /** O aviso no grupo de reservas (nova, alterada, cancelada). */
 /**
- * No grupo (21/12/2026, pedido do Matheus): dia da semana por extenso, sem "-feira" ("terça, 22/12 às 19:00").
+ * No grupo (21/12/2026, pedido do Matheus): dia da semana por extenso, sem "-feira" ("terça, 22/12").
  */
 const EXTENSO: Record<string, string> = { dom: "domingo", seg: "segunda", ter: "terça", qua: "quarta", qui: "quinta", sex: "sexta", "sáb": "sábado" };
 const porExtenso = (t: string) => t.replace(/^(dom|seg|ter|qua|qui|sex|sáb) /, (_, d: string) => `${EXTENSO[d]}, `);
-export const quandoNoGrupo = (d: Date, fuso?: string) => porExtenso(quandoLegivel(d, fuso));
 export const diaNoGrupo = (dia: string) => porExtenso(diaLegivel(dia));
+export const quandoNoGrupo = (d: Date, fuso?: string) => diaNoGrupo(diaDe(d, fuso));
 
 /**
  * O aviso no grupo de reservas, para os garçons lerem de bater o olho (21/12/2026): sem código (é só
@@ -715,7 +741,7 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
     d.teste ? "🧪 *TESTE* (conversa de teste do painel, não é reserva de verdade e não ocupa lugar)" : null,
     titulo,
     "",
-    `📅 Quando: *${quandoNoGrupo(new Date(d.inicio), o.fuso)}*`,
+    `📅 Dia: *${quandoNoGrupo(new Date(d.inicio), o.fuso)}*`,
     d.acao === "alterada" && d.antes && (d.antes.inicio !== d.inicio || d.antes.pessoas !== d.pessoas) ? `↩️ Antes era: ${quandoNoGrupo(new Date(d.antes.inicio), o.fuso)}, ${pessoasTxt(d.antes.pessoas)}` : null,
     `👥 Pessoas: *${pessoasTxt(d.pessoas)}*`,
     `🙋 Nome: *${d.nome}*`,
@@ -732,11 +758,11 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
 const situacaoNoGrupo = (r: Pick<Reserva, "status">) => (r.status === "chegou" ? "✅ já chegou" : r.status === "nao_veio" ? "🚫 não veio" : null);
 /** Uma reserva sozinha, com o dia. */
 export const fichaReserva = (r: Reserva, fuso?: string) =>
-  [`📅 ${quandoNoGrupo(r.inicio, fuso)}`, `👥 ${pessoasTxt(r.pessoas)}`, `🙋 *${r.nome}*`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, r.obs ? `📝 ${r.obs}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n");
+  [`📅 ${quandoNoGrupo(r.inicio, fuso)}`, `👥 ${pessoasTxt(r.pessoas)}`, `🙋 *${r.nome}*`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, semHoraAConfirmar(r.obs) ? `📝 ${semHoraAConfirmar(r.obs)}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n");
 /** Várias do mesmo dia: numeradas, com uma linha em branco entre elas. */
-export const listaReservas = (l: Reserva[], fuso?: string) =>
+export const listaReservas = (l: Reserva[]) =>
   l
-    .map((r, i) => [`*${i + 1}* · 🙋 *${r.nome}*`, `🕒 ${horaDe(r.inicio, fuso)} · 👥 ${pessoasTxt(r.pessoas)}`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, r.obs ? `📝 ${r.obs}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n"))
+    .map((r, i) => [`*${i + 1}* · 🙋 *${r.nome}*`, `👥 ${pessoasTxt(r.pessoas)}`, r.telefone ? `📞 ${formatarTelefone(r.telefone)}` : null, r.obs ? `📝 ${r.obs}` : null, situacaoNoGrupo(r)].filter(Boolean).join("\n"))
     .join("\n\n");
 
 /** Lista de um dia para o grupo ("hoje", "amanhã", "20/12"). */
@@ -748,7 +774,7 @@ export async function textoListaDoDia(db: Db, clinicaId: string, dia: string, te
   const estado = cfg.fechados.includes(dia) || !janelaDoDia(cfg, dia) ? " (fechado para novas reservas)" : "";
   return [
     `${teste ? "🧪 " : ""}📋 *Reservas de ${diaNoGrupo(dia)}* | ${empresa}${estado}`,
-    l.length ? listaReservas(l, fuso) : "Nenhuma reserva nesse dia.",
+    l.length ? listaReservas(l) : "Nenhuma reserva nesse dia.",
     `📊 Total: *${l.length} ${l.length === 1 ? "reserva" : "reservas"}* · *${total} de ${lugaresDoDia(cfg, dia)}* pessoas`,
   ].join("\n\n");
 }
@@ -760,6 +786,12 @@ export async function reservasLigadas(db: Db, clinicaId: string) {
 
 /** Tira o ruído antes de gravar o motivo de um cancelamento vindo de fora. */
 export const limparTexto = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\r\n*_~`]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** O mesmo nome, com ou sem acento e maiúscula. */
+export const mesmoNome = (a: string, b: string) => {
+  const s = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return s(a) === s(b);
+};
 
 /** Só dígitos do telefone, para comparar. */
 export const soDigitos = (t: string) => t.replace(/\D/g, "");

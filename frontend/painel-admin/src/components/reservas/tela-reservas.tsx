@@ -5,13 +5,13 @@ import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { Recolhivel } from "@/components/recolhivel";
 import { telefone as formatarTelefone } from "@/lib/formato";
-import { camposDaConfig, DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, horaDe, lugaresDoDia, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
+import { camposDaConfig, DIAS_SEMANA, NOME_STATUS, diaDe, diaLegivel, janelaDoDia, limiteNoDia, lugaresDoDia, pessoasTxt, somarDia, type Reserva } from "@/lib/reservas";
 import type { dadosDaTela } from "@/lib/reservas-tela";
 
 /**
  * Tela RESERVAS (18/12/2026, Rocks Pizzaria): a mesma no admin (Clientes → Reservas) e no painel do
  * cliente. Dia escolhido com a lista e a lotação, os próximos 7 dias, nova reserva, mudar, cancelar,
- * marcar quem chegou e a configuração (dias, horários, lugares, lembrete). Tudo ao vivo para todos.
+ * marcar quem chegou e a configuração (dias, lugares, lembrete). A reserva vale para o dia, sem horário (26/12/2026). Tudo ao vivo para todos.
  */
 export type AcoesReservas = {
   criar: AcaoFormulario;
@@ -47,7 +47,8 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
   // o que a tela mostrava: o servidor só muda o que a pessoa mexeu, sem desfazer o do outro painel
   const veio = <input type="hidden" name="_veio" value={JSON.stringify(camposDaConfig(cfg))} readOnly />;
   const limiteProprio = cfg.lugaresData[dia];
-  const janela = cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()];
+  const janela = janelaDoDia(cfg, dia);
+  const ateNoDia = janela && limiteNoDia(cfg, janela);
   const fechado = cfg.fechados.includes(dia);
   const pct = Math.min(100, Math.round((ocupados / Math.max(1, limite)) * 100));
   const ir = (d: string) => `${endereco}?dia=${d}`;
@@ -59,7 +60,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
       {/* dia escolhido */}
       <Painel
         titulo={`Reservas de ${diaLegivel(dia)}${dia === hoje ? " (hoje)" : ""}`}
-        descricao={fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `Reservas das ${janela.abre} às ${janela.fecha}.` : "Este dia da semana não aceita reservas."}
+        descricao={fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `A reserva vale para o dia, sem horário.${ateNoDia ? ` No próprio dia, a IA aceita até as ${ateNoDia}.` : ""}` : "Este dia não aceita reservas."}
         acoes={
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link scroll={false} href={ir(somarDia(dia, -1))} className="botao botao-secundario px-2 py-1" aria-label="Dia anterior">
@@ -144,7 +145,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
                 {canceladas.map((r) => (
                   <li key={r.id} className="text-tinta-suave">
                     <s>
-                      {horaDe(r.inicio, fuso)} · {pessoasTxt(r.pessoas)} · {r.nome}
+                      {r.nome} · {pessoasTxt(r.pessoas)}
                     </s>{" "}
                     {r.teste ? "🧪 " : ""}· cód {r.codigo}
                     {r.motivo ? ` · ${r.motivo}` : ""}
@@ -204,7 +205,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
 
       <Painel
         titulo="Bistrô (sacada)"
-        descricao="Para quem tem um lugar com regra própria. Conta as reservas com “Bistrô” ou “sacada” na observação. Completou, ou o cliente vai chegar depois da hora: a IA oferece outro lugar do salão."
+        descricao="Para quem tem um lugar com regra própria. Conta as reservas com “Bistrô” ou “sacada” na observação. A IA avisa o cliente até que horas a mesa fica guardada, sem perguntar a hora dele. Completou: ela oferece outro lugar do salão."
       >
         <Formulario key={JSON.stringify(cfg.bistro)} acao={acoes.bistro} textoBotao="Salvar bistrô" className="space-y-3" semRascunho>
           {veio}
@@ -230,8 +231,8 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
                 name="lista"
                 rows={8}
                 required
-                placeholder={"23/12 20:00 | 20 pessoas | Amanda Oliveira | (15) 99791-0244 | lá fora\n22/12 | 4 pessoas | Aline | bistrô"}
-                ajuda="Dia primeiro (sem ano = a próxima vez que esse dia chega). Depois, separado por | : pessoas, nome, telefone e observação, em qualquer ordem. Sem hora, entra no primeiro horário de reserva do dia, com “horário a confirmar”."
+                placeholder={"23/12 | 20 pessoas | Amanda Oliveira | (15) 99791-0244 | lá fora\n22/12 | 4 pessoas | Aline | bistrô"}
+                ajuda="Dia primeiro (sem ano = a próxima vez que esse dia chega). Depois, separado por | : pessoas, nome, telefone e observação, em qualquer ordem. Não precisa de horário."
               />
             </Formulario>
           </Recolhivel>
@@ -266,22 +267,23 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
           <Formulario key={JSON.stringify(cfg)} acao={acoes.config} textoBotao="Salvar configuração" variante="secundario" className="space-y-4" rascunhoId="reservas-config">
             {veio}
             <fieldset>
-              <legend className="mb-1 text-sm font-bold">Dias e horários que aceitam reserva (primeira e última hora de chegada; vazio = não aceita)</legend>
+              <legend className="mb-1 text-sm font-bold">Dias que aceitam reserva (dia vazio = não aceita)</legend>
+              <p className="mb-1 text-sm text-tinta-suave">1º campo: a hora em que a casa abre (o lembrete conta a partir dela). 2º campo: até que horas a IA ainda aceita reserva para o próprio dia. O cliente não escolhe horário.</p>
               <div className="divide-y-2 divide-dashed divide-linha">
                 {DIAS_SEMANA.map((nome, i) => (
                   <div key={nome} className="grid grid-cols-[88px_1fr_1fr] items-center gap-3 py-2 sm:grid-cols-[110px_150px_150px]">
                     <span className="text-sm font-medium capitalize">{nome}</span>
-                    <Campo rotulo={`${nome}: primeira`} name={`d${i}_abre`} type="time" defaultValue={cfg.dias[i]?.abre ?? ""} className="[&>span:first-child]:sr-only" />
-                    <Campo rotulo={`${nome}: última`} name={`d${i}_fecha`} type="time" defaultValue={cfg.dias[i]?.fecha ?? ""} className="[&>span:first-child]:sr-only" />
+                    <Campo rotulo={`${nome}: a casa abre às`} name={`d${i}_abre`} type="time" defaultValue={cfg.dias[i]?.abre ?? ""} className="[&>span:first-child]:sr-only" />
+                    <Campo rotulo={`${nome}: aceita reserva até`} name={`d${i}_fecha`} type="time" defaultValue={cfg.dias[i]?.fecha ?? ""} className="[&>span:first-child]:sr-only" />
                   </div>
                 ))}
               </div>
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Campo rotulo="A IA reserva sozinha até (pessoas)" name="maxPorReserva" type="number" min={1} max={5000} required defaultValue={cfg.maxPorReserva} ajuda="Acima disso a IA não reserva: avisa o responsável no grupo de avisos e diz ao cliente que ele vai confirmar. A equipe reserva qualquer tamanho pelo painel." />
-              <Campo rotulo="Antecedência mínima (horas)" name="antecedenciaH" type="number" min={0} step="0.5" required defaultValue={cfg.antecedenciaMin / 60} />
+              <Campo rotulo="Parar de aceitar antes (horas)" name="antecedenciaH" type="number" min={0} step="0.5" required defaultValue={cfg.antecedenciaMin / 60} ajuda="Desconta da hora de cima. Ex.: 20:00 com 1 = a IA aceita reserva para hoje até as 19:00. 0 = até as 20:00." />
               <Campo rotulo="Aceitar até quantos dias à frente" name="diasAFrente" type="number" min={1} max={365} required defaultValue={cfg.diasAFrente} />
-              <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} required defaultValue={cfg.lembreteHoras} ajuda="0 = sem lembrete." />
+              <Campo rotulo="Lembrete ao cliente (horas antes)" name="lembreteHoras" type="number" min={0} max={72} required defaultValue={cfg.lembreteHoras} ajuda="Conta a partir da hora em que a casa abre. 0 = sem lembrete." />
             </div>
             <AreaTexto
               rotulo="Texto do lembrete"
@@ -301,9 +303,8 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
 function CamposReserva({ dia, r, fuso }: { dia: string; r?: Reserva; fuso?: string }) {
   return (
     <>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Campo key={r ? "reserva" : dia} rotulo="Dia" name="data" type="date" required defaultValue={r ? diaDe(r.inicio, fuso) : dia} />
-        <Campo rotulo="Hora" name="hora" type="time" required defaultValue={r ? horaDe(r.inicio, fuso) : ""} />
         <Campo rotulo="Pessoas" name="pessoas" type="number" min={1} required defaultValue={r?.pessoas ?? ""} />
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -321,9 +322,8 @@ function LinhaReserva({ r, fuso, acoes }: { r: Reserva; fuso?: string; acoes: Ac
     <li className={`rounded-xl border-2 p-3 ${r.teste ? "border-dashed border-linha" : r.status === "chegou" ? "border-ok" : "border-contorno"}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <UtensilsCrossed className="size-4 text-tinta-suave" aria-hidden />
-        <b className="text-lg">{horaDe(r.inicio, fuso)}</b>
-        <span>· {pessoasTxt(r.pessoas)} ·</span>
-        <b>{r.nome}</b>
+        <b className="text-lg">{r.nome}</b>
+        <span>· {pessoasTxt(r.pessoas)}</span>
         {r.telefone && <span className="text-sm text-tinta-suave">{formatarTelefone(r.telefone)}</span>}
         <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${COR_STATUS[r.status]}`}>{NOME_STATUS[r.status]}</span>
         {r.teste && <span className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs font-bold">🧪 teste (não ocupa lugar)</span>}

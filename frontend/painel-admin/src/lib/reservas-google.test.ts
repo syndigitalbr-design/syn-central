@@ -8,7 +8,7 @@ import { RESERVAS_PADRAO, alterarReserva, cancelarReserva, criarReserva, salvarC
 import { lerLinhas, importarReservas } from "./reservas-importar";
 
 // o Google de mentira: guarda o que pediram
-const google = vi.hoisted(() => ({ criados: [] as { titulo: string; inicio: Date; fim: Date; descricao: string }[], movidos: [] as string[], apagados: [] as string[], falhar: false }));
+const google = vi.hoisted(() => ({ criados: [] as { titulo: string; inicio: Date; fim: Date; diaInteiro?: string; descricao: string }[], movidos: [] as string[], apagados: [] as string[], falhar: false }));
 vi.mock("./integracoes/google", async (original) => ({
   ...(await original<typeof import("./integracoes/google")>()),
   criarEventoNaAgenda: vi.fn(async (_db: unknown, _c: unknown, e: (typeof google.criados)[number]) => {
@@ -45,13 +45,13 @@ describe("reservas no Google Agenda do cliente", () => {
     expect(google.criados).toHaveLength(0);
   });
 
-  it("nova cria o evento (2 horas), alterada move, cancelada apaga", async () => {
+  it("nova cria o evento (dia inteiro), alterada move, cancelada apaga", async () => {
     await ligarGoogle();
     const r = await criarReserva(db, rocks, { inicio: bra("2026-12-22", "20:00"), pessoas: 4, nome: "Thaís", telefone: "15991121304", obs: "bistrô", origem: "ia" }, o);
     expect(google.criados).toHaveLength(1);
     const e = google.criados[0];
     expect(e.titulo).toBe("🍽️ Thaís · 4 pessoas");
-    expect(e.fim.getTime() - e.inicio.getTime()).toBe(2 * 3600_000);
+    expect(e.diaInteiro).toBe("2026-12-22"); // a reserva não tem hora (26/12/2026)
     expect(e.descricao).toMatch(/bistrô/);
     expect(e.descricao).toMatch(/IA da SYN/);
     const [salva] = await db.select().from(reservas).where(eq(reservas.id, r.id));
@@ -77,18 +77,17 @@ describe("reservas no Google Agenda do cliente", () => {
 });
 
 describe("colar várias reservas", () => {
-  it("lê o dia (sem ano = a próxima vez), a hora, pessoas, telefone, nome e observação em qualquer ordem", () => {
+  it("lê o dia (sem ano = a próxima vez), ignora a hora, pessoas, telefone, nome e observação em qualquer ordem", () => {
     const l = lerLinhas(
       ["23/12 20:30 | 20 lugares | Amanda Oliveira | +55 15 99791-0244", "22/12 | Aline | 4 pessoas | bistrô", "10/01 | Rhayane | 20", "29/11 | Monique | 10", "Sem dia | 2 | X", "24/12 | 3 pessoas"].join("\n"),
       AGORA,
-      CFG,
     );
     expect(l[0]).toMatchObject({ pessoas: 20, nome: "Amanda Oliveira", telefone: "+55 15 99791-0244", obs: "" });
-    expect(l[0].inicio).toEqual(bra("2026-12-23", "20:30"));
-    expect(l[1]).toMatchObject({ pessoas: 4, nome: "Aline", obs: "horário a confirmar · bistrô" });
-    expect(l[1].inicio).toEqual(bra("2026-12-22", "19:00")); // sem hora: o primeiro horário do dia
-    expect(l[2].inicio).toEqual(bra("2027-01-10", "19:00")); // janeiro já é 2027
-    expect(l[3].inicio).toEqual(bra("2027-11-29", "19:00")); // 29/11 já passou: vira o ano que vem
+    expect(l[0].inicio).toEqual(bra("2026-12-23", "12:00"));
+    expect(l[1]).toMatchObject({ pessoas: 4, nome: "Aline", obs: "bistrô" });
+    expect(l[1].inicio).toEqual(bra("2026-12-22", "12:00"));
+    expect(l[2].inicio).toEqual(bra("2027-01-10", "12:00")); // janeiro já é 2027
+    expect(l[3].inicio).toEqual(bra("2027-11-29", "12:00")); // 29/11 já passou: vira o ano que vem
     expect(l[4].erro).toMatch(/dia/);
     expect(l[5].erro).toMatch(/nome/);
   });

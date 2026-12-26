@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { reservas } from "@/db/schema";
 import { contaAgendaDoCliente } from "./agenda-conta";
+import { fusoMs } from "./agenda-ia";
 import { telefone as formatarTelefone } from "./formato";
 import { apagarEventoNaAgenda, criarEventoNaAgenda, moverEventoNaAgenda } from "./integracoes/google";
 
@@ -9,12 +10,12 @@ import { apagarEventoNaAgenda, criarEventoNaAgenda, moverEventoNaAgenda } from "
  * RESERVAS NO GOOGLE AGENDA (21/12/2026, pedido do Matheus para a Rock's): toda reserva de verdade
  * aparece também no Google Agenda do cliente, só para ver de bater o olho. Quem manda continua sendo o
  * painel (lotação, regras, grupo); o Google é só o espelho:
- *  - reserva nova → cria o evento ("🍽️ João · 4 pessoas", 2 horas);
+ *  - reserva nova → cria o evento de DIA INTEIRO ("🍽️ João · 4 pessoas"; a reserva não tem hora, 26/12/2026);
  *  - alterada → move/renomeia o evento (se não tinha, cria);
  *  - cancelada → apaga o evento.
  * Sem Google conectado, reserva de teste ou erro do Google: a reserva vale do mesmo jeito (nunca trava).
  */
-export const DURACAO_RESERVA_MS = 2 * 60 * 60_000;
+const diaDe = (d: Date, fuso?: string) => new Date(d.getTime() - fusoMs(fuso)).toISOString().slice(0, 10);
 
 type R = typeof reservas.$inferSelect;
 export type DepsGoogleReserva = {
@@ -47,7 +48,7 @@ export async function espelharReserva(db: Db, r: R, fuso?: string, deps: DepsGoo
       await db.update(reservas).set({ googleEventoId: null }).where(eq(reservas.id, r.id));
       return "apagado";
     }
-    const e = { titulo: tituloReserva(r), inicio: r.inicio, fim: new Date(r.inicio.getTime() + DURACAO_RESERVA_MS), descricao: descricaoReserva(r) };
+    const e = { titulo: tituloReserva(r), inicio: r.inicio, fim: r.inicio, diaInteiro: diaDe(r.inicio, fuso), descricao: descricaoReserva(r) };
     if (r.googleEventoId) {
       await deps.mover(db, conta, r.googleEventoId, e, fuso);
       return "movido";

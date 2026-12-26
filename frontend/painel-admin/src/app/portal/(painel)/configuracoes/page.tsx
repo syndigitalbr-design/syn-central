@@ -260,12 +260,12 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             }
           />
 
-          {/* 23/12/2026 (Matheus): os horários de reserva são os mesmos do admin (um registro só) */}
+          {/* 23/12/2026 (Matheus): os dias de reserva são os mesmos do admin (um registro só) */}
           {reservas.ligado && (
             <Ajuste
               Icone={UtensilsCrossed}
               cor="bg-superficie-2 text-tinta-media"
-              titulo="Dias e horários que aceitam reserva"
+              titulo="Dias que aceitam reserva"
               texto={`${resumoDiasReserva(reservas)}. A IA reserva sozinha até ${reservas.maxPorReserva} pessoas.`}
               embaixo={
                 <Link href="/reservas#configuracao" className="text-[13px] font-semibold text-azul underline">

@@ -80,7 +80,7 @@ describe("grupo ✍️ Anotar reservas, do botão até o aviso", () => {
     const amanha = new Date(Date.now() + 2 * 86_400_000 - 3 * 3600_000).toISOString().slice(0, 10);
 
     // 1. ÁUDIO: transcrito e lançado
-    ia.respostas.push(JSON.stringify({ assunto: "reserva", dia: amanha, hora: "20:00", pessoas: 6, nome: "Carla", telefone: null, obs: "aniversário" }));
+    ia.respostas.push(JSON.stringify({ assunto: "reserva", dia: amanha, pessoas: 6, nome: "Carla", telefone: null, obs: "aniversário" }));
     const ouvir: Ouvir = async (p) => {
       await p.db.update(mensagens).set({ texto: `${PREFIXO_AUDIO}mesa pra seis depois de amanhã às oito no nome da Carla, aniversário` }).where(eq(mensagens.id, p.mensagemId));
     };
@@ -102,10 +102,10 @@ describe("grupo ✍️ Anotar reservas, do botão até o aviso", () => {
 
     // 3. TEXTO com informação faltando: pergunta no grupo Anotar
     enviar.mockClear();
-    ia.respostas.push(JSON.stringify({ assunto: "reserva", dia: amanha, hora: null, pessoas: 4, nome: null, telefone: null, obs: "" }));
+    ia.respostas.push(JSON.stringify({ assunto: "reserva", dia: amanha, pessoas: 4, nome: null, telefone: null, obs: "" }));
     await receberEvento(db, noAnotar({ conversation: "reserva pra 4 depois de amanhã" }), enviar);
     expect(enviar).toHaveBeenCalledTimes(1);
-    expect(enviar.mock.calls[0][2]).toMatch(/✋ \*Flávio\*, a reserva ainda \*não foi lançada\*[\s\S]*❌ \*Horário: falta\*\n✅ Pessoas: 4\n❌ \*Nome: falta\*/);
+    expect(enviar.mock.calls[0][2]).toMatch(/✋ \*Flávio\*, a reserva ainda \*não foi lançada\*[\s\S]*✅ Pessoas: 4\n❌ \*Nome: falta\*/);
 
     // 4. outro assunto: nenhuma resposta
     enviar.mockClear();

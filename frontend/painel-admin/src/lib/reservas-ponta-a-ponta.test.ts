@@ -90,7 +90,7 @@ describe("reservas ponta a ponta: do botão Criar grupo até a resposta no grupo
     const sabado = proximoSabado(agora);
     const f = (await ferramentasDeReserva(db, rocks, { contatoId: ct.id, conversaId: cv.id, telefone: ct.telefone, agora }))!;
     expect(f).toBeTruthy();
-    const ok = await f.executar("reservar_mesa", { inicio: `${sabado} 19:00`, pessoas: 4, nome: "Ana", obs: "perto da banda" });
+    const ok = await f.executar("reservar_mesa", { dia: sabado, pessoas: 4, nome: "Ana", obs: "perto da banda" });
     expect(ok).toMatchObject({ ok: true, acao: "reservou" });
     const [r] = await db.select().from(reservas);
     expect(r).toMatchObject({ status: "confirmada", pessoas: 4, nome: "Ana", teste: false });
@@ -112,7 +112,7 @@ describe("reservas ponta a ponta: do botão Criar grupo até a resposta no grupo
     expect(resposta).toHaveBeenCalledTimes(1);
     expect(resposta.mock.calls[0][0]).toBe(ROCKS);
     expect(resposta.mock.calls[0][1]).toBe(JID);
-    expect(resposta.mock.calls[0][2]).toMatch(/🙋 \*Ana\*\n🕒 19:00 · 👥 4 pessoas/);
+    expect(resposta.mock.calls[0][2]).toMatch(/🙋 \*Ana\*\n👥 4 pessoas/);
 
     // 5. a mesma mensagem chegando 2 vezes (WhatsApp repete) não responde em dobro
     const repetida = noGrupo("ajuda");

@@ -42,7 +42,7 @@ export function TestarReservas({
           legenda="A IA responde com o prompt deste cliente."
           rotulo="Mensagem do cliente"
           exemplo="Escreva como um cliente"
-          sugestoes={conversa.falas.length ? [] : ["Quero reservar uma mesa para 4 pessoas amanhã às 20h, nome Ana"]}
+          sugestoes={conversa.falas.length ? [] : ["Quero reservar uma mesa para 4 pessoas amanhã, nome Ana"]}
           enviar={enviar}
           travado={travado}
           quantas={conversa.falas.length}
@@ -71,7 +71,7 @@ export function TestarReservas({
           legenda="Você é o garçom: escreva a reserva do seu jeito. Lançada, o aviso aparece no grupo de Reservas."
           rotulo="Mensagem no grupo Anotar reservas"
           exemplo="Ex.: mesa pra 6 sexta 20h, nome Carla"
-          sugestoes={anotar.length ? [] : ["mesa pra 6 sexta 20h no nome da Carla, aniversário", "reserva amanhã pra 4", "cancela a reserva da Carla de sexta"]}
+          sugestoes={anotar.length ? [] : ["mesa pra 6 sexta no nome da Carla, aniversário", "reserva amanhã pra 4", "cancela a reserva da Carla de sexta"]}
           enviar={escreverAnotar}
           travado={travado}
           quantas={anotar.length}

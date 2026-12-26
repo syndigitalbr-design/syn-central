@@ -56,11 +56,11 @@ export const MODELOS_GRUPO = {
     titulo: "Reservas de mesa",
     curto: "Chega cada reserva de mesa que a IA fechar.",
     emoji: "🍽️",
-    explica: "Toda vez que a IA fechar uma reserva com um cliente (dia, hora, quantas pessoas e nome, confirmados por ele), chega um aviso aqui. Também avisa quando a reserva muda ou é cancelada. Para a IA fazer reservas, ligue também na aba Reservas do cliente.",
+    explica: "Toda vez que a IA fechar uma reserva com um cliente (dia, quantas pessoas e nome, confirmados por ele), chega um aviso aqui. Também avisa quando a reserva muda ou é cancelada. Para a IA fazer reservas, ligue também na aba Reservas do cliente.",
     nome: (cliente: string) => `🍽️ Reservas | ${cliente}`,
     descricao: (cliente: string) =>
-      `Grupo de reservas de mesa de ${cliente}, criado pela SYN.\nAqui chega cada reserva que a IA fechar com um cliente: dia, hora, pessoas e nome. Também chega quando muda ou é cancelada.\nConfira e anote na lista de reservas.`,
-    boasVindas: (cliente: string) => `✅ *Grupo criado!*\nAqui vão chegar as reservas de mesa de ${cliente}: cada reserva que a IA fechar, com dia, hora, pessoas e nome.`,
+      `Grupo de reservas de mesa de ${cliente}, criado pela SYN.\nAqui chega cada reserva que a IA fechar com um cliente: dia, pessoas e nome. Também chega quando muda ou é cancelada.\nConfira e anote na lista de reservas.`,
+    boasVindas: (cliente: string) => `✅ *Grupo criado!*\nAqui vão chegar as reservas de mesa de ${cliente}: cada reserva que a IA fechar, com dia, pessoas e nome.`,
     tipos: ["reserva"] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",
@@ -73,9 +73,9 @@ export const MODELOS_GRUPO = {
     explica: "Os garçons mandam a reserva aqui, por escrito ou por áudio, do jeito que quiserem. A IA lança a reserva no painel e o aviso vai para o grupo 🍽️ Reservas. Se faltar informação, ela pergunta aqui. Para cancelar, é só pedir: ela mostra a reserva e espera o \"sim\". Qualquer outro assunto, ela não responde.",
     nome: (cliente: string) => `✍️ Anotar reservas | ${cliente}`,
     descricao: (cliente: string) =>
-      `Grupo para a equipe de ${cliente} lançar reservas de mesa, criado pela SYN.\nMande a reserva por escrito ou por áudio, do seu jeito: dia, horário, quantas pessoas e o nome. Ex.: "mesa pra 6 sexta 20h, nome Carla, aniversário".\nA IA lança e o aviso vai para o grupo de Reservas. Se faltar algo, ela pergunta aqui.\nPara cancelar: "cancela a reserva da Carla de sexta".\nPara ver: "reservas de sexta".`,
+      `Grupo para a equipe de ${cliente} lançar reservas de mesa, criado pela SYN.\nMande a reserva por escrito ou por áudio, do seu jeito: dia, quantas pessoas e o nome. Ex.: "mesa pra 6 sexta, nome Carla, aniversário".\nA IA lança e o aviso vai para o grupo de Reservas. Se faltar algo, ela pergunta aqui.\nPara cancelar: "cancela a reserva da Carla de sexta".\nPara ver: "reservas de sexta".`,
     boasVindas: (cliente: string) =>
-      `✅ *Grupo criado!*\nAqui a equipe de ${cliente} lança as reservas de mesa, por escrito ou por áudio. Ex.: _mesa pra 6 sexta 20h, nome Carla, aniversário_.\nSe faltar alguma informação, eu pergunto.\nPara cancelar: _cancela a reserva da Carla de sexta_. Para ver: _reservas de sexta_. Outros assuntos eu não respondo.`,
+      `✅ *Grupo criado!*\nAqui a equipe de ${cliente} lança as reservas de mesa, por escrito ou por áudio. Ex.: _mesa pra 6 sexta, nome Carla, aniversário_.\nSe faltar alguma informação, eu pergunto.\nPara cancelar: _cancela a reserva da Carla de sexta_. Para ver: _reservas de sexta_. Outros assuntos eu não respondo.`,
     tipos: [] as TipoAviso[],
     funcao: "avisos",
     quem: "observadores",

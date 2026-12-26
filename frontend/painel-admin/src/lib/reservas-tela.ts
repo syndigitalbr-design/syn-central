@@ -3,7 +3,7 @@ import type { Resultado } from "@/components/formulario";
 import { db } from "@/db";
 import { tentar } from "./acao";
 import { importarReservas } from "./reservas-importar";
-import { fusoDoCliente, lerInicio } from "./agenda-ia";
+import { fusoDoCliente } from "./agenda-ia";
 import {
   DIAS_SEMANA,
   alterarReserva,
@@ -14,6 +14,7 @@ import {
   limiteBistro,
   definirLimiteDoDia,
   fecharDia,
+  inicioDoDia,
   lerConfigReservas,
   limitesDoDia,
   lugaresDoDia,
@@ -66,10 +67,9 @@ const num = (f: FormData, k: string) => Number(txt(f, k).replace(",", "."));
 
 async function inicioDoForm(clinicaId: string, f: FormData) {
   const data = txt(f, "data");
-  const hora = txt(f, "hora");
-  if (!DIA.test(data) || !/^\d{2}:\d{2}$/.test(hora)) throw new Error("Escolha o dia e a hora.");
-  const inicio = lerInicio(`${data} ${hora}`, await fusoDoCliente(await db(), clinicaId));
-  if (!inicio) throw new Error("Dia ou hora inválidos.");
+  if (!DIA.test(data)) throw new Error("Escolha o dia.");
+  const inicio = inicioDoDia(data, await fusoDoCliente(await db(), clinicaId));
+  if (!inicio) throw new Error("Dia inválido.");
   return inicio;
 }
 

@@ -120,7 +120,7 @@ export async function PassosReservas({ clinicaId, nome, cfg }: { clinicaId: stri
               </p>
             ) : (
               <p>
-                <b>Desligada:</b> só funciona no teste do passo 1. Antes de ligar, confira os lugares e horários na configuração, no fim da página.
+                <b>Desligada:</b> só funciona no teste do passo 1. Antes de ligar, confira os dias e lugares na configuração, no fim da página.
               </p>
             )}
             <div className="flex flex-wrap items-start gap-2">

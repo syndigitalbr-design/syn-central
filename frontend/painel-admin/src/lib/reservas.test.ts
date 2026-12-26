@@ -57,17 +57,21 @@ beforeEach(async () => {
 
 describe("regras da reserva (conferirReserva)", () => {
   const c = (inicio: Date, pessoas: number, ocupados = 0, cfg: ConfigReservas = CFG) => conferirReserva(cfg, inicio, pessoas, ocupados, AGORA);
-  it("aceita dentro do horário e com lugar", () => expect(c(SAB_20H, 4)).toBeNull());
+  it("aceita dia com lugar, sem olhar a hora", () => expect(c(SAB_20H, 4)).toBeNull());
   it("recusa quando lota, dizendo quantos lugares restam", () => {
     expect(c(SAB_20H, 4, 8)).toMatch(/só tem 2 pessoas livres/);
     expect(c(SAB_20H, 1, 10)).toMatch(/lotado/);
   });
-  it("recusa dia sem reserva, fora do horário, fechado, passado e sem antecedência", () => {
+  it("recusa dia sem reserva, fechado, passado e hoje depois da hora de encerrar (só a IA; a equipe pode)", () => {
     expect(c(bra("2026-12-21", "20:00"), 2)).toMatch(/segunda/); // segunda desligada
-    expect(c(bra("2026-12-19", "23:30"), 2)).toMatch(/das 18:00 às 23:00/);
+    expect(c(bra("2026-12-19", "23:30"), 2)).toBeNull(); // a hora não importa
     expect(c(SAB_20H, 2, 0, { ...CFG, fechados: ["2026-12-19"] })).toMatch(/fechado/);
-    expect(c(bra("2026-12-17", "20:00"), 2)).toMatch(/já passaram/);
-    expect(c(new Date(AGORA.getTime() + 30 * 60_000), 2, 0, { ...CFG, antecedenciaMin: 60 })).toMatch(/antecedência/);
+    expect(c(bra("2026-12-17", "20:00"), 2)).toMatch(/já passou/);
+    // hoje: a casa aceita até as 23:00, com 1 h de antecedência = a IA para as 22:00
+    const hoje = (hora: string, equipe = false) => conferirReserva(CFG, bra("2026-12-18", "12:00"), 2, 0, bra("2026-12-18", hora), undefined, equipe);
+    expect(hoje("21:59")).toBeNull();
+    expect(hoje("22:01")).toMatch(/já encerraram/);
+    expect(hoje("22:01", true)).toBeNull();
   });
   it("recusa mais pessoas que o máximo por reserva e reservas desligadas", () => {
     expect(c(SAB_20H, 9)).toMatch(/até 8 pessoas/);
@@ -87,7 +91,7 @@ describe("reservas no banco", () => {
     const [ev] = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
     expect(ev.dados).toMatchObject({ acao: "nova", pessoas: 4, nome: "Ana Souza", codigo: r.codigo });
     const [lem] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
-    expect(lem.iniciarEm.toISOString()).toBe(new Date(SAB_20H.getTime() - 3 * 3600_000).toISOString());
+    expect(lem.iniciarEm.toISOString()).toBe(bra("2026-12-19", "15:00").toISOString()); // 3 h antes de abrir (18:00)
     expect(lem.texto).toContain("Ana");
     expect(lem.texto).toContain("4 pessoas");
   });
@@ -137,8 +141,8 @@ describe("reservas no banco", () => {
     const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 8, nome: "Caio", origem: "ia", ...p }, o);
     const nova = await alterarReserva(db, rocks, r.id, { pessoas: 11 }, o).catch((e: Error) => e);
     expect(nova).toBeInstanceOf(Error); // 11 > 10 lugares da noite (o máximo por reserva é só para a IA, 21/12/2026)
-    const ok = await alterarReserva(db, rocks, r.id, { inicio: bra("2026-12-19", "21:00") }, o);
-    expect(ok.inicio.toISOString()).toBe(bra("2026-12-19", "21:00").toISOString());
+    const ok = await alterarReserva(db, rocks, r.id, { inicio: bra("2026-12-20", "21:00") }, o);
+    expect(ok.inicio.toISOString()).toBe(bra("2026-12-20", "12:00").toISOString()); // só o dia vale
     const [velho] = await db.select().from(enviosIa).where(eq(enviosIa.id, r.lembreteId!));
     expect(velho.status).toBe("cancelada");
     const evs = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
@@ -162,7 +166,7 @@ describe("reservas no banco", () => {
     expect(l[2]).toMatch(/dom 20\/12: fechado/);
     expect(l[3]).toMatch(/seg 21\/12: fechado/);
     const lista = await textoListaDoDia(db, rocks, "2026-12-19");
-    expect(lista).toMatch(/🙋 \*Eva\*\n🕒 20:00 · 👥 3 pessoas/);
+    expect(lista).toMatch(/🙋 \*Eva\*\n👥 3 pessoas/);
     expect(lista).toMatch(/Total: \*1 reserva\* · \*3 de 10\* pessoas/);
     expect((await lerConfigReservas(db, rocks)).fechados).toEqual(["2026-12-20"]);
   });
@@ -199,12 +203,12 @@ describe("aviso no grupo de reservas", () => {
     const textos = enviar.mock.calls.map((c) => c[2]);
     expect(textos).toHaveLength(3);
     expect(textos[0]).toMatch(/Nova reserva de mesa.*Rocks Pizzaria/);
-    expect(textos[0]).toMatch(/sábado, 19\/12 às 20:00/);
+    expect(textos[0]).toMatch(/sábado, 19\/12/);
     // 21/12/2026: sem código (é interno), "feita pela IA da SYN"
     expect(textos[0]).not.toContain(r.codigo);
     expect(textos[0]).toContain("Feita pela IA da SYN");
     expect(textos[0]).toContain("cadeirinha");
-    expect(textos[1]).toMatch(/ALTERADA[\s\S]*Antes era: sábado, 19\/12 às 20:00, 4 pessoas[\s\S]*5 pessoas/);
+    expect(textos[1]).toMatch(/ALTERADA[\s\S]*Antes era: sábado, 19\/12, 4 pessoas[\s\S]*5 pessoas/);
     expect(textos[2]).toMatch(/🔴[\s\S]*CANCELADA[\s\S]*Mesa liberada[\s\S]*Motivo: chuva/);
   });
 
@@ -233,9 +237,9 @@ describe("a IA reservando (ferramentas)", () => {
     const f = (await ferramentasDeReserva(db, rocks, { contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }))!;
     expect(f.lista.map((x) => x.name)).toEqual(["ver_reservas_livres", "reservar_mesa", "alterar_reserva", "cancelar_reserva"]);
 
-    const ok = await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Hugo Reis", obs: "" });
+    const ok = await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Hugo Reis", obs: "" });
     expect(ok).toMatchObject({ ok: true, acao: "reservou" });
-    expect(ok.texto).toMatch(/RESERVADO de verdade: sáb 19\/12 às 20:00, mesa para 4 pessoas, em nome de Hugo Reis\. Agora confirme para a pessoa\.$/);
+    expect(ok.texto).toMatch(/RESERVADO de verdade: sáb 19\/12, mesa para 4 pessoas, em nome de Hugo Reis\. Agora confirme para a pessoa\.$/);
     // 21/12/2026: o código é só da equipe; a IA nem vê, para não repassar ao cliente
     const [gravada] = await db.select().from(reservas);
     expect(ok.texto).not.toContain(gravada.codigo);
@@ -244,12 +248,12 @@ describe("a IA reservando (ferramentas)", () => {
     expect(BLOCO_RESERVAS_FERRAMENTAS).toContain("NÃO tem código para a pessoa");
 
     // 23/12/2026: restam 6 e pediram 7 = vai para o responsável; nada é gravado
-    const poucos = await f.executar("reservar_mesa", { inicio: "2026-12-19 21:00", pessoas: 7, nome: "Hugo" });
+    const poucos = await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 7, nome: "Hugo" });
     expect(poucos.acao).toBe("passou_responsavel");
     expect(await db.select().from(reservas)).toHaveLength(1);
     await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 6, nome: "Encheu", origem: "painel" }, o);
 
-    const lotado = await f.executar("reservar_mesa", { inicio: "2026-12-19 21:00", pessoas: 7, nome: "Hugo" });
+    const lotado = await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 7, nome: "Hugo" });
     // 23/12/2026: no limite = resposta pronta, sem chamar ninguém; nada é gravado
     expect(lotado).toMatchObject({ ok: true });
     expect(lotado.acao).toBeUndefined();
@@ -270,8 +274,8 @@ describe("a IA reservando (ferramentas)", () => {
     const outro = await contato("Real");
     await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "ia", ...outro }, o);
     const f = (await ferramentasDeReserva(db, rocks, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: AGORA }))!;
-    await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Teste" });
-    const de_novo = await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Teste" });
+    await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 8, nome: "Teste" });
+    const de_novo = await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 8, nome: "Teste" });
     expect(de_novo.texto).toMatch(/TESTE/);
     const testes = (await db.select().from(reservas)).filter((x) => x.teste);
     expect(testes).toHaveLength(1);
@@ -290,7 +294,7 @@ describe("a IA reservando (ferramentas)", () => {
     const teste = { contatoId: null, conversaId: null, telefone: "", agora: AGORA };
     expect(await ferramentasDeReserva(db, rocks, { ...teste, simulacao: true })).toBeNull();
     const f = (await ferramentasDeReserva(db, rocks, { ...teste, simulacao: "sempre" }))!;
-    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Ana" })).toMatchObject({ ok: true });
+    expect(await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Ana" })).toMatchObject({ ok: true });
     const textos = async () => (await lerGrupoSimulado(db, rocks)).map((x) => x.texto);
     expect(await textos()).toEqual([expect.stringMatching(/TESTE[\s\S]*Nova reserva[\s\S]*Ana/)]);
     for (const msg of ["19/12", "fechar 19/12", `cancelar ${real.codigo}`]) await escreverNoGrupoSimulado(db, rocks, msg, "Matheus", AGORA);
@@ -318,7 +322,7 @@ describe("a IA reservando (ferramentas)", () => {
     expect([await montarSistema(db, rocks, "Oi", AGORA, true)].flat().join()).toContain("ver_reservas_livres");
     await expect(criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Real", origem: "painel" }, o)).rejects.toThrow(/desligadas/);
     const f = (await ferramentasDeReserva(db, rocks, { simulacao: true, contatoId: null, conversaId: null, telefone: "", agora: AGORA }))!;
-    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 4, nome: "Teste" })).toMatchObject({ ok: true, acao: "reservou" });
+    expect(await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 4, nome: "Teste" })).toMatchObject({ ok: true, acao: "reservou" });
     expect(await f.executar("alterar_reserva", { pessoas: 5 })).toMatchObject({ ok: true });
     expect((await db.select().from(reservas)).map((r) => [r.teste, r.pessoas])).toEqual([[true, 5]]);
   });
@@ -350,26 +354,32 @@ describe("a IA sabe o que a pessoa já reservou (21/12/2026)", () => {
     const ctx = { contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
     expect(await blocoReservasDaPessoa(db, rocks, ctx)).toMatch(/Reservas desta pessoa agora[\s\S]*- nenhuma/);
     const f = (await ferramentasDeReserva(db, rocks, ctx))!;
-    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 1, nome: "Matheus" })).toMatchObject({ ok: true });
+    expect(await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 1, nome: "Matheus" })).toMatchObject({ ok: true });
     // "mais uma mesa para 2 no nome do João": é outra reserva, a primeira continua
-    expect(await f.executar("reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 2, nome: "João" })).toMatchObject({ ok: true });
+    expect(await f.executar("reservar_mesa", { dia: "2026-12-19", pessoas: 2, nome: "João" })).toMatchObject({ ok: true });
     const bloco = await blocoReservasDaPessoa(db, rocks, ctx);
-    expect(bloco).toContain("sáb 19/12 às 19:00, mesa para 1 pessoa, em nome de Matheus");
-    expect(bloco).toContain("sáb 19/12 às 20:00, mesa para 2 pessoas, em nome de João");
+    expect(bloco).toContain("sáb 19/12, mesa para 1 pessoa, em nome de Matheus");
+    expect(bloco).toContain("sáb 19/12, mesa para 2 pessoas, em nome de João");
     const codigos = (await db.select().from(reservas)).map((r) => r.codigo);
     for (const c of codigos) expect(bloco).not.toContain(c);
-    // muda só a do João (escolhida pelo dia e hora)
-    expect(await f.executar("alterar_reserva", { reserva: "2026-12-19 20:00", pessoas: 3 })).toMatchObject({ ok: true, acao: "alterou_reserva" });
+    // sem dizer qual, com duas no dia: não mexe em nenhuma
+    for (const [acao, x] of [["alterar_reserva", { pessoas: 3 }], ["cancelar_reserva", { reserva: "2026-12-19", motivo: "desistiu" }]] as const) {
+      const r = await f.executar(acao, x);
+      expect(r.ok).toBe(false);
+      expect(r.texto).toMatch(/mais de uma reserva: .*Matheus.*João/);
+    }
+    // muda só a do João (escolhida pelo dia e pelo nome)
+    expect(await f.executar("alterar_reserva", { reserva: "2026-12-19", nome: "joao", pessoas: 3 })).toMatchObject({ ok: true, acao: "alterou_reserva" });
     const depois = await db.select().from(reservas);
     expect(depois.find((r) => r.nome === "João")?.pessoas).toBe(3);
     expect(depois.find((r) => r.nome === "Matheus")?.pessoas).toBe(1);
     // cancela só a do Matheus
-    expect(await f.executar("cancelar_reserva", { reserva: "2026-12-19 19:00", motivo: "desistiu" })).toMatchObject({ ok: true });
+    expect(await f.executar("cancelar_reserva", { reserva: "2026-12-19", nome: "Matheus", motivo: "desistiu" })).toMatchObject({ ok: true });
     const fim = await db.select().from(reservas);
     expect(fim.find((r) => r.nome === "Matheus")?.status).toBe("cancelada");
     expect(fim.find((r) => r.nome === "João")?.status).toBe("confirmada");
     const { BLOCO_RESERVAS_FERRAMENTAS } = await import("./reservas-ferramentas");
-    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/Nunca reserve um dia ou hora diferente sem a pessoa dizer sim/);
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/Nunca reserve um dia diferente sem a pessoa dizer sim/);
   });
 });
 
@@ -394,7 +404,7 @@ describe("comandos no grupo de reservas", () => {
     const ultimo = () => enviar.mock.calls.at(-1)?.[2] ?? "";
 
     expect(await comandoDeReserva(db, grupo, "Amanhã", enviar, AGORA)).toBe(true);
-    expect(ultimo()).toMatch(/Reservas de sábado, 19\/12[\s\S]*\*1\* · 🙋 \*Iara\*\n🕒 20:00 · 👥 3 pessoas/);
+    expect(ultimo()).toMatch(/Reservas de sábado, 19\/12[\s\S]*\*1\* · 🙋 \*Iara\*\n👥 3 pessoas/);
     expect(await comandoDeReserva(db, grupo, `cancelar ${r.codigo}`, enviar, AGORA)).toBe(true);
     expect(ultimo()).toMatch(/Reserva cancelada/);
     expect((await db.select().from(reservas))[0].status).toBe("cancelada");
@@ -416,12 +426,12 @@ describe("mesa grande (acima do que a IA reserva sozinha)", () => {
 
     const p = await contato("Denilson");
     const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
-    const r = await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Denilson", obs: "aniversário" });
+    const r = await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 9, nome: "Denilson", obs: "aniversário" });
     expect(r).toMatchObject({ ok: true, acao: "passou_responsavel" });
     expect(r.texto).toMatch(/NÃO RESERVADO, PASSADO AO RESPONSÁVEL/);
     expect(await db.select().from(reservas)).toHaveLength(0);
     // pedir de novo na mesma conversa não manda outro aviso
-    await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Denilson" });
+    await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 9, nome: "Denilson" });
     expect(await db.select().from(eventos).where(eq(eventos.tipo, "transferencia"))).toHaveLength(1);
 
     await eventosHaUmMinuto();
@@ -432,12 +442,12 @@ describe("mesa grande (acima do que a IA reserva sozinha)", () => {
     expect(textos[0]).toMatch(/MESA GRANDE[\s\S]*sáb(ado)? 19\/12[\s\S]*9 pessoas[\s\S]*Denilson[\s\S]*aniversário[\s\S]*NÃO reservou/);
 
     // até o limite a IA reserva normal; a equipe reserva acima do limite pelo painel
-    expect((await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 8, nome: "Ana" })).acao).toBe("reservou");
+    expect((await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 8, nome: "Ana" })).acao).toBe("reservou");
     await expect(criarReserva(db, rocks, { inicio: bra("2026-12-26", "20:00"), pessoas: 9, nome: "Denilson", origem: "painel" }, o)).resolves.toMatchObject({ pessoas: 9 });
   });
 
   it("na conversa de teste não avisa o grupo de verdade", async () => {
-    const r = await executarReserva(db, { clinicaId: rocks, contatoId: null, conversaId: null, telefone: "", agora: AGORA, simulacao: true }, "reservar_mesa", { inicio: "2026-12-19 20:00", pessoas: 9, nome: "Teste" });
+    const r = await executarReserva(db, { clinicaId: rocks, contatoId: null, conversaId: null, telefone: "", agora: AGORA, simulacao: true }, "reservar_mesa", { dia: "2026-12-19", pessoas: 9, nome: "Teste" });
     expect(r.texto).toMatch(/PASSADO AO RESPONSÁVEL \(TESTE\)/);
     expect(await db.select().from(eventos)).toHaveLength(0);
   });
@@ -487,7 +497,7 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
     const p = await contato("Bruna");
     const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
     for (const pessoas of [2, 9]) {
-      const r = await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas, nome: "Bruna" });
+      const r = await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas, nome: "Bruna" });
       expect(r.acao).toBeUndefined();
       expect(r.texto).toMatch(/LIMITE DO DIA ATINGIDO[\s\S]*Infelizmente já atingimos o limite de reservas para sábado, 19\/12/);
     }
@@ -501,9 +511,9 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
   it("mudar para um dia no limite: não chama ninguém e a reserva antiga fica igual", async () => {
     const p = await contato("Caio");
     const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
-    await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-20 19:00", pessoas: 4, nome: "Caio" });
+    await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-20", pessoas: 4, nome: "Caio" });
     await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 10, nome: "Ana", origem: "painel" }, o);
-    const r = await executarReserva(db, ctx, "alterar_reserva", { novo_inicio: "2026-12-19 19:00" });
+    const r = await executarReserva(db, ctx, "alterar_reserva", { novo_dia: "2026-12-19" });
     expect(r.acao).toBeUndefined();
     expect(r.texto).toMatch(/LIMITE DO DIA ATINGIDO[\s\S]*continua valendo: dom 20\/12/);
     expect((await reservasDoDia(db, rocks, "2026-12-20")).map((r) => r.nome)).toEqual(["Caio"]);
@@ -520,13 +530,13 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
     // já esperava a equipe por outro assunto: este pedido não pode sumir
     await db.insert(eventos).values({ clinicaId: rocks, conversaId: p.conversaId, tipo: "transferencia", dados: { motivo: "quer tocar na pizzaria", origem: "ia" }, criadoEm: new Date(AGORA.getTime() - 600_000) });
     for (let i = 0; i < 2; i++) {
-      const r = await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 6, nome: "Bruna" });
+      const r = await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19", pessoas: 6, nome: "Bruna" });
       expect(r.acao).toBe("passou_responsavel");
       expect(r.texto).toMatch(/NÃO RESERVADO[\s\S]*não diga quantos restam/);
     }
     // e a mudança de uma reserva que ela já tem: a antiga continua valendo
-    await executarReserva(db, ctx, "reservar_mesa", { inicio: "2026-12-20 19:00", pessoas: 4, nome: "Bruna" });
-    const m = await executarReserva(db, ctx, "alterar_reserva", { novo_inicio: "2026-12-19 19:00" });
+    await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-20", pessoas: 4, nome: "Bruna" });
+    const m = await executarReserva(db, ctx, "alterar_reserva", { novo_dia: "2026-12-19" });
     expect(m.acao).toBe("passou_responsavel");
     expect(m.texto).toMatch(/continua valendo: dom 20\/12/);
     // cancelar pelo WhatsApp também marca; reserva nova não
@@ -553,7 +563,7 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
     await ligarAvisos(await grupoDeReservas("120363781@g.us"), ["reserva"]);
     const pedir = async (nome: string) => {
       const p = await contato(nome);
-      await executarReserva(db, { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }, "reservar_mesa", { inicio: "2026-12-19 19:00", pessoas: 9, nome });
+      await executarReserva(db, { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA }, "reservar_mesa", { dia: "2026-12-19", pessoas: 9, nome });
     };
     await pedir("Denis");
     const l = await avisos();
@@ -567,18 +577,18 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
 });
 
 describe("grupo ✍️ Anotar reservas", () => {
-  const leitura = (p: Partial<LeituraAnotar>): LerAnotacao => async () => ({ assunto: "reserva", dia: "2026-12-19", hora: "20:00", pessoas: 6, nome: "Carla", telefone: null, obs: "aniversário", ...p });
+  const leitura = (p: Partial<LeituraAnotar>): LerAnotacao => async () => ({ assunto: "reserva", dia: "2026-12-19", pessoas: 6, nome: "Carla", telefone: null, obs: "aniversário", ...p });
   const base = { agora: AGORA, quem: "5515988887777", autor: "Flávio" };
 
   it("lê o JSON da IA com cuidado", () => {
-    expect(lerLeituraJson('ok {"assunto": "reserva", "dia": "2026-12-19", "hora": "8h", "pessoas": "6", "nome": "Carla", "telefone": "(15) 99999-0000"}')).toMatchObject({ assunto: "reserva", hora: null, pessoas: 6, telefone: "15999990000", obs: "" });
+    expect(lerLeituraJson('ok {"assunto": "reserva", "dia": "2026-12-19", "hora": "8h", "pessoas": "6", "nome": "Carla", "telefone": "(15) 99999-0000"}')).toMatchObject({ assunto: "reserva", pessoas: 6, telefone: "15999990000", obs: "" });
     expect(lerLeituraJson('{"assunto": "piada"}')).toMatchObject({ assunto: "outro" });
     expect(lerLeituraJson("não sei")).toBeNull();
   });
 
   it("completa: lança como da equipe (acima do limite da IA), responde verde e o aviso leva quem anotou", async () => {
     const r = await anotarReserva(db, rocks, "mesa pra 30 sábado 20h, Carla, aniversário", { ...base, ler: leitura({ pessoas: 30 }) });
-    expect(r).toMatch(/🟢 ✅ \*Reserva lançada!\*[\s\S]*sábado, 19\/12 às 20:00[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*passou do limite: 30 de 10[\s\S]*aviso já foi para o grupo/);
+    expect(r).toMatch(/🟢 ✅ \*Reserva lançada!\*[\s\S]*sábado, 19\/12[\s\S]*30 pessoas[\s\S]*Carla[\s\S]*aniversário[\s\S]*passou do limite: 30 de 10[\s\S]*aviso já foi para o grupo/);
     const [g] = await db.select().from(reservas);
     expect(g).toMatchObject({ origem: "grupo", pessoas: 30, teste: false });
     const [ev] = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
@@ -593,16 +603,16 @@ describe("grupo ✍️ Anotar reservas", () => {
     const pendentes: unknown[] = [];
     const ler: LerAnotacao = async (p) => {
       pendentes.push(p.pendente);
-      return p.pendente ? { ...p.pendente, assunto: "reserva", nome: "Bia" } : { assunto: "reserva", dia: "2026-12-19", hora: null, pessoas: 4, nome: null, telefone: null, obs: "" };
+      return p.pendente ? { ...p.pendente, assunto: "reserva", nome: "Bia" } : { assunto: "reserva", dia: "2026-12-19", pessoas: 4, nome: null, telefone: null, obs: "" };
     };
     const r1 = await anotarReserva(db, rocks, "reserva sábado pra 4", { ...base, ler });
     expect(r1).toMatch(/✋ \*Flávio\*, a reserva ainda \*não foi lançada\*/);
-    expect(r1).toMatch(/✅ Dia: sábado, 19\/12\n❌ \*Horário: falta\*\n✅ Pessoas: 4\n❌ \*Nome: falta\*/);
+    expect(r1).toMatch(/✅ Dia: sábado, 19\/12\n✅ Pessoas: 4\n❌ \*Nome: falta\*/);
     expect(await db.select().from(reservas)).toHaveLength(0);
     // outra pessoa escrevendo não pega o pendente do Flávio
     await anotarReserva(db, rocks, "Bia 20h", { ...base, quem: "outra", ler });
     expect(pendentes[1]).toBeNull();
-    const r2 = await anotarReserva(db, rocks, "Bia, 20h", { ...base, ler: async (p) => ({ ...p.pendente!, assunto: "reserva", nome: "Bia", hora: "20:00" }) });
+    const r2 = await anotarReserva(db, rocks, "Bia, 20h", { ...base, ler: async (p) => ({ ...p.pendente!, assunto: "reserva", nome: "Bia" }) });
     expect(r2).toMatch(/Reserva lançada[\s\S]*Bia/);
   });
 
@@ -610,12 +620,12 @@ describe("grupo ✍️ Anotar reservas", () => {
     await salvarAnotarPedeTelefone(db, null, rocks, true);
     expect(await anotarReserva(db, rocks, "mesa 6 sábado 20h Carla", { ...base, ler: leitura({}) })).toMatch(/✅ Nome: Carla\n❌ \*Telefone: falta\*/);
     await salvarAnotarPedeTelefone(db, null, rocks, false);
-    expect(await anotarReserva(db, rocks, "mesa 6 dia 10 20h Carla", { ...base, quem: "x", ler: leitura({ dia: "2026-12-10" }) })).toMatch(/❌ \*Dia: falta\* \(10\/12 às 20:00 já passou\)\n✅ Horário: 20:00/);
+    expect(await anotarReserva(db, rocks, "mesa 6 dia 10 20h Carla", { ...base, quem: "x", ler: leitura({ dia: "2026-12-10" }) })).toMatch(/❌ \*Dia: falta\* \(10\/12 já passou\)/);
   });
 
   it("outro assunto: a IA não responde nada; resposta do próprio sistema nunca é lida", async () => {
     let chamou = 0;
-    const ler: LerAnotacao = async () => (chamou++, { assunto: "outro", dia: null, hora: null, pessoas: null, nome: null, telefone: null, obs: "" });
+    const ler: LerAnotacao = async () => (chamou++, { assunto: "outro", dia: null, pessoas: null, nome: null, telefone: null, obs: "" });
     expect(await anotarReserva(db, rocks, "bom dia pessoal, o forno atrasou", { ...base, ler })).toBeNull();
     expect(await anotarReserva(db, rocks, "🟢 ✅ *Reserva lançada!*", { ...base, ler })).toBeNull();
     expect(chamou).toBe(1);
@@ -623,14 +633,14 @@ describe("grupo ✍️ Anotar reservas", () => {
     expect(await anotarReserva(db, rocks, "mesa pra 6 sábado 20h Carla", { ...base, ler: async () => null })).toMatch(/⚠️ Não consegui ler/);
   });
 
-  const cancela = (x: Partial<LeituraAnotar> = {}): LerAnotacao => async () => ({ assunto: "cancelar", dia: null, hora: null, pessoas: null, nome: null, telefone: null, obs: "", ...x });
-  const conversa: LerAnotacao = async () => ({ assunto: "outro", dia: null, hora: null, pessoas: null, nome: null, telefone: null, obs: "" });
+  const cancela = (x: Partial<LeituraAnotar> = {}): LerAnotacao => async () => ({ assunto: "cancelar", dia: null, pessoas: null, nome: null, telefone: null, obs: "", ...x });
+  const conversa: LerAnotacao = async () => ({ assunto: "outro", dia: null, pessoas: null, nome: null, telefone: null, obs: "" });
   const valendo = async () => (await db.select().from(reservas)).filter((r) => r.status !== "cancelada").map((r) => r.nome).sort();
   const manda = (texto: string, ler: LerAnotacao, extra: object = {}) => anotarReserva(db, rocks, texto, { ...base, ler, ...extra });
   const lancar = async () => {
     await manda("a", leitura({ nome: "João Silva" }));
-    await manda("b", leitura({ nome: "João Souza", hora: "19:00" }));
-    await manda("c", leitura({ nome: "Carla", hora: "18:00" }));
+    await manda("b", leitura({ nome: "João Souza" }));
+    await manda("c", leitura({ nome: "Carla" }));
     return "2026-12-19";
   };
 
@@ -640,9 +650,9 @@ describe("grupo ✍️ Anotar reservas", () => {
     // a IA leu "sábado" como dado de reserva nova: mesmo assim é a resposta do dia
     const lista = await manda("sábado", async (p) => {
       expect(p.cancelando).toEqual({ nome: null, dia: null });
-      return { assunto: "reserva", dia, hora: null, pessoas: null, nome: null, telefone: null, obs: "" };
+      return { assunto: "reserva", dia, pessoas: null, nome: null, telefone: null, obs: "" };
     });
-    expect(lista).toMatch(/\*1\* · 🙋 \*Carla\*\n🕒 18:00[\s\S]*\*2\* · 🙋 \*João Souza\*\n🕒 19:00[\s\S]*\*3\* · 🙋 \*João Silva\*\n🕒 20:00/);
+    expect(lista).toMatch(/\*1\* · 🙋 \*João Silva\*[\s\S]*\*2\* · 🙋 \*João Souza\*[\s\S]*\*3\* · 🙋 \*Carla\*/);
     expect(await manda("9", conversa)).toMatch(/de \*1\* a \*3\*/);
     expect(await manda("a 2", conversa, { autor: "Ana" })).toMatch(/🔴 \*Reserva cancelada\*[\s\S]*João Souza/);
     expect(await valendo()).toEqual(["Carla", "João Silva"]);
@@ -651,15 +661,15 @@ describe("grupo ✍️ Anotar reservas", () => {
 
   it("a conversa do Breno (23/12/2026): 'cancela essa aí' mostra a que acabou de lançar; 'Daniel dia 28' no meio do cancelamento não vira reserva", async () => {
     const dia = "2026-12-28";
-    await manda("reserva dia 28 pra 7, Daniel, 19h40", leitura({ dia, hora: "19:40", pessoas: 7, nome: "Daniel" }));
-    expect(await manda("Cancela essa ai", cancela())).toMatch(/é para cancelar esta reserva\?[\s\S]*segunda, 28\/12 às 19:40[\s\S]*Daniel/);
+    await manda("reserva dia 28 pra 7, Daniel, 19h40", leitura({ dia, pessoas: 7, nome: "Daniel" }));
+    expect(await manda("Cancela essa ai", cancela())).toMatch(/é para cancelar esta reserva\?[\s\S]*segunda, 28\/12[\s\S]*Daniel/);
     expect(await manda("não", conversa)).toMatch(/não cancelei nada/);
     // sem dizer qual: pergunta o dia; a resposta com nome e dia, mesmo lida como "reserva", é do cancelamento
     expect(await manda("quero cancelar uma reserva", cancela())).toMatch(/Qual é o \*dia\*/);
     const r = await manda("Daniel dia 28", async (p) => {
       expect(p.conversa?.at(-1)).toMatchObject({ de: "ia", texto: expect.stringContaining("Qual é o *dia*") });
       expect(p.conversa?.at(-2)).toEqual({ de: "pessoa", texto: "quero cancelar uma reserva" });
-      return { assunto: "reserva", dia, hora: null, pessoas: null, nome: "Daniel", telefone: null, obs: "" };
+      return { assunto: "reserva", dia, pessoas: null, nome: "Daniel", telefone: null, obs: "" };
     });
     expect(r).toMatch(/é para cancelar esta reserva\?[\s\S]*Daniel/);
     expect(await manda("isso, pode cancelar essa aí", conversa)).toMatch(/Reserva cancelada/);
@@ -669,8 +679,8 @@ describe("grupo ✍️ Anotar reservas", () => {
   it("no meio do cancelamento: só o nome usa o dia da lista; reserva nova completa é lançada", async () => {
     const dia = await lancar();
     await manda("cancela uma de sábado", cancela({ dia }));
-    expect(await manda("a da Carla", async () => ({ assunto: "reserva", dia: null, hora: null, pessoas: null, nome: "Carla", telefone: null, obs: "" }))).toMatch(/é para cancelar esta reserva\?[\s\S]*Carla/);
-    expect(await manda("anota uma nova sábado 19h pra 2, Rui", leitura({ dia, hora: "19:00", pessoas: 2, nome: "Rui" }))).toMatch(/Reserva lançada/);
+    expect(await manda("a da Carla", async () => ({ assunto: "reserva", dia: null, pessoas: null, nome: "Carla", telefone: null, obs: "" }))).toMatch(/é para cancelar esta reserva\?[\s\S]*Carla/);
+    expect(await manda("anota uma nova sábado 19h pra 2, Rui", leitura({ dia, pessoas: 2, nome: "Rui" }))).toMatch(/Reserva lançada/);
     // o cancelamento ficou para trás: um "sim" solto não cancela ninguém
     expect(await manda("sim", conversa)).toBeNull();
     expect(await valendo()).toEqual(["Carla", "João Silva", "João Souza", "Rui"]);
@@ -705,9 +715,9 @@ describe("grupo ✍️ Anotar reservas", () => {
 
   it("reservas do dia: lista o dia pedido (sem dia = hoje) e não mexe em nada; um '2' solto depois não cancela", async () => {
     const dia = await lancar();
-    const listar = (d: string | null): LerAnotacao => async () => ({ assunto: "listar", dia: d, hora: null, pessoas: null, nome: null, telefone: null, obs: "" });
+    const listar = (d: string | null): LerAnotacao => async () => ({ assunto: "listar", dia: d, pessoas: null, nome: null, telefone: null, obs: "" });
     const l = await manda("reservas de sábado", listar(dia));
-    expect(l).toMatch(/📋 \*Reservas de sábado, 19\/12\*[\s\S]*\*1\* · 🙋 \*Carla\*[\s\S]*\*3\* · 🙋 \*João Silva\*[\s\S]*Total: \*3 reservas\*/);
+    expect(l).toMatch(/📋 \*Reservas de sábado, 19\/12\*[\s\S]*\*1\* · 🙋 \*João Silva\*[\s\S]*\*3\* · 🙋 \*Carla\*[\s\S]*Total: \*3 reservas\*/);
     expect(await manda("reservas", listar(null))).toMatch(/Reservas de sexta, 18\/12[\s\S]*Nenhuma reserva/);
     await manda("cancela uma de sábado", cancela({ dia }));
     await manda("reservas de sábado", listar(dia));
@@ -736,6 +746,61 @@ describe("grupo ✍️ Anotar reservas", () => {
     const reservasG = await grupoDeReservas("120363782@g.us");
     expect(await comandoDeReserva(db, reservasG, "mesa pra 6 sábado 20h no nome da Carla", enviar, AGORA)).toBe(false);
     expect(await anotarNoGrupo(db, reservasG, "mesa pra 6 sábado 20h Carla", enviar, { agora: AGORA, quem: "1", ler: leitura({}) })).toBe(false);
+  });
+});
+
+describe("reserva de mesa não tem horário (26/12/2026)", () => {
+  const HORA = /\d{1,2}[:h]\d{2}|hor[áa]rio a confirmar/i;
+
+  it("a IA reserva só com dia, pessoas e nome; hora junto do dia é ignorada; nada mostra hora", async () => {
+    const { BLOCO_RESERVAS_FERRAMENTAS, FERRAMENTAS_RESERVA, blocoReservasDaPessoa } = await import("./reservas-ferramentas");
+    const reservar = FERRAMENTAS_RESERVA.find((f) => f.name === "reservar_mesa")!;
+    expect((reservar.input_schema as { required: string[] }).required).toEqual(["dia", "pessoas", "nome"]);
+    expect(JSON.stringify(FERRAMENTAS_RESERVA)).not.toMatch(/HH:MM/);
+    expect(BLOCO_RESERVAS_FERRAMENTAS).toMatch(/RESERVA NÃO TEM HORÁRIO[^\n]*Nunca pergunte/);
+    const p = await contato("Lia");
+    const ctx = { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, agora: AGORA };
+    const r = await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19 20:00", pessoas: 2, nome: "Lia" });
+    expect(r).toMatchObject({ ok: true, acao: "reservou" });
+    // de novo, com outra hora: é a mesma reserva
+    await executarReserva(db, ctx, "reservar_mesa", { dia: "2026-12-19 21:00", pessoas: 2, nome: "lia" });
+    expect(await db.select().from(reservas)).toHaveLength(1);
+    const [ev] = await db.select().from(eventos).where(eq(eventos.tipo, "reserva"));
+    for (const t of [r.texto, await blocoReservasDaPessoa(db, rocks, ctx), (await textoDisponibilidade(db, rocks, AGORA, 7)).join("\n"), textoAvisoReserva(ev.dados as DadosReserva, { cliente: "Rocks" }), await textoListaDoDia(db, rocks, "2026-12-19")]) expect(t).not.toMatch(HORA);
+  });
+
+  it("reserva antiga, gravada com hora: conta no dia, não mostra a hora, vale até o fim do dia e mudar as pessoas não mexe no dia", async () => {
+    const p = await contato("Rui");
+    const { telefone, ...ids } = p;
+    const inicio = bra("2026-12-19", "19:00");
+    const [antiga] = await db.insert(reservas).values({ clinicaId: rocks, ...ids, telefone, inicio, pessoas: 4, nome: "Rui", obs: "horário a confirmar · bistrô", origem: "painel", codigo: "1234" }).returning();
+    const lista = await textoListaDoDia(db, rocks, "2026-12-19");
+    expect(lista).toMatch(/Rui[\s\S]*📝 bistrô[\s\S]*\*4 de 10\*/);
+    expect(lista).not.toMatch(HORA);
+    // às 23:50 do dia ela ainda é "a reserva dele"; o cliente cancela
+    const noite = bra("2026-12-19", "23:50");
+    const { reservasDoContato } = await import("./reservas");
+    expect(await reservasDoContato(db, rocks, p.contatoId, noite)).toHaveLength(1);
+    expect(await reservasDoContato(db, rocks, p.contatoId, bra("2026-12-20", "00:10"))).toHaveLength(0);
+    const m = await alterarReserva(db, rocks, antiga.id, { inicio: bra("2026-12-19", "12:00"), pessoas: 5 }, o);
+    expect(m).toMatchObject({ pessoas: 5, inicio });
+  });
+
+  it("hoje: depois da hora de encerrar a IA oferece outro dia, mas a equipe ainda lança", async () => {
+    const tarde = { agora: bra("2026-12-18", "22:30") };
+    const p = await contato("Téo");
+    const r = await executarReserva(db, { clinicaId: rocks, contatoId: p.contatoId, conversaId: p.conversaId, telefone: p.telefone, ...tarde }, "reservar_mesa", { dia: "2026-12-18", pessoas: 2, nome: "Téo" });
+    expect(r.ok).toBe(false);
+    expect(r.texto).toMatch(/já encerraram[\s\S]*sex 18\/12 \(2026-12-18\): encerrado/);
+    await expect(criarReserva(db, rocks, { inicio: bra("2026-12-18", "12:00"), pessoas: 2, nome: "Téo", origem: "cliente" }, tarde)).resolves.toBeTruthy();
+  });
+
+  it("no grupo: mesmo nome com outro tamanho de mesa entra e avisa que já tinha uma", async () => {
+    const ler = (pessoas: number): LerAnotacao => async () => ({ assunto: "reserva", dia: "2026-12-19", pessoas, nome: "Carla", telefone: null, obs: "" });
+    const base = { agora: AGORA, quem: "1", autor: "Ana" };
+    await anotarReserva(db, rocks, "sábado 4 Carla", { ...base, ler: ler(4) });
+    expect(await anotarReserva(db, rocks, "sábado 2 Carla", { ...base, ler: ler(2) })).toMatch(/Reserva lançada[\s\S]*já tinha outra reserva de \*Carla\* \(4 pessoas\)/);
+    expect(await anotarReserva(db, rocks, "sábado 2 carla", { ...base, ler: ler(2) })).toMatch(/já estava lançada/);
   });
 });
 

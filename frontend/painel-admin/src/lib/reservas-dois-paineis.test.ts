@@ -38,7 +38,7 @@ describe("reservas: admin e cliente mexem na mesma configuração", () => {
     const todos = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ["18:00", "20:00"]])) as Record<number, [string, string]>;
 
     expect((await telaConfig(admin, form(todos)))?.ok).toBeTruthy();
-    expect(resumoDiasReserva((await dadosDaTela(id, undefined)).cfg)).toBe("segunda a domingo: 18:00 às 20:00");
+    expect(resumoDiasReserva((await dadosDaTela(id, undefined)).cfg)).toBe("segunda a domingo (no próprio dia, até as 19:00)");
 
     // o cliente muda a quinta, a sexta e o lembrete; o admin vê
     expect((await telaConfig(cliente, form({ ...todos, 4: ["16:00", "20:00"], 5: ["16:00", "20:00"] }, { lembreteHoras: "5" })))?.ok).toBeTruthy();
@@ -47,13 +47,13 @@ describe("reservas: admin e cliente mexem na mesma configuração", () => {
     l.set("limite_5", "50");
     expect((await telaLimites(cliente, l))?.ok).toBeTruthy();
     const cfg = (await dadosDaTela(id, undefined)).cfg;
-    expect(resumoDiasReserva(cfg)).toBe("segunda a quarta: 18:00 às 20:00 · quinta e sexta: 16:00 às 20:00 · sábado e domingo: 18:00 às 20:00");
+    expect(resumoDiasReserva(cfg)).toBe("segunda a domingo (no próprio dia, até as 19:00)");
     expect([cfg.lembreteHoras, cfg.maxPorReserva, cfg.lugares, cfg.lugaresSemana[5]]).toEqual([5, 29, 70, 50]);
 
     // o admin muda de novo: o limite que o cliente pôs continua
     await telaConfig(admin, form({ 6: ["18:00", "20:00"] }));
     const fim = (await dadosDaTela(id, undefined)).cfg;
-    expect(resumoDiasReserva(fim)).toBe("sábado: 18:00 às 20:00");
+    expect(resumoDiasReserva(fim)).toBe("sábado (no próprio dia, até as 19:00)");
     expect(fim.lugaresSemana[5]).toBe(50);
     // outra empresa não muda
     expect((await lerConfigReservas(banco, outra)).lembreteHoras).not.toBe(5);
@@ -101,7 +101,7 @@ describe("reservas: admin e cliente mexem na mesma configuração", () => {
     expect(bloco).not.toContain("29 pessoas");
     // 35 a IA reserva; 36 vai para o responsável
     const c = { clinicaId: id, contatoId: null, conversaId: null, telefone: "5515999990000", agora, simulacao: true };
-    const pedir = (pessoas: number) => executarReserva(banco, c, "reservar_mesa", { inicio: "2026-12-26 19:00", pessoas, nome: "Ana" });
+    const pedir = (pessoas: number) => executarReserva(banco, c, "reservar_mesa", { dia: "2026-12-26", pessoas, nome: "Ana" });
     expect((await pedir(35)).acao).not.toBe("passou_responsavel");
     expect((await pedir(35)).ok).toBe(true);
     expect((await pedir(36)).acao).toBe("passou_responsavel");
@@ -110,7 +110,7 @@ describe("reservas: admin e cliente mexem na mesma configuração", () => {
     expect((await lerConfigReservas(banco, id)).maxPorReserva).toBe(35);
   });
 
-  it("bistrô (sacada): conta RESERVAS da noite (não pessoas), hora própria só para a IA, e não mistura com o salão", async () => {
+  it("bistrô (sacada): conta RESERVAS da noite (não pessoas), a hora é só um aviso, e não mistura com o salão", async () => {
     expect([ehBistro("Bistrô"), ehBistro("na sacada, aniversário"), ehBistro("não quer sacada"), ehBistro("perto da banda"), ehBistro("")]).toEqual([true, true, false, false, false]);
     const id = await criarClinica(banco, null, { nome: "Rocks Bistro", nicho: "outro" });
     const quem: QuemMexe = { clinicaId: id, adminId: null, origem: "cliente", podeLigar: false };
@@ -132,8 +132,8 @@ describe("reservas: admin e cliente mexem na mesma configuração", () => {
     await expect(nova("26", "18:00", 1, "Bistrô")).rejects.toThrow(/bistrô \(sacada\) já estão completas/);
     await nova("26", "19:00", 12, ""); // o salão continua livre
     const terca = await nova("29", "18:30", 20, "Bistrô");
-    // a IA não guarda bistrô depois das 18:30; a equipe pode
-    await expect(nova("30", "19:00", 2, "Bistrô")).rejects.toThrow(/só até as 18:30/);
+    // 26/12/2026: sem horário na reserva, "guardada até" é só o aviso que a IA dá
+    expect(await blocoReservasLivres(banco, id, agora)).toMatch(/guardada até as 18:30: avise isso antes de reservar, sem perguntar/);
     await nova("30", "19:00", 2, "Bistrô", "grupo");
     // mudar as pessoas ou a hora da própria reserva pode; levar outra para o dia completo, não
     expect((await alterarReserva(banco, id, a.id, { pessoas: 11, inicio: em("26", "18:15") }, { agora, ia: true })).pessoas).toBe(11);

@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 26/12/2026
+
+- **Reservas de mesa (sem horário)** — **Para reservar mesa agora basta o dia, o nome e quantas pessoas: ninguém mais precisa dizer o horário.** Link: https://admin.syngroup.online/clinicas (aba Reservas). Vale para a IA no WhatsApp, para o painel da SYN e o do cliente, para o grupo Anotar reservas, para a lista colada, para os avisos nos grupos e para o Google Agenda (a reserva aparece no dia todo). Se alguém disser a hora, ela é ignorada. As reservas que já existiam continuam, só não mostram mais a hora. Na Configuração ficou só até que horas a IA aceita reserva para o próprio dia. No bistrô, a IA avisa até que horas a mesa fica guardada, sem perguntar a hora do cliente.
+
 ## 24/12/2026
 
 - **Painel do cliente / Admin / IA** — **Nova tela "Datas especiais": o próprio cliente cadastra os dias que fogem do padrão, sem mexer no prompt.** Link: https://clientes.syngroup.online/datas-especiais (no admin: https://admin.syngroup.online/clinicas → (cliente) → Datas especiais). Pedido do Breno, para a Rock's Pizza Bar. São dois tipos: **dia aberto fora do padrão** (ex.: abrir numa segunda, das 18h30 às 23h) e **happy hour ou promoção a mais** (ex.: happy hour também na terça e na quarta). O padrão (ex.: happy hour de quinta a sábado, fechado na segunda) continua igual. A IA recebe a lista logo depois do prompt e só segue essas datas nesses dias; as datas que passaram saem sozinhas. O cliente e a SYN editam a mesma lista, e o que um salva aparece na tela do outro sem F5. O dia aberto também passa a aceitar **reserva de mesa** nesse horário (mesmo sendo uma segunda, que não aceita reserva) e, com a agenda real ligada, ganha horários livres para marcar. Banco: migração 0064 (coluna `clinica_agenda.datas_especiais`).

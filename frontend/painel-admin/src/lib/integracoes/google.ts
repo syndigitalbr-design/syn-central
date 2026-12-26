@@ -659,6 +659,16 @@ function semAcessoAgenda(conta: ContaAgenda) {
 }
 
 const quandoEvento = (d: Date, fuso: string) => ({ dateTime: d.toISOString(), timeZone: fuso });
+/**
+ * Início e fim do evento. `diaInteiro` (AAAA-MM-DD, reservas de mesa): o dia todo, sem hora e sem ocupar a
+ * agenda. Os `null` tiram a hora de um evento que antes tinha uma (o Google não aceita os dois juntos).
+ */
+function periodoEvento(e: { inicio: Date; fim: Date; diaInteiro?: string }, fuso: string) {
+  if (!e.diaInteiro) return { start: quandoEvento(e.inicio, fuso), end: quandoEvento(e.fim, fuso) };
+  const seguinte = new Date(Date.parse(`${e.diaInteiro}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const semHora = { dateTime: null, timeZone: null };
+  return { start: { date: e.diaInteiro, ...semHora }, end: { date: seguinte, ...semHora }, transparency: "transparent" };
+}
 
 /** Horários ocupados da agenda (eventos que bloqueiam; dia inteiro bloqueia o dia). */
 export async function ocupadosDaAgenda(
@@ -704,7 +714,7 @@ export async function ocupadosDaAgenda(
 export async function criarEventoNaAgenda(
   db: Db,
   conta: ContaAgenda,
-  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[]; local?: string },
+  e: { titulo: string; inicio: Date; fim: Date; descricao: string; convidados?: string[]; local?: string; diaInteiro?: string },
   fuso = "America/Sao_Paulo",
 ) {
   // com convidado (o e-mail da pessoa, 04/12/2026), o Google manda o convite para ela
@@ -712,8 +722,7 @@ export async function criarEventoNaAgenda(
   const r = await chamar<{ id: string }>(db, conta.dono, "POST", `${agendaDe(conta.calendario)}${avisar}`, {
     summary: e.titulo,
     description: e.descricao,
-    start: quandoEvento(e.inicio, fuso),
-    end: quandoEvento(e.fim, fuso),
+    ...periodoEvento(e, fuso),
     ...(e.local ? { location: e.local } : {}),
     ...(e.convidados?.length ? { attendees: e.convidados.map((email) => ({ email })) } : {}),
   }).catch(semAcessoAgenda(conta));
@@ -725,14 +734,13 @@ export async function moverEventoNaAgenda(
   db: Db,
   conta: ContaAgenda,
   eventoId: string,
-  e: { inicio: Date; fim: Date; titulo?: string; descricao?: string },
+  e: { inicio: Date; fim: Date; titulo?: string; descricao?: string; diaInteiro?: string },
   fuso = "America/Sao_Paulo",
 ) {
   await chamar(db, conta.dono, "PATCH", `${agendaDe(conta.calendario)}/${encodeURIComponent(eventoId)}`, {
     ...(e.titulo ? { summary: e.titulo } : {}),
     ...(e.descricao !== undefined ? { description: e.descricao } : {}),
-    start: quandoEvento(e.inicio, fuso),
-    end: quandoEvento(e.fim, fuso),
+    ...periodoEvento(e, fuso),
   });
 }
 

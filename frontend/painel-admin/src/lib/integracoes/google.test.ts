@@ -226,6 +226,11 @@ describe("Google Agenda do próprio cliente (03/12/2026)", () => {
     expect(await criarEventoNaAgenda(db, c2, { titulo: "Corte", inicio: new Date("2026-12-10T13:00:00Z"), fim: new Date("2026-12-10T13:30:00Z"), descricao: "" }, "America/Manaus")).toBe("evento-1");
     const ev = pedidos.find((p) => p.metodo === "POST" && p.url.includes("/calendars/barbearia%40group.calendar.google.com/events"))!;
     expect(JSON.parse(ev.corpo).start.timeZone).toBe("America/Manaus");
+    // reserva de mesa (26/12/2026): o dia inteiro, sem hora e sem ocupar a agenda; vira o ano certo
+    const doze = new Date("2026-12-31T15:00:00Z");
+    await criarEventoNaAgenda(db, c2, { titulo: "Mesa", inicio: doze, fim: doze, diaInteiro: "2026-12-31", descricao: "" });
+    const mesa = JSON.parse(pedidos.filter((p) => p.metodo === "POST" && p.url.includes("/events")).at(-1)!.corpo);
+    expect(mesa).toMatchObject({ start: { date: "2026-12-31", dateTime: null }, end: { date: "2027-01-01", dateTime: null }, transparency: "transparent" });
   });
 
   it("cliente: reconectar a mesma conta mantém a agenda escolhida; outra conta volta para a principal", async () => {

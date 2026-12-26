@@ -278,8 +278,8 @@ export const AVISO_CONFIRMOU_SEM_MARCAR =
 
 /** Com as ferramentas de RESERVA de mesa (18/12/2026): a IA disse "reservado" sem reservar. */
 export const AVISO_RESERVA_SEM_FAZER =
-  "[Aviso do sistema, a pessoa não vê] Você escreveu que a reserva está feita/confirmada, mas NADA foi gravado (nenhuma ferramenta foi usada com sucesso nesta resposta). Se você já tem dia, hora, pessoas e nome, chame reservar_mesa agora (ou alterar_reserva/cancelar_reserva). Se ainda falta algo, reescreva a resposta sem dizer que está reservado e peça o que falta.";
-export const TEXTO_SEGURO_SEM_RESERVAR = "Só um instante: ainda não consegui deixar a reserva feita aqui. Pode me confirmar o dia, o horário, quantas pessoas e o nome?";
+  "[Aviso do sistema, a pessoa não vê] Você escreveu que a reserva está feita/confirmada, mas NADA foi gravado (nenhuma ferramenta foi usada com sucesso nesta resposta). Se você já tem dia, pessoas e nome (reserva não tem horário), chame reservar_mesa agora (ou alterar_reserva/cancelar_reserva). Se ainda falta algo, reescreva a resposta sem dizer que está reservado e peça o que falta.";
+export const TEXTO_SEGURO_SEM_RESERVAR = "Só um instante: ainda não consegui deixar a reserva feita aqui. Pode me confirmar o dia, quantas pessoas e o nome?";
 
 /** As ferramentas deste cliente, ou null se a IA não agenda (agenda desligada ou Google não conectado). */
 export async function ferramentasDaAgenda(

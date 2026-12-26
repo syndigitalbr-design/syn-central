@@ -28,7 +28,7 @@ export const TIPOS_AVISO = {
   agendado: { nome: "Horário combinado pela IA", explica: "A IA combinou um dia e horário com o contato.", padrao: true },
   // 18/12/2026 (Rocks Pizzaria): desligado por padrão, para nenhum grupo antigo começar a receber sem querer.
   // Ligado em algum grupo do cliente, a IA passa a fazer reservas (src/lib/reservas.ts).
-  reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, hora, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
+  reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
   pediu_humano: { nome: "Contato precisa da equipe (pediu uma pessoa ou a IA passou o assunto)", explica: "Pediu para falar com alguém, ou é um assunto que a IA não resolve: reclamação, show, parceria, oferta de serviço, mesa grande. Vem com o motivo.", padrao: true },
   humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
   sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
