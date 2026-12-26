@@ -41,9 +41,9 @@ bolinhas têm peso. Senha errada (`senhaErrada` na resposta de `entrar`): a linh
 o campo já fica livre e a mensagem entra. Senha certa (`ok`): a linha vira um círculo com ✓, que se abre
 mostrando o painel (ele carrega por trás de uma cópia da tela; se demorar, segura no ✓). Outros erros não
 arremessam. O campo de senha é o de verdade; a camada animada só desenha por cima e não guarda a senha. Se ela
-falhar, volta o campo normal do navegador. **Regular tempos e intensidades:** `ajustes.ts`. Com "reduzir
-movimento" ligado no aparelho (no Windows: "Mostrar animações no Windows" desligado) ficam só fades; para
-animar sempre, `respeitarReduzirMovimento: false`.
+falhar, volta o campo normal do navegador. **Regular tempos e intensidades:** `ajustes.ts`. A animação
+roda também em aparelho com "reduzir movimento" (pedido do Matheus: o Windows dele está assim); para mostrar só
+fades nesses aparelhos, `respeitarReduzirMovimento: true`.
 
 ## /inicio — Início (tela padrão depois do login)
 

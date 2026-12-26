@@ -4,10 +4,11 @@
  */
 export const AJUSTES = {
   /**
-   * true = quem desligou as animações no aparelho (Windows: "Mostrar animações no Windows") vê só
-   * fades simples. false = a animação completa roda para todo mundo.
+   * false = a animação completa roda para todo mundo (pedido do Matheus, 26/12/2026: o Windows dele está
+   * com as animações desligadas, como já era no site). true = quem desligou as animações no aparelho
+   * vê só fades simples.
    */
-  respeitarReduzirMovimento: true,
+  respeitarReduzirMovimento: false,
 
   /** No máximo quantas bolinhas voam, caem ou formam o ✓. */
   maxBolinhas: 16,
