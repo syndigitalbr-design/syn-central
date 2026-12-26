@@ -157,6 +157,7 @@ export async function PainelConversas({
 
   return (
     <div
+      data-rolagem-normal
       className={
         alturaFixa
           ? "space-y-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-2.5 lg:space-y-0"

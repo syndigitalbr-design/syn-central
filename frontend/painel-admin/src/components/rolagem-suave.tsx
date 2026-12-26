@@ -13,6 +13,7 @@ function quemRola(alvo: EventTarget | null, delta: number): HTMLElement | null {
     const raiz = el === document.scrollingElement;
     const estilo = getComputedStyle(el);
     if (!raiz && !/auto|scroll/.test(estilo.overflowY)) continue;
+    if (estilo.flexDirection === "column-reverse") return null; // montada de baixo para cima: a posição é negativa
     if (raiz && document.body.style.overflow === "hidden") return null;
     if (delta < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return el;
     if (/contain|none/.test(estilo.overscrollBehaviorY)) return null; // janela no fim: não rola a tela de trás
@@ -23,7 +24,7 @@ function quemRola(alvo: EventTarget | null, delta: number): HTMLElement | null {
 /**
  * ROLAGEM SUAVE (26/12/2026, pedido do Matheus): cada giro da roda do mouse desliza em vez de pular
  * 100 px. Vale para o conteúdo, o menu, as janelas e as listas. Touchpad, toque, teclado, barra de
- * rolagem e Mac continuam com o navegador, que já desliza. Parado, não gasta nada.
+ * rolagem, as Conversas (data-rolagem-normal) e Mac continuam com o navegador, que já desliza. Parado, não gasta nada.
  */
 export function RolagemSuave() {
   useEffect(() => {
@@ -58,6 +59,8 @@ export function RolagemSuave() {
       if (e.timeStamp - touchpad < TOUCHPAD_MS) return parar();
       // número com o cursor dentro: a roda muda o valor, como sempre
       if (e.target instanceof HTMLInputElement && e.target.type === "number" && e.target === document.activeElement) return;
+      // conversas: as mensagens começam por baixo e a lista troca de tamanho rolando; o navegador cuida (26/12/2026)
+      if (e.target instanceof Element && e.target.closest("[data-rolagem-normal]")) return parar();
       const quem = quemRola(e.target, e.deltaY);
       if (!quem) return;
       e.preventDefault();
