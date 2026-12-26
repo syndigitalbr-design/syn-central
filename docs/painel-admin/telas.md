@@ -50,6 +50,10 @@ fades nesses aparelhos, `respeitarReduzirMovimento: true`.
 
 ## /inicio — Início (tela padrão depois do login)
 
+**Clima da faixa do topo (26/12/2026, `src/lib/clima.ts`):** vem do Open-Meteo, para a cidade escolhida neste
+navegador, e atualiza a cada 15 min. Sem chuva nem neblina, o céu é decidido pelo tipo de nuvem (a alta é um véu
+fino e pesa pouco) e pelo sol que chega ao chão, não só pelo código da fonte, que chama véu fino de "nublado".
+
 Enxuta (item C da lista A–L): três números grandes do dia e o que precisa de alguém agora.
 **Atualiza sozinha a cada 30 s** (além dos avisos ao vivo). No celular, um bloco embaixo do outro.
 

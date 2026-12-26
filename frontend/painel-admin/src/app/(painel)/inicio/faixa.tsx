@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { LocateFixed, MapPin, Search, X } from "lucide-react";
+import { CAMPOS_CLIMA, ceuDe, lerClima, type Ceu, type Clima } from "@/lib/clima";
 
 /**
  * FAIXA DE BOAS-VINDAS COM CLIMA (25/11/2026). O fundo muda com a hora do dia e com o tempo lá fora:
@@ -19,17 +20,6 @@ import { LocateFixed, MapPin, Search, X } from "lucide-react";
  */
 
 type Local = { nome: string; lat: number; lon: number; auto?: boolean };
-type Clima = { temp: number; codigo: number; dia: boolean; chuvaMm: number };
-type Ceu =
-  | "limpo"
-  | "poucas_nuvens"
-  | "nublado"
-  | "neblina"
-  | "garoa"
-  | "chuva"
-  | "chuva_forte"
-  | "tempestade"
-  | "neve";
 
 /** Emoji da saudação conforme o céu agora (null = sem clima: a saudação usa o da hora). */
 const CeuAgora = createContext<string | null>(null);
@@ -49,20 +39,6 @@ const EMOJI_CEU: Record<Ceu, string> = {
 const PADRAO: Local = { nome: "Sorocaba, SP", lat: -23.5015, lon: -47.4526 };
 const CHAVE = "syn-clima-local";
 const ATUALIZA_MS = 15 * 60_000;
-
-/** Código do tempo (padrão WMO) → como está o céu e a frase. */
-function ceuDe(codigo: number): [Ceu, string] {
-  if (codigo === 0) return ["limpo", "Céu limpo"];
-  if (codigo <= 2) return ["poucas_nuvens", "Algumas nuvens"];
-  if (codigo === 3) return ["nublado", "Nublado"];
-  if (codigo <= 48) return ["neblina", "Neblina"];
-  if (codigo <= 57) return ["garoa", "Garoa"];
-  if (codigo === 65 || codigo === 67 || codigo === 82)
-    return ["chuva_forte", "Chuva forte"];
-  if (codigo <= 67 || (codigo >= 80 && codigo <= 81)) return ["chuva", "Chuva"];
-  if (codigo <= 77 || codigo === 85 || codigo === 86) return ["neve", "Neve"];
-  return ["tempestade", "Tempestade"];
-}
 
 /** Fundo sem clima: muda com a hora (madrugada, manhã, tarde, pôr do sol, noite). */
 function fundoDaHora(h: number) {
@@ -259,23 +235,10 @@ export function FaixaBoasVindas({
     const buscar = async () => {
       try {
         const r = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${local.lat}&longitude=${local.lon}&current=temperature_2m,weather_code,is_day,precipitation&timezone=auto`,
+          `https://api.open-meteo.com/v1/forecast?latitude=${local.lat}&longitude=${local.lon}&current=${CAMPOS_CLIMA}&timezone=auto`,
         );
-        const j = (await r.json()) as {
-          current?: {
-            temperature_2m: number;
-            weather_code: number;
-            is_day: number;
-            precipitation: number;
-          };
-        };
-        if (vivo && j.current)
-          setClima({
-            temp: j.current.temperature_2m,
-            codigo: j.current.weather_code,
-            dia: j.current.is_day === 1,
-            chuvaMm: j.current.precipitation,
-          });
+        const j = (await r.json()) as { current?: Record<string, number> };
+        if (vivo && j.current) setClima(lerClima(j.current));
       } catch {
         if (vivo) setClima(null);
       }
@@ -298,7 +261,7 @@ export function FaixaBoasVindas({
     }
   };
 
-  const [ceu, frase] = clima ? ceuDe(clima.codigo) : [null, ""];
+  const [ceu, frase] = clima ? ceuDe(clima) : [null, ""];
   const dia = clima ? clima.dia : hora >= 6 && hora < 18;
   const { fundo, escuro } = fundoDoCeu(ceu, dia, hora);
 
