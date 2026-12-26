@@ -17,7 +17,7 @@ export function Botao({
   return <button {...props} className={`${estilosBotao[variante]} ${className}`} />;
 }
 
-const estiloCampo =
+export const estiloCampo =
   "w-full rounded-campo border-2 border-contorno bg-superficie px-3.5 py-2.5 text-[15px] text-tinta placeholder:text-tinta-suave/60 transition-shadow hover:bg-superficie-2 focus:bg-superficie focus:border-tinta/40 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--tinta)_10%,transparent)] focus:outline-none";
 
 export function Campo({

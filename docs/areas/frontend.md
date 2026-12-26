@@ -14,6 +14,7 @@ Criar o site/painel onde as empresas e nós administramos o sistema.
 - Estrutura do banco (é do /banco)
 
 ## Estado atual (03/12/2026)
+- **Login animado (26/12/2026):** a tela `/entrar` do admin tem a animação da linha elástica (digitar, errar, acertar, preenchimento automático). Código em `src/app/entrar/animacao/`; como funciona em [telas.md](../painel-admin/telas.md#entrar--login). Falta conferir com senha salva de verdade no Chrome, no Edge, no Android e no iPhone. O login do painel do cliente continua sem animação.
 - **Google Agenda do próprio cliente:** botão "Conectar Google Agenda" no painel do cliente
   (Configurações → WhatsApp e canais); no admin, aba Agenda mostra a conexão, escolhe a agenda, o fuso e
   desconecta. Detalhes em [painel-admin/google-agenda-cliente.md](../painel-admin/google-agenda-cliente.md).

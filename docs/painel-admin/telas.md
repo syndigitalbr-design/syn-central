@@ -36,6 +36,15 @@ Campos e-mail e senha + botão **Entrar**. 5 senhas erradas seguidas bloqueiam a
 por 15 minutos. Não existe cadastro pela tela nem login com Google (de propósito).
 Depois de entrar, abre a tela **Início**.
 
+**Animação (26/12/2026, `src/app/entrar/animacao/`):** a borda de baixo da senha é uma linha elástica e as
+bolinhas têm peso. Senha errada (`senhaErrada` na resposta de `entrar`): a linha afunda, arremessa as bolinhas,
+o campo já fica livre e a mensagem entra. Senha certa (`ok`): a linha vira um círculo com ✓, que se abre
+mostrando o painel (ele carrega por trás de uma cópia da tela; se demorar, segura no ✓). Outros erros não
+arremessam. O campo de senha é o de verdade; a camada animada só desenha por cima e não guarda a senha. Se ela
+falhar, volta o campo normal do navegador. **Regular tempos e intensidades:** `ajustes.ts`. Com "reduzir
+movimento" ligado no aparelho (no Windows: "Mostrar animações no Windows" desligado) ficam só fades; para
+animar sempre, `respeitarReduzirMovimento: false`.
+
 ## /inicio — Início (tela padrão depois do login)
 
 Enxuta (item C da lista A–L): três números grandes do dia e o que precisa de alguém agora.

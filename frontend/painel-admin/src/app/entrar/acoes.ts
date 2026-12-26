@@ -7,7 +7,8 @@ import { entrarComSenha, sair } from "@/lib/auth/servico";
 import { COOKIE_SESSAO, opcoesCookie } from "@/lib/auth/sessao";
 import { comLimiteDeLogin, ipDe, MSG_RECUSA_LOGIN } from "@/lib/seguranca/limite-login";
 
-export type EstadoEntrar = { erro?: string };
+/** `ok` e `senhaErrada` só dizem à tela qual animação tocar (26/12/2026). */
+export type EstadoEntrar = { erro?: string; senhaErrada?: boolean; ok?: boolean };
 
 export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<EstadoEntrar> {
   const email = String(form.get("email") ?? "");
@@ -20,14 +21,17 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
   const r = lim.valor;
   if (!r.ok) {
     return {
+      senhaErrada: r.motivo !== "bloqueado",
       erro:
         r.motivo === "bloqueado"
           ? "Acesso bloqueado por 15 minutos depois de várias tentativas erradas. Tente de novo mais tarde."
-          : "E-mail ou senha incorretos.",
+          : "E-mail ou senha incorretos. Tente de novo.",
     };
   }
   const jar = await cookies();
   jar.set(COOKIE_SESSAO, r.token, opcoesCookie());
+  // com a animação, quem abre o painel é a tela (por trás do ✓); sem JavaScript, o servidor manda direto
+  if (form.get("animado") === "1") return { ok: true };
   redirect("/inicio");
 }
 

@@ -1,0 +1,159 @@
+/* Animação do login do admin (26/12/2026). Tempos e intensidades: ajustes.ts */
+
+.login-caixa {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+
+/* camada só visual, por cima do campo de verdade */
+.login-camada {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.login-camada svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+.login-camada .fundo {
+  fill: var(--superficie);
+}
+.login-caixa:hover:not(:focus-within) .login-camada .fundo {
+  fill: var(--superficie-2);
+}
+.login-camada .halo {
+  fill: none;
+  stroke: transparent;
+}
+.login-caixa:focus-within .login-camada .halo {
+  stroke: color-mix(in srgb, var(--tinta) 10%, transparent);
+}
+.login-camada .linha {
+  fill: none;
+  stroke-linejoin: round;
+}
+.login-bolinha,
+.login-letra,
+.login-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.login-bolinha {
+  border-radius: 50%;
+  background: var(--tinta);
+}
+.login-letra {
+  color: var(--tinta);
+  white-space: pre;
+}
+.login-cursor {
+  width: 1px;
+  background: var(--tinta);
+}
+
+/* o texto de verdade continua no campo, só não aparece enquanto a camada o desenha */
+.campo-vivo[data-oculto] {
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+}
+/* o "olho" próprio do Edge mostraria um texto que está escondido */
+[data-anim="on"] .campo-vivo::-ms-reveal {
+  display: none;
+}
+
+/* preenchido pelo navegador: sem o fundo azul/amarelo dele, com a cor normal do campo */
+.campo-vivo:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--tinta);
+  caret-color: var(--tinta);
+  box-shadow: inset 0 0 0 100px var(--superficie);
+  transition: none;
+}
+.campo-vivo:is(:autofill, :-webkit-autofill):focus-visible {
+  box-shadow:
+    inset 0 0 0 100px var(--superficie),
+    0 0 0 3px color-mix(in srgb, var(--tinta) 10%, transparent);
+}
+/* esconde já no preenchimento, para não piscar antes da animação (data-nativo = pode mostrar) */
+[data-anim="on"] .campo-vivo:is(:autofill, :-webkit-autofill):not([data-nativo]) {
+  -webkit-text-fill-color: transparent;
+}
+
+/* sinal para o código saber que o navegador preencheu (não mexe em nada na tela).
+   O !important vence a regra geral de "reduzir movimento". */
+@keyframes login-preenchido {
+  from { outline-offset: 2px; }
+  to { outline-offset: 2px; }
+}
+@keyframes login-digitado {
+  from { outline-offset: 2px; }
+  to { outline-offset: 2px; }
+}
+[data-login-raiz] input.campo-vivo.campo-vivo:is(:autofill, :-webkit-autofill) {
+  animation: login-preenchido 1ms !important;
+}
+[data-login-raiz] input.campo-vivo.campo-vivo:not(:is(:autofill, :-webkit-autofill)) {
+  animation: login-digitado 1ms !important;
+}
+
+/* textos do botão empilhados; só um aparece por vez */
+.login-textos {
+  display: inline-grid;
+  place-items: center;
+}
+.login-textos > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.login-textos > span:not(:first-child) {
+  opacity: 0;
+}
+.login-giro {
+  width: 0.95em;
+  height: 0.95em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+/* bolinhas arremessadas: na frente de tudo, sem criar barra de rolagem */
+.login-voo {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* senha certa: cópia da tela de login na frente, enquanto o painel carrega atrás */
+.login-palco {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100lvh;
+  z-index: 9999;
+  overflow: hidden;
+}
+.login-palco > .frente {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--papel);
+}
+.login-palco > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.login-palco .cartao {
+  animation: none !important;
+}

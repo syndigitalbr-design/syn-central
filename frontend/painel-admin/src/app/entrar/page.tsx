@@ -12,7 +12,7 @@ export default async function Entrar() {
   const { estiloAdmin } = await import("@/lib/estilo");
   const estilo = await estiloAdmin();
   return (
-    <div data-estilo={estilo} className="contents">
+    <div data-estilo={estilo} data-login-raiz className="contents">
       <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
         {/* formas de fundo, só decoração */}
         <span
@@ -30,10 +30,10 @@ export default async function Entrar() {
 
         <div className="relative w-full max-w-sm">
           <div className="cartao space-y-6 p-7">
-            <h1 className="text-3xl font-extrabold">Entrar</h1>
+            <h1 data-some className="text-3xl font-extrabold">Entrar</h1>
             <FormularioEntrar />
           </div>
-          <div className="mt-6 flex items-center justify-center gap-3 text-sm">
+          <div data-some className="mt-6 flex items-center justify-center gap-3 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-contorno bg-superficie px-3 py-1 font-bold shadow-[2px_2px_0_var(--sombra)]">
               <Lock aria-hidden className="size-3.5" strokeWidth={3} />
               Acesso restrito
