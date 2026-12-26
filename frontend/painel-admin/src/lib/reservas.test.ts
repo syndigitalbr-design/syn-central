@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaWhatsapp, contatos, conversas, enviosIa, eventos, preferencias, recursosControle, reservas } from "@/db/schema";
+import { clinicaIa, clinicaWhatsapp, contatos, conversas, enviosIa, eventos, preferencias, recursosControle, mensagens, reservas } from "@/db/schema";
 import { rodarAvisos, salvarConfigAvisos, type DepsAvisos } from "./avisos-grupo";
 import { executarReserva } from "./reservas-ferramentas";
 import { anotarNoGrupo, comandoDeReserva } from "./reservas-grupo";
-import { anotarReserva, lerLeituraJson, salvarAnotarPedeTelefone, type LerAnotacao, type LeituraAnotar } from "./reservas-grupo-ia";
+import { anotarReserva, ehDoSistema, lerLeituraJson, salvarAnotarPedeTelefone, type LerAnotacao, type LeituraAnotar } from "./reservas-grupo-ia";
 import { criarClinica } from "./clinicas";
 import { criarGrupoWhatsapp } from "./controle-whatsapp";
 import type { Evolution } from "./integracoes/evolution";
@@ -725,6 +725,25 @@ describe("grupo ✍️ Anotar reservas", () => {
     expect(await valendo()).toHaveLength(3);
   });
 
+  it("como está a reserva da Marieli: acha pelo nome, mostra a situação (até cancelada) e não mexe em nada (26/12/2026)", async () => {
+    const de = (nome: string, dia: string | null = null): LerAnotacao => async () => ({ assunto: "listar", dia, pessoas: null, nome, telefone: null, obs: "" });
+    const r = await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Marieli Costa Nunes", obs: "mesa 31", origem: "painel" }, o);
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 2, nome: "Bruno", origem: "painel" }, o);
+    // do jeito que escreverem: sem o nome do meio, "Mariélia", minúscula
+    for (const n of ["marieli nunes", "Mariélia", "MARIELI"]) {
+      const t = await manda(`como ta a reserva da ${n}?`, de(n));
+      expect(t).toMatch(/🔎[\s\S]*sábado, 19\/12[\s\S]*4 pessoas[\s\S]*Marieli Costa Nunes[\s\S]*mesa 31[\s\S]*✅ \*Confirmada\*/);
+      expect(t).not.toMatch(/Bruno/);
+      // a IA nunca lê a própria resposta como mensagem da equipe
+      expect(ehDoSistema(t!)).toBe(true);
+    }
+    expect(await manda("a marieli vem domingo?", de("Marieli", "2026-12-20"))).toMatch(/Em domingo, 20\/12 não tem\. Achei esta/);
+    expect(await manda("e a marieli souza?", de("Marieli Souza"))).toMatch(/Não achei \*Marieli Souza\*\. Com nome parecido:[\s\S]*Marieli Costa/);
+    expect(await manda("e a Zuleica?", de("Zuleica"))).toMatch(/Não achei reserva de \*Zuleica\*/);
+    await cancelarReserva(db, rocks, r.id, "cliente pediu", o);
+    expect(await manda("como ta a marieli?", de("Marieli"))).toMatch(/🔴 \*CANCELADA\* \(cliente pediu\)/);
+    expect(await valendo()).toHaveLength(1);
+  });
   it("cancelar: dia sem reserva avisa; no teste não enxerga as de verdade", async () => {
     const dia = await lancar();
     expect(await manda("cancela a de amanhã", cancela({ dia: "2027-02-10" }))).toMatch(/Não tem nenhuma reserva em/);
@@ -842,6 +861,29 @@ describe("a reserva foi feita, mas a resposta não saiu (26/12/2026)", () => {
     const f = (de: "cliente" | "ia", texto: string, em: string) => ({ de, texto, em });
     const l = marcarDias([f("cliente", "mesa para amanhã", "2026-12-13T00:11:00Z"), f("cliente", "por favor", "2026-12-13T00:12:00Z"), f("ia", "Lotado", "2026-12-13T00:13:00Z"), f("cliente", "Bom dia", "2026-12-18T13:00:00Z")], AGORA);
     expect(l.map((x) => x.texto)).toEqual(["[mensagem de sábado, 12/12] mesa para amanhã", "por favor", "Lotado", "Bom dia"]);
+  });
+});
+
+describe("grupo: como ficou a conversa com o cliente (26/12/2026)", () => {
+  it("lê a conversa da pessoa, resume o final e avisa quando não combina com o sistema; se a IA falha, a ficha sai igual", async () => {
+    const { criarResumirFinal } = await import("./reservas-grupo-ia");
+    const p = await contato("Lia");
+    await criarReserva(db, rocks, { inicio: SAB_20H, pessoas: 4, nome: "Lia Souza", origem: "ia", ...p }, o);
+    await db.insert(mensagens).values([
+      { clinicaId: rocks, conversaId: p.conversaId, direcao: "entrada", origem: "paciente", texto: "por favor pode cancelar a reserva", criadaEm: AGORA },
+      { clinicaId: rocks, conversaId: p.conversaId, direcao: "saida", origem: "ia", texto: "Prefere mudar o dia?", criadaEm: new Date(AGORA.getTime() + 1000) },
+    ]);
+    const create = vi.fn(async (_p: { messages: { content: string }[] }) => ({ model: "m", stop_reason: "end_turn", content: [{ type: "text", text: '{"resumo": "Pediu para cancelar e não respondeu mais.", "alerta": "A reserva ainda está *confirmada*."}' }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    const ler: LerAnotacao = async () => ({ assunto: "listar", dia: null, pessoas: null, nome: "Lia", telefone: null, obs: "" });
+    const base = { agora: AGORA, quem: "5515988887777", autor: "Flávio", ler };
+    const t = await anotarReserva(db, rocks, "como ta a reserva da lia?", { ...base, resumir: criarResumirFinal(db, AGORA, undefined, () => ({ beta: { messages: { create } } }) as never, async () => "chave") });
+    expect(t).toMatch(/Lia Souza[\s\S]*✅ \*Confirmada\*[\s\S]*💬 \*Como ficou a conversa:\* Pediu para cancelar e não respondeu mais\.[\s\S]*⚠️ \*Atenção:\* A reserva ainda está confirmada\./);
+    const pedido = create.mock.calls[0][0].messages[0].content;
+    expect(pedido).toMatch(/pode cancelar a reserva[\s\S]*Prefere mudar o dia/);
+    expect(pedido).toMatch(/Lia Souza: confirmada/);
+    const semIa = await anotarReserva(db, rocks, "como ta a reserva da lia?", { ...base, resumir: criarResumirFinal(db, AGORA, undefined, () => ({ beta: { messages: { create: async () => { throw new Error("fora do ar"); } } } }) as never, async () => "chave") });
+    expect(semIa).toMatch(/✅ \*Confirmada\*/);
+    expect(semIa).not.toMatch(/💬/);
   });
 });
 
