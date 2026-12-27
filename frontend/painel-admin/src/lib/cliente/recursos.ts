@@ -6,7 +6,7 @@ import { JaEmAndamento } from "@/lib/provisao";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
 import { avisarTelaMudou } from "@/lib/ao-vivo";
 import { registrarAuditoria } from "@/lib/auditoria";
-import { PAUSA_HORAS } from "@/lib/pausa-humana";
+import { minutosDePausa } from "@/lib/pausa-humana";
 import type { PeriodoCliente } from "./dados";
 import { dashboardCliente } from "./dados";
 import { comecoVisivel, desdeConexao } from "./conexao";
@@ -70,12 +70,12 @@ export async function estadoConversa(db: Db, clinicaId: string, contatoId: strin
   return { aberta: !!cv, pausadaAte, iaDoContato: c.iaLigada, telefone: c.telefone };
 }
 
-/** "Vou atender eu": a IA para nesta conversa por 12 h (ou até devolver). */
+/** "Vou atender eu": a IA para nesta conversa e volta depois do tempo de pausa sem ninguém da equipe falar (ou ao devolver). */
 export async function pausarIaCliente(db: Db, clinicaId: string, contatoId: string, quem: string, agora = new Date()) {
   await contatoDaClinica(db, clinicaId, contatoId);
   const cv = await conversaAberta(db, clinicaId, contatoId);
   if (!cv) throw new Error("Esta conversa já terminou. A IA só atende quando o contato escrever de novo.");
-  await db.update(conversas).set({ iaPausadaAte: new Date(agora.getTime() + PAUSA_HORAS * 3600_000) }).where(eq(conversas.id, cv.id));
+  await db.update(conversas).set({ iaPausadaAte: new Date(agora.getTime() + (await minutosDePausa(db, clinicaId)) * 60_000) }).where(eq(conversas.id, cv.id));
   await registrarAuditoria(db, { adminId: null, acao: "painel_cliente.ia.pausar", alvo: clinicaId, depois: { contatoId, quem }, sucesso: true });
   avisarTelaMudou();
 }

@@ -255,7 +255,7 @@ export const clinicaRegras = pgTable("clinica_regras", {
   clinicaId: refClinica(),
   horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
   numerosIgnorados: text("numeros_ignorados").array().notNull().default([]),
-  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
+  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(90),
   mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
   /** Responder fora do horário (25/11/2026): ligado = a IA responde mesmo fora dos horários acima. */
   responderForaHorario: boolean("responder_fora_horario").notNull().default(false),
@@ -384,7 +384,7 @@ export const conversas = pgTable(
     encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
     /**
      * Humano assumiu (24/11/2026): alguém da empresa respondeu pelo celular, então a IA fica parada
-     * nesta conversa até esta hora (12 h) ou até alguém mandar "IA <código>" no grupo de alertas
+     * nesta conversa até esta hora (1h30 depois da última fala da equipe) ou até alguém mandar "IA <código>" no grupo de alertas
      * ou clicar em "Voltar ao atendimento com IA" em Conversas.
      */
     iaPausadaAte: timestamp("ia_pausada_ate", { withTimezone: true }),
@@ -1070,7 +1070,7 @@ export const modeloPadrao = pgTable("modelo_padrao", {
   modeloIa: text("modelo_ia").notNull().default(""),
   limiteMensalCentavos: integer("limite_mensal_centavos").notNull().default(0),
   horarios: jsonb("horarios").$type<Partial<Horarios>>().notNull().default({}),
-  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(120),
+  pausaHumanaMinutos: integer("pausa_humana_minutos").notNull().default(90),
   mensagens: jsonb("mensagens").$type<MensagensClinica>().notNull().default({}),
   atualizadoEm: quando("atualizado_em"),
   atualizadoPor: uuid("atualizado_por").references(() => admins.id, { onDelete: "set null" }),

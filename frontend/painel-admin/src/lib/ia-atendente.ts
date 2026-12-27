@@ -489,7 +489,7 @@ async function atenderConversa(
     !dentroDoHorario(l.regras?.horarios ?? {}, agora)
   )
     return pular("fora do horário de atendimento");
-  // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta em 12 h, com o código no
+  // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta depois de 1h30 sem humano falar, com o código no
   // grupo de alertas ou pelo botão em Conversas)
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) {
     return pular(

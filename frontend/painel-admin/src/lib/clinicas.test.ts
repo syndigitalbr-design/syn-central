@@ -42,7 +42,7 @@ describe("clientes no banco", () => {
     expect(c?.slug).toBe("clinica-sorriso");
     expect(c?.whatsapp.status).toBe("sem_instancia");
     expect(c?.ia.ligada).toBe(false);
-    expect(c?.regras.pausaHumanaMinutos).toBe(120);
+    expect(c?.regras.pausaHumanaMinutos).toBe(90);
     expect(c?.telegram.chatId).toBeNull();
     const a = await db.select().from(auditoria);
     expect(a.map((l) => l.acao)).toEqual(["clinica.criar"]);

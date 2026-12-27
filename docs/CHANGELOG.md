@@ -5,6 +5,9 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 27/12/2026
+
+- **IA (volta sozinha)** — **Quando alguém da equipe assume a conversa, a IA agora volta sozinha depois de 1h30 sem ninguém da equipe falar.** Link: https://admin.syngroup.online/clinicas (abra o cliente → Horário da IA → "Pausa para atendimento humano"). Antes ela ficava parada por 12 horas, e o tempo escolhido nessa tela não valia. Cada mensagem da equipe recomeça a contagem. Fora do horário da IA ela continua calada, mesmo com o tempo vencido.
 ## 26/12/2026
 
 - **Painel admin (clima do Início)** — **Corrigido: o clima do Início não diz mais "Nublado" quando tem sol forte e só nuvens finas no céu.** Link: https://admin.syngroup.online/inicio. Agora aparece "Parcialmente ensolarado", e o desenho de fundo mostra o sol com uma nuvem. O painel passou a olhar o tipo de nuvem e quanto sol chega ao chão. Chuva, neblina e tempestade continuam como antes.

@@ -30,7 +30,7 @@ describe("banco (PGlite com migrações)", () => {
       .values({ nome: "B", slug: "b", nicho: "estetica" })
       .returning();
     const [r] = await db.insert(clinicaRegras).values({ clinicaId: c.id }).returning();
-    expect(r.pausaHumanaMinutos).toBe(120);
+    expect(r.pausaHumanaMinutos).toBe(90);
     expect(r.numerosIgnorados).toEqual([]);
   });
 });

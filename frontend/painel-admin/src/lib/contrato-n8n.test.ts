@@ -79,7 +79,7 @@ describe("contrato n8n: identificar", () => {
 
   it("instância de cliente → cliente, com as regras", async () => {
     const [d] = await comoN8n<{ dono_tipo: string; dono_id: string; pausa_humana_minutos: number }>(blocos.identificar, ["syn-bella", "5511999990000@s.whatsapp.net", "false"]);
-    expect(d).toMatchObject({ dono_tipo: "clinica", dono_id: clinica, pausa_humana_minutos: 120 });
+    expect(d).toMatchObject({ dono_tipo: "clinica", dono_id: clinica, pausa_humana_minutos: 90 });
   });
 
   it("cliente na lixeira ou instância desconhecida → ninguém (não grava)", async () => {

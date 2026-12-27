@@ -5,6 +5,7 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-12-27** · Matheus · **A IA volta sozinha depois de 1h30 sem humano falar**, em todos os clientes (antes, 12 h fixas). Só dentro do horário da IA; o tempo pode mudar por cliente em Horário da IA. Afeta: IA, painel, banco (migração 0065). · A conversa ficava parada o dia todo depois que a equipe respondia uma vez.
 - **2026-12-26** · Matheus · **O que a IA não sabe responder vai para o grupo da empresa**, com a situação explicada em 1 ou 2 frases (aviso "Contato precisa da equipe"); ela não inventa. Vale para todo cliente com esse aviso ligado. Afeta: IA, grupos. · A IA repetia perguntas ou negava o pedido sem a equipe saber.
 - **2026-12-26** · Matheus · **A IA reserva a mesa pelo número**. O número fica escrito no começo da observação ("Mesa 31 · aniversário"), sem coluna nova no banco. Afeta: IA, painel, grupos. · Clientes da Rock's pedem a mesa pelo número.
 - **2026-12-26** · Matheus · **Reserva de mesa não tem horário**: basta dia, nome e quantas pessoas, em todo lugar (IA, painéis, grupos, importação, avisos, Google Agenda). A coluna `reservas.inicio` continua igual e guarda só o dia (sempre 12:00). Afeta: IA, banco, WhatsApp (grupos), painel. · Pedido do Matheus: o horário não é mais necessário.

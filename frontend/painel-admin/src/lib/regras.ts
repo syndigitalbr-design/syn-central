@@ -51,7 +51,7 @@ const esquema = z.object({
   pausaHumanaMinutos: z.coerce
     .number({ message: "Pausa precisa ser um número de minutos." })
     .int()
-    .min(0, "Pausa não pode ser negativa.")
+    .min(5, "Pausa mínima: 5 minutos.")
     .max(10_080, "Pausa máxima: 7 dias (10080 minutos)."),
 });
 

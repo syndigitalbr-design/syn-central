@@ -144,7 +144,7 @@ O n8n **não** acessa esta tabela.
 | clinica_id | uuid | | chave → clinicas |
 | horarios | jsonb | `{}` | `{"seg":[["08:00","18:00"]], "sab":[], …}`; dia vazio = fechado |
 | numeros_ignorados | text[] | `{}` | números (só dígitos, com 55) que a IA nunca responde |
-| pausa_humana_minutos | integer | 120 | depois que um humano responde, a IA espera esse tempo |
+| pausa_humana_minutos | integer | 90 | minutos sem ninguém da empresa falar para a IA voltar sozinha na conversa (só passou a valer de verdade em 27/12/2026; antes eram 12 h fixas no código) |
 | mensagens | jsonb | `{}` | `{"boasVindas": "…", "foraDoHorario": "…", "passandoParaHumano": "…"}`; vazio = padrão do motor (0006) |
 
 ## Controle e orquestração (0006)
@@ -478,6 +478,7 @@ clínica nunca é lido nem alterado. Integração com outro CRM (do cliente): a 
 - `0052_gastos_meta.sql` (03/12/2026): tabela `meta_gastos` (gastos copiados da Meta por dia, número, categoria e tipo; custo em milionésimos da moeda da conta) e `mensagens.modelo` (o modelo usado quando a mensagem saiu como modelo). Detalhes: [whatsapp-oficial.md](whatsapp-oficial.md).
 - `0053_prospeccao_ia.sql` (03/12/2026): `crm_contatos.bairro` e `crm_contatos.porque` (o porquê de ser um bom lead), para a prospecção com IA.
 - `0054_google_agenda_cliente.sql` (03/12/2026): `google_contas.status` ("conectado" ou "revogado") e `google_contas.calendario` (qual agenda da conta a IA usa, padrão "primary") para o Google Agenda conectado pelo próprio cliente (dono `clinica:<id>`), e `clinica_ia.agenda_fuso` (fuso horário da agenda, padrão America/Sao_Paulo).
+- `0065_pausa_humana_90min.sql` (27/12/2026): o padrão de `pausa_humana_minutos` passa de 120 para 90 em `clinica_regras` e `modelo_padrao`; quem estava em 120 (o padrão antigo, que o sistema não usava) vai para 90; as pausas de 12 h em andamento encurtam para 1h30 depois da última fala da equipe. Não cria nem apaga coluna.
 - `0064_datas_especiais.sql` (24/12/2026): `clinica_agenda.datas_especiais` (jsonb, padrão `[]`): lista de `{tipo: "abre"|"evento", data, nome, das, ate, obs}`. "abre" = abre num dia que normalmente fecha; "evento" = promoção a mais no dia (ex.: happy hour extra). Editada pelo cliente (`/datas-especiais`) e pelo admin (aba Datas especiais), **à parte** do salvar da base da agenda. Usada em `src/lib/datas-especiais.ts` (bloco da IA depois do prompt) em `src/lib/agenda-ia.ts` (`aberturas`: horários livres do dia aberto) e em `src/lib/reservas.ts` (`extras`/`janelaDoDia`: o dia aberto aceita reserva de mesa).
 - `0063_reservas_no_google.sql` (21/12/2026): coluna `reservas.google_evento_id` (o evento da reserva no Google Agenda do cliente; `src/lib/reservas-google.ts`). Só acrescenta.
 - `0062_conversas_rapidas.sql` (21/12/2026): índice `respostas_ia_resposta_msg_idx` em `respostas_ia.resposta_mensagem_id` (abrir uma conversa em Conversas lia a tabela toda para achar os tokens de cada resposta da IA). Só acrescenta.

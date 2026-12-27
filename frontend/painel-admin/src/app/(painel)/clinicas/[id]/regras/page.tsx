@@ -51,15 +51,16 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
 
       <Painel
         titulo="Pausa para atendimento humano"
-        descricao="Quando alguém da empresa responde um paciente pelo celular, a IA fica quieta nessa conversa por este tempo."
+        descricao="Quando alguém da empresa responde um contato, a IA para nessa conversa. Ela volta sozinha depois deste tempo sem ninguém da empresa falar, e só dentro do horário de atendimento acima. Cada mensagem da equipe recomeça a contagem."
       >
         <Campo
-          rotulo="Minutos de pausa"
+          rotulo="Minutos sem ninguém da empresa falar"
+          ajuda="90 = 1h30 (padrão)."
           name="pausaHumanaMinutos"
           type="number"
-          min={0}
+          min={5}
           defaultValue={regras.pausaHumanaMinutos}
-          className="max-w-40"
+          className="max-w-72"
         />
       </Painel>
 

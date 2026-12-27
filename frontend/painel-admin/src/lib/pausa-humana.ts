@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { clinicaRegras, clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { configAvisos, grupoQuer } from "./avisos-grupo";
 import { linhasDoResumo, type Resumir } from "./resumo-humano";
@@ -10,15 +10,25 @@ import { telefone as formatarTelefone } from "./formato";
 
 /**
  * HUMANO ASSUMIU (24/11/2026). Quando alguém da empresa responde um contato pelo celular, a IA
- * para NA HORA naquela conversa, por 12 h. Se a IA já tinha conversado com esse contato, o grupo
+ * para NA HORA naquela conversa. Ela volta sozinha depois de 1h30 SEM NENHUM HUMANO FALAR (27/12/2026, pedido
+ * do Matheus; antes eram 12 h fixas): cada mensagem da equipe recomeça a contagem; a do cliente, não. O tempo
+ * é o "Minutos de pausa" do cliente (Horário da IA). Fora do horário da IA ela continua calada, mesmo com o
+ * tempo vencido (o atendente confere o horário antes da pausa). Se a IA já tinha conversado com esse contato, o grupo
  * de alertas do cliente (criado no Controle, função "alerta_humano") recebe: cliente, contato,
  * última mensagem, o RESUMO feito pela IA (contexto, jeito da pessoa, como seguir e uma sugestão de
- * mensagem: src/lib/resumo-humano.ts) e um código. Para a IA voltar antes das 12 h:
+ * mensagem: src/lib/resumo-humano.ts) e um código. Para a IA voltar antes disso:
  *  - alguém responde no grupo "IA 4821" (o código), ou
  *  - clica em "Voltar ao atendimento com IA" em Conversas, no painel.
  * (O WhatsApp não oficial não mostra botões de verdade; o código funciona em qualquer celular.)
  */
-export const PAUSA_HORAS = 12;
+export const PAUSA_PADRAO_MIN = 90;
+/** Quantos minutos a IA espera, sem humano falar, para voltar neste cliente. */
+export async function minutosDePausa(db: Db, clinicaId: string): Promise<number> {
+  const [r] = await db.select({ min: clinicaRegras.pausaHumanaMinutos }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
+  return r && r.min >= 5 ? r.min : PAUSA_PADRAO_MIN;
+}
+/** 90 → "1h30"; 60 → "1h"; 45 → "45 min". */
+export const tempoDePausa = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`);
 
 /** Manda texto num grupo/contato: (instância, para quem, texto). */
 export type Enviar = (instancia: string, para: string, texto: string) => Promise<unknown>;
@@ -64,7 +74,7 @@ async function instanciaDoGrupo(db: Db, g: Recurso): Promise<string | null> {
 /**
  * RESPOSTA AUTOMÁTICA DO CELULAR (21/12/2026, bug da Rock's): a "mensagem de ausência" do WhatsApp
  * Business ("Não estamos abertos ainda…") sai do próprio número do cliente e parecia alguém da equipe
- * respondendo: a IA pausava 12 h e o contato ficava sem resposta. Mensagem do celular que sai até
+ * respondendo: a IA pausava e o contato ficava sem resposta. Mensagem do celular que sai até
  * 10 s depois da última mensagem do contato é robô (ninguém lê e digita tão rápido): NÃO pausa a IA,
  * fica marcada em Conversas e não entra no histórico que a IA lê.
  */
@@ -95,9 +105,10 @@ export async function humanoAssumiu(
   if (!cv) return { codigo: "", avisou: 0 };
   const jaPausada = !!cv.iaPausadaAte && cv.iaPausadaAte > agora;
   const codigo = jaPausada && cv.iaPausaCodigo ? cv.iaPausaCodigo : String(randomInt(1000, 10_000));
+  const minutos = await minutosDePausa(db, p.clinicaId);
   await db
     .update(conversas)
-    .set({ iaPausadaAte: new Date(agora.getTime() + PAUSA_HORAS * 3600_000), iaPausaCodigo: codigo })
+    .set({ iaPausadaAte: new Date(agora.getTime() + minutos * 60_000), iaPausaCodigo: codigo })
     .where(eq(conversas.id, p.conversaId));
   avisarTelaMudou();
   if (jaPausada || !enviar) return { codigo, avisou: 0 };
@@ -121,7 +132,7 @@ export async function humanoAssumiu(
     .where(and(eq(mensagens.conversaId, p.conversaId), eq(mensagens.origem, "paciente")))
     .orderBy(desc(mensagens.criadaEm))
     .limit(1);
-  const avisar = () => avisarGrupos(db, p, codigo, info, ultima?.texto ?? null, enviar, resumir);
+  const avisar = () => avisarGrupos(db, p, { codigo, minutos }, info, ultima?.texto ?? null, enviar, resumir);
   if (!resumir) return { codigo, avisou: await avisar() };
   void avisar().catch((e) => console.error("[alerta humano]", e instanceof Error ? e.message : e));
   return { codigo, avisou: 0 };
@@ -130,7 +141,7 @@ export async function humanoAssumiu(
 async function avisarGrupos(
   db: Db,
   p: { conversaId: string; clinicaId: string; contatoId: string },
-  codigo: string,
+  { codigo, minutos }: { codigo: string; minutos: number },
   info: { cliente: string; nome: string | null; tel: string } | undefined,
   ultima: string | null,
   enviar: Enviar,
@@ -146,7 +157,7 @@ async function avisarGrupos(
     ultima && mostrarMensagem ? `Última mensagem: "${ultima.slice(0, 300)}"` : null,
     ...resumo,
     "",
-    `A IA parou nesta conversa. Ela volta sozinha em ${PAUSA_HORAS} h.`,
+    `A IA parou nesta conversa. Ela volta sozinha depois de ${tempoDePausa(minutos)} sem ninguém da equipe responder (dentro do horário da IA).`,
     `👉 Para a IA voltar agora, responda aqui: *IA ${codigo}*`,
   ]
     .filter((l) => l !== null)

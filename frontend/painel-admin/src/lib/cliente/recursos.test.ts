@@ -69,7 +69,7 @@ describe("recursos do painel do cliente", () => {
     await expect(pausarIaCliente(db, beta, x.contato, "Bia")).rejects.toThrow(/não encontrada/);
     await pausarIaCliente(db, alfa, x.contato, "Ana");
     const e = await estadoConversa(db, alfa, x.contato);
-    expect(e.pausadaAte!.getTime()).toBeGreaterThan(agora.getTime() + 11 * 3600_000);
+    expect(e.pausadaAte!.getTime()).toBeGreaterThan(agora.getTime() + 85 * 60_000);
     await devolverParaIa(db, alfa, x.contato, "Ana");
     expect((await estadoConversa(db, alfa, x.contato)).pausadaAte).toBeNull();
     await resolverConversa(db, alfa, x.contato, "Ana");

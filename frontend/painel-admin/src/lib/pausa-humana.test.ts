@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { clinicaIa, clinicaWhatsapp, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { clinicaIa, clinicaRegras, clinicaWhatsapp, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { criarClinica } from "./clinicas";
 import { rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import type { Evolution } from "./integracoes/evolution";
@@ -51,7 +51,7 @@ beforeEach(async () => {
 });
 
 describe("humano assumiu: a IA para na hora", () => {
-  it("a empresa responde pelo celular → IA parada 12 h e o grupo de alertas recebe o código", async () => {
+  it("a empresa responde pelo celular → IA parada 1h30 e o grupo de alertas recebe o código", async () => {
     const ia = atendente();
     await receberEvento(db, msg(MARIA, "Oi, quanto custa?"), enviar);
     expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1); // a IA já conversou
@@ -59,7 +59,9 @@ describe("humano assumiu: a IA para na hora", () => {
     await envelhecer();
     await receberEvento(db, msg(MARIA, "Oi Maria, aqui é a Ana!", true), enviar);
     const cv = await conversaDaMaria();
-    expect(cv.iaPausadaAte!.getTime() - Date.now()).toBeGreaterThan(11.9 * 3600_000);
+    const falta = cv.iaPausadaAte!.getTime() - Date.now();
+    expect(falta).toBeGreaterThan(85 * 60_000);
+    expect(falta).toBeLessThanOrEqual(91 * 60_000);
     expect(enviar).toHaveBeenCalledTimes(1);
     const [inst, grupo, texto] = enviar.mock.calls[0] as string[];
     expect([inst, grupo]).toEqual(["syn-bella", "120363999@g.us"]);
@@ -77,6 +79,44 @@ describe("humano assumiu: a IA para na hora", () => {
     await envelhecer();
     await receberEvento(db, msg(MARIA, "Sábado abrimos sim", true), enviar);
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("1h30 sem humano falar: a IA volta sozinha; mensagem da equipe recomeça a conta, a do cliente não; fora do horário continua calada (27/12/2026)", async () => {
+    const { humanoAssumiu, minutosDePausa, tempoDePausa } = await import("./pausa-humana");
+    expect([tempoDePausa(90), tempoDePausa(60), tempoDePausa(45), tempoDePausa(125)]).toEqual(["1h30", "1h", "45 min", "2h05"]);
+    // horário da IA igual ao da Rock's: das 6h às 17h30, todo dia
+    const dia: [string, string][] = [["06:00", "17:30"]];
+    await db.update(clinicaRegras).set({ horarios: { dom: dia, seg: dia, ter: dia, qua: dia, qui: dia, sex: dia, sab: dia }, responderForaHorario: false }).where(eq(clinicaRegras.clinicaId, clinica));
+    await receberEvento(db, msg(MARIA, "Oi"), enviar);
+    const cv = await conversaDaMaria();
+    const p = { conversaId: cv.id, clinicaId: clinica, contatoId: cv.contatoId };
+    const as = (h: string) => new Date(`2026-12-28T${h}:00-03:00`);
+    const ia = atendente();
+    // cada pergunta do cliente numa hora: a IA responde ou não?
+    const perguntou = async (h: string) => {
+      await db.delete(respostasIa);
+      await db.delete(mensagens);
+      await db.insert(mensagens).values({ clinicaId: clinica, conversaId: cv.id, direcao: "entrada", origem: "paciente", texto: "alô?", criadaEm: new Date(as(h).getTime() - 20_000) });
+      ia.d.agora = () => as(h);
+      await rodarAtendente(db, ia.d);
+      const [r] = await db.select().from(respostasIa);
+      return r?.status === "respondida" ? "respondeu" : (r?.motivo ?? "nada").split(":")[0];
+    };
+    await humanoAssumiu(db, { ...p, agora: as("10:00") });
+    expect(await perguntou("11:00")).toBe("pausa humana");
+    // a equipe falou de novo às 11:10: conta de novo a partir daí (o cliente ter escrito às 11:00 não muda nada)
+    await humanoAssumiu(db, { ...p, agora: as("11:10") });
+    expect(await perguntou("12:35")).toBe("pausa humana");
+    expect(await perguntou("12:41")).toBe("respondeu");
+    // humano às 16:30: o tempo vence às 18:00, mas a IA desliga às 17:30 e fica calada
+    await humanoAssumiu(db, { ...p, agora: as("16:30") });
+    expect(await perguntou("17:20")).toBe("pausa humana");
+    expect(await perguntou("18:05")).toMatch(/fora do horário/);
+    // o tempo escolhido na tela vale
+    await db.update(clinicaRegras).set({ pausaHumanaMinutos: 30 }).where(eq(clinicaRegras.clinicaId, clinica));
+    expect(await minutosDePausa(db, clinica)).toBe(30);
+    await humanoAssumiu(db, { ...p, agora: as("09:00") });
+    expect(await perguntou("09:31")).toBe("respondeu");
   });
 
   it("'IA <código>' no grupo de alertas: a IA volta e o grupo recebe a confirmação", async () => {
