@@ -499,7 +499,7 @@ export function avisoUrgente(a: Pick<Aviso, "tipo" | "dados">): boolean {
 /** Mesmo celular? Compara DDD + 8 últimos (o WhatsApp às vezes guarda sem o 9). */
 const mesmoCelular = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4) && a.slice(-8) === b.slice(-8);
 
-/** A linha com os @ e os endereços para o WhatsApp avisar cada um. Só marca quem está mesmo no grupo. */
+/** A linha com o nome e o @ de cada responsável ("👀 Ana @5515… · Beto @5511…", 27/12/2026) e os endereços para o WhatsApp avisar cada um. Só marca quem está mesmo no grupo. */
 async function marcacao(deps: DepsAvisos, cfg: ConfigAvisos, instancia: string, grupo: string) {
   if (!cfg.marcar.length || !deps.pessoas) return null;
   let pessoas: PessoaDoGrupo[];
@@ -510,15 +510,18 @@ async function marcacao(deps: DepsAvisos, cfg: ConfigAvisos, instancia: string, 
     pessoas = cfg.marcar.map((m) => ({ id: `${m.numero}@s.whatsapp.net`, telefone: m.numero }));
   }
   const ids: string[] = [];
+  const nomes: string[] = [];
   const fora: string[] = [];
   for (const m of cfg.marcar) {
     const p = pessoas.find((x) => x.telefone && mesmoCelular(x.telefone, m.numero));
-    if (p) ids.push(p.id);
-    else fora.push(m.nome);
+    if (p) {
+      ids.push(p.id);
+      nomes.push(`${m.nome} @${p.id.split(/[@:]/)[0]}`);
+    } else fora.push(m.nome);
   }
   return {
     ids,
-    linha: ids.length ? `👀 ${ids.map((id) => `@${id.split(/[@:]/)[0]}`).join(" ")}` : "",
+    linha: nomes.length ? `👀 ${nomes.join(" · ")}` : "",
     detalhe: fora.length ? `Não marquei ${fora.join(", ")}: não achei no grupo.` : null,
   };
 }

@@ -249,7 +249,7 @@ describe("avisos do atendimento no grupo", () => {
     await passar(20);
     const f = deps({ pessoas: async () => [{ id: "5515999990001@s.whatsapp.net", telefone: "5515999990001" }] });
     await rodarAvisos(db, f.d);
-    expect(f.textos()[0]).toMatch(/Situação: show[\s\S]*👀 @5515999990001$/);
+    expect(f.textos()[0]).toMatch(/Situação: show[\s\S]*👀 Davi @5515999990001$/);
     expect((f.enviar.mock.calls[0] as unknown[])[3]).toEqual(["5515999990001@s.whatsapp.net"]);
     const [a] = await db.select().from(avisosGrupo);
     expect(a).toMatchObject({ status: "enviado", detalhe: "Não marquei Luan: não achei no grupo." });
@@ -257,7 +257,7 @@ describe("avisos do atendimento no grupo", () => {
     await passar(10);
     const g = deps({ pessoas: async () => Promise.reject(new Error("fora")) });
     await rodarAvisos(db, g.d);
-    expect(g.textos()[0]).toContain("@5515999990001 @5511988880002");
+    expect(g.textos()[0]).toContain("👀 Davi @5515999990001 · Luan @5511988880002");
     expect(lerPessoasDoGrupo([{ id: "1@lid", phoneNumber: "5515999990001@s.whatsapp.net" }, { id: "2@lid" }, { id: "5511988880002@s.whatsapp.net" }, {}])).toEqual([
       { id: "1@lid", telefone: "5515999990001" },
       { id: "2@lid", telefone: null },

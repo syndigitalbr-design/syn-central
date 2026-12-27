@@ -549,7 +549,7 @@ describe("limite de pessoas por dia (22/12/2026)", () => {
     const de = (re: RegExp) => enviar.mock.calls.filter((c) => re.test(c[2]));
     expect(de(/SEM LUGAR SUFICIENTE/)).toHaveLength(2);
     for (const c of [...de(/SEM LUGAR SUFICIENTE/), ...de(/quer tocar na pizzaria/), ...de(/RESERVA CANCELADA/)]) {
-      expect(c[2]).toMatch(/\n\n👀 @99887766$/);
+      expect(c[2]).toMatch(/\n\n👀 Davi @99887766$/);
       expect(c[3]).toEqual(["99887766@lid"]);
     }
     expect(de(/quer tocar na pizzaria/)).toHaveLength(1);
