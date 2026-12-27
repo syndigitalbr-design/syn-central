@@ -7,6 +7,7 @@
 
 ## 27/12/2026
 
+- **Contratos** — **Contrato versão 2: sem a parte da Meta, com fidelidade de 3, 6 ou 12 meses e sem os 30 dias de aviso para sair.** Pedido do Breno, porque hoje a conexão é pela Evolution. O contrato diz que a conexão com o WhatsApp não é oficial e que o cliente conhece o risco. Depois da fidelidade, os dois lados podem sair a qualquer momento, sem multa. A multa por uso proibido passa a ser de 3 mensalidades ou a da fidelidade, a que for maior. A versão 1 continua guardada. Ainda é rascunho: falta o advogado revisar e colar o texto como modelo novo no painel. Ver em docs/contratos/
 - **IA (volta sozinha)** — **Quando alguém da equipe assume a conversa, a IA agora volta sozinha depois de 1h30 sem ninguém da equipe falar.** Link: https://admin.syngroup.online/clinicas (abra o cliente → Horário da IA → "Pausa para atendimento humano"). Antes ela ficava parada por 12 horas, e o tempo escolhido nessa tela não valia. Cada mensagem da equipe recomeça a contagem. Fora do horário da IA ela continua calada, mesmo com o tempo vencido.
 ## 26/12/2026
 
