@@ -35,16 +35,24 @@ export const esquemaAtualizar = esquemaClinica
     status: z.enum(["implantacao", "ativa", "pausada"]),
     /** Mensalidade em reais ("500", "500,00"); campo vazio = sem mensalidade (0); sem o campo = não muda. */
     mensalidadeReais: z.string().trim().optional(),
+    /** Implantação, paga uma vez só (28/12/2026): mesmas regras da mensalidade. */
+    implantacaoReais: z.string().trim().optional(),
+    /** Dia em que a implantação foi paga; vazio = a receber. */
+    implantacaoPagaEm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da implantação inválida (use o calendário).").optional().or(z.literal("").transform(() => undefined)),
   })
-  .transform(({ mensalidadeReais, ...resto }) => {
-    if (mensalidadeReais === undefined) return resto;
-    const valor = lerReais(mensalidadeReais) ?? 0;
-    if (Number.isNaN(valor) || valor < 0 || valor > 1_000_000) {
-      throw new z.ZodError([
-        { code: "custom", path: ["mensalidadeReais"], message: "Mensalidade inválida (ex.: 500,00).", input: mensalidadeReais },
-      ]);
-    }
-    return { ...resto, mensalidadeCentavos: Math.round(valor * 100) };
+  .transform(({ mensalidadeReais, implantacaoReais, implantacaoPagaEm, ...resto }) => {
+    const centavos = (campo: string, nome: string, v: string | undefined) => {
+      if (v === undefined) return undefined;
+      const valor = lerReais(v) ?? 0;
+      if (Number.isNaN(valor) || valor < 0 || valor > 1_000_000) throw new z.ZodError([{ code: "custom", path: [campo], message: `${nome} inválida (ex.: 500,00).`, input: v }]);
+      return Math.round(valor * 100);
+    };
+    const mensalidadeCentavos = centavos("mensalidadeReais", "Mensalidade", mensalidadeReais);
+    const implantacao = centavos("implantacaoReais", "Implantação", implantacaoReais);
+    return {
+      dados: { ...resto, ...(mensalidadeCentavos === undefined ? {} : { mensalidadeCentavos }) },
+      implantacao: implantacao === undefined ? null : { centavos: implantacao, pagaEm: implantacaoPagaEm ?? null },
+    };
   });
 
 const TAM_MAX = 40;
@@ -173,13 +181,24 @@ export async function atualizarClinica(
   id: string,
   dados: z.input<typeof esquemaAtualizar>,
 ) {
-  const d = esquemaAtualizar.parse(dados);
+  const { dados: d, implantacao } = esquemaAtualizar.parse(dados);
   const [antes] = await db.select().from(clinicas).where(eq(clinicas.id, id));
   if (!antes) throw new Error("Cliente não encontrado");
   if (d.nicho !== antes.nicho && (await (await import("./opcoes")).areaValida(db, d.nicho)) !== d.nicho) {
     throw new z.ZodError([{ code: "custom", path: ["nicho"], message: "Essa área não existe mais. Escolha outra.", input: d.nicho }]);
   }
-  await db.update(clinicas).set(d).where(eq(clinicas.id, id));
+  const { lerImplantacao, salvarImplantacao } = await import("./financeiro-clinica");
+  const { gerarMensalidades, mesDe } = await import("./financeiro");
+  const hoje = new Date();
+  if (implantacao?.pagaEm && implantacao.pagaEm > new Date(hoje.getTime() - 3 * 3600_000).toISOString().slice(0, 10))
+    throw new z.ZodError([{ code: "custom", path: ["implantacaoPagaEm"], message: "A implantação não pode ter sido paga num dia que ainda não chegou. Deixe vazio enquanto está a receber.", input: implantacao.pagaEm }]);
+  const implantacaoAntes = await lerImplantacao(db, id);
+  await db.transaction(async (tx) => {
+    await tx.update(clinicas).set(d).where(eq(clinicas.id, id));
+    if (implantacao) await salvarImplantacao(tx as unknown as Db, id, d.nome, implantacao, hoje);
+    // o Dashboard já fica certo: cria, muda ou tira a mensalidade deste mês (28/12/2026)
+    await gerarMensalidades(tx as unknown as Db, mesDe(hoje));
+  });
   await registrarAuditoria(db, {
     adminId,
     acao: "clinica.atualizar",
@@ -187,8 +206,9 @@ export async function atualizarClinica(
     antes: {
       nome: antes.nome, nicho: antes.nicho, responsavel: antes.responsavel,
       telefone: antes.telefone, status: antes.status, mensalidadeCentavos: antes.mensalidadeCentavos,
+      ...(implantacao ? { implantacaoCentavos: implantacaoAntes?.valor ?? 0, implantacaoPagaEm: implantacaoAntes?.pagoEm ?? null } : {}),
     },
-    depois: d,
+    depois: { ...d, ...(implantacao ? { implantacaoCentavos: implantacao.centavos, implantacaoPagaEm: implantacao.pagaEm } : {}) },
     sucesso: true,
   });
 }

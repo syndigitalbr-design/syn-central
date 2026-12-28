@@ -40,8 +40,21 @@ const primeiroDia = (mes: string) => `${mes}-01`;
 // nomes das categorias: tabela `opcoes` (Configurações → Nichos e categorias), ver ./opcoes.ts
 
 // ── Mensalidades automáticas ───────────────────────────────────────────
-/** Cria a receita do mês para cada clínica ativa com mensalidade. Não repete. */
+/**
+ * A mensalidade do mês, ainda NÃO paga, segue o que está no cliente (28/12/2026: ele zerava a mensalidade e
+ * o Dashboard continuava contando). Mudou o valor: muda aqui. Zerou ou foi para a lixeira: sai. A que já foi
+ * marcada como paga é dinheiro que entrou: não muda.
+ */
+async function acertarMensalidades(db: Db, mes: string) {
+  const doMes = sql`l.automatico and l.pago_em is null and l.chave_automatica = 'mensalidade:' || c.id || ':' || ${mes}`;
+  await db.execute(sql`delete from lancamentos l using clinicas c where ${doMes} and (c.mensalidade_centavos <= 0 or c.excluida_em is not null)`);
+  await db.execute(sql`update lancamentos l set valor_centavos = c.mensalidade_centavos, descricao = 'Mensalidade ' || c.nome from clinicas c
+    where ${doMes} and (l.valor_centavos <> c.mensalidade_centavos or l.descricao <> 'Mensalidade ' || c.nome)`);
+}
+
+/** Cria a receita do mês para cada clínica ativa com mensalidade (não repete) e acerta as que já existem. */
 export async function gerarMensalidades(db: Db, mes: string): Promise<number> {
+  await acertarMensalidades(db, mes);
   const ativas = await db
     .select({ id: clinicas.id, nome: clinicas.nome, valor: clinicas.mensalidadeCentavos })
     .from(clinicas)

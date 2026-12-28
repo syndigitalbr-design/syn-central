@@ -54,6 +54,30 @@ export default async function FinanceiroDaClinica({ params }: PageProps<"/dashbo
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+        <div className="space-y-4">
+        <Painel titulo="Implantação" faixa="verde" descricao="Paga uma vez só, no começo.">
+          {c.implantacao ? (
+            <div className="space-y-2">
+              <p className="font-titulo text-2xl font-extrabold tabular-nums">{reais(c.implantacao.valor)}</p>
+              <p className="text-sm">{c.implantacao.pagoEm ? <b>✅ paga em {dataBr(c.implantacao.pagoEm)}</b> : <span className="text-tinta-suave">a receber</span>}</p>
+              <Formulario
+                acao={acaoMarcarPago.bind(null, c.implantacao.id, !c.implantacao.pagoEm)}
+                textoBotao={c.implantacao.pagoEm ? "Desfazer" : "Marcar como paga hoje"}
+                textoEnviando="Salvando…"
+                variante={c.implantacao.pagoEm ? "secundario" : undefined}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-tinta-suave">Sem valor de implantação.</p>
+          )}
+          <p className="mt-2 text-xs text-tinta-suave">
+            O valor e a data se mudam no{" "}
+            <Link href={`/clinicas/${id}`} className="font-bold underline">
+              cadastro do cliente
+            </Link>
+            .
+          </p>
+        </Painel>
         <Painel titulo="Dia do vencimento" faixa="amarelo">
           <Formulario acao={acaoVencimento.bind(null, id)} textoBotao="Salvar" className="space-y-2">
             <label className="grid gap-1 text-sm font-bold">
@@ -71,6 +95,7 @@ export default async function FinanceiroDaClinica({ params }: PageProps<"/dashbo
           </Formulario>
           <p className="mt-2 text-xs text-tinta-suave">De 1 a 28 (todo mês tem). O valor é a mensalidade cadastrada no cliente (Visão geral).</p>
         </Painel>
+        </div>
 
         <Painel titulo="Mês a mês" faixa="verde">
           {meses.length === 0 ? (

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql, sum } from "drizzle-orm";
+import { and, asc, eq, isNull, like, sql, sum } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, custosIa, lancamentos } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
@@ -48,6 +48,35 @@ async function mensalidadesDe(db: Db, clinicaId?: string) {
     .orderBy(asc(lancamentos.data));
 }
 
+/**
+ * IMPLANTAÇÃO (28/12/2026): o valor pago UMA vez, no começo. É um lançamento só por cliente (chave
+ * "implantacao:<cliente>"), então já entra na receita do Dashboard. Conta no dia em que foi paga; enquanto
+ * não foi, no dia em que foi cadastrada, como "a receber". Zerou o valor: o lançamento sai.
+ */
+const chaveImplantacao = (clinicaId: string) => `implantacao:${clinicaId}`;
+export type Implantacao = { id: string; valor: number; data: string; pagoEm: string | null };
+
+export async function lerImplantacao(db: Db, clinicaId: string): Promise<Implantacao | null> {
+  const [l] = await db
+    .select({ id: lancamentos.id, valor: lancamentos.valorCentavos, data: lancamentos.data, pagoEm: lancamentos.pagoEm })
+    .from(lancamentos)
+    .where(eq(lancamentos.chaveAutomatica, chaveImplantacao(clinicaId)));
+  return l ?? null;
+}
+
+export async function salvarImplantacao(db: Db, clinicaId: string, nome: string, d: { centavos: number; pagaEm: string | null }, agora = new Date()) {
+  const chave = chaveImplantacao(clinicaId);
+  if (d.centavos <= 0) {
+    await db.delete(lancamentos).where(eq(lancamentos.chaveAutomatica, chave));
+    return;
+  }
+  const muda = { valorCentavos: d.centavos, descricao: `Implantação ${nome}`, pagoEm: d.pagaEm, ...(d.pagaEm ? { data: d.pagaEm } : {}) };
+  await db
+    .insert(lancamentos)
+    .values({ tipo: "receita", categoria: "implantacao", clinicaId, automatico: true, chaveAutomatica: chave, data: hojeBrasilia(agora), ...muda })
+    .onConflictDoUpdate({ target: lancamentos.chaveAutomatica, set: muda });
+}
+
 export type FinanceiroDaClinica = {
   id: string;
   nome: string;
@@ -60,6 +89,9 @@ export type FinanceiroDaClinica = {
   situacao: Situacao;
   /** Quantas mensalidades vencidas e não pagas. */
   emAtraso: number;
+  /** Cobrança única do começo (null = não tem). */
+  implantacao: Implantacao | null;
+  /** Mensalidades pagas + a implantação, se já foi paga. */
   totalPago: number;
   custoIa: number;
   sobrou: number;
@@ -68,18 +100,23 @@ export type FinanceiroDaClinica = {
 /** Uma linha por clínica (fora da lixeira), com tudo calculado. */
 export async function financeiroPorClinica(db: Db, agora = new Date()): Promise<FinanceiroDaClinica[]> {
   const hoje = hojeBrasilia(agora);
-  const [lista, mensalidades, ia] = await Promise.all([
+  const [lista, mensalidades, implantacoes, ia] = await Promise.all([
     db
       .select({ id: clinicas.id, nome: clinicas.nome, status: clinicas.status, mensalidade: clinicas.mensalidadeCentavos, vencimentoDia: clinicas.vencimentoDia })
       .from(clinicas)
       .where(isNull(clinicas.excluidaEm))
       .orderBy(asc(clinicas.nome)),
     mensalidadesDe(db),
+    db
+      .select({ id: lancamentos.id, clinicaId: lancamentos.clinicaId, valor: lancamentos.valorCentavos, data: lancamentos.data, pagoEm: lancamentos.pagoEm })
+      .from(lancamentos)
+      .where(like(lancamentos.chaveAutomatica, "implantacao:%")),
     db.select({ clinicaId: custosIa.clinicaId, total: sum(custosIa.centavos) }).from(custosIa).groupBy(custosIa.clinicaId),
   ]);
   return lista.map((c) => {
     const minhas = mensalidades.filter((l) => l.clinicaId === c.id);
-    const totalPago = minhas.filter((l) => l.pagoEm).reduce((t, l) => t + l.valor, 0);
+    const implantacao = implantacoes.find((l) => l.clinicaId === c.id) ?? null;
+    const totalPago = minhas.filter((l) => l.pagoEm).reduce((t, l) => t + l.valor, 0) + (implantacao?.pagoEm ? implantacao.valor : 0);
     const custoIa = n(ia.find((x) => x.clinicaId === c.id)?.total);
     return {
       ...c,
@@ -87,6 +124,7 @@ export async function financeiroPorClinica(db: Db, agora = new Date()): Promise<
       proximoVencimento: proximoVencimento(hoje, c.vencimentoDia),
       situacao: situacaoDe(minhas, c.vencimentoDia, hoje),
       emAtraso: minhas.filter((l) => !l.pagoEm && vencimentoDoMes(l.data.slice(0, 7), c.vencimentoDia) < hoje).length,
+      implantacao,
       totalPago,
       custoIa,
       sobrou: totalPago - custoIa,
@@ -105,15 +143,17 @@ export async function mesesDaClinica(db: Db, clinicaId: string, vencimentoDia: n
     .reverse();
 }
 
-/** Marca (ou desmarca) uma mensalidade como paga. */
+/** Marca (ou desmarca) uma mensalidade, ou a implantação, como paga. */
 export async function marcarPago(db: Db, adminId: string | null, lancamentoId: string, pago: boolean, agora = new Date()) {
   const [l] = await db.select().from(lancamentos).where(eq(lancamentos.id, lancamentoId));
-  if (!l || l.categoria !== "mensalidade") throw new Error("Mensalidade não encontrada.");
+  const implantacao = !!l?.chaveAutomatica?.startsWith("implantacao:");
+  if (!l || (l.categoria !== "mensalidade" && !implantacao)) throw new Error("Cobrança não encontrada. Atualize a página.");
   const pagoEm = pago ? hojeBrasilia(agora) : null;
-  await db.update(lancamentos).set({ pagoEm }).where(eq(lancamentos.id, lancamentoId));
+  // a implantação conta no mês em que foi paga
+  await db.update(lancamentos).set({ pagoEm, ...(implantacao && pagoEm ? { data: pagoEm } : {}) }).where(eq(lancamentos.id, lancamentoId));
   await registrarAuditoria(db, {
     adminId,
-    acao: pago ? "financeiro.pago" : "financeiro.desfazer_pago",
+    acao: implantacao ? "financeiro.implantacao" : pago ? "financeiro.pago" : "financeiro.desfazer_pago",
     alvo: l.clinicaId,
     depois: { mes: l.data.slice(0, 7), valorCentavos: l.valorCentavos, pagoEm },
     sucesso: true,

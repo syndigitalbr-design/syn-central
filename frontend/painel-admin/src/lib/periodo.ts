@@ -179,6 +179,16 @@ export async function dadosPeriodo(db: Db, p: Periodo, g: Agrupamento): Promise<
   return { pontos, totais: { ...total, lucro: total.receita - total.despesa } };
 }
 
+/** De onde veio a receita do período, por categoria (mensalidade, implantação…), maior primeiro. */
+export async function receitasDoPeriodo(db: Db, p: Periodo) {
+  const l = await db
+    .select({ categoria: lancamentos.categoria, total: sum(lancamentos.valorCentavos) })
+    .from(lancamentos)
+    .where(and(eq(lancamentos.tipo, "receita"), gte(lancamentos.data, p.de), lte(lancamentos.data, p.ate)))
+    .groupBy(lancamentos.categoria);
+  return l.map((x) => ({ categoria: x.categoria, centavos: Number(x.total ?? 0) })).sort((a, b) => b.centavos - a.centavos);
+}
+
 /** Despesas do período por categoria (IA inclui o custo automático), maior primeiro. */
 export async function despesasDoPeriodo(db: Db, p: Periodo) {
   const inicio = new Date(paraData(p.de).getTime() + OFFSET_MS);

@@ -45,7 +45,7 @@ export default async function FinanceiroPorClinica() {
     <div className="space-y-3">
       <p className="text-sm text-tinta-suave">
         A mensalidade de cada mês entra sozinha como “a receber”. Marque como
-        paga no mês a mês do cliente (clique no nome). Sobrou = total pago menos
+        paga no mês a mês do cliente (clique no nome). A implantação é paga uma vez só e conta no total pago. Sobrou = total pago menos
         o custo de IA. Lucro no mês = mensalidade menos a IA do mês. A IA aparece em dólar; no lucro ela entra convertida em reais pelo dólar do dia. Verde é
         lucro, vermelho é prejuízo.
       </p>
@@ -81,6 +81,7 @@ export default async function FinanceiroPorClinica() {
             forte?: boolean;
           }[] = [
             { rotulo: "Total pago", valor: reais(c.totalPago) },
+            { rotulo: c.implantacao ? (c.implantacao.pagoEm ? "Implantação (paga)" : "Implantação (a receber)") : "Implantação", valor: c.implantacao ? reais(c.implantacao.valor) : "—" },
             // 11/12/2026: a IA em dólar (o lucro continua em reais, com a IA convertida pelo dólar do dia)
             { rotulo: "IA hoje", valor: usd(iaD.hoje) },
             { rotulo: "IA no mês", valor: usd(iaD.mes) },

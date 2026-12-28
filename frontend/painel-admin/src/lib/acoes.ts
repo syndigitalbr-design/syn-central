@@ -89,6 +89,7 @@ export const ACOES: Record<string, Acao> = {
   "ia.recurso.desligar": { rotulo: "Desligou a IA no Controle", frase: "desligou a IA em {alvo}", tipo: "alterou" },
   "regras.salvar": { rotulo: "Alterou regras", frase: "alterou as regras do cliente {alvo}", tipo: "alterou" },
   "financeiro.pago": { rotulo: "Marcou mensalidade como paga", frase: "marcou como paga a mensalidade do cliente {alvo}", tipo: "alterou" },
+  "financeiro.implantacao": { rotulo: "Mudou o pagamento da implantação", frase: "mudou o pagamento da implantação do cliente {alvo}", tipo: "alterou" },
   "financeiro.desfazer_pago": { rotulo: "Desfez pagamento de mensalidade", frase: "desfez o pagamento da mensalidade do cliente {alvo}", tipo: "alterou" },
   "financeiro.vencimento": { rotulo: "Mudou o dia do vencimento", frase: "mudou o dia do vencimento do cliente {alvo}", tipo: "alterou" },
   "lancamento.criar": { rotulo: "Fez um lançamento", frase: "lançou {alvo}", tipo: "criou" },

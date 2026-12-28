@@ -9,6 +9,7 @@ import { STATUS_CLINICA } from "@/lib/clinicas";
 import { nomesDasOpcoes } from "@/lib/opcoes";
 import { centavosParaCampo } from "@/lib/dinheiro";
 import { lerChave } from "@/lib/integracoes/chaves";
+import { lerImplantacao } from "@/lib/financeiro-clinica";
 import { ultimaMontagem } from "@/lib/provisao";
 import { montarAgoraAcao, salvarDadosClinica, tentarDeNovoAcao } from "../acoes";
 
@@ -22,7 +23,7 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
   const c = await clinicaDaRota(id);
   const banco = await db();
   const areas = (await nomesDasOpcoes(banco)).da("area");
-  const [montagem, n8nUrl] = await Promise.all([ultimaMontagem(banco, { tipo: "clinica", id }), lerChave(banco, "N8N_URL")]);
+  const [implantacao, montagem, n8nUrl] = await Promise.all([lerImplantacao(banco, id), ultimaMontagem(banco, { tipo: "clinica", id }), lerChave(banco, "N8N_URL")]);
   const linkFluxo = c.n8nFluxoId && n8nUrl ? `${n8nUrl.replace(/\/+$/, "")}/workflow/${c.n8nFluxoId}` : null;
   const pronta = !!montagem && montagem.etapas.every((e) => e.status === "ok" || e.status === "pulada");
 
@@ -35,8 +36,11 @@ export default async function VisaoGeral({ params }: PageProps<"/clinicas/[id]">
             <Selecao rotulo="Área" name="nicho" defaultValue={c.nicho} opcoes={areas.map((o) => [o.valor, o.nome])} />
             <Campo rotulo="Responsável" name="responsavel" defaultValue={c.responsavel ?? ""} />
             <Campo rotulo="Telefone do responsável" name="telefone" inputMode="tel" defaultValue={c.telefone ?? ""} />
-            <CampoDinheiro rotulo="Mensalidade (R$)" name="mensalidadeReais" defaultValue={centavosParaCampo(c.mensalidadeCentavos)} />
+            <CampoDinheiro rotulo="Mensalidade (R$)" name="mensalidadeReais" defaultValue={centavosParaCampo(c.mensalidadeCentavos)} ajuda="Todo mês. Vazio ou 0 = não cobra." />
             <Selecao rotulo="Situação" name="status" defaultValue={c.status} opcoes={STATUS_CLINICA.map(([v, t]) => [v, t])} />
+            {/* 28/12/2026: cobrança única do começo; entra no Dashboard no dia do pagamento */}
+            <CampoDinheiro rotulo="Implantação (R$)" name="implantacaoReais" defaultValue={centavosParaCampo(implantacao?.valor ?? 0)} ajuda="Paga uma vez só, no começo." />
+            <Campo rotulo="Implantação paga em" name="implantacaoPagaEm" type="date" defaultValue={implantacao?.pagoEm ?? ""} ajuda="Vazio = ainda a receber." />
           </div>
         </Formulario>
       </Painel>

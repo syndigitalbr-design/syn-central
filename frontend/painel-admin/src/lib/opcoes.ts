@@ -22,6 +22,7 @@ export const NOMES_LISTA: Record<Lista, { titulo: string; explica: string; item:
 /** Usadas pelas contas automáticas: dá para renomear, não para remover. */
 export const PROTEGIDAS: Record<string, string> = {
   "receita:mensalidade": "as mensalidades automáticas usam esta categoria",
+  "receita:implantacao": "a implantação de cada cliente usa esta categoria",
   "despesa:ia": "o custo da IA entra sozinho nesta categoria",
 };
 

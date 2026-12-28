@@ -13,6 +13,7 @@ import {
   clinicasDoPeriodo,
   dadosPeriodo,
   despesasDoPeriodo,
+  receitasDoPeriodo,
   hojeBrasilia,
   lerPeriodo,
   periodoAnterior,
@@ -77,9 +78,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const { iaUsdNoPeriodo } = await import("@/lib/ia-dolar");
   const { usd } = await import("@/lib/gasto-ia");
-  const [atual, anterior, despesas, clinicas, previsao, itens, iaUsd, iaUsdAntes] = await Promise.all([
+  const [atual, anterior, receitas, despesas, clinicas, previsao, itens, iaUsd, iaUsdAntes] = await Promise.all([
     dadosPeriodo(banco, periodo, agrupamento),
     dadosPeriodo(banco, anteriorP, agrupamento),
+    receitasDoPeriodo(banco, periodo),
     despesasDoPeriodo(banco, periodo),
     clinicasDoPeriodo(banco, periodo),
     previsaoFinanceira(banco),
@@ -147,6 +149,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               Saiu (despesas + IA em reais) <b className="tabular-nums text-falha">{reais(saiu)}</b>
             </span>
           </div>
+          {receitas.length > 0 && (
+            <p className="text-sm text-tinta-suave">
+              Entrou de: {receitas.map((r) => `${nomeCategoria(r.categoria)} ${reais(r.centavos)}`).join(" · ")}
+            </p>
+          )}
         </div>
       </section>
 
