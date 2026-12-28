@@ -315,9 +315,20 @@ export function criarEvolution(cfg: Config) {
         return { id };
       };
       /** Um grupo com este nome que acabou de nascer (a Evolution deu erro depois de criar). */
-      const nasceu = async (desde: number) => {
-        const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`, undefined, 20_000);
-        if (status >= 400) throw new Error("O WhatsApp deu erro ao criar o grupo e não deixou conferir se ele nasceu. Veja no celular antes de tentar de novo.");
+      const nasceu = async (desde: number, porque: string) => {
+        const { status, dados } = await chamar("GET", `/group/fetchAllGroups/${nome(instancia)}?getParticipants=false`, undefined, 20_000).catch((e) => {
+          if (!(e instanceof IntegracaoIndisponivel)) throw e;
+          return { status: 599, dados: { message: e.message } as Record<string, unknown> };
+        });
+        if (status >= 400) {
+          // 28/12/2026: os dois pedidos falharam. Mostra o motivo verdadeiro (antes sumia) e se o número caiu
+          const lista = `${status === 599 ? "" : `erro ${status}: `}${motivoDe(dados) || "sem explicação"}`;
+          console.error("[evolution] conferir grupo", lista);
+          const estado = await this.status(instancia).catch(() => null);
+          const detalhe = `Motivo ao criar: ${porque}. Ao listar os grupos: ${lista}.`;
+          if (estado && estado !== "conectado") throw new Error(`O número que cria o grupo não está conectado ao WhatsApp. Reconecte e tente de novo. ${detalhe}`);
+          throw new Error(`O WhatsApp recusou criar o grupo e também listar os grupos deste número. ${detalhe} Veja no celular se o grupo nasceu antes de tentar de novo.`);
+        }
         const g = (Array.isArray(dados) ? dados : []).find((x: { subject?: unknown; creation?: unknown }) => x.subject === nomeGrupo && typeof x.creation === "number" && x.creation * 1000 >= desde) as { id?: unknown } | undefined;
         return typeof g?.id === "string" ? g.id : null;
       };
@@ -333,7 +344,7 @@ export function criarEvolution(cfg: Config) {
       if ("id" in r) id = r.id;
       else {
         motivo = r.motivo;
-        id = await nasceu(inicio);
+        id = await nasceu(inicio, motivo);
         // sem resposta clara (caiu ou demorou), não insiste: o grupo ainda pode nascer
         for (const p of pessoas.length > 1 && r.motivo.startsWith("erro 4") ? pessoas.slice(0, 4) : []) {
           if (id) break;
@@ -341,7 +352,7 @@ export function criarEvolution(cfg: Config) {
           if ("id" in um) {
             id = um.id;
             for (const o of pessoas.filter((x) => x !== p)) await this.adicionarAoGrupo(instancia, id, [o]).catch((e) => console.error("[evolution] pôr no grupo", e instanceof Error ? e.message : e));
-          } else id = await nasceu(inicio);
+          } else id = await nasceu(inicio, um.motivo);
         }
       }
       if (!id)

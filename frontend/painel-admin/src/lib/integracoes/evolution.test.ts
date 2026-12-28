@@ -261,7 +261,7 @@ describe("diagnóstico do digitando (/api/saude)", () => {
 
 describe("criar grupo por etapas (18/12/2026)", () => {
   type Pedido = { rota: string; corpo: { participants?: string[]; numbers?: string[]; description?: string } };
-  function servidor(o: { semWhats?: string[]; recusa?: (p: string[]) => boolean; status?: number; nasceMesmoAssim?: boolean; descricaoFalha?: boolean }) {
+  function servidor(o: { semWhats?: string[]; recusa?: (p: string[]) => boolean; status?: number; nasceMesmoAssim?: boolean; descricaoFalha?: boolean; listaFalha?: "erro" | "caiu"; estado?: string }) {
     const pedidos: Pedido[] = [];
     const f = vi.fn<Fetch>(async (url, init) => {
       const rota = new URL(String(url)).pathname.replace("/syn-a", "");
@@ -269,6 +269,9 @@ describe("criar grupo por etapas (18/12/2026)", () => {
       pedidos.push({ rota, corpo });
       if (rota === "/chat/whatsappNumbers") return resposta(200, [{ exists: !o.semWhats?.includes(corpo.numbers[0]) }]);
       if (rota === "/group/create") return o.recusa?.(corpo.participants) ? resposta(o.status ?? 400, { response: { message: ["Error creating group", "bad-request"] } }) : resposta(201, { id: "1203@g.us" });
+      if (rota === "/group/fetchAllGroups" && o.listaFalha === "caiu") throw new Error("fetch failed");
+      if (rota === "/group/fetchAllGroups" && o.listaFalha) return resposta(400, { response: { message: ["rate-overlimit"] } });
+      if (rota === "/instance/connectionState") return o.estado === "sumiu" ? resposta(404, {}) : resposta(200, { instance: { state: o.estado ?? "open" } });
       if (rota === "/group/fetchAllGroups") return resposta(200, o.nasceMesmoAssim ? [{ id: "1777@g.us", subject: "Reservas", creation: Math.floor(Date.now() / 1000) }] : [{ id: "1@g.us", subject: "Reservas", creation: 1_600_000_000 }]);
       if (rota === "/group/updateGroupDescription" && o.descricaoFalha) return resposta(500, {});
       return resposta(200, {});
@@ -306,5 +309,18 @@ describe("criar grupo por etapas (18/12/2026)", () => {
   it("não criou mesmo: mostra o motivo de verdade e o outro caminho; número sem WhatsApp é dito na tela", async () => {
     await expect(evo(servidor({ recusa: () => true }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/bad-request.*Ligar um grupo que já existe/);
     await expect(evo(servidor({ semWhats: [A] }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/não reconhece este número: 5511911111111/);
+  });
+
+  // 28/12/2026: criar e listar falhavam juntos e a tela escondia o motivo
+  it("criar e listar falharam: mostra os dois motivos e não tenta de novo", async () => {
+    const s = servidor({ recusa: () => true, listaFalha: "erro" });
+    await expect(evo(s.f).criarGrupo("syn-a", "Reservas", [A, B])).rejects.toThrow(/bad-request.*rate-overlimit.*Veja no celular/);
+    expect(s.criados()).toHaveLength(1);
+    await expect(evo(servidor({ recusa: () => true, listaFalha: "caiu" }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/bad-request.*Veja no celular/);
+  });
+
+  it("criar e listar falharam com o número fora do ar: diz para reconectar", async () => {
+    for (const estado of ["close", "connecting", "sumiu"])
+      await expect(evo(servidor({ recusa: () => true, listaFalha: "erro", estado }).f).criarGrupo("syn-a", "Reservas", [A])).rejects.toThrow(/não está conectado.*bad-request/);
   });
 });
