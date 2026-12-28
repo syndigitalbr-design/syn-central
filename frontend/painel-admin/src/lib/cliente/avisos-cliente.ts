@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaWhatsapp, contratos } from "@/db/schema";
+import { catalogosLigados, listarCatalogos } from "../catalogos";
 import { lerFormulario } from "../formulario-cliente";
 
 /**
@@ -42,6 +43,17 @@ export async function avisosDoCliente(db: Db, clinicaId: string): Promise<AvisoC
       href: "/formulario?qual=agenda",
       botao: "Responder agora",
     });
+  if (await catalogosLigados(db, clinicaId))
+    for (const c of await listarCatalogos(db, clinicaId))
+      if (c.situacao === "vencido")
+        a.push({
+          id: `catalogo:${c.id}:${c.valeAte}`,
+          emoji: "📚",
+          titulo: `O catálogo “${c.nome}” venceu`,
+          texto: "A IA parou de mandar esse catálogo. Coloque o novo no lugar.",
+          href: "/catalogos",
+          botao: "Colocar o novo",
+        });
   if (contrato)
     a.push({
       id: `contrato:${contrato.id}`,

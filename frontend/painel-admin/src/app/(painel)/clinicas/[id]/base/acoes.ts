@@ -40,6 +40,15 @@ export async function acaoRemoverItem(id: string, itemId: string, _: Resultado, 
   return r;
 }
 
+/** Mostra ou esconde a tela Catálogos no painel do cliente (28/12/2026). */
+export async function acaoLigarCatalogos(id: string, ligar: boolean): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { ligarCatalogos } = await import("@/lib/catalogos");
+  const r = await tentar(ligar ? "Ligado. O cliente já vê a tela Catálogos no painel dele." : "Desligado. O cliente não vê mais a tela; os catálogos continuam valendo.", async () => ligarCatalogos(await db(), admin.id, id, ligar));
+  atualizar(id);
+  return r;
+}
+
 /** Follow-up com IA do cliente (ligado, horas, máximo, instrução). */
 export async function acaoSalvarFollowup(id: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();

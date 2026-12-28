@@ -105,6 +105,17 @@ function iniciarEntrada() {
     }
   }, 10 * 60_000);
   gastos.unref?.();
+  // catálogos vencidos (28/12/2026): a IA já não manda depois da data; aqui o PDF e o link são apagados
+  const catalogos = setInterval(async () => {
+    try {
+      const { db } = await import("@/db");
+      const { apagarVencidos } = await import("./catalogos");
+      await apagarVencidos(await db());
+    } catch (e) {
+      console.error("[catálogos vencidos]", e instanceof Error ? e.message : e);
+    }
+  }, 10 * 60_000);
+  catalogos.unref?.();
   // horas de reunião (23/12/2026): de 30 em 30 s vê no Google Meet quem da equipe entrou e saiu
   let contandoReunioes = false;
   const reunioes = setInterval(async () => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, UtensilsCrossed, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, Settings, Smartphone, UtensilsCrossed, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -13,6 +13,8 @@ const ITENS: [string, string, typeof House][] = [
   // 18/12/2026: só aparece para quem tem as reservas de mesa ligadas pela SYN
   ["/reservas", "Reservas", UtensilsCrossed],
   ["/datas-especiais", "Datas especiais", CalendarHeart],
+  // 28/12/2026: só aparece para quem tem a tela Catálogos ligada pela SYN
+  ["/catalogos", "Catálogos", BookOpen],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/minha-ia", "Minha IA", Bot],
   ["/formulario", "Formulários", ClipboardList],
@@ -27,11 +29,11 @@ const ITENS: [string, string, typeof House][] = [
  * mostra o convite para mudar de plano).
  */
 /** `formulario`: pendente = a SYN enviou e falta responder (mostra o selo). O item aparece sempre (09/12/2026). */
-export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = false }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; reservas?: boolean }) {
+export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = false, catalogos = false }: { aoClicar?: () => void; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; reservas?: boolean; catalogos?: boolean }) {
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
-      {ITENS.filter(([href]) => (href !== "/reservas" || reservas)).map(([href, nome, Icone]) => {
+      {ITENS.filter(([href]) => (href !== "/reservas" || reservas) && (href !== "/catalogos" || catalogos)).map(([href, nome, Icone]) => {
         const atual = href === "/" ? caminho === "/" : caminho.startsWith(href);
         return (
           <Link
@@ -64,7 +66,7 @@ export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = fa
 }
 
 /** No celular: barra do topo com o logo e o botão do menu (abre por cima). */
-export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, reservas = false }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; sino?: ReactNode; reservas?: boolean }) {
+export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, reservas = false, catalogos = false }: { logo: ReactNode; rodape: ReactNode; bloqueados?: string[]; formulario?: "pendente" | "ok" | null; sino?: ReactNode; reservas?: boolean; catalogos?: boolean }) {
   // os itens do menu fecham a gaveta ao clicar (ItensMenu aoClicar)
   const [aberto, setAberto] = useState(false);
   return (
@@ -88,7 +90,7 @@ export function MenuCelular({ logo, rodape, bloqueados = [], formulario, sino, r
                 <X className="size-5" />
               </button>
             </div>
-            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} formulario={formulario} reservas={reservas} />
+            <ItensMenu aoClicar={() => setAberto(false)} bloqueados={bloqueados} formulario={formulario} reservas={reservas} catalogos={catalogos} />
             <div className="mt-auto">{rodape}</div>
           </aside>
         </div>

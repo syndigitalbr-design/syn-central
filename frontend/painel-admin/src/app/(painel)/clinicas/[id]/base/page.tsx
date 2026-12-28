@@ -1,10 +1,13 @@
 import { ExternalLink, FileText, Type } from "lucide-react";
+import { EditorCatalogos } from "@/components/catalogos/editor";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
+import { catalogosLigados, listarCatalogos } from "@/lib/catalogos";
+import { hojeDoCliente } from "@/lib/datas-especiais";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { BASE_MAX_CARACTERES, itensComArquivo, listarBase } from "@/lib/ia-contexto";
-import { acaoAdicionarTexto, acaoEditarItem, acaoRemoverItem } from "./acoes";
+import { acaoAdicionarTexto, acaoEditarItem, acaoLigarCatalogos, acaoRemoverItem } from "./acoes";
 import { Anexar } from "./anexar";
 
 /** O PDF ou a imagem, aberto na própria tela (28/12/2026). Só carrega quando aparece. */
@@ -36,6 +39,7 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
   const banco = await db();
   const itens = await listarBase(banco, id);
   const comArquivo = await itensComArquivo(banco, id);
+  const [catalogos, ligados, hoje] = await Promise.all([listarCatalogos(banco, id), catalogosLigados(banco, id), hojeDoCliente(banco, id)]);
   const total = itens.filter((i) => i.ativo).reduce((t, i) => t + i.texto.length, 0);
   return (
     <div className="space-y-6">
@@ -65,6 +69,16 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
             </Formulario>
           </div>
         </div>
+      </Painel>
+
+      <Painel
+        titulo="Catálogos"
+        descricao="Os catálogos que a IA manda, em PDF ou link, com vencimento. É a mesma lista que o cliente vê na tela Catálogos do painel dele. Depois de vencer, o PDF ou o link é apagado sozinho."
+      >
+        <Formulario key={String(ligados)} acao={acaoLigarCatalogos.bind(null, id, !ligados)} textoBotao={ligados ? "Esconder do painel do cliente" : "Mostrar no painel do cliente"} variante={ligados ? "discreto" : "secundario"} className="mb-4 space-y-2" semRascunho>
+          <p className="text-sm text-tinta-suave">{ligados ? "O cliente vê a tela Catálogos e pode trocar sozinho." : "O cliente ainda não vê a tela Catálogos."}</p>
+        </Formulario>
+        <EditorCatalogos lista={catalogos} hoje={hoje} endereco={`/api/clinicas/${id}/catalogos`} />
       </Painel>
 
       {itens.length > 0 && (

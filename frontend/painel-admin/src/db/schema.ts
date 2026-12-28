@@ -547,6 +547,13 @@ export const baseConhecimento = pgTable(
     ativo: boolean("ativo").notNull().default(true),
     /** A IA pode MANDAR o arquivo original para o contato quando ele pedir (18/12/2026). */
     iaEnvia: boolean("ia_envia").notNull().default(false),
+    /**
+     * CATÁLOGO (28/12/2026): item cuidado pelo próprio cliente na tela Catálogos (src/lib/catalogos.ts).
+     * Tem PDF (em base_arquivos) OU link. Depois de `vale_ate`, a IA não manda e o PDF/link é apagado.
+     */
+    catalogo: boolean("catalogo").notNull().default(false),
+    link: text("link"),
+    valeAte: date("vale_ate"),
     criadoPor: uuid("criado_por").references(() => admins.id, { onDelete: "set null" }),
     criadoEm: quando("criado_em"),
     atualizadoEm: quando("atualizado_em"),

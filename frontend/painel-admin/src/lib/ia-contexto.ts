@@ -14,7 +14,7 @@ import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { BLOCO_AGENDA_FERRAMENTAS } from "./agenda-ferramentas";
 import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
-import { blocoDatasEspeciais, lerDatasEspeciais } from "./datas-especiais";
+import { blocoDatasEspeciais, hojeDoCliente, lerDatasEspeciais } from "./datas-especiais";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -390,14 +390,22 @@ export async function receberArquivoDaBase(
   return { nome: antigo.nome, trocou: true, iaEnvia };
 }
 
-/** Arquivos que a IA pode mandar agora: item ativo, "IA pode mandar" ligado e arquivo guardado. */
-export async function arquivosEnviaveis(db: Db, clinicaId: string): Promise<{ id: string; nome: string }[]> {
-  return db
-    .select({ id: baseConhecimento.id, nome: baseConhecimento.nome })
+/** Tira os catálogos vencidos (o dia de `valeAte` ainda vale; no fuso do cliente). */
+async function semVencidos<T extends { valeAte: string | null }>(db: Db, clinicaId: string, itens: T[], agora: Date): Promise<T[]> {
+  if (!itens.some((i) => i.valeAte)) return itens;
+  const hoje = await hojeDoCliente(db, clinicaId, agora);
+  return itens.filter((i) => !i.valeAte || i.valeAte >= hoje);
+}
+
+/** Arquivos que a IA pode mandar agora: item ativo, no prazo, "IA pode mandar" ligado e arquivo guardado. */
+export async function arquivosEnviaveis(db: Db, clinicaId: string, agora = new Date()): Promise<{ id: string; nome: string }[]> {
+  const itens = await db
+    .select({ id: baseConhecimento.id, nome: baseConhecimento.nome, valeAte: baseConhecimento.valeAte })
     .from(baseConhecimento)
     .innerJoin(baseArquivos, eq(baseArquivos.baseId, baseConhecimento.id))
     .where(and(eq(baseConhecimento.clinicaId, clinicaId), eq(baseConhecimento.ativo, true), eq(baseConhecimento.iaEnvia, true)))
     .orderBy(asc(baseConhecimento.criadoEm));
+  return (await semVencidos(db, clinicaId, itens, agora)).map(({ id, nome }) => ({ id, nome }));
 }
 
 /** Acha o arquivo pelo nome que a IA escreveu na marca (sem diferenciar maiúscula, acento e espaços). */
@@ -406,16 +414,24 @@ export function acharArquivoPeloNome<T extends { nome: string }>(lista: T[], nom
   return lista.find((a) => n(a.nome) === n(nome));
 }
 
-export async function blocoBase(db: Db, clinicaId: string): Promise<string> {
-  const itens = await db
-    .select({ nome: baseConhecimento.nome, texto: baseConhecimento.texto })
+/** O que a IA lê de um catálogo além do resumo: até quando vale e como mandar (link ou arquivo). */
+function comoMandarCatalogo(i: { catalogo: boolean; link: string | null; valeAte: string | null }) {
+  if (!i.catalogo) return "";
+  const vale = i.valeAte ? `\nVale até ${i.valeAte.split("-").reverse().join("/")}.` : "";
+  return `${vale}\n${i.link ? `Este catálogo é enviado por link. Quando a pessoa pedir, escreva na mensagem o link completo, sem mudar nada: ${i.link}` : "Este catálogo é enviado como arquivo (veja a lista de arquivos que você pode mandar)."}`;
+}
+
+export async function blocoBase(db: Db, clinicaId: string, agora = new Date()): Promise<string> {
+  const todos = await db
+    .select({ nome: baseConhecimento.nome, texto: baseConhecimento.texto, catalogo: baseConhecimento.catalogo, link: baseConhecimento.link, valeAte: baseConhecimento.valeAte })
     .from(baseConhecimento)
     .where(and(eq(baseConhecimento.clinicaId, clinicaId), eq(baseConhecimento.ativo, true)))
     .orderBy(asc(baseConhecimento.criadoEm));
+  const itens = await semVencidos(db, clinicaId, todos, agora);
   if (!itens.length) return "";
   let texto = "Base de dados da empresa (use para responder; se algo não estiver aqui nem nas instruções, não invente):";
   for (const i of itens) {
-    const parte = `\n\n### ${i.nome}\n${i.texto.trim()}`;
+    const parte = `\n\n### ${i.catalogo ? "Catálogo: " : ""}${i.nome}\n${i.texto.trim()}${comoMandarCatalogo(i)}`;
     if (texto.length + parte.length > BASE_MAX_CARACTERES) break;
     texto += parte;
   }
@@ -509,5 +525,6 @@ export async function removerDaBase(db: Db, adminId: string | null, clinicaId: s
   avisarTelaMudou();
 }
 
+/** Itens da base cuidados pela SYN. Os catálogos do cliente ficam de fora (src/lib/catalogos.ts). */
 export const listarBase = (db: Db, clinicaId: string) =>
-  db.select().from(baseConhecimento).where(eq(baseConhecimento.clinicaId, clinicaId)).orderBy(asc(baseConhecimento.criadoEm));
+  db.select().from(baseConhecimento).where(and(eq(baseConhecimento.clinicaId, clinicaId), eq(baseConhecimento.catalogo, false))).orderBy(asc(baseConhecimento.criadoEm));
