@@ -370,6 +370,26 @@ async function digitandoEnquantoPensa(
   }
 }
 
+/**
+ * Os arquivos que a IA mandou viram a marca de memória da fala dela ("arquivo já enviado: Cardápio"), e não
+ * um texto "[documento] Cardápio": ela imitaria esse texto em vez de escrever a marca que envia de verdade.
+ */
+function juntarArquivos(falas: FalaSimulada[], arquivos: Set<string>): FalaSimulada[] {
+  const r: FalaSimulada[] = [];
+  for (const f of falas) {
+    if (f.de !== "ia" || !arquivos.has(f.texto.trim())) {
+      r.push(f);
+      continue;
+    }
+    const nome = f.texto.trim().replace(/^\[(documento|imagem)\]\s*/, "");
+    const nota = `arquivo já enviado${nome ? `: ${nome}` : ""}`;
+    const antes = r.at(-1);
+    if (antes?.de === "ia") r[r.length - 1] = { ...antes, nota: [antes.nota, nota].filter(Boolean).join("; ") };
+    else r.push({ ...f, texto: "", nota });
+  }
+  return r;
+}
+
 async function atenderConversa(
   db: Db,
   deps: DepsAtendente,
@@ -571,9 +591,12 @@ async function atenderConversa(
           )
       ).map((x) => (x.r ?? "").trim()),
     );
+    // os arquivos que ela mandou (28/12/2026): ficam na conversa como "[documento] Nome" e sumiam do histórico;
+    // a IA dizia "já te mando" depois de já ter mandado
+    const arquivosDaIa = new Set<string>();
     // as partes que o carteiro mandou (modo realista) também são falas dela
     for (const e of await db
-      .select({ t: enviosIa.texto })
+      .select({ t: enviosIa.texto, arquivo: enviosIa.arquivoBaseId })
       .from(enviosIa)
       .where(
         and(
@@ -581,7 +604,8 @@ async function atenderConversa(
           eq(enviosIa.status, "enviada"),
         ),
       )) {
-      daIa.add(e.t.trim());
+      if (e.arquivo) for (const t of [`[documento] ${e.t.trim()}`, `[imagem] ${e.t.trim()}`, "[documento]"]) arquivosDaIa.add(t);
+      else daIa.add(e.t.trim());
     }
     // os follow-ups da IA (25/11/2026) também são falas dela
     for (const f of await db
@@ -623,27 +647,28 @@ async function atenderConversa(
           !(
             m.direcao === "saida" &&
             m.origem === "ia" &&
-            !daIa.has(m.texto.trim())
+            !daIa.has(m.texto.trim()) &&
+            !arquivosDaIa.has(m.texto.trim())
           ) &&
           // a mensagem de ausência do celular não é fala da IA nem da equipe (21/12/2026)
           !(m.origem === "humano" && m.autorNome === AUTOR_AUTOMATICA),
       )
       .reverse();
     const novas = ultimas.filter((m) => ids.has(m.id));
-    const falas: FalaSimulada[] = ultimas
+    const falas: FalaSimulada[] = juntarArquivos(ultimas
       .filter((m) => !ids.has(m.id))
       .slice(-30)
       .map((m): FalaSimulada => ({
         de: m.origem === "paciente" ? "cliente" : "ia",
         texto: m.texto,
         em: m.criadaEm.toISOString(),
-      }));
+      })), arquivosDaIa);
     // a nota do que ela fez (marcou…) vai na última parte da resposta em que fez (05/12/2026)
     for (const f of feitas) {
       if (!f.m?.startsWith(PREFIXO_NOTA) || !f.r) continue;
       for (let i = falas.length - 1; i >= 0; i--) {
         if (falas[i].de === "ia" && falas[i].texto.trim() && f.r.includes(falas[i].texto.trim())) {
-          falas[i] = { ...falas[i], nota: f.m.slice(PREFIXO_NOTA.length) };
+          falas[i] = { ...falas[i], nota: [f.m.slice(PREFIXO_NOTA.length), falas[i].nota].filter(Boolean).join("; ") };
           break;
         }
       }

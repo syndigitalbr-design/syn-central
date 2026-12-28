@@ -7,6 +7,7 @@
 
 ## 28/12/2026
 
+- **IA (arquivos)** — **A IA agora lembra dos arquivos que já mandou e não diz mais "já te mando" depois de ter mandado.** Link: https://admin.syngroup.online/clinicas (abra o cliente → Conversas). Vale para catálogos, cardápios e qualquer arquivo da base. E quando a pessoa pede para falar com alguém junto de outra mensagem ("blz", "obrigado"), a IA foi orientada a atender esse pedido na hora.
 - **Controle (número da SYN)** — **Se a conexão do número da SYN for apagada na Evolution, o painel cria de novo sozinho ao clicar em Conectar.** Link: https://admin.syngroup.online/controle/numero. Antes aparecia "Essa instância não existe mais na Evolution" e não havia como sair disso pela tela. Ela volta com o mesmo nome, então os grupos que já existem continuam ligados.
 - **Controle (número da SYN)** — **Corrigido: conectar o número da SYN digitando o número volta a mostrar o código de 8 letras.** Link: https://admin.syngroup.online/controle/numero. O painel abria um QR Code antes de pedir o código, e a Evolution devolvia a tentativa antiga, sem código. Se a conexão travar, a tela agora avisa em vez de ficar parada. As mensagens também passaram a dizer o caminho certo: Clientes → Controle.
 - **Grupos do WhatsApp** — **Quando o WhatsApp recusa criar um grupo, a tela agora mostra o motivo verdadeiro e avisa se o número que cria o grupo está desconectado.** Link: https://admin.syngroup.online/clinicas (abra o cliente → Conversas → Grupos). Antes, se criar e listar os grupos falhassem juntos, aparecia só uma frase genérica.

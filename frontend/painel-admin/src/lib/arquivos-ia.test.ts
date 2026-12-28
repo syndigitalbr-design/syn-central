@@ -124,6 +124,25 @@ describe("de ponta a ponta (atendente + carteiro)", () => {
     expect(foiEnvioDaIa(conversa, "[documento]")).toBe(true);
   });
 
+  it("a IA lembra dos arquivos que já mandou: não diz que ainda vai mandar (28/12/2026)", async () => {
+    await db.update(baseConhecimento).set({ iaEnvia: true }).where(eq(baseConhecimento.id, item));
+    const f = deps("Claro! Segue o cardápio\n[[SYN:ARQUIVO|Cardápio]]");
+    await rodarAtendente(db, f.d);
+    for (let i = 0; i < 3; i++) await rodarCarteiro(db, f.depois(60_000), true);
+    await db.insert(mensagens).values(
+      ["Blz", "Pode chamar o Rafa?"].map((texto, i) => ({ clinicaId: clinica, conversaId: conversa, direcao: "entrada" as const, origem: "paciente" as const, texto, criadaEm: new Date(AGORA.getTime() + 70_000 + i * 1000) })),
+    );
+    await rodarAtendente(db, f.depois(120_000));
+    const pedido = f.create.mock.calls[1][0] as { system: { text: string }[]; messages: { role: string; content: string }[] };
+    expect(pedido.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(pedido.messages[1].content).toContain("Segue o cardápio");
+    expect(pedido.messages[1].content).toContain("[[SYN:FEITO|arquivo já enviado: Cardápio]]");
+    // nunca como texto comum: ela imitaria "[documento]" em vez de escrever a marca que envia
+    expect(pedido.messages[1].content).not.toContain("[documento]");
+    expect(pedido.messages[2].content).toContain("Blz\nPode chamar o Rafa?");
+    expect(pedido.system.some((b) => b.text.includes("arquivo já enviado"))).toBe(true);
+  });
+
   it("o contato escreve no meio das fotos: todas saem mesmo assim, na ordem (23/12/2026)", async () => {
     const nomes = ["Cardápio 1", "Cardápio 2", "Cardápio 3"];
     for (const [i, nome] of nomes.entries()) {

@@ -29,6 +29,7 @@ export function blocoArquivosIa(nomes: string[]): string {
     `Exemplo: [[SYN:ARQUIVO|${nomes[0]}]]`,
     "Se o que a pessoa pediu está dividido em vários arquivos da lista (ex.: o cardápio em várias fotos), mande todos os que respondem ao pedido, na ordem da lista: uma marca por linha, no fim da mensagem. Se ela quer só uma parte (ex.: só bebidas), mande só os dessa parte.",
     "O arquivo sai logo depois da sua mensagem. Sem a marca, nada é enviado: nunca diga que mandou um arquivo sem escrever a marca, e nunca mande arquivo que não está nessa lista. Não mande o mesmo arquivo de novo na mesma conversa, a não ser que a pessoa peça.",
+    "Memória: a marca [[SYN:FEITO|arquivo já enviado: nome]] no fim de uma mensagem SUA anterior mostra que o arquivo JÁ saiu e a pessoa já recebeu. Não diga que ainda vai mandar. Nunca escreva essa marca.",
   ].join("\n");
 }
 
@@ -47,7 +48,7 @@ export const BLOCO_SINAL_AGENDA = [
 
 export const BLOCO_SINAL_EQUIPE = [
   "Registro interno de pedido de atendimento humano (a pessoa nunca vê):",
-  "Passe para a equipe sempre que: (a) a pessoa pedir para falar com alguém; (b) você NÃO SOUBER a resposta, não tiver certeza ou a informação não estiver nas suas instruções; (c) ela pedir algo que você não consegue ou não pode fazer; (d) você já perguntou e continua sem entender o que ela quer.",
+  "Passe para a equipe sempre que: (a) a pessoa pedir para falar com alguém (atenda na hora, mesmo que o pedido venha junto de outra mensagem, como \"blz\" ou \"obrigado\": nunca deixe esse pedido sem resposta); (b) você NÃO SOUBER a resposta, não tiver certeza ou a informação não estiver nas suas instruções; (c) ela pedir algo que você não consegue ou não pode fazer; (d) você já perguntou e continua sem entender o que ela quer.",
   "Nesses casos não invente, não chute, não repita a mesma pergunta e não diga só que não sabe. Escreva a sua resposta (responda o que souber e diga que a equipe vai ver o resto) e, na última linha, sozinha, a marca exata, com a situação explicada em 1 ou 2 frases curtas, para quem não leu a conversa (o que a pessoa quer e o que falta responder ou resolver):",
   "[[SYN:EQUIPE|situação em 1 ou 2 frases]]",
   "Exemplo: [[SYN:EQUIPE|Quer trazer uma banda própria no aniversário de sábado. Não sei se a casa permite.]]",
