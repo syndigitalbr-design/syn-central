@@ -20,8 +20,9 @@ import { primeiroNomeCliente } from "@/lib/cliente/auth";
 import {
   atendimentosPorDia,
   configuracaoCliente,
-  conversasPainel,
   fotosDosContatos,
+  resumoConversas,
+  textosDasConversas,
   NOMES_STATUS,
   numerosInicio,
   type StatusConversa,
@@ -184,7 +185,7 @@ export default async function InicioCliente({
       configuracaoCliente(banco, c.clinicaId),
       retornoDoMes(banco, c.clinicaId),
       esperandoResposta(banco, c.clinicaId),
-      conversasPainel(banco, c.clinicaId, "todas"),
+      resumoConversas(banco, c.clinicaId),
       banco
         .select({ responsavel: clinicas.responsavel })
         .from(clinicas)
@@ -197,8 +198,8 @@ export default async function InicioCliente({
   const nome = primeiroNomeCliente(dono?.responsavel ?? "") || c.clinicaNome;
   const foto = cfg?.foto || c.fotoUrl;
   const mes = MESES[Number(retorno.mes.slice(5)) - 1];
-  const ultimas = conversas.lista.slice(0, 6);
-  const fotos = await fotosDosContatos(banco, c.clinicaId, ultimas.map((x) => x.id));
+  const ultimas = conversas.slice(0, 6);
+  const [fotos, textos] = await Promise.all([fotosDosContatos(banco, c.clinicaId, ultimas.map((x) => x.id)), textosDasConversas(banco, ultimas)]);
 
   const frase = !online
     ? "Falta só um passo para a IA começar a atender: conectar o WhatsApp da empresa."
@@ -536,7 +537,7 @@ export default async function InicioCliente({
                                   : x.ultimaOrigem === "humano"
                                     ? "Equipe: "
                                     : ""}
-                                {x.ultimoTexto}
+                                {textos.get(x.ultimaId)}
                               </span>
                               <span
                                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${COR_STATUS[x.status]}`}

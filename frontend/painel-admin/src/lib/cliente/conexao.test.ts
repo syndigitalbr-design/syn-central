@@ -6,9 +6,10 @@ import { clinicaWhatsapp, contatos, conversas, eventos, mensagens } from "@/db/s
 import { criarClinica } from "@/lib/clinicas";
 import { dataParaDia } from "@/lib/agenda-datas";
 import { numeroLegivel, textoVendas } from "@/lib/formato";
+import { contarFiltros } from "./conversas-lista";
 import { desdeConexao, marcarNovaConexao } from "./conexao";
 import { periodoCliente } from "./dados";
-import { conversasPainel, numerosInicio } from "./painel";
+import { numerosInicio, resumoConversas } from "./painel";
 import { esperandoResposta, relatorioCompleto, variacao } from "./relatorio";
 
 let db: Db;
@@ -37,7 +38,7 @@ describe("só o WhatsApp atual (04/12/2026)", () => {
     await conversa("Novo", [{ origem: "paciente", min: 60 }]);
     await marcarNovaConexao(db, cli, minAtras(2 * 60));
     expect(await desdeConexao(db, cli)).toEqual(minAtras(2 * 60));
-    expect((await conversasPainel(db, cli, "todas")).lista.map((c) => c.nome)).toEqual(["Novo"]);
+    expect((await resumoConversas(db, cli)).map((c) => c.nome)).toEqual(["Novo"]);
     expect((await esperandoResposta(db, cli)).map((e) => e.nome)).toEqual(["Novo"]);
     const r = await relatorioCompleto(db, cli, periodoCliente("7dias", dataParaDia(agora)));
     expect(r.recebidas).toBe(1);
@@ -47,7 +48,7 @@ describe("só o WhatsApp atual (04/12/2026)", () => {
   it("sem conexão marcada, mostra tudo", async () => {
     await conversa("Antigo", [{ origem: "paciente", min: 3 * 60 }]);
     expect(await desdeConexao(db, cli)).toBeNull();
-    expect((await conversasPainel(db, cli, "todas")).lista).toHaveLength(1);
+    expect(await resumoConversas(db, cli)).toHaveLength(1);
   });
 });
 
@@ -55,7 +56,7 @@ describe("selo, antigas e esperando", () => {
   it("o selo segue quem respondeu por último", async () => {
     await conversa("Equipe", [{ origem: "paciente", min: 30 }, { origem: "ia", min: 29 }, { origem: "humano", min: 20 }]);
     await conversa("Ia", [{ origem: "paciente", min: 30 }, { origem: "humano", min: 29 }, { origem: "ia", min: 20 }]);
-    const l = (await conversasPainel(db, cli, "todas")).lista;
+    const l = await resumoConversas(db, cli);
     expect(l.find((c) => c.nome === "Equipe")!.status).toBe("em_atendimento");
     expect(l.find((c) => c.nome === "Ia")!.status).toBe("ia");
   });
@@ -63,9 +64,9 @@ describe("selo, antigas e esperando", () => {
   it("parada há mais de 7 dias: vai para Antigas e sai do 'esperando'", async () => {
     await conversa("Velha", [{ origem: "paciente", min: 8 * DIA }]);
     await conversa("Recente", [{ origem: "paciente", min: 2 * DIA }]);
-    const r = await conversasPainel(db, cli, "todas");
-    expect(r.lista.find((c) => c.nome === "Velha")!.antiga).toBe(true);
-    expect(r.totais.nao_lidas).toBe(1);
+    const r = await resumoConversas(db, cli);
+    expect(r.find((c) => c.nome === "Velha")!.antiga).toBe(true);
+    expect(contarFiltros(r).nao_lidas).toBe(1);
     expect((await esperandoResposta(db, cli)).map((e) => e.nome)).toEqual(["Recente"]);
   });
 });

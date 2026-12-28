@@ -215,7 +215,7 @@ describe("grupo Fale com a IA", () => {
 
   it("a conversa do grupo aparece em Conversas do cliente (admin e painel do cliente), com quem escreveu", async () => {
     const { listarContatos, historicoDoContato } = await import("./conversas");
-    const { conversasPainel } = await import("./cliente/painel");
+    const { resumoConversas } = await import("./cliente/painel");
     const { g, cv } = await grupoIa();
     await fala(g.id, cv.id, "Oi, pessoal!", "5511988887777", "Ana");
     const dono = { tipo: "clinica" as const, id: cli };
@@ -231,7 +231,7 @@ describe("grupo Fale com a IA", () => {
     const outro = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
     expect(await historicoDoContato(db, { tipo: "clinica", id: outro }, doGrupo.id)).toEqual([]);
     // painel do cliente
-    const { lista: noPainel } = await conversasPainel(db, cli, "todas");
+    const noPainel = await resumoConversas(db, cli);
     expect(noPainel.some((c) => c.grupoSyn === "🤖 SYN | Bella")).toBe(true);
   });
 

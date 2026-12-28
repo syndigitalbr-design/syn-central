@@ -1,7 +1,8 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaIa, clinicaRegras, clinicas, clinicaWhatsapp, contatos, conversas, mensagens, respostasIa, type Horarios } from "@/db/schema";
 import { dataParaDia, diaParaData, somarDias } from "@/lib/agenda-datas";
+import { buscaSql } from "@/lib/conversas";
 import { comecoVisivel, desdeConexao } from "./conexao";
 
 /**
@@ -106,84 +107,82 @@ export const NOMES_STATUS: Record<StatusConversa, string> = { nova: "Novo", em_a
 export const DIAS_ANTIGA = 7;
 
 /**
- * Conversas (uma linha por contato): a última mensagem, quantas o contato mandou sem resposta
- * ("não lidas") e a situação: Resolvido (conversa encerrada), Em atendimento (alguém da equipe
- * assumiu), Novo (contato de hoje) ou Com a IA.
+ * O resumo de cada conversa (uma por contato): quando foi a última mensagem, quantas o contato mandou sem
+ * resposta ("não lidas") e a situação: Resolvido (encerrada), Com a equipe, Novo (contato de hoje) ou Com a IA.
  *
- * 22/12/2026: o banco devolve só o resumo de cada conversa (antes vinha o texto de todas as mensagens de
- * todas as conversas, a cada atualização) e as fotos são lidas à parte (`fotosDosContatos`).
+ * 28/12/2026 ("tem muita mensagem da Rocks e tá ficando lento"): antes o banco passava por TODAS as mensagens
+ * e refazia duas contas para cada uma delas. Agora vai direto na última de cada conversa, pelo índice
+ * (conversa, data). O texto e a foto não vêm aqui: são lidos só para as linhas da tela (`textosDasConversas`,
+ * `fotosDosContatos`).
  */
-export async function conversasPainel(db: Db, clinicaId: string, filtro: "todas" | "nao_lidas" | "resolvidas", busca = "", agora = new Date()) {
+export async function resumoConversas(db: Db, clinicaId: string, busca = "", agora = new Date()) {
   const desde = await desdeConexao(db, clinicaId);
+  // "só o WhatsApp atual" vale para os contatos; os grupos da SYN não dependem do WhatsApp da empresa
+  const visivel = desde ? sql`and (m.criada_em >= ${desde.toISOString()}::timestamptz or m.recurso_id is not null)` : sql``;
   const linhas = await db
     .select({
       id: contatos.id,
       nome: contatos.nome,
       telefone: contatos.telefone,
       criadoEm: contatos.criadoEm,
-      conversaId: sql<string | null>`(select c.id from conversas c where c.contato_id = "contatos"."id" order by c.iniciada_em desc limit 1)`,
       // 10/12/2026: os grupos que a SYN criou para a empresa entram junto, com o nome do grupo
       grupoSyn: sql<string | null>`(select r.nome from recursos_controle r where r.id = "contatos"."recurso_id")`,
+      conversaId: sql<string>`cv.id`,
+      encerrada: sql<boolean>`cv.status = 'encerrada'`,
+      transferida: sql<boolean>`cv.transferida`,
+      pausada: sql<boolean>`coalesce(cv.ia_pausada_ate > ${agora.toISOString()}::timestamptz, false)`,
+      ultimaId: sql<string>`u.id`,
+      ultimaEm: sql<Date>`u.criada_em`.mapWith((v) => new Date(v)),
+      ultimaOrigem: sql<"paciente" | "ia" | "humano">`u.origem`,
+      // quem respondeu por último (IA ou equipe)
+      resposta: sql<"ia" | "humano" | null>`r.origem`,
+      // quantas o contato mandou depois da última que saiu
+      naoLidas: sql<number>`n.n`.mapWith(Number),
     })
     .from(contatos)
+    .innerJoin(sql`lateral (select c.id, c.status, c.transferida, c.ia_pausada_ate from conversas c where c.contato_id = "contatos"."id" order by c.iniciada_em desc limit 1) cv`, sql`true`)
+    .innerJoin(sql`lateral (select m.id, m.criada_em, m.origem from mensagens m where m.conversa_id = cv.id ${visivel} order by m.criada_em desc limit 1) u`, sql`true`)
+    .leftJoin(sql`lateral (select m.origem from mensagens m where m.conversa_id = cv.id and m.origem <> 'paciente' ${visivel} order by m.criada_em desc limit 1) r`, sql`true`)
+    .leftJoin(sql`lateral (select m.criada_em from mensagens m where m.conversa_id = cv.id and m.direcao <> 'entrada' ${visivel} order by m.criada_em desc limit 1) s`, sql`true`)
+    .innerJoin(sql`lateral (select count(*) as n from mensagens m where m.conversa_id = cv.id and m.direcao = 'entrada' ${visivel} and m.criada_em > coalesce(s.criada_em, '-infinity'::timestamptz)) n`, sql`true`)
     .where(
-      or(
-        eq(contatos.clinicaId, clinicaId),
-        sql`${contatos.recursoId} in (select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`,
+      and(
+        or(
+          eq(contatos.clinicaId, clinicaId),
+          sql`${contatos.recursoId} in (select r.id from recursos_controle r where r.tipo = 'grupo_whatsapp' and r.excluido_em is null and r.config->>'clinicaId' = ${clinicaId})`,
+        ),
+        buscaSql(busca),
       ),
-    );
-  const ids = linhas.map((l) => l.conversaId).filter((x): x is string => !!x);
-  if (!ids.length) return { lista: [], totais: { todas: 0, nao_lidas: 0, resolvidas: 0 } };
-  // "só o WhatsApp atual" vale para os contatos; os grupos da SYN não dependem do WhatsApp da empresa
-  const visivel = (t: "r" | "n" | "s") => (desde ? sql`and (${sql.raw(t)}.criada_em >= ${desde.toISOString()}::timestamptz or ${sql.raw(t)}.recurso_id is not null)` : sql``);
-  const [cvs, ultimas] = await Promise.all([
-    db.select().from(conversas).where(inArray(conversas.id, ids)),
-    db
-      .selectDistinctOn([mensagens.conversaId], {
-        conversaId: mensagens.conversaId,
-        texto: sql<string>`left(${mensagens.texto}, 200)`,
-        origem: mensagens.origem,
-        criadaEm: mensagens.criadaEm,
-        // quem respondeu por último (IA ou equipe)
-        resposta: sql<"ia" | "humano" | null>`(select r.origem from mensagens r where r.conversa_id = "mensagens"."conversa_id" and r.origem <> 'paciente' ${visivel("r")} order by r.criada_em desc limit 1)`,
-        // quantas o contato mandou depois da última que saiu
-        naoLidas: sql<number>`(select count(*) from mensagens n where n.conversa_id = "mensagens"."conversa_id" and n.direcao = 'entrada' ${visivel("n")} and n.criada_em > coalesce((select max(s.criada_em) from mensagens s where s.conversa_id = "mensagens"."conversa_id" and s.direcao <> 'entrada' ${visivel("s")}), '-infinity'::timestamptz))`.mapWith(Number),
-      })
-      .from(mensagens)
-      .where(and(inArray(mensagens.conversaId, ids), desde ? or(gte(mensagens.criadaEm, desde), isNotNull(mensagens.recursoId)) : undefined))
-      .orderBy(mensagens.conversaId, desc(mensagens.criadaEm)),
-  ]);
-  const porConversa = new Map(ultimas.map((m) => [m.conversaId, m]));
-  const cvPorId = new Map(cvs.map((c) => [c.id, c]));
+    )
+    .orderBy(sql`u.criada_em desc`, contatos.id);
   const hoje = dataParaDia(agora);
-  const tudo = linhas
-    .filter((l) => l.conversaId && porConversa.has(l.conversaId))
-    .map((l) => {
-      const cv = cvPorId.get(l.conversaId!)!;
-      const ultima = porConversa.get(l.conversaId!)!;
-      // o selo segue quem respondeu por último (04/12/2026): equipe → "Com a equipe"; IA → "Com a IA"
-      const pausada = !!cv.iaPausadaAte && cv.iaPausadaAte > agora;
-      const status: StatusConversa =
-        cv.status === "encerrada"
-          ? "resolvida"
-          : pausada || ultima.resposta === "humano"
+  return linhas.map((l) => {
+    // o selo segue quem respondeu por último (04/12/2026): equipe → "Com a equipe"; IA → "Com a IA"
+    const status: StatusConversa = l.encerrada
+      ? "resolvida"
+      : l.pausada || l.resposta === "humano"
+        ? "em_atendimento"
+        : l.resposta === "ia"
+          ? "ia"
+          : l.transferida
             ? "em_atendimento"
-            : ultima.resposta === "ia"
-              ? "ia"
-              : cv.transferida
-                ? "em_atendimento"
-                : dataParaDia(l.criadoEm) === hoje
-                  ? "nova"
-                  : "ia";
-      const antiga = status !== "resolvida" && agora.getTime() - ultima.criadaEm.getTime() > DIAS_ANTIGA * 86_400_000;
-      return { ...l, conversaId: l.conversaId!, ultimaEm: ultima.criadaEm, ultimoTexto: ultima.texto, ultimaOrigem: ultima.origem, naoLidas: ultima.naoLidas, status, antiga };
-    })
-    .sort((a, b) => b.ultimaEm.getTime() - a.ultimaEm.getTime());
-  const termo = busca.trim().toLowerCase();
-  const buscadas = termo ? tudo.filter((c) => (c.nome ?? "").toLowerCase().includes(termo) || c.telefone.includes(termo.replace(/\D/g, "") || "§")) : tudo;
-  const totais = { todas: buscadas.length, nao_lidas: buscadas.filter((c) => c.naoLidas > 0 && !c.antiga).length, resolvidas: buscadas.filter((c) => c.status === "resolvida").length };
-  const lista = filtro === "nao_lidas" ? buscadas.filter((c) => c.naoLidas > 0 && !c.antiga) : filtro === "resolvidas" ? buscadas.filter((c) => c.status === "resolvida") : buscadas;
-  return { lista, totais };
+            : dataParaDia(l.criadoEm) === hoje
+              ? "nova"
+              : "ia";
+    const antiga = status !== "resolvida" && agora.getTime() - l.ultimaEm.getTime() > DIAS_ANTIGA * 86_400_000;
+    return { ...l, status, antiga };
+  });
+}
+export type ResumoConversa = Awaited<ReturnType<typeof resumoConversas>>[number];
+
+/** O começo da última mensagem, só das conversas que vão aparecer (id da mensagem → texto). */
+export async function textosDasConversas(db: Db, resumo: ResumoConversa[]) {
+  if (!resumo.length) return new Map<string, string>();
+  const l = await db
+    .select({ id: mensagens.id, texto: sql<string>`left(${mensagens.texto}, 200)` })
+    .from(mensagens)
+    .where(inArray(mensagens.id, resumo.map((x) => x.ultimaId)));
+  return new Map(l.map((x) => [x.id, x.texto]));
 }
 
 /** As fotos só dos contatos que vão aparecer (cada foto é uma imagem inteira guardada no banco). */

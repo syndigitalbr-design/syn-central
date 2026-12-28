@@ -82,20 +82,13 @@ const ultimaDoContato = (campo: "criada_em" | "texto" | "origem") =>
     select mu.criada_em, mu.texto, mu.origem from mensagens mu where mu.conversa_id = cu.id order by mu.criada_em desc limit 1
   ) u where cu.contato_id = "contatos"."id" order by u.criada_em desc limit 1)`);
 
-/** Conversas (22/12/2026): a lista abre com 30 e traz mais 30 cada vez que se rola até o fim. */
+/** Conversas (22/12/2026): a lista vem em blocos de 30. */
 export const PAGINA_CONTATOS = 30;
-/** Quantas conversas mostrar, pelo `?qt=` da URL (30, 60, 90… até 3000). */
-export function quantosContatos(v: unknown) {
-  const n = Math.round(Number(Array.isArray(v) ? v[0] : v));
-  return Number.isFinite(n) && n > PAGINA_CONTATOS ? Math.min(3000, Math.ceil(n / PAGINA_CONTATOS) * PAGINA_CONTATOS) : PAGINA_CONTATOS;
-}
-/** Leva o `qt` no link, para a lista não encolher ao abrir uma conversa. */
-export const comQuantos = (href: string, qt: number) => (qt > PAGINA_CONTATOS ? `${href}${href.includes("?") ? "&" : "?"}qt=${qt}` : href);
 
 export const COM_ACENTO = "ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç";
 export const SEM_ACENTO = "AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc";
 /** Busca da lista de Conversas (23/12/2026): nome (sem ligar para acento, palavras em qualquer ordem) ou telefone. */
-function buscaSql(busca?: string) {
+export function buscaSql(busca?: string) {
   const b = (busca ?? "").trim().slice(0, 80);
   if (!b) return undefined;
   const nome = sql`lower(translate(coalesce((select rb.nome from recursos_controle rb where rb.id = "contatos"."recurso_id"), ${contatos.nome}, ''), ${COM_ACENTO}, ${SEM_ACENTO}))`;

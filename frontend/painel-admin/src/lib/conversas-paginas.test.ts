@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { criarDbTeste } from "@/db/teste";
 import { contatos, conversas, mensagens } from "@/db/schema";
 import { criarClinica } from "./clinicas";
-import { conversasPainel, fotosDosContatos } from "./cliente/painel";
-import { comQuantos, contarContatos, historicoPaginado, listarContatos, quantasVer, quantosContatos } from "./conversas";
+import { fotosDosContatos, resumoConversas } from "./cliente/painel";
+import { contarContatos, historicoPaginado, listarContatos, quantasVer } from "./conversas";
 
 describe("conversas pesadas abrem aos poucos", () => {
   it("?ver= vira 100, 200, 300… (nunca menos de 100 nem mais de 5000)", () => {
@@ -58,11 +58,6 @@ describe("conversas pesadas abrem aos poucos", () => {
 });
 
 describe("a lista de conversas abre com 30 e cresce ao rolar (22/12/2026)", () => {
-  it("?qt= vira 30, 60, 90…; o link só leva o qt quando passou de 30", () => {
-    expect([undefined, "x", "10", "60", "61", "999999"].map(quantosContatos)).toEqual([30, 30, 30, 60, 90, 3000]);
-    expect([comQuantos("/a", 30), comQuantos("/a", 60), comQuantos("/a?c=1", 90)]).toEqual(["/a", "/a?qt=60", "/a?c=1&qt=90"]);
-  });
-
   it("traz as 30 mais recentes, conta todas e acha a conversa aberta que ficou de fora, só deste cliente", async () => {
     const db = await criarDbTeste();
     const [id, outro] = [await criarClinica(db, null, { nome: "Bella", nicho: "estetica" }), await criarClinica(db, null, { nome: "Outra", nicho: "estetica" })];
@@ -101,11 +96,21 @@ describe("a lista de conversas abre com 30 e cresce ao rolar (22/12/2026)", () =
     await db.update(contatos).set({ nome: "C0" }).where(eq(contatos.id, cts[0].id));
 
     // painel do cliente: só o resumo de cada conversa (sem o texto inteiro nem as fotos)
-    const { lista } = await conversasPainel(db, id, "todas", "", quando(45, 0));
+    const agora = quando(45, 0);
+    const lista = await resumoConversas(db, id, "", agora);
     expect(lista).toHaveLength(45);
     expect(lista[0]).toMatchObject({ nome: "C44", naoLidas: 2, ultimaOrigem: "paciente", status: "ia" });
-    expect(lista[0].ultimoTexto).toHaveLength(200);
     expect(lista[0]).not.toHaveProperty("foto");
+    // 28/12/2026: a lista do cliente também vem em blocos de 30, com texto e foto só dessas linhas
+    const { blocoDoCliente } = await import("./cliente/conversas-lista");
+    const doCliente = (bloco: number, busca?: string, dona = id) => blocoDoCliente(db, dona, { filtro: "todas", bloco, busca }, agora);
+    const [p0, p1] = [await doCliente(0), await doCliente(1)];
+    expect([p0.total, p0.linhas.length, p1.linhas.length, p0.linhas[0].nome, p1.linhas[0].nome, p1.linhas[14].nome]).toEqual([45, 30, 15, "C44", "C14", "C0"]);
+    expect(p0.linhas[0].texto).toHaveLength(200);
+    expect(p0.linhas[0].foto).toMatch(/^data:/);
+    expect((await doCliente(2)).linhas).toEqual([]);
+    expect((await doCliente(0, "c44")).linhas.map((l) => l.nome)).toEqual(["C44"]);
+    expect((await doCliente(0, "", outro)).total).toBe(0);
     expect((await fotosDosContatos(db, id, [cts[0].id])).size).toBe(1);
     expect((await fotosDosContatos(db, outro, [cts[0].id])).size).toBe(0);
   });

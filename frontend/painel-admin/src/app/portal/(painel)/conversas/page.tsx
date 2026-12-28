@@ -1,19 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft, Bot, PauseCircle, Search, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, PauseCircle, UserRound } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/db";
-import { CarregarAoRolar } from "@/components/conversas/carregar-ao-rolar";
-import { configuracaoCliente, conversasPainel, DIAS_ANTIGA, fotosDosContatos } from "@/lib/cliente/painel";
+import { contarFiltros, lerFiltro, linhasDoBloco, type Filtro } from "@/lib/cliente/conversas-lista";
+import { configuracaoCliente, DIAS_ANTIGA, fotosDosContatos, resumoConversas } from "@/lib/cliente/painel";
 import { desdeConexao } from "@/lib/cliente/conexao";
 import { estadoConversa, travadoSemWhatsapp } from "@/lib/cliente/recursos";
-import {
-  comQuantos,
-  historicoPaginado,
-  PAGINA_CONTATOS,
-  PAGINA_MENSAGENS,
-  quantasVer,
-  quantosContatos,
-} from "@/lib/conversas";
+import { historicoPaginado, PAGINA_MENSAGENS, quantasVer } from "@/lib/conversas";
 import { telefone } from "@/lib/formato";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { FotoContato, IconeWhatsapp, NomeContato } from "../ui";
@@ -21,11 +14,10 @@ import { WhatsappPrimeiro } from "../trava";
 import { RolarParaFim } from "../vivo";
 import { acaoDevolverIa, acaoIaDoContato, acaoPausarIa, acaoResolver } from "./acoes";
 import { acaoLigarIa } from "../configuracoes/acoes";
+import { ListaDoCliente } from "./lista";
 import { TestarIa } from "./teste-ia";
 import { Interruptor } from "../configuracoes/interruptor";
 
-type Filtro = "todas" | "nao_lidas" | "ia" | "equipe" | "resolvidas" | "antigas";
-const FILTROS: Filtro[] = ["todas", "nao_lidas", "ia", "equipe", "resolvidas", "antigas"];
 const FUSO = { timeZone: "America/Sao_Paulo" } as const;
 const texto = (v: string | string[] | undefined) =>
   typeof v === "string" ? v : "";
@@ -35,13 +27,6 @@ const hora = (d: Date) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const diaCurto = (d: Date) =>
-  d.toLocaleDateString("pt-BR", {
-    ...FUSO,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
 const diaLongo = (d: Date) =>
   d.toLocaleDateString("pt-BR", {
     ...FUSO,
@@ -49,8 +34,6 @@ const diaLongo = (d: Date) =>
     day: "2-digit",
     month: "long",
   });
-const quando = (d: Date) =>
-  diaCurto(d) === diaCurto(new Date()) ? hora(d) : diaCurto(d).slice(0, 5);
 
 // 04/12/2026: o selo segue quem respondeu por último
 const NOME_SITUACAO: Record<string, string> = {
@@ -77,10 +60,7 @@ export default async function ConversasCliente({
 }) {
   const c = await exigirCliente();
   const sp = await searchParams;
-  const filtro: Filtro = FILTROS.includes(sp.filtro as Filtro)
-    ? (sp.filtro as Filtro)
-    : "todas";
-  const busca = texto(sp.busca);
+  const filtro = lerFiltro(sp.filtro);
   const banco = await db();
   const cfg = await configuracaoCliente(banco, c.clinicaId);
   const iaLigada = cfg?.modo === "ia";
@@ -88,51 +68,20 @@ export default async function ConversasCliente({
     return (
       <WhatsappPrimeiro oQue="as suas conversas" clinicaNome={c.clinicaNome} />
     );
-  const { lista: todas } = await conversasPainel(
-    banco,
-    c.clinicaId,
-    "todas",
-    busca,
-  );
-
-  const daIa = (s: string) => s === "ia" || s === "nova";
-  const contagem: Record<Filtro, number> = {
-    todas: todas.length,
-    nao_lidas: todas.filter((x) => x.naoLidas > 0 && !x.antiga).length,
-    ia: todas.filter((x) => daIa(x.status)).length,
-    equipe: todas.filter((x) => x.status === "em_atendimento").length,
-    resolvidas: todas.filter((x) => x.status === "resolvida").length,
-    antigas: todas.filter((x) => x.antiga).length,
-  };
-  const doFiltro = todas.filter((x) =>
-    filtro === "nao_lidas"
-      ? x.naoLidas > 0 && !x.antiga
-      : filtro === "antigas"
-        ? x.antiga
-        : filtro === "ia"
-        ? daIa(x.status)
-        : filtro === "equipe"
-          ? x.status === "em_atendimento"
-          : filtro === "resolvidas"
-            ? x.status === "resolvida"
-            : true,
-  );
-
-  // 22/12/2026: a tela recebe 30 conversas e mais 30 a cada vez que se rola até o fim
-  const qt = quantosContatos(sp.qt);
-  const lista = doFiltro.slice(0, qt);
-
-  // a conversa aberta: só se o contato for desta clínica (a lista vem filtrada pela sessão)
+  // 28/12/2026: o resumo de cada conversa (para os números e a ordem) e, da lista, só as 30 primeiras; as
+  // outras a própria lista pede quando aparecem (./lista.tsx)
+  const resumo = await resumoConversas(banco, c.clinicaId);
+  const contagem = contarFiltros(resumo);
+  // a conversa aberta: só se o contato for desta clínica (o resumo vem filtrado pela sessão)
   const idAberto = texto(sp.c);
-  const aberta = /^[0-9a-f-]{36}$/i.test(idAberto)
-    ? ((busca ? (await conversasPainel(banco, c.clinicaId, "todas")).lista : todas).find(
-        (x) => x.id === idAberto,
-      ) ?? null)
-    : null;
-  const fotos = await fotosDosContatos(banco, c.clinicaId, [...lista.map((x) => x.id), ...(aberta ? [aberta.id] : [])]);
+  const aberta = resumo.find((x) => x.id === idAberto) ?? null;
+  const [primeiras, fotos, desde] = await Promise.all([
+    linhasDoBloco(banco, c.clinicaId, resumo, { filtro, bloco: 0 }),
+    fotosDosContatos(banco, c.clinicaId, aberta ? [aberta.id] : []),
+    desdeConexao(banco, c.clinicaId),
+  ]);
   // conversas pesadas (03/12/2026): as 100 mais recentes; "Ver mensagens anteriores" traz mais
   const quantas = quantasVer(sp.ver);
-  const desde = await desdeConexao(banco, c.clinicaId);
   const [{ mensagens: historicoTodo, temMais: temMaisTodo }, estado] = aberta
     ? await Promise.all([
         historicoPaginado(
@@ -150,17 +99,15 @@ export default async function ConversasCliente({
   const ehGrupoAberto = !!aberta?.telefone.endsWith("@g.us");
   const temMais = temMaisTodo && historico.length === historicoTodo.length;
 
-  const link = (o: { filtro?: Filtro; c?: string | null; qt?: number }) => {
+  const link = (o: { filtro?: Filtro; c?: string | null }) => {
     const f = o.filtro ?? filtro;
     const q = new URLSearchParams(
       Object.entries({
         filtro: f === "todas" ? "" : f,
-        busca,
         c: o.c === undefined ? (aberta?.id ?? "") : (o.c ?? ""),
       }).filter(([, v]) => v),
     );
-    // outro filtro começa de novo com 30; abrir uma conversa não encolhe a lista
-    return comQuantos(`/conversas${q.size ? `?${q}` : ""}`, o.qt ?? (f === filtro ? qt : PAGINA_CONTATOS));
+    return `/conversas${q.size ? `?${q}` : ""}`;
   };
 
   const filtros: [Filtro, string, number][] = [
@@ -180,7 +127,7 @@ export default async function ConversasCliente({
       : "ia";
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 lg:min-h-0 lg:flex-1">
+    <div data-rolagem-normal className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 lg:min-h-0 lg:flex-1">
       {/* título e filtros numa linha só: a conversa fica com o resto da tela, sem rolar a página */}
       <div
         className={`flex flex-wrap items-center justify-between gap-3 ${aberta ? "max-lg:hidden" : ""}`}
@@ -209,6 +156,7 @@ export default async function ConversasCliente({
               key={f}
               href={link({ filtro: f })}
               scroll={false}
+              prefetch={false}
               aria-current={filtro === f ? "true" : undefined}
               className={`rounded-md px-3 py-1.5 text-[13px] transition ${filtro === f ? "bg-marca font-medium text-white" : "text-tinta-media hover:bg-realce hover:text-tinta"}`}
             >
@@ -226,84 +174,17 @@ export default async function ConversasCliente({
       <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         {/* lista */}
         <section
-          className={`cartao flex min-h-0 flex-col overflow-hidden ${aberta ? "max-lg:hidden" : ""}`}
+          // no celular também tem altura fixa: é a lista que rola, e só o que está à vista fica carregado
+          className={`cartao flex min-h-0 flex-col overflow-hidden max-lg:h-[calc(100dvh-7.5rem)] ${aberta ? "max-lg:hidden" : ""}`}
         >
-          <form method="get" className="border-b border-linha p-3">
-            {filtro !== "todas" && (
-              <input type="hidden" name="filtro" value={filtro} />
-            )}
-            <label className="flex items-center gap-2 rounded-full border border-linha bg-superficie-2 px-3.5 py-2 text-sm text-tinta-suave">
-              <Search className="size-4 shrink-0" />
-              <input
-                name="busca"
-                defaultValue={busca}
-                placeholder="Buscar por nome ou número"
-                className="min-w-0 flex-1 bg-transparent text-tinta outline-none placeholder:text-tinta-suave"
-              />
-            </label>
-          </form>
-          {lista.length === 0 ? (
-            <p className="p-6 text-center text-sm text-tinta-suave">
-              {busca
-                ? "Ninguém com esse nome ou número."
-                : filtro === "antigas"
-                  ? `Nenhuma conversa parada há mais de ${DIAS_ANTIGA} dias.`
-                  : "Nenhuma conversa aqui."}
-            </p>
-          ) : (
-            <ul key={`${filtro}|${busca}`} className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto">
-              {lista.map((x) => {
-                const atual = aberta?.id === x.id;
-                return (
-                  <li key={x.id}>
-                    <Link
-                      href={link({ c: x.id })}
-                      scroll={false}
-                      aria-current={atual ? "true" : undefined}
-                      className={`flex items-center gap-3 px-3.5 py-3 transition ${atual ? "bg-azul/10" : "hover:bg-realce"}`}
-                    >
-                      <FotoContato foto={fotos.get(x.id) ?? null} className="size-11" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-tinta">
-                            <NomeContato nome={x.grupoSyn ?? x.nome} telefone={x.telefone} />
-                          </span>
-                          <span
-                            className={`shrink-0 text-[11px] ${x.naoLidas ? "font-semibold text-[#2f7d57]" : "text-tinta-suave"}`}
-                          >
-                            {quando(x.ultimaEm)}
-                          </span>
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-2">
-                          <span className="flex min-w-0 flex-1 items-center gap-1 text-[12.5px] text-tinta-suave">
-                            {x.ultimaOrigem === "ia" && (
-                              <Bot
-                                aria-label="IA:"
-                                className="size-3.5 shrink-0 text-azul"
-                              />
-                            )}
-                            {x.ultimaOrigem === "humano" && (
-                              <UserRound
-                                aria-label="Equipe:"
-                                className="size-3.5 shrink-0 text-laranja-suave"
-                              />
-                            )}
-                            <span className="truncate">{x.ultimoTexto}</span>
-                          </span>
-                          {x.naoLidas > 0 && (
-                            <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[#25d366] px-1.5 text-[11px] font-bold text-[#0b141a]">
-                              {x.naoLidas > 99 ? "99+" : x.naoLidas}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-              {doFiltro.length > lista.length && <CarregarAoRolar href={link({ qt: qt + PAGINA_CONTATOS }) + (quantas > PAGINA_MENSAGENS ? `&ver=${quantas}` : "")} />}
-            </ul>
-          )}
+          <ListaDoCliente
+            key={filtro}
+            filtro={filtro}
+            primeiras={primeiras.linhas}
+            total={primeiras.total}
+            aberta={aberta?.id}
+            vazio={filtro === "antigas" ? `Nenhuma conversa parada há mais de ${DIAS_ANTIGA} dias.` : "Nenhuma conversa aqui."}
+          />
         </section>
 
         {/* conversa aberta, com cara de WhatsApp */}

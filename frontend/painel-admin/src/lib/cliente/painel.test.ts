@@ -8,14 +8,15 @@ import {
   canaisCliente,
   clientesPainel,
   configuracaoCliente,
-  conversasPainel,
   fichaContato,
   definirForaDoHorario,
   definirPlanoCliente,
   numerosInicio,
+  resumoConversas,
   resumoHorarios,
   salvarHorarioCliente,
 } from "./painel";
+import { blocoDoCliente, contarFiltros, type Filtro } from "./conversas-lista";
 
 let db: Db;
 let alfa: string;
@@ -54,15 +55,19 @@ describe("telas do painel do cliente (layout SYN)", () => {
     await conversa(alfa, "Ana", [{ origem: "paciente", min: 60 }, { origem: "ia", min: 59, texto: "Obrigada!" }], "encerrada");
     await conversa(beta, "João", [{ origem: "paciente", min: 10 }]);
 
-    const todas = await conversasPainel(db, alfa, "todas");
-    expect(todas.lista.map((c) => c.nome)).toEqual(["Maria", "Ana"]);
-    expect(todas.totais).toEqual({ todas: 2, nao_lidas: 1, resolvidas: 1 });
-    expect(todas.lista[0]).toMatchObject({ naoLidas: 1, ultimoTexto: "Olá, gostaria de mais informações", status: "ia" }); // a IA respondeu por último → "Com a IA" (04/12/2026)
-    expect(todas.lista[1].status).toBe("resolvida");
-    expect((await conversasPainel(db, alfa, "nao_lidas")).lista.map((c) => c.nome)).toEqual(["Maria"]);
-    expect((await conversasPainel(db, alfa, "resolvidas")).lista.map((c) => c.nome)).toEqual(["Ana"]);
-    expect((await conversasPainel(db, alfa, "todas", "mar")).lista.map((c) => c.nome)).toEqual(["Maria"]);
-    expect((await conversasPainel(db, beta, "todas")).lista.map((c) => c.nome)).toEqual(["João"]);
+    const todas = await resumoConversas(db, alfa);
+    expect(todas.map((c) => c.nome)).toEqual(["Maria", "Ana"]);
+    expect(contarFiltros(todas)).toEqual({ todas: 2, nao_lidas: 1, ia: 1, equipe: 0, resolvidas: 1, antigas: 0 });
+    expect(todas[0]).toMatchObject({ naoLidas: 1, status: "ia" }); // a IA respondeu por último → "Com a IA" (04/12/2026)
+    expect(todas[1].status).toBe("resolvida");
+    const nomes = async (id: string, filtro: Filtro, busca?: string) => (await blocoDoCliente(db, id, { filtro, bloco: 0, busca })).linhas.map((l) => l.nome);
+    expect((await blocoDoCliente(db, alfa, { filtro: "todas", bloco: 0 })).linhas[0].texto).toBe("Olá, gostaria de mais informações");
+    expect(await nomes(alfa, "nao_lidas")).toEqual(["Maria"]);
+    expect(await nomes(alfa, "resolvidas")).toEqual(["Ana"]);
+    expect(await nomes(alfa, "todas", "mar")).toEqual(["Maria"]);
+    expect(await nomes(alfa, "resolvidas", "mar")).toEqual([]);
+    expect(await nomes(beta, "todas")).toEqual(["João"]);
+    expect(await nomes(beta, "todas", "maria")).toEqual([]);
   });
 
   it("clientes e atendimentos: contagens certas e só da clínica", async () => {
