@@ -41,6 +41,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
   // 18/12/2026: o item "Reservas" só aparece com as reservas de mesa ligadas
   const cfgReservas = await (await import("@/lib/reservas")).lerConfigReservas(banco, c.clinicaId);
   const reservas = cfgReservas.ligado || cfgReservas.semAgenda;
+  const cardapio = (await import("@/lib/exclusivos")).temExclusiva(c.clinicaNome, "cardapio");
   const catalogos = await (await import("@/lib/catalogos")).catalogosLigados(banco, c.clinicaId);
   // 10/12/2026: sino de avisos (bolinha vermelha até o cliente fazer; popup quando chega algo novo)
   const sino = <SinoAvisos avisos={await avisosDoCliente(banco, c.clinicaId)} />;
@@ -49,7 +50,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
     <div data-estilo={estilo} className="syn-fundo min-h-dvh text-tinta">
       {/* o que muda no admin aparece aqui sozinho */}
       <AtualizarSozinho segundos={30} />
-      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} formulario={formulario} sino={sino} reservas={reservas} catalogos={catalogos} />
+      <MenuCelular logo={<LogoSyn tamanho="text-[26px]" />} rodape={plano} bloqueados={bloqueados} formulario={formulario} sino={sino} reservas={reservas} catalogos={catalogos} cardapio={cardapio} />
       <div className="mx-auto flex max-w-[1440px] gap-0 lg:gap-6 lg:p-5">
         <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-[210px] shrink-0 flex-col gap-8 overflow-y-auto rounded-[22px] border border-linha bg-superficie px-3 py-6 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.35)] lg:flex">
           <div className="flex items-center justify-between gap-2 pl-3">
@@ -58,7 +59,7 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
             </Link>
             {sino}
           </div>
-          <ItensMenu bloqueados={bloqueados} formulario={formulario} reservas={reservas} catalogos={catalogos} />
+          <ItensMenu bloqueados={bloqueados} formulario={formulario} reservas={reservas} catalogos={catalogos} cardapio={cardapio} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-2">

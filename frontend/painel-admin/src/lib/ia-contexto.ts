@@ -465,8 +465,10 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const comReservas = iaReserva(await lerConfigReservas(db, clinicaId), simulacao);
   const { BLOCO_RESERVAS_FERRAMENTAS, blocoReservasLivres } = await import("./reservas-ferramentas");
   const extras = [BLOCO_SEGURANCA, prioridade, blocoComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null)), ia && !ia.agenda ? (comReservas ? BLOCO_SEM_AGENDA_COM_RESERVA : BLOCO_SEM_AGENDA) : "", ia?.agenda && !real ? BLOCO_SINAL_AGENDA : "", real ? "" : regras, (await querSinalDeEquipe(db, clinicaId)) ? BLOCO_SINAL_EQUIPE : "", await blocoBase(db, clinicaId), blocoArquivosIa((await arquivosEnviaveis(db, clinicaId)).map((a) => a.nome))].filter(Boolean);
+  // cardápio mandado pela tela Cardápio (28/12/2026): vale mais do que preço antigo escrito no prompt
+  const cardapio = await (await import("./cardapio")).blocoCardapioVale(db, clinicaId);
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
-  const fixo = [...extras, prompt, ...(datas ? [datas] : []), ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
+  const fixo = [...extras, prompt, ...(cardapio ? [cardapio] : []), ...(datas ? [datas] : []), ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
   return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora, simulacao) : ""].filter(Boolean);
 }

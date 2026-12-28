@@ -55,6 +55,8 @@ export const ACOES: Record<string, Acao> = {
   "contrato.acesso": { rotulo: "Mudou acesso aos contratos", frase: "mudou o acesso aos contratos de {alvo}", tipo: "alterou" },
   "conversa.apagar": { rotulo: "Apagou uma conversa", frase: "apagou uma conversa de {alvo}", tipo: "apagou" },
   "ia.comportamento": { rotulo: "Mudou o comportamento da IA", frase: "mudou os nichos do comportamento da IA", tipo: "alterou" },
+  "ia.cardapio.trocar": { rotulo: "Trocou o cardápio", frase: "mandou um cardápio novo de {alvo}", tipo: "alterou" },
+  "ia.cardapio.corrigir": { rotulo: "Corrigiu o cardápio", frase: "corrigiu o texto do cardápio de {alvo}", tipo: "alterou" },
   "ia.catalogos.ligar": { rotulo: "Ligou ou desligou a tela Catálogos", frase: "mudou a tela Catálogos do cliente {alvo}", tipo: "alterou" },
   "ia.catalogo.adicionar": { rotulo: "Adicionou catálogo", frase: "adicionou um catálogo do cliente {alvo}", tipo: "criou" },
   "ia.catalogo.trocar": { rotulo: "Mudou catálogo", frase: "mudou um catálogo do cliente {alvo}", tipo: "alterou" },

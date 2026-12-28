@@ -46,13 +46,13 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:caminho*", headers: CABECALHOS },
       // o PDF da base de dados aparece dentro da própria tela do painel (28/12/2026); só PDF e imagem saem daqui
-      {
-        source: "/api/clinicas/:id/base/:item",
+      ...["/api/clinicas/:id/base/:item", "/api/portal/cardapio"].map((source) => ({
+        source,
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         ],
-      },
+      })),
     ];
   },
   // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)

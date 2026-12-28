@@ -14,6 +14,8 @@ const normal = (nome: string) =>
 const EXCLUSIVAS = {
   /** Reservas de mesa: Rock's Pizza Bar / Rocks Pizzaria. */
   reservas: [/^rocks?\b/],
+  /** Tela Cardápio no painel do cliente (28/12/2026). */
+  cardapio: [/^rocks?\b/],
 } as const;
 export type Exclusiva = keyof typeof EXCLUSIVAS;
 

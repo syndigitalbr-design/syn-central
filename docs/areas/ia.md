@@ -46,6 +46,8 @@ em `frontend/painel-admin/src/lib`.
 - A cópia que o WhatsApp devolve ("[documento] Cardápio") é reconhecida como da IA, para não parecer que a equipe assumiu.
 - **Trocar o arquivo (28/12/2026, `receberArquivoDaBase`):** o arquivo novo muda juntos o texto que a IA lê e o PDF que ela
   manda. **Cardápio e preços ficam só na Base de dados, nunca copiados no prompt**: o prompt manda "use o cardápio da base".
+- **Cardápio mandado pelo cliente (28/12/2026, `cardapio.ts`):** depois do prompt vai o bloco "CARDÁPIO QUE VALE": itens e
+  preços são os do cardápio, mesmo que o prompt tenha outro. Rodízio, promoções, entrega e regras seguem o prompt.
 - Limites: só na Evolution (a API oficial da Meta pede link público; ainda não feito). Arquivos anexados antes de
   18/12/2026 não têm o original guardado: precisa anexar de novo. Testes em `arquivos-ia.test.ts`.
 
