@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import { baseConhecimento } from "@/db/schema";
-import { corrigirCardapio, enviarCardapio, lerCardapio, MAX_ENVIOS_POR_DIA } from "./cardapio";
+import { adotarCardapios, corrigirCardapio, enviarCardapio, lerCardapio, MAX_ENVIOS_POR_DIA } from "./cardapio";
 import { criarClinica } from "./clinicas";
 import { temExclusiva } from "./exclusivos";
 import { adicionarNaBase, arquivosEnviaveis, guardarArquivoDaBase, lerArquivoDaBase, montarSistema } from "./ia-contexto";
@@ -58,6 +58,31 @@ describe("cardápio do cliente", () => {
     expect(await lerCardapio(db, outra)).toBeNull();
     expect((await sistema(outra)).join()).not.toMatch(/Atum|CARDÁPIO QUE VALE/);
     await expect(corrigirCardapio(db, QUEM, outra, "x")).rejects.toThrow(/primeiro/);
+  });
+
+  it("o cardápio que a IA já mandava aparece anexado nas duas telas, sem mandar de novo", async () => {
+    const lido = `Bacon 86,00 ${"x".repeat(600)}`;
+    // nada na base: não inventa
+    expect(await adotarCardapios(db)).toBe(0);
+    for (const c of [rocks, outra]) {
+      await adicionarNaBase(db, null, c, { nome: "Cardápio", texto: lido, origem: "arquivo" });
+      const p = await adicionarNaBase(db, null, c, { nome: "Cardápio completo em PDF", texto: "8 páginas", origem: "arquivo" });
+      await guardarArquivoDaBase(db, c, p, pdf("atual"));
+      await db.update(baseConhecimento).set({ iaEnvia: true }).where(eq(baseConhecimento.id, p));
+    }
+    expect(await adotarCardapios(db)).toBe(1); // só a Rock's
+    expect(await adotarCardapios(db)).toBe(0); // subir de novo não mexe
+    const c = await lerCardapio(db, rocks);
+    expect(c).toMatchObject({ texto: lido, tipo: "pdf", quem: "SYN" });
+    expect((await lerArquivoDaBase(db, rocks, c!.id))?.dados.toString()).toBe("%PDF-atual");
+    expect(await arquivosEnviaveis(db, rocks)).toEqual([{ id: c!.id, nome: "Cardápio" }]);
+    expect((await arquivosEnviaveis(db, outra)).map((a) => a.nome)).toEqual(["Cardápio completo em PDF"]);
+    // o prompt já confere com este; a regra "vale o cardápio" só entra quando mandarem um novo
+    expect((await sistema(rocks)).join()).not.toContain("CARDÁPIO QUE VALE");
+    await enviarCardapio(db, QUEM, rocks, pdf("novo"), ler("Bacon 95"));
+    expect((await sistema(rocks)).join()).toContain("CARDÁPIO QUE VALE");
+    expect(await adotarCardapios(db)).toBe(0);
+    expect((await lerCardapio(db, rocks))?.texto).toBe("Bacon 95");
   });
 
   it("arquivo errado, leitura que falha e excesso de envios não mexem no que vale", async () => {

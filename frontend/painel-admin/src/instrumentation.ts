@@ -17,6 +17,13 @@ export async function register() {
   } catch (e) {
     console.error("[comportamento da IA]", e instanceof Error ? e.message : e);
   }
+  // 28/12/2026: o cardápio que a IA já mandava aparece anexado no painel do cliente e no admin
+  try {
+    const { db } = await import("./db");
+    await (await import("./lib/cardapio")).adotarCardapios(await db());
+  } catch (e) {
+    console.error("[cardápio]", e instanceof Error ? e.message : e);
+  }
   const { iniciarAtendente } = await import("./lib/ia-atendente-loop");
   await iniciarAtendente();
 }

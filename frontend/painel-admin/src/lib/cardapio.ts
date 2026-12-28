@@ -1,10 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
-import { baseConhecimento, preferencias } from "@/db/schema";
+import { baseArquivos, baseConhecimento, clinicas, preferencias } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import type { Quem } from "./catalogos";
 import { hojeDoCliente } from "./datas-especiais";
+import { temExclusiva } from "./exclusivos";
 import { acharArquivoPeloNome, BASE_MAX_CARACTERES, itensComArquivo, listarBase, receberArquivoDaBase, TIPOS_ARQUIVO_ENVIAVEL } from "./ia-contexto";
 import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "./transcrever";
 
@@ -18,7 +19,7 @@ import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "./transcrever";
 export const NOME_CARDAPIO = "Cardápio";
 /** Cada envio é uma leitura paga pela SYN. */
 export const MAX_ENVIOS_POR_DIA = 10;
-type Marca = { em: string; quem: string; dia: string; envios: number };
+type Marca = { em: string; quem: string; dia: string; envios: number; adotado?: boolean };
 export type Cardapio = { id: string; texto: string; tipo: "pdf" | "imagem" | null; versao: number; em: string | null; quem: string | null; ilegiveis: number };
 
 const chave = (clinicaId: string) => `cardapio:${clinicaId}`;
@@ -83,6 +84,44 @@ export async function enviarCardapio(
   avisarTelaMudou();
 }
 
+/** Texto menor que isto é só um recado ("PDF com 8 páginas"), não o cardápio lido. */
+const TEXTO_MINIMO = 500;
+
+/**
+ * O cardápio que a IA JÁ mandava antes desta tela existir (28/12/2026): vira o "Cardápio" das duas telas,
+ * com o PDF anexado e o texto já lido. Roda quando o painel sobe; quem já tem não muda. Nada é apagado:
+ * os outros itens de cardápio só ficam desligados.
+ */
+export async function adotarCardapios(db: Db): Promise<number> {
+  let feitos = 0;
+  for (const c of await db.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas)) {
+    if (!temExclusiva(c.nome, "cardapio") || (await lerMarca(db, c.id))) continue;
+    const itens = (await listarBase(db, c.id)).filter((i) => i.origem === "arquivo" && i.ativo && /^cardapio\b/.test(semAcento(i.nome)));
+    const arquivos = await itensComArquivo(db, c.id);
+    const principal = acharArquivoPeloNome(itens, NOME_CARDAPIO);
+    const comPdf = [principal, ...itens.filter((i) => i.iaEnvia)].find((i) => i && arquivos.get(i.id)?.tipo === "application/pdf");
+    const lido = [principal, comPdf].find((i) => i && i.texto.trim().length >= TEXTO_MINIMO);
+    if (!comPdf || !lido) continue;
+    const alvo = principal ?? comPdf;
+    const [arquivo] = await db.select().from(baseArquivos).where(and(eq(baseArquivos.baseId, comPdf.id), eq(baseArquivos.clinicaId, c.id)));
+    if (!arquivo) continue;
+    await db.transaction(async (tx) => {
+      if (alvo.id !== comPdf.id) await tx.insert(baseArquivos).values({ ...arquivo, baseId: alvo.id }).onConflictDoNothing();
+      await tx
+        .update(baseConhecimento)
+        .set({ nome: NOME_CARDAPIO, texto: lido.texto, iaEnvia: true, arquivoTipo: comPdf.arquivoTipo, arquivoBytes: comPdf.arquivoBytes, atualizadoEm: new Date() })
+        .where(and(eq(baseConhecimento.id, alvo.id), eq(baseConhecimento.clinicaId, c.id)));
+      const outros = itens.filter((i) => i.id !== alvo.id).map((i) => i.id);
+      if (outros.length) await tx.update(baseConhecimento).set({ ativo: false, atualizadoEm: new Date() }).where(and(eq(baseConhecimento.clinicaId, c.id), inArray(baseConhecimento.id, outros)));
+      await gravarMarca(tx as unknown as Db, c.id, { em: arquivo.criadoEm.toISOString(), quem: "SYN", dia: "", envios: 0, adotado: true });
+    });
+    await registrarAuditoria(db, { adminId: null, acao: "ia.cardapio.trocar", alvo: c.id, depois: { quem: "SYN", adotado: comPdf.nome }, sucesso: true });
+    feitos++;
+  }
+  if (feitos) avisarTelaMudou();
+  return feitos;
+}
+
 /** Corrige o que a IA leu (ex.: um preço que ela não enxergou direito na foto). */
 export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, texto: string) {
   const t = texto.trim();
@@ -100,7 +139,9 @@ export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, te
  * antigo que tenha ficado escrito no prompt não ganha do cardápio novo.
  */
 export async function blocoCardapioVale(db: Db, clinicaId: string): Promise<string> {
-  if (!(await lerMarca(db, clinicaId)) || !(await lerCardapio(db, clinicaId))) return "";
+  const marca = await lerMarca(db, clinicaId);
+  // o que já estava no ar (adotado) foi conferido junto com o prompt: os dois continuam valendo juntos
+  if (!marca || marca.adotado || !(await lerCardapio(db, clinicaId))) return "";
   return [
     `CARDÁPIO QUE VALE: o item "### ${NOME_CARDAPIO}" da base de dados é o cardápio atual da empresa.`,
     "- Produtos, sabores, ingredientes, tamanhos e preços: use sempre os dele. Se as instruções da empresa trouxerem outro preço ou outro item, ignore o delas e use o do cardápio. Item que está nas instruções e não está no cardápio saiu: não ofereça.",

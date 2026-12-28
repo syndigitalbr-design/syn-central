@@ -48,6 +48,7 @@ em `frontend/painel-admin/src/lib`.
   manda. **Cardápio e preços ficam só na Base de dados, nunca copiados no prompt**: o prompt manda "use o cardápio da base".
 - **Cardápio mandado pelo cliente (28/12/2026, `cardapio.ts`):** depois do prompt vai o bloco "CARDÁPIO QUE VALE": itens e
   preços são os do cardápio, mesmo que o prompt tenha outro. Rodízio, promoções, entrega e regras seguem o prompt.
+  O PDF que já estava na base é adotado quando o painel sobe (`adotarCardapios`), sem esse bloco até chegar um novo.
 - Limites: só na Evolution (a API oficial da Meta pede link público; ainda não feito). Arquivos anexados antes de
   18/12/2026 não têm o original guardado: precisa anexar de novo. Testes em `arquivos-ia.test.ts`.
 
