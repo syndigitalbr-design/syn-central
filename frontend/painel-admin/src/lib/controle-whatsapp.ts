@@ -201,8 +201,15 @@ async function prepararNumeroSyn(db: Db, evo: Evolution, adminId: string | null,
       depois: { instancia: inst },
       sucesso: true,
     });
-  } else if ((await evo.status(inst)) === "conectado") {
-    return null;
+  } else {
+    const status = await evo.status(inst);
+    if (status === "conectado") return null;
+    // 28/12/2026: a conexão foi apagada na Evolution. Nasce de novo com o MESMO nome, que é por onde os
+    // grupos do painel a acham. Sem QR junto: a tentativa é aberta depois, já no modo certo (QR ou código)
+    if (status === "inexistente") {
+      await evo.criarInstancia(inst, { qrcode: false });
+      await registrarAuditoria(db, { adminId, acao: "controle.numero.recriar", depois: { instancia: inst }, sucesso: true });
+    }
   }
   return inst;
 }
@@ -249,10 +256,7 @@ export async function codigoNumeroSyn(
   const numero = normalizarNumero(numeroDigitado);
   if (!numero) throw new Error("Número inválido. Digite com DDD, ex.: (15) 99189-6694.");
   // 28/12/2026: antes pedia um QR e depois o código, na mesma tentativa, e o código nunca vinha
-  const r = await numeroDaSyn(db);
-  const conectado = !!r?.instancia && (await evo.status(r.instancia)) === "conectado";
-  const inst = await prepararNumeroSyn(db, evo, adminId, conectado);
-  if (!inst) throw new Error("O número da SYN acabou de conectar. Atualize a página.");
+  const inst = (await prepararNumeroSyn(db, evo, adminId, false)) ?? (await prepararNumeroSyn(db, evo, adminId, true))!;
   const q = await abrirTentativa(evo, inst, numero, esperaMs);
   await registrarAuditoria(db, { adminId, acao: "controle.numero.codigo", depois: { instancia: inst, numero }, sucesso: true });
   return q.codigo!;

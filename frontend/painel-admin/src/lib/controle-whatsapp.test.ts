@@ -66,6 +66,21 @@ describe("número da SYN", () => {
     expect(await codigoNumeroSyn(db, evo, null, "(15) 99189-6694")).toBe("ABCD1234");
   });
 
+  it("a conexão foi apagada na Evolution: cria de novo com o MESMO nome (os grupos continuam ligados) e dá o código", async () => {
+    const evo = evoReal();
+    (evo.status as ReturnType<typeof vi.fn>).mockResolvedValueOnce("inexistente");
+    const antes = await numeroDaSyn(db);
+    expect(await codigoNumeroSyn(db, evo, null, "(15) 99189-6694")).toBe("ABCD1234");
+    expect(evo.criarInstancia).toHaveBeenCalledExactlyOnceWith(antes!.instancia, { qrcode: false });
+    expect((await numeroDaSyn(db))!.id).toBe(antes!.id);
+  });
+
+  it("a conexão existe: não cria outra", async () => {
+    const evo = evoReal();
+    await qrNumeroSyn(db, evo, null);
+    expect(evo.criarInstancia).not.toHaveBeenCalled();
+  });
+
   it("a Evolution não devolveu nada: tenta mais uma vez e, se não der, avisa (antes a tela ficava parada)", async () => {
     const evo = evoFalsa();
     (evo.qrCode as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);

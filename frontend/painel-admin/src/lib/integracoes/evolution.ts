@@ -156,11 +156,11 @@ export function criarEvolution(cfg: Config) {
 
   return {
     /** Cria a instância. Devolve a chave própria dela (o "hash" da resposta), se vier. */
-    async criarInstancia(instancia: string): Promise<string | null> {
+    async criarInstancia(instancia: string, o: { qrcode?: boolean } = {}): Promise<string | null> {
       const { status, dados } = await chamar("POST", "/instance/create", {
         instanceName: instancia,
         integration: "WHATSAPP-BAILEYS",
-        qrcode: true,
+        qrcode: o.qrcode ?? true,
         groupsIgnore: true,
         rejectCall: false,
         ...(cfg.webhookUrl
