@@ -259,12 +259,12 @@ export async function criarGrupoDoModelo(db: Db, evo: Evolution, adminId: string
     const { numeroPadraoSyn, numerosDaSyn } = await import("./ia-grupo-dono");
     // 10/12/2026: o número da SYN que vai ser a IA é escolhido no card (sem escolha, o padrão)
     const n = (o.numeroSynId ? (await numerosDaSyn(db)).find((x) => x.id === o.numeroSynId) : null) ?? (await numeroPadraoSyn(db));
-    if (!n) throw new Error("Nenhum número da SYN conectado. Conecte em Operação → Controle e escolha o padrão em Configurações → Grupos.");
+    if (!n) throw new Error("Nenhum número da SYN conectado. Conecte em Clientes → Controle e escolha o padrão em Configurações → Grupos.");
     origem = `recurso:${n.id}`;
     instancia = n.instancia;
   } else {
     const syn = await numeroDaSyn(db);
-    if (!syn?.instancia) throw new Error("O número da SYN não está conectado. Conecte em Operação → Controle.");
+    if (!syn?.instancia) throw new Error("O número da SYN não está conectado. Conecte em Clientes → Controle.");
     instancia = syn.instancia;
   }
   const admins = doCliente ? SOCIOS_SYN.map((p) => p.numero) : [equipe.responsavel!.numero];
@@ -359,7 +359,7 @@ export async function trocarNumeroDaIa(db: Db, evo: Evolution, adminId: string |
   const jaEsta = async () => (await evo.listarGrupos(novo.instancia).catch(() => [])).some((x) => x.id === jid);
   if (!(await jaEsta())) {
     const perfil = await evo.perfil(novo.instancia).catch(() => null);
-    if (!perfil?.numero) throw new Error(`O ${novo.nome} não está conectado. Conecte em Operação → Controle.`);
+    if (!perfil?.numero) throw new Error(`O ${novo.nome} não está conectado. Conecte em Clientes → Controle.`);
     if (!c.instancia) throw new Error(`Coloque o ${novo.nome} no grupo pelo celular e tente de novo.`);
     try {
       await evo.adicionarAoGrupo(c.instancia, jid, [perfil.numero]);

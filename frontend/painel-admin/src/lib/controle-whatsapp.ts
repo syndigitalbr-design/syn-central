@@ -167,16 +167,11 @@ export async function estadoNumeroSyn(
 }
 
 /**
- * Gera o QR Code para conectar o número da SYN. Sem instância ainda: cria a "syn-central" (já com
- * as mensagens indo para o painel) e a marca como principal. `trocar` = desconecta o número atual
- * antes (para escanear com outro celular).
+ * Deixa a conexão da SYN pronta para um QR ou código NOVO. Sem instância ainda: cria a "syn-central"
+ * (já com as mensagens indo para o painel) e a marca como principal. `trocar` = desconecta o número
+ * atual antes. Devolve o nome da instância, ou null se já está conectada (e não é para trocar).
  */
-export async function qrNumeroSyn(
-  db: Db,
-  evo: Evolution,
-  adminId: string | null,
-  trocar = false,
-): Promise<string | null> {
+async function prepararNumeroSyn(db: Db, evo: Evolution, adminId: string | null, trocar: boolean): Promise<string | null> {
   let r = await numeroDaSyn(db);
   if (!r?.instancia) {
     if ((await evo.status(NOME_INSTANCIA_SYN)) === "inexistente")
@@ -209,13 +204,32 @@ export async function qrNumeroSyn(
   } else if ((await evo.status(inst)) === "conectado") {
     return null;
   }
-  await evo.desconectar(inst);
-  const q = await evo.qrCode(inst);
-  avisarTelaMudou();
-  if (!q) return null;
-  return q.base64.startsWith("data:")
-    ? q.base64
-    : `data:image/png;base64,${q.base64}`;
+  return inst;
+}
+
+/**
+ * Abre UMA tentativa de conexão. Com uma já aberta, a Evolution devolve a mesma de novo (um QR pedido
+ * antes nunca vira código): por isso fecha a anterior primeiro. Se não vier nada, tenta mais uma vez.
+ */
+async function abrirTentativa(evo: Evolution, inst: string, numero: string | undefined, esperaMs: number) {
+  for (let vez = 0; vez < 2; vez++) {
+    if (vez) await new Promise((ok) => setTimeout(ok, esperaMs));
+    await evo.desconectar(inst);
+    const q = await evo.qrCode(inst, numero);
+    if (q && (!numero || q.codigo)) {
+      avisarTelaMudou();
+      return q;
+    }
+  }
+  throw new Error(`A conexão do número da SYN travou na Evolution e não gerou ${numero ? "o código" : "o QR Code"}. Reinicie a conexão "${inst}" no Evolution Manager (Restart) e tente de novo.`);
+}
+
+/** Gera o QR Code para conectar o número da SYN (null = já está conectado). */
+export async function qrNumeroSyn(db: Db, evo: Evolution, adminId: string | null, trocar = false, esperaMs = 2000): Promise<string | null> {
+  const inst = await prepararNumeroSyn(db, evo, adminId, trocar);
+  if (!inst) return null;
+  const { base64 } = await abrirTentativa(evo, inst, undefined, esperaMs);
+  return base64.startsWith("data:") ? base64 : `data:image/png;base64,${base64}`;
 }
 
 /**
@@ -230,19 +244,18 @@ export async function codigoNumeroSyn(
   evo: Evolution,
   adminId: string | null,
   numeroDigitado: string,
+  esperaMs = 2000,
 ): Promise<string> {
   const numero = normalizarNumero(numeroDigitado);
   if (!numero) throw new Error("Número inválido. Digite com DDD, ex.: (15) 99189-6694.");
-  // reaproveita o preparo do QR (cria a conexão se faltar, desconecta o número atual)
+  // 28/12/2026: antes pedia um QR e depois o código, na mesma tentativa, e o código nunca vinha
   const r = await numeroDaSyn(db);
   const conectado = !!r?.instancia && (await evo.status(r.instancia)) === "conectado";
-  await qrNumeroSyn(db, evo, adminId, conectado);
-  const inst = (await numeroDaSyn(db))!.instancia!;
-  const q = await evo.qrCode(inst, numero);
-  avisarTelaMudou();
-  if (!q?.codigo) throw new Error("A Evolution não devolveu o código. Tente de novo em alguns segundos (ou use o QR Code).");
+  const inst = await prepararNumeroSyn(db, evo, adminId, conectado);
+  if (!inst) throw new Error("O número da SYN acabou de conectar. Atualize a página.");
+  const q = await abrirTentativa(evo, inst, numero, esperaMs);
   await registrarAuditoria(db, { adminId, acao: "controle.numero.codigo", depois: { instancia: inst, numero }, sucesso: true });
-  return q.codigo;
+  return q.codigo!;
 }
 
 // ── Grupos ──

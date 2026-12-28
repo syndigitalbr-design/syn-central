@@ -26,7 +26,7 @@ export async function AbaGrupos() {
               <p className="text-sm font-semibold text-falha">
                 Nenhum número da SYN conectado.{" "}
                 <Link href="/controle" className="underline">
-                  Conectar em Operação → Controle
+                  Conectar em Clientes → Controle
                 </Link>
               </p>
             ) : (

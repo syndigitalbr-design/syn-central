@@ -77,7 +77,7 @@ export async function acaoCriarGrupoModelo(id: string, modelo: string, _: Result
     try {
       await montarN8nDoGrupo(banco, await n8n(), admin.id, g.id);
     } catch {
-      extra += " (O fluxo no n8n não foi criado agora; o grupo funciona do mesmo jeito. Dá para montar em Operação → Controle.)";
+      extra += " (O fluxo no n8n não foi criado agora; o grupo funciona do mesmo jeito. Dá para montar em Clientes → Controle.)";
     }
   });
   if (r?.ok) r.ok += extra;

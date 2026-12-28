@@ -58,7 +58,7 @@ export function CriarGrupo({ clinicaId, nomeCliente, modelo, pessoas, numerosSyn
           (numerosSyn.length > 0 ? (
             <EscolherNumeroSyn numeros={numerosSyn} padrao={padraoSyn} rotulo="🤖 Número da SYN que vai ser a IA" />
           ) : (
-            <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">Nenhum número da SYN conectado. Conecte em Operação → Controle.</p>
+            <p className="rounded-xl bg-[#b4403a] px-3 py-2 font-bold text-white">Nenhum número da SYN conectado. Conecte em Clientes → Controle.</p>
           ))}
       </Formulario>
       <p className="text-xs text-tinta-suave">5 segundos depois de criar, chega &quot;✅ Grupo criado!&quot; lá dentro.</p>

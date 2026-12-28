@@ -357,7 +357,7 @@ export function criarEvolution(cfg: Config) {
       }
       if (!id)
         throw new Error(
-          `O WhatsApp não criou o grupo (${motivo}). Dá para resolver assim: crie o grupo pelo celular, coloque nele o número da SYN e ligue em Operação → Controle → Grupos → "Ligar um grupo que já existe".`,
+          `O WhatsApp não criou o grupo (${motivo}). Dá para resolver assim: crie o grupo pelo celular, coloque nele o número da SYN e ligue em Clientes → Controle → Grupos → "Ligar um grupo que já existe".`,
         );
       if (descricao) {
         const jid = id;

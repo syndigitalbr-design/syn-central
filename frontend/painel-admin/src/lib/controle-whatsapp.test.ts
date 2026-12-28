@@ -49,6 +49,31 @@ describe("número da SYN", () => {
     expect(evo.qrCode).toHaveBeenLastCalledWith(expect.any(String), "5515991896694");
     await expect(codigoNumeroSyn(db, evo, null, "123")).rejects.toThrow(/Número inválido/);
   });
+
+  // 28/12/2026: como a Evolution de verdade: com uma tentativa já aberta, devolve a mesma, sem código
+  const evoReal = () => {
+    let aberta: { base64: string; codigo: string | null } | null = null;
+    const evo = evoFalsa();
+    (evo.desconectar as ReturnType<typeof vi.fn>).mockImplementation(async () => void (aberta = null));
+    (evo.qrCode as ReturnType<typeof vi.fn>).mockImplementation(async (_i: string, n?: string) => (aberta ??= { base64: "QR", codigo: n ? "ABCD1234" : null }));
+    return evo;
+  };
+
+  it("desconectado: o código vem de primeira, e também depois de ter aberto o QR", async () => {
+    const evo = evoReal();
+    expect(await codigoNumeroSyn(db, evo, null, "(15) 99189-6694")).toBe("ABCD1234");
+    await qrNumeroSyn(db, evo, null);
+    expect(await codigoNumeroSyn(db, evo, null, "(15) 99189-6694")).toBe("ABCD1234");
+  });
+
+  it("a Evolution não devolveu nada: tenta mais uma vez e, se não der, avisa (antes a tela ficava parada)", async () => {
+    const evo = evoFalsa();
+    (evo.qrCode as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    expect(await qrNumeroSyn(db, evo, null, false, 0)).toContain("QR");
+    (evo.qrCode as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    await expect(qrNumeroSyn(db, evo, null, false, 0)).rejects.toThrow(/travou/);
+    await expect(codigoNumeroSyn(db, evo, null, "(15) 99189-6694", 0)).rejects.toThrow(/travou/);
+  });
 });
 
 describe("grupos do Controle", () => {

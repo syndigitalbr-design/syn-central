@@ -64,7 +64,7 @@ export async function ControleDoGrupo({ clinicaId, contato }: { clinicaId: strin
         <div className="min-w-0 flex-1 basis-72 space-y-1">
           <p className="font-bold">{FRASES[g.ia]}</p>
           <p className="text-xs opacity-80">
-            Só este grupo. Os pacientes no privado do cliente nunca são respondidos por aqui. Número da SYN que responde: <b>{atual ? atual.nome : "não achei (conecte em Operação → Controle)"}</b>.
+            Só este grupo. Os pacientes no privado do cliente nunca são respondidos por aqui. Número da SYN que responde: <b>{atual ? atual.nome : "não achei (conecte em Clientes → Controle)"}</b>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quem responde neste grupo">
