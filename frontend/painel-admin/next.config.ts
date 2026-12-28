@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:caminho*", headers: CABECALHOS },
       // o PDF da base de dados aparece dentro da própria tela do painel (28/12/2026); só PDF e imagem saem daqui
-      ...["/api/clinicas/:id/base/:item", "/api/portal/cardapio"].map((source) => ({
+      ...["/api/clinicas/:id/base/:item", "/api/clinicas/:id/cardapio", "/api/portal/cardapio"].map((source) => ({
         source,
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

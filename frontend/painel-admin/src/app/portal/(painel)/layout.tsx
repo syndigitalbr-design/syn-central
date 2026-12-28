@@ -62,7 +62,8 @@ export default async function LayoutPainelCliente({ children }: { children: Reac
           <ItensMenu bloqueados={bloqueados} formulario={formulario} reservas={reservas} catalogos={catalogos} cardapio={cardapio} />
           <div className="mt-auto px-1">{plano}</div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-2">
+        {/* relative: textos só para leitor de tela (sr-only) ficam presos aqui; sem isso esticavam a página e ela rolava no vazio (28/12/2026) */}
+        <main className="relative min-w-0 flex-1 px-4 py-5 sm:px-6 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-2">
           {c.admin && (
             <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-azul/50 bg-azul/15 px-4 py-2.5 text-sm text-azul-suave">
               <ShieldCheck aria-hidden className="size-4 shrink-0" />

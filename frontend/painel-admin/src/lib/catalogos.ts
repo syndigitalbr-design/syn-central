@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "@/db";
-import { baseArquivos, baseConhecimento, preferencias } from "@/db/schema";
+import { baseArquivos, baseConhecimento, preferencias, clinicas } from "@/db/schema";
+import { soCardapio } from "./exclusivos";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
 import { hojeDoCliente } from "./datas-especiais";
@@ -42,7 +43,10 @@ const chave = (clinicaId: string) => `catalogos:${clinicaId}`;
 /** A tela Catálogos aparece no painel do cliente? (a SYN liga por cliente, na Base de dados do admin) */
 export async function catalogosLigados(db: Db, clinicaId: string): Promise<boolean> {
   const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chave(clinicaId)));
-  return (p?.v as { ligado?: boolean } | undefined)?.ligado === true;
+  if ((p?.v as { ligado?: boolean } | undefined)?.ligado !== true) return false;
+  // quem tem a tela Cardápio (Rock's) usa só ela
+  const [c] = await db.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, clinicaId));
+  return !!c && !soCardapio(c.nome);
 }
 
 export async function ligarCatalogos(db: Db, adminId: string, clinicaId: string, ligado: boolean) {

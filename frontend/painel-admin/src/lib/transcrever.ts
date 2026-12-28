@@ -15,7 +15,9 @@ const MODELO_LEITURA = "claude-haiku-5-5";
 const PEDIDO =
   "Transcreva FIELMENTE todo o conteúdo deste arquivo em texto simples, em português, para servir de base de dados de um atendente. " +
   "Mantenha todos os nomes, preços, quantidades, horários, endereços e observações, na mesma ordem. Use listas quando ajudar. " +
-  "Se um nome ou preço estiver ilegível, escreva [ilegível] no lugar; nunca adivinhe. " +
+  "Em PDF com mais de uma página, comece cada uma com a linha '## Página N: assunto dela' (N = a posição no arquivo) e use '### ' para as seções. " +
+  "Em cardápio ou tabela, uma linha por item, com nome, preço de cada tamanho, ingredientes e observações. " +
+  "Se um nome ou preço estiver ilegível, olhe de novo com calma; se não der mesmo, escreva no lugar dele [ilegível: o que falta e por que não deu para ler], por exemplo [ilegível: nome do prato, coberto pela foto]. Nunca adivinhe. " +
   "Não resuma, não invente e não comente: devolva só o conteúdo.";
 
 export type Anexo = { nome: string; tipo: string; dados: Buffer };

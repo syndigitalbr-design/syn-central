@@ -1,5 +1,10 @@
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { clinicas } from "@/db/schema";
 import { adminAtual } from "@/lib/auth/sessao";
+import { ehNomeDeCardapio } from "@/lib/cardapio";
+import { mudarCardapio } from "@/lib/cardapio-rota";
+import { temExclusiva } from "@/lib/exclusivos";
 import { receberArquivoDaBase } from "@/lib/ia-contexto";
 import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "@/lib/transcrever";
 
@@ -19,9 +24,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/clinicas/[id]/b
     if (!(arquivo instanceof File) || !arquivo.size) return Response.json({ erro: "Escolha um arquivo." }, { status: 400 });
     if (arquivo.size > ARQUIVO_MAX_BYTES) return Response.json({ erro: "Arquivo grande demais (máx. 8 MB)." }, { status: 400 });
     const banco = await db();
+    const nome = String(form.get("nome") ?? "").trim() || arquivo.name.replace(/\.[^.]+$/, "");
+    // cliente com a tela Cardápio: cardápio anexado por aqui também vira O cardápio (28/12/2026)
+    if (!form.get("trocarId") && ehNomeDeCardapio(nome)) {
+      const [c] = await banco.select({ nome: clinicas.nome }).from(clinicas).where(eq(clinicas.id, id));
+      if (c && temExclusiva(c.nome, "cardapio")) return mudarCardapio(form, banco, { adminId: admin.id, nome: admin.nome, lado: "admin" }, id);
+    }
     const dados = Buffer.from(await arquivo.arrayBuffer());
     const texto = await transcreverAnexo(banco, { nome: arquivo.name, tipo: arquivo.type, dados });
-    const nome = String(form.get("nome") ?? "").trim() || arquivo.name.replace(/\.[^.]+$/, "");
     const r = await receberArquivoDaBase(banco, admin.id, id, {
       nome,
       texto,

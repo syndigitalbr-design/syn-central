@@ -23,3 +23,6 @@ export type Exclusiva = keyof typeof EXCLUSIVAS;
 export const ehClienteSyn = (nome: string) => /^syn( ?(group|digital|central))?$/.test(normal(nome));
 
 export const temExclusiva = (nome: string, qual: Exclusiva) => ehClienteSyn(nome) || EXCLUSIVAS[qual].some((r) => r.test(normal(nome)));
+
+/** Tem a tela Cardápio e nada de Catálogos (28/12/2026, "será só cardápio"). A SYN tem as duas, para testar. */
+export const soCardapio = (nome: string) => !ehClienteSyn(nome) && temExclusiva(nome, "cardapio");

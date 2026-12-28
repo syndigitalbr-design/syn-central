@@ -1,8 +1,11 @@
 import { ExternalLink, FileText, Type } from "lucide-react";
+import { EditorCardapio } from "@/components/cardapio/editor";
 import { EditorCatalogos } from "@/components/catalogos/editor";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
+import { listarCardapios } from "@/lib/cardapio";
+import { soCardapio, temExclusiva } from "@/lib/exclusivos";
 import { catalogosLigados, listarCatalogos } from "@/lib/catalogos";
 import { hojeDoCliente } from "@/lib/datas-especiais";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
@@ -37,12 +40,21 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
   const { id } = await params;
   const c = await clinicaDaRota(id);
   const banco = await db();
-  const itens = await listarBase(banco, id);
+  // com a tela Cardápio (Rock's e SYN), ele tem o lugar dele no topo e sai da lista de baixo
+  const comCardapio = temExclusiva(c.nome, "cardapio");
+  const cardapios = comCardapio ? await listarCardapios(banco, id) : [];
+  const todos = await listarBase(banco, id);
+  const itens = todos.filter((i) => !cardapios.some((c) => c.id === i.id));
   const comArquivo = await itensComArquivo(banco, id);
   const [catalogos, ligados, hoje] = await Promise.all([listarCatalogos(banco, id), catalogosLigados(banco, id), hojeDoCliente(banco, id)]);
-  const total = itens.filter((i) => i.ativo).reduce((t, i) => t + i.texto.length, 0);
+  const total = todos.filter((i) => i.ativo).reduce((t, i) => t + i.texto.length, 0);
   return (
     <div className="space-y-6">
+      {comCardapio && (
+        <Painel titulo="Cardápio" faixa="amarelo" descricao={`Só mandar o PDF ou a foto: a IA lê, responde pelos preços dele e manda o arquivo para quem pedir. É o mesmo que aparece no painel de ${c.nome}.`}>
+          <EditorCardapio lista={cardapios} endereco={`/api/clinicas/${id}/cardapio`} />
+        </Painel>
+      )}
       <Painel
         titulo="Base de dados"
         faixa="verde"
@@ -71,15 +83,18 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
         </div>
       </Painel>
 
-      <Painel
-        titulo="Catálogos"
-        descricao="Os catálogos que a IA manda, em PDF ou link, com vencimento. É a mesma lista que o cliente vê na tela Catálogos do painel dele. Depois de vencer, o PDF ou o link é apagado sozinho."
-      >
-        <Formulario key={String(ligados)} acao={acaoLigarCatalogos.bind(null, id, !ligados)} textoBotao={ligados ? "Esconder do painel do cliente" : "Mostrar no painel do cliente"} variante={ligados ? "discreto" : "secundario"} className="mb-4 space-y-2" semRascunho>
-          <p className="text-sm text-tinta-suave">{ligados ? "O cliente vê a tela Catálogos e pode trocar sozinho." : "O cliente ainda não vê a tela Catálogos."}</p>
-        </Formulario>
-        <EditorCatalogos lista={catalogos} hoje={hoje} endereco={`/api/clinicas/${id}/catalogos`} />
-      </Painel>
+      {/* cliente que só usa Cardápio (Rock's): os Catálogos só aparecem se já tiver algum */}
+      {(!soCardapio(c.nome) || catalogos.length > 0) && (
+        <Painel
+          titulo="Catálogos"
+          descricao={`Os catálogos que a IA manda, em PDF ou link, com vencimento. É a mesma lista que o cliente vê na tela Catálogos do painel dele. Depois de vencer, o PDF ou o link é apagado sozinho.${comCardapio ? " O cardápio não vai aqui: use o quadro Cardápio, no topo." : ""}`}
+        >
+          <Formulario key={String(ligados)} acao={acaoLigarCatalogos.bind(null, id, !ligados)} textoBotao={ligados ? "Esconder do painel do cliente" : "Mostrar no painel do cliente"} variante={ligados ? "discreto" : "secundario"} className="mb-4 space-y-2" semRascunho>
+            <p className="text-sm text-tinta-suave">{ligados ? "O cliente vê a tela Catálogos e pode trocar sozinho." : "O cliente ainda não vê a tela Catálogos."}</p>
+          </Formulario>
+          <EditorCatalogos lista={catalogos} hoje={hoje} endereco={`/api/clinicas/${id}/catalogos`} />
+        </Painel>
+      )}
 
       {itens.length > 0 && (
         <Painel titulo="O que a IA sabe" descricao="Corrija o texto à vontade. Desmarque “Usar” para a IA ignorar um item sem apagar.">

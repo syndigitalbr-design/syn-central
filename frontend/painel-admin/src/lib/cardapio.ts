@@ -14,13 +14,15 @@ import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "./transcrever";
  * cardápio no painel dele. A IA lê tudo, passa a responder por ele e a mandar esse arquivo. É o item
  * "Cardápio" da base de dados do cliente, o mesmo que a SYN vê no admin (Base de dados).
  *
- * Diferente dos Catálogos (catalogos.ts): aqui a IA LÊ o arquivo, e só existe um.
+ * Diferente dos Catálogos (catalogos.ts): aqui a IA LÊ o arquivo. O normal é um só ("Cardápio"); se precisar,
+ * dá para ter outros ("Cardápio Bebidas"), cada um com o seu arquivo e o seu texto.
  */
 export const NOME_CARDAPIO = "Cardápio";
 /** Cada envio é uma leitura paga pela SYN. */
 export const MAX_ENVIOS_POR_DIA = 10;
-type Marca = { em: string; quem: string; dia: string; envios: number; adotado?: boolean };
-export type Cardapio = { id: string; texto: string; tipo: "pdf" | "imagem" | null; versao: number; em: string | null; quem: string | null; ilegiveis: number };
+export const MAX_CARDAPIOS = 5;
+type Marca = { em: string; quem: string; dia: string; envios: number; adotado?: boolean; por?: Record<string, string> };
+export type Cardapio = { id: string; nome: string; texto: string; tipo: "pdf" | "imagem" | null; versao: number; em: string | null; quem: string | null };
 
 const chave = (clinicaId: string) => `cardapio:${clinicaId}`;
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -33,28 +35,40 @@ async function gravarMarca(db: Db, clinicaId: string, valor: Marca) {
   await db.insert(preferencias).values({ chave: chave(clinicaId), valor }).onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: new Date() } });
 }
 
+/** "Cardápio", "Cardápio completo em PDF", "cardapio novo"… */
+export const ehNomeDeCardapio = (nome: string) => /^cardapio\b/.test(semAcento(nome));
+
 async function itemDoCardapio(db: Db, clinicaId: string) {
   return acharArquivoPeloNome((await listarBase(db, clinicaId)).filter((i) => i.origem === "arquivo"), NOME_CARDAPIO);
 }
 
-/** O cardápio que está valendo (null = ainda não tem). */
-export async function lerCardapio(db: Db, clinicaId: string): Promise<Cardapio | null> {
-  const item = await itemDoCardapio(db, clinicaId);
-  if (!item?.ativo) return null;
-  const arquivo = (await itensComArquivo(db, clinicaId)).get(item.id);
-  const marca = await lerMarca(db, clinicaId);
-  return {
-    id: item.id,
-    texto: item.texto,
-    tipo: !arquivo ? null : arquivo.tipo === "application/pdf" ? "pdf" : "imagem",
-    versao: arquivo?.em.getTime() ?? 0,
-    em: marca?.em ?? null,
-    quem: marca?.quem ?? null,
-    ilegiveis: item.texto.match(/\[ileg[ií]vel\]/gi)?.length ?? 0,
-  };
+/** Os cardápios que estão valendo (vazio = não tem). O principal vem primeiro. */
+export async function listarCardapios(db: Db, clinicaId: string): Promise<Cardapio[]> {
+  const itens = (await listarBase(db, clinicaId)).filter((i) => i.origem === "arquivo" && i.ativo && ehNomeDeCardapio(i.nome));
+  if (!itens.length) return [];
+  const [arquivos, marca] = [await itensComArquivo(db, clinicaId), await lerMarca(db, clinicaId)];
+  const principal = (n: string) => semAcento(n) === semAcento(NOME_CARDAPIO);
+  return itens
+    .sort((a, b) => Number(principal(b.nome)) - Number(principal(a.nome)))
+    .map((i) => {
+      const a = arquivos.get(i.id);
+      return { id: i.id, nome: i.nome, texto: i.texto, tipo: !a ? null : a.tipo === "application/pdf" ? "pdf" : "imagem", versao: a?.em.getTime() ?? 0, em: a?.em.toISOString() ?? null, quem: marca?.por?.[i.id] ?? marca?.quem ?? null };
+    });
+}
+/** O principal (o único, no normal). */
+export const lerCardapio = async (db: Db, clinicaId: string): Promise<Cardapio | null> => (await listarCardapios(db, clinicaId))[0] ?? null;
+
+/** "Bebidas" → "Cardápio Bebidas". */
+function nomeDoOutro(nome: string) {
+  const n = nome.replace(/[[\]|\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!n) throw new Error("Dê um nome para o outro cardápio (ex.: Bebidas).");
+  return ehNomeDeCardapio(n) ? n : `${NOME_CARDAPIO} ${n}`;
 }
 
-/** Chegou um cardápio novo: a IA lê e ele entra no lugar do que valia. Se a leitura falhar, nada muda. */
+/**
+ * Chegou um arquivo: a IA lê e ele entra no lugar do que valia. `trocar` diz qual (padrão: o principal);
+ * `outro` é o nome de um cardápio A MAIS. Se a leitura falhar, nada muda.
+ */
 export async function enviarCardapio(
   db: Db,
   quem: Quem,
@@ -62,6 +76,7 @@ export async function enviarCardapio(
   arquivo: { nome: string; tipo: string; dados: Buffer },
   ler: typeof transcreverAnexo = transcreverAnexo,
   agora = new Date(),
+  qual: { trocar?: string; outro?: string } = {},
 ): Promise<void> {
   if (!TIPOS_ARQUIVO_ENVIAVEL.includes(arquivo.tipo)) throw new Error("Mande o cardápio em PDF ou em foto (JPG, PNG ou WEBP).");
   if (arquivo.dados.length > ARQUIVO_MAX_BYTES) throw new Error("O arquivo passa de 8 MB. Diminua o PDF e tente de novo.");
@@ -69,17 +84,28 @@ export async function enviarCardapio(
   const antes = await lerMarca(db, clinicaId);
   const dia = await hojeDoCliente(db, clinicaId, agora);
   const envios = antes?.dia === dia ? antes.envios : 0;
-  if (envios >= MAX_ENVIOS_POR_DIA) throw new Error(`O limite é de ${MAX_ENVIOS_POR_DIA} envios por dia. Tente amanhã ou fale com a SYN.`);
+  // o limite é para o cliente; a SYN troca quantas vezes precisar
+  if (quem.lado === "cliente" && envios >= MAX_ENVIOS_POR_DIA) throw new Error(`O limite é de ${MAX_ENVIOS_POR_DIA} envios por dia. Tente amanhã ou fale com a SYN.`);
+
+  // confere tudo antes de gastar a leitura
+  const valendo = await listarCardapios(db, clinicaId);
+  const outro = qual.outro === undefined ? null : nomeDoOutro(qual.outro);
+  if (outro && valendo.some((c) => semAcento(c.nome) === semAcento(outro))) throw new Error(`Já existe “${outro}”. Use "Trocar" nele ou dê outro nome.`);
+  if (outro && valendo.length >= MAX_CARDAPIOS) throw new Error(`Dá para ter até ${MAX_CARDAPIOS} cardápios. Remova um antes.`);
+  if (qual.trocar && !valendo.some((c) => c.id === qual.trocar)) throw new Error("Esse cardápio não existe mais. Atualize a página.");
 
   const texto = await ler(db, arquivo);
-  const atual = await itemDoCardapio(db, clinicaId);
-  await receberArquivoDaBase(db, quem.adminId, clinicaId, { nome: NOME_CARDAPIO, texto, arquivo, trocarId: atual?.id, iaEnvia: true });
+  const trocarId = outro ? undefined : (qual.trocar ?? (await itemDoCardapio(db, clinicaId))?.id);
+  await receberArquivoDaBase(db, quem.adminId, clinicaId, { nome: outro ?? NOME_CARDAPIO, texto, arquivo, trocarId, iaEnvia: true });
   if (!antes) {
     // primeira vez: os cardápios que a SYN tinha posto à mão param de valer (desligados, não apagados)
-    const outros = (await listarBase(db, clinicaId)).filter((i) => i.ativo && semAcento(i.nome) !== semAcento(NOME_CARDAPIO) && /^cardapio\b/.test(semAcento(i.nome))).map((i) => i.id);
+    const outros = valendo.filter((c) => c.id !== trocarId).map((c) => c.id);
     if (outros.length) await db.update(baseConhecimento).set({ ativo: false, atualizadoEm: agora }).where(and(eq(baseConhecimento.clinicaId, clinicaId), inArray(baseConhecimento.id, outros)));
   }
-  await gravarMarca(db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia, envios: envios + 1 });
+  const agoraValem = await listarCardapios(db, clinicaId);
+  const mexido = trocarId ?? agoraValem.find((c) => c.nome === (outro ?? NOME_CARDAPIO))?.id;
+  const por = Object.fromEntries(agoraValem.map((c) => [c.id, c.id === mexido ? quem.nome : (c.quem ?? "SYN")]));
+  await gravarMarca(db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia, envios: envios + 1, por });
   await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.trocar", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado, arquivo: arquivo.nome }, sucesso: true });
   avisarTelaMudou();
 }
@@ -96,7 +122,7 @@ export async function adotarCardapios(db: Db): Promise<number> {
   let feitos = 0;
   for (const c of await db.select({ id: clinicas.id, nome: clinicas.nome }).from(clinicas)) {
     if (!temExclusiva(c.nome, "cardapio") || (await lerMarca(db, c.id))) continue;
-    const itens = (await listarBase(db, c.id)).filter((i) => i.origem === "arquivo" && i.ativo && /^cardapio\b/.test(semAcento(i.nome)));
+    const itens = (await listarBase(db, c.id)).filter((i) => i.origem === "arquivo" && i.ativo && ehNomeDeCardapio(i.nome));
     const arquivos = await itensComArquivo(db, c.id);
     const principal = acharArquivoPeloNome(itens, NOME_CARDAPIO);
     const comPdf = [principal, ...itens.filter((i) => i.iaEnvia)].find((i) => i && arquivos.get(i.id)?.tipo === "application/pdf");
@@ -122,14 +148,36 @@ export async function adotarCardapios(db: Db): Promise<number> {
   return feitos;
 }
 
+/**
+ * Tira um cardápio por completo (28/12/2026, "removi, sai o cardápio todo"): o texto que a IA lê e o arquivo
+ * que ela manda. Sendo o último, sai também qualquer sobra chamada "Cardápio…", inclusive em Catálogos. A
+ * marca fica, para o painel não trazer o antigo de volta quando subir e para a IA saber que está sem
+ * cardápio (`blocoCardapioVale`).
+ */
+export async function removerCardapio(db: Db, quem: Quem, clinicaId: string, id: string, agora = new Date()) {
+  const valendo = await listarCardapios(db, clinicaId);
+  const alvo = valendo.find((c) => c.id === id);
+  if (!alvo) throw new Error("Esse cardápio não existe mais. Atualize a página.");
+  const todos = await db.select({ id: baseConhecimento.id, nome: baseConhecimento.nome }).from(baseConhecimento).where(eq(baseConhecimento.clinicaId, clinicaId));
+  const saem = valendo.length > 1 ? [alvo] : todos.filter((i) => ehNomeDeCardapio(i.nome));
+  const antes = await lerMarca(db, clinicaId);
+  await db.transaction(async (tx) => {
+    // o arquivo guardado sai junto (apagar o item apaga o arquivo dele)
+    await tx.delete(baseConhecimento).where(and(eq(baseConhecimento.clinicaId, clinicaId), inArray(baseConhecimento.id, saem.map((i) => i.id))));
+    await gravarMarca(tx as unknown as Db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia: antes?.dia ?? "", envios: antes?.envios ?? 0, por: antes?.por });
+  });
+  await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.remover", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado, itens: saem.map((i) => i.nome) }, sucesso: true });
+  avisarTelaMudou();
+}
+
 /** Corrige o que a IA leu (ex.: um preço que ela não enxergou direito na foto). */
-export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, texto: string) {
-  const t = texto.trim();
+export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, id: string, texto: string) {
+  // o formulário manda as quebras de linha como CRLF
+  const t = texto.replace(/\r\n?/g, "\n").trim();
   if (!t) throw new Error("O texto está vazio.");
   if (t.length > BASE_MAX_CARACTERES) throw new Error("O texto está grande demais (máx. 80 mil letras).");
-  const item = await itemDoCardapio(db, clinicaId);
-  if (!item) throw new Error("Mande o cardápio primeiro.");
-  await db.update(baseConhecimento).set({ texto: t, atualizadoEm: new Date() }).where(and(eq(baseConhecimento.id, item.id), eq(baseConhecimento.clinicaId, clinicaId)));
+  if (!(await listarCardapios(db, clinicaId)).some((c) => c.id === id)) throw new Error("Esse cardápio não existe mais. Atualize a página.");
+  await db.update(baseConhecimento).set({ texto: t, atualizadoEm: new Date() }).where(and(eq(baseConhecimento.id, id), eq(baseConhecimento.clinicaId, clinicaId)));
   await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.corrigir", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado }, sucesso: true });
   avisarTelaMudou();
 }
@@ -140,13 +188,25 @@ export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, te
  */
 export async function blocoCardapioVale(db: Db, clinicaId: string): Promise<string> {
   const marca = await lerMarca(db, clinicaId);
+  if (!marca) return "";
+  const nomes = (await listarCardapios(db, clinicaId)).map((c) => c.nome);
+  if (!nomes.length)
+    return [
+      "SEM CARDÁPIO NO MOMENTO: o cardápio da empresa foi retirado e o novo ainda não chegou.",
+      "- Não informe preço, sabor, ingrediente nem tamanho dos itens do cardápio, nem de memória nem repetindo o que já foi dito nesta conversa. Não invente.",
+      "- Não prometa mandar o cardápio nem mande arquivo no lugar dele. Diga que ele está sendo atualizado e que a equipe passa essa informação.",
+      "- O resto continua valendo: rodízio, promoções, horários, endereço, taxa de entrega e reservas, como estão nas instruções da empresa.",
+    ].join("\n");
   // o que já estava no ar (adotado) foi conferido junto com o prompt: os dois continuam valendo juntos
-  if (!marca || marca.adotado || !(await lerCardapio(db, clinicaId))) return "";
+  if (marca.adotado) return "";
+  const varios = nomes.length > 1;
   return [
-    `CARDÁPIO QUE VALE: o item "### ${NOME_CARDAPIO}" da base de dados é o cardápio atual da empresa.`,
-    "- Produtos, sabores, ingredientes, tamanhos e preços: use sempre os dele. Se as instruções da empresa trouxerem outro preço ou outro item, ignore o delas e use o do cardápio. Item que está nas instruções e não está no cardápio saiu: não ofereça.",
+    varios
+      ? `CARDÁPIO QUE VALE: estes itens da base de dados são os cardápios atuais da empresa, e valem todos juntos: ${nomes.map((n) => `"### ${n}"`).join(", ")}.`
+      : `CARDÁPIO QUE VALE: o item "### ${nomes[0]}" da base de dados é o cardápio atual da empresa.`,
+    "- Produtos, sabores, ingredientes, tamanhos e preços: use sempre os do cardápio. Se as instruções da empresa trouxerem outro preço ou outro item, ignore o delas. Item que está nas instruções e não está no cardápio saiu: não ofereça.",
     "- Continuam valendo as instruções da empresa sobre rodízio, promoções, happy hour, aniversário, taxa de entrega, horários e sobre quando falar ou não falar de preço.",
-    `- Onde estiver [ilegível], não adivinhe: diga que a equipe confirma.`,
-    `- Pediram o cardápio: mande o arquivo "${NOME_CARDAPIO}".`,
+    "- Onde estiver [ilegível], com ou sem explicação, não adivinhe nem mostre isso à pessoa: diga que a equipe confirma.",
+    varios ? "- Pediram o cardápio: mande todos os arquivos de cardápio; se quiserem só uma parte (ex.: bebidas), mande só o dela." : `- Pediram o cardápio: mande o arquivo "${nomes[0]}".`,
   ].join("\n");
 }
