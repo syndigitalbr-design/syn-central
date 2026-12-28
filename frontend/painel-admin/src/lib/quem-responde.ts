@@ -1,6 +1,6 @@
 import { and, desc, eq, like, notLike } from "drizzle-orm";
 import type { Db } from "@/db";
-import { clinicaRegras, clinicaWhatsapp, contatos, preferencias } from "@/db/schema";
+import { clinicaIa, clinicaRegras, clinicaWhatsapp, contatos, preferencias } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
 import { mesmoNumero } from "./numero-clinica";
 import { normalizarNumero } from "./regras";
@@ -164,6 +164,54 @@ export async function ignorarNumero(db: Db, adminId: string | null, clinicaId: s
   await registrarAuditoria(db, { adminId, acao: ignorar ? "ia.contato_pessoal.bloquear" : "ia.contato_pessoal.liberar", alvo: clinicaId, depois: { numero }, sucesso: true });
   const { avisarTelaMudou } = await import("./ao-vivo");
   avisarTelaMudou();
+}
+
+// ── as duas listas no painel do CLIENTE (28/12/2026) ──
+export type ListaContatosIa = "so" | "nunca";
+export type MudancaContatosIa = { ok: true } | { confirmar: string };
+
+/**
+ * O cliente põe ou tira um número de "a IA só responde estes" (so) ou "a IA nunca responde" (nunca). São as
+ * mesmas listas do admin. Pede confirmação quando a mudança vale para TODO MUNDO: o 1º número de "só estes"
+ * cala a IA para os outros, e tirar o último faz ela responder qualquer um.
+ */
+export async function mudarListaContatosIa(
+  db: Db,
+  clinicaId: string,
+  d: { lista: ListaContatosIa; numero: string; por: boolean; confirmado: boolean; quem: "cliente" | "admin" },
+): Promise<MudancaContatosIa> {
+  if (d.lista !== "so" && d.lista !== "nunca") throw new Error("Lista inválida.");
+  const numero = normalizarNumero(d.numero);
+  if (!numero) throw new Error("Digite o número com DDD, por exemplo (11) 99999-0000.");
+  const [[ia], nunca] = await Promise.all([
+    db.select({ so: clinicaIa.numerosIa }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId)),
+    lerIgnorados(db, clinicaId),
+  ]);
+  const so = ia?.so ?? [];
+  const esta = (l: string[]) => l.some((n) => mesmoNumero(n, numero));
+  if (d.por && esta(d.lista === "so" ? nunca : so))
+    throw new Error(d.lista === "so" ? "Este número está em “A IA nunca responde”. Tire de lá primeiro." : "Este número está em “A IA só responde estes contatos”. Tire de lá primeiro.");
+  // já está como a pessoa pediu
+  if (esta(d.lista === "so" ? so : nunca) === d.por) return { ok: true };
+  if (d.lista === "nunca") {
+    await ignorarNumero(db, null, clinicaId, numero, d.por);
+    return { ok: true };
+  }
+  const depois = d.por ? [...so, numero] : so.filter((n) => !mesmoNumero(n, numero));
+  if (!d.confirmado) {
+    if (!so.length) return { confirmar: "A IA vai responder SÓ este contato e parar de responder todos os outros. Continuar?" };
+    if (!depois.length) return { confirmar: "Este é o último da lista. Sem ninguém nela, a IA volta a responder TODO MUNDO que chamar. Continuar?" };
+  }
+  await db.update(clinicaIa).set({ numerosIa: depois }).where(eq(clinicaIa.clinicaId, clinicaId));
+  // "só responde estes" precisa responder: se a IA estava desligada neste contato, liga de novo
+  if (d.por) {
+    const dele = (await db.select({ id: contatos.id, telefone: contatos.telefone }).from(contatos).where(and(eq(contatos.clinicaId, clinicaId), eq(contatos.iaLigada, false), like(contatos.telefone, `%${numero.slice(-8)}`)))).filter((c) => mesmoNumero(c.telefone, numero));
+    for (const c of dele) await db.update(contatos).set({ iaLigada: true }).where(eq(contatos.id, c.id));
+  }
+  await registrarAuditoria(db, { adminId: null, acao: "ia.numeros", alvo: clinicaId, antes: { numeros: so }, depois: { numeros: depois, quem: d.quem }, sucesso: true });
+  const { avisarTelaMudou } = await import("./ao-vivo");
+  avisarTelaMudou();
+  return { ok: true };
 }
 
 /** Contatos (sem grupos) para escolher na tela, os mais novos primeiro. */

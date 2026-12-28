@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BookOpen, Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, ScrollText, Settings, Smartphone, UtensilsCrossed, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, ScrollText, Settings, Smartphone, UserCheck, UtensilsCrossed, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -19,6 +19,7 @@ const ITENS: [string, string, typeof House][] = [
   ["/catalogos", "Catálogos", BookOpen],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
   ["/minha-ia", "Minha IA", Bot],
+  ["/contatos-ia", "Contatos da IA", UserCheck],
   ["/formulario", "Formulários", ClipboardList],
   ["/whatsapp", "WhatsApp", Smartphone],
   ["/contrato", "Contrato", FileSignature],

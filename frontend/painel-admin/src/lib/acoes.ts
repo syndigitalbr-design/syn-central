@@ -37,6 +37,8 @@ export const ACOES: Record<string, Acao> = {
   "ia.limite": { rotulo: "IA desligada pelo limite de gasto", frase: "a IA do cliente {alvo} desligou sozinha ao chegar no limite do mês", tipo: "alterou" },
   "ia.espera": { rotulo: "Mudou o tempo para a IA responder", frase: "mudou o tempo para a IA responder no cliente {alvo}", tipo: "alterou" },
   "ia.numeros": { rotulo: "Mudou os números que a IA responde", frase: "mudou os números que a IA responde no cliente {alvo}", tipo: "alterou" },
+  "ia.contato_pessoal.bloquear": { rotulo: "A IA nunca responde este contato", frase: "colocou um contato em “a IA nunca responde” no cliente {alvo}", tipo: "alterou" },
+  "ia.contato_pessoal.liberar": { rotulo: "A IA voltou a poder responder o contato", frase: "tirou um contato de “a IA nunca responde” no cliente {alvo}", tipo: "alterou" },
   "ia.agenda": { rotulo: "Mudou se a IA pode agendar", frase: "mudou se a IA pode agendar no cliente {alvo}", tipo: "alterou" },
   "ia.voltar": { rotulo: "A IA voltou a atender uma conversa", frase: "fez a IA voltar a atender uma conversa do cliente {alvo}", tipo: "alterou" },
   "ia.comportamento.cliente": { rotulo: "Escolheu o comportamento da IA do cliente", frase: "escolheu o comportamento da IA de {alvo}", tipo: "alterou" },
