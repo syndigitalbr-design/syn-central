@@ -42,7 +42,18 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   async headers() {
-    return process.env.NODE_ENV === "production" ? [{ source: "/:caminho*", headers: CABECALHOS }] : [];
+    if (process.env.NODE_ENV !== "production") return [];
+    return [
+      { source: "/:caminho*", headers: CABECALHOS },
+      // o PDF da base de dados aparece dentro da própria tela do painel (28/12/2026); só PDF e imagem saem daqui
+      {
+        source: "/api/clinicas/:id/base/:item",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
+    ];
   },
   // esconde o botão "N" do Next no modo de teste (no site publicado ele nunca aparece)
   devIndicators: false,

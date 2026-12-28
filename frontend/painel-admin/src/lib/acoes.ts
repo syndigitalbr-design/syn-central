@@ -57,6 +57,7 @@ export const ACOES: Record<string, Acao> = {
   "ia.comportamento": { rotulo: "Mudou o comportamento da IA", frase: "mudou os nichos do comportamento da IA", tipo: "alterou" },
   "ia.base.adicionar": { rotulo: "Adicionou à base de dados", frase: "adicionou um item à base de dados do cliente {alvo}", tipo: "criou" },
   "ia.base.editar": { rotulo: "Editou a base de dados", frase: "editou um item da base de dados do cliente {alvo}", tipo: "alterou" },
+  "ia.base.trocar": { rotulo: "Trocou um arquivo da base de dados", frase: "trocou um arquivo da base de dados do cliente {alvo}", tipo: "alterou" },
   "ia.base.remover": { rotulo: "Removeu da base de dados", frase: "removeu um item da base de dados do cliente {alvo}", tipo: "apagou" },
   "crm.interacao": { rotulo: "Registrou contato com lead", frase: "registrou um contato com o lead {alvo}", tipo: "alterou" },
   "lancamento.editar": { rotulo: "Editou lançamento", frase: "editou o lançamento {alvo}", tipo: "alterou" },

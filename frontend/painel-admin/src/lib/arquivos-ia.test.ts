@@ -7,7 +7,7 @@ import { criarClinica } from "./clinicas";
 import { rodarAtendente, type DepsAtendente } from "./ia-atendente";
 import { rodarCarteiro } from "./carteiro-ia";
 import { foiEnvioDaIa } from "./envios-ia";
-import { acharArquivoPeloNome, adicionarNaBase, guardarArquivoDaBase } from "./ia-contexto";
+import { acharArquivoPeloNome, adicionarNaBase, arquivosEnviaveis, blocoBase, guardarArquivoDaBase, lerArquivoDaBase, receberArquivoDaBase } from "./ia-contexto";
 import type { Evolution } from "./integracoes/evolution";
 import type { ClienteIa } from "./simulador";
 import { blocoArquivosIa, extrairSinais } from "./sinais-ia";
@@ -156,5 +156,30 @@ describe("de ponta a ponta (atendente + carteiro)", () => {
     expect(f.enviarMidia).not.toHaveBeenCalled();
     const [arq] = (await db.select().from(enviosIa)).filter((e) => e.arquivoBaseId);
     expect(arq.status).toBe("cancelada");
+  });
+});
+
+describe("trocar o arquivo (28/12/2026)", () => {
+  it("cardápio novo: muda o texto e o PDF juntos, sem duplicar nem mexer em outro cliente", async () => {
+    const db = await criarDbTeste();
+    const a = await criarClinica(db, null, { nome: "Rock's", nicho: "estetica" });
+    const b = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
+    const pdf = (t: string) => ({ nome: "cardapio.pdf", tipo: "application/pdf", dados: Buffer.from(t) });
+    expect(await receberArquivoDaBase(db, null, a, { nome: "Cardápio", texto: "Bacon 86", arquivo: pdf("v1"), iaEnvia: true })).toMatchObject({ trocou: false, iaEnvia: true });
+    const [item] = await db.select().from(baseConhecimento);
+    // pelo botão "Trocar arquivo": o nome e a permissão ficam
+    expect(await receberArquivoDaBase(db, null, a, { nome: "cardapio-2027", texto: "Bacon 90", arquivo: pdf("v2"), trocarId: item.id })).toEqual({ nome: "Cardápio", trocou: true, iaEnvia: true });
+    expect((await lerArquivoDaBase(db, a, item.id))?.dados.toString()).toBe("v2");
+    expect(await blocoBase(db, a)).toMatch(/### Cardápio\nBacon 90$/);
+    // pelo "Anexar", com o mesmo nome: também troca
+    await receberArquivoDaBase(db, null, a, { nome: "cardapio", texto: "Bacon 95", arquivo: pdf("v3"), iaEnvia: true });
+    expect(await db.select().from(baseConhecimento)).toHaveLength(1);
+    expect(await arquivosEnviaveis(db, a)).toEqual([{ id: item.id, nome: "Cardápio" }]);
+    // outro cliente não vê nem troca
+    expect(await lerArquivoDaBase(db, b, item.id)).toBeNull();
+    await expect(receberArquivoDaBase(db, null, b, { nome: "x", texto: "y", arquivo: pdf("z"), trocarId: item.id })).rejects.toThrow(/não existe mais/);
+    // leitura vazia não estraga o que está valendo
+    await expect(receberArquivoDaBase(db, null, a, { nome: "x", texto: " ", arquivo: pdf("z"), trocarId: item.id })).rejects.toThrow(/vazio/);
+    expect(await blocoBase(db, a)).toContain("Bacon 95");
   });
 });

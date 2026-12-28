@@ -338,10 +338,56 @@ export async function guardarArquivoDaBase(
   return true;
 }
 
-/** Ids dos itens da base que têm o arquivo original guardado (sem ler o arquivo). */
-export async function itensComArquivo(db: Db, clinicaId: string): Promise<Set<string>> {
-  const r = await db.select({ id: baseArquivos.baseId }).from(baseArquivos).where(eq(baseArquivos.clinicaId, clinicaId));
-  return new Set(r.map((x) => x.id));
+/** Itens da base que têm o arquivo original guardado: id → tipo e quando entrou (sem ler o arquivo). */
+export async function itensComArquivo(db: Db, clinicaId: string): Promise<Map<string, { tipo: string; em: Date }>> {
+  const r = await db.select({ id: baseArquivos.baseId, tipo: baseArquivos.tipo, em: baseArquivos.criadoEm }).from(baseArquivos).where(eq(baseArquivos.clinicaId, clinicaId));
+  return new Map(r.map(({ id, ...x }) => [id, x]));
+}
+
+/** O arquivo original de um item, para mostrar na tela (28/12/2026). */
+export async function lerArquivoDaBase(db: Db, clinicaId: string, baseId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(baseId) || !/^[0-9a-f-]{36}$/i.test(clinicaId)) return null;
+  const [a] = await db.select().from(baseArquivos).where(and(eq(baseArquivos.baseId, baseId), eq(baseArquivos.clinicaId, clinicaId)));
+  if (!a || !TIPOS_ARQUIVO_ENVIAVEL.includes(a.tipo)) return null;
+  return { nome: a.nomeArquivo, tipo: a.tipo, dados: Buffer.from(a.conteudo, "base64") };
+}
+
+/**
+ * Chegou um arquivo novo (já lido pela IA): entra como item novo ou TROCA um que já existe (28/12/2026,
+ * cardápio da Rock's). Troca quando a tela diz qual (`trocarId`) ou quando já há um arquivo com o mesmo
+ * nome. Na troca mudam juntos o texto que a IA usa e o arquivo que ela manda; o nome e a escolha "A IA
+ * pode mandar" ficam. Tudo de uma vez só: nunca fica o PDF novo com os preços velhos.
+ */
+export async function receberArquivoDaBase(
+  db: Db,
+  adminId: string | null,
+  clinicaId: string,
+  d: { nome: string; texto: string; arquivo: { nome: string; tipo: string; dados: Buffer }; trocarId?: string; iaEnvia?: boolean },
+): Promise<{ nome: string; trocou: boolean; iaEnvia: boolean }> {
+  const itens = await listarBase(db, clinicaId);
+  const antigo = d.trocarId ? itens.find((i) => i.id === d.trocarId) : acharArquivoPeloNome(itens.filter((i) => i.origem === "arquivo"), d.nome);
+  if (d.trocarId && !antigo) throw new Error("Esse item não existe mais. Atualize a página.");
+  const podeMandar = TIPOS_ARQUIVO_ENVIAVEL.includes(d.arquivo.tipo);
+  if (!antigo) {
+    const iaEnvia = podeMandar && !!d.iaEnvia;
+    const id = await adicionarNaBase(db, adminId, clinicaId, { nome: d.nome, texto: d.texto, origem: "arquivo", arquivoTipo: d.arquivo.tipo || undefined, arquivoBytes: d.arquivo.dados.length });
+    if (await guardarArquivoDaBase(db, clinicaId, id, d.arquivo)) await db.update(baseConhecimento).set({ iaEnvia }).where(eq(baseConhecimento.id, id));
+    return { nome: d.nome.trim(), trocou: false, iaEnvia };
+  }
+  if (!d.texto.trim()) throw new Error("O conteúdo está vazio.");
+  if (d.texto.length > BASE_MAX_CARACTERES) throw new Error("Conteúdo muito grande (máx. 80 mil caracteres). Divida em partes.");
+  const iaEnvia = podeMandar && (d.iaEnvia ?? antigo.iaEnvia);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(baseConhecimento)
+      .set({ texto: d.texto, origem: "arquivo", arquivoTipo: d.arquivo.tipo || null, arquivoBytes: d.arquivo.dados.length, ativo: true, iaEnvia, atualizadoEm: new Date() })
+      .where(and(eq(baseConhecimento.id, antigo.id), eq(baseConhecimento.clinicaId, clinicaId)));
+    await tx.delete(baseArquivos).where(and(eq(baseArquivos.baseId, antigo.id), eq(baseArquivos.clinicaId, clinicaId)));
+    await guardarArquivoDaBase(tx as unknown as Db, clinicaId, antigo.id, d.arquivo);
+  });
+  await registrarAuditoria(db, { adminId, acao: "ia.base.trocar", alvo: clinicaId, depois: { id: antigo.id, nome: antigo.nome, arquivo: d.arquivo.nome }, sucesso: true });
+  avisarTelaMudou();
+  return { nome: antigo.nome, trocou: true, iaEnvia };
 }
 
 /** Arquivos que a IA pode mandar agora: item ativo, "IA pode mandar" ligado e arquivo guardado. */

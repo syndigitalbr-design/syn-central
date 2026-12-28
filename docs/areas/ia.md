@@ -44,6 +44,8 @@ em `frontend/painel-admin/src/lib`.
   `[[SYN:ARQUIVO|nome]]`. O atendente coloca o arquivo na fila (`envios_ia.arquivo_base_id`) logo depois do texto,
   e o carteiro (`carteiro-ia.ts`) manda pela Evolution em base64. Arquivo não liberado ou apagado não sai.
 - A cópia que o WhatsApp devolve ("[documento] Cardápio") é reconhecida como da IA, para não parecer que a equipe assumiu.
+- **Trocar o arquivo (28/12/2026, `receberArquivoDaBase`):** o arquivo novo muda juntos o texto que a IA lê e o PDF que ela
+  manda. **Cardápio e preços ficam só na Base de dados, nunca copiados no prompt**: o prompt manda "use o cardápio da base".
 - Limites: só na Evolution (a API oficial da Meta pede link público; ainda não feito). Arquivos anexados antes de
   18/12/2026 não têm o original guardado: precisa anexar de novo. Testes em `arquivos-ia.test.ts`.
 

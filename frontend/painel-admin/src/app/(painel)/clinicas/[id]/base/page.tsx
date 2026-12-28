@@ -1,4 +1,4 @@
-import { FileText, Type } from "lucide-react";
+import { ExternalLink, FileText, Type } from "lucide-react";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
@@ -6,6 +6,25 @@ import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { BASE_MAX_CARACTERES, itensComArquivo, listarBase } from "@/lib/ia-contexto";
 import { acaoAdicionarTexto, acaoEditarItem, acaoRemoverItem } from "./acoes";
 import { Anexar } from "./anexar";
+
+/** O PDF ou a imagem, aberto na própria tela (28/12/2026). Só carrega quando aparece. */
+function VerArquivo({ id, item, arquivo }: { id: string; item: { id: string; nome: string; ativo: boolean; iaEnvia: boolean }; arquivo: { tipo: string; em: Date } }) {
+  const endereco = `/api/clinicas/${id}/base/${item.id}?v=${arquivo.em.getTime()}`;
+  return (
+    <details className="mt-2 rounded-xl border-2 border-linha p-3" open={item.ativo && item.iaEnvia}>
+      <summary className="cursor-pointer text-sm font-bold">Ver o arquivo</summary>
+      <a href={endereco} target="_blank" rel="noreferrer" className="my-2 inline-flex items-center gap-1.5 text-sm font-bold underline">
+        <ExternalLink aria-hidden className="size-4" /> Abrir em outra aba
+      </a>
+      {arquivo.tipo === "application/pdf" ? (
+        <iframe key={endereco} src={endereco} title={item.nome} loading="lazy" className="h-[75vh] w-full rounded-lg border-2 border-linha" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- arquivo do banco, só com login
+        <img key={endereco} src={endereco} alt={item.nome} loading="lazy" className="max-h-[75vh] rounded-lg border-2 border-linha" />
+      )}
+    </details>
+  );
+}
 
 /**
  * Base de dados do cliente (24/11/2026): cardápio, catálogo de preços, nomes da equipe… A IA usa
@@ -91,6 +110,16 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
                     className="max-h-96 w-full rounded-xl border-2 border-contorno bg-superficie p-2 font-mono text-sm"
                   />
                 </Formulario>
+                {comArquivo.has(i.id) && <VerArquivo id={id} item={i} arquivo={comArquivo.get(i.id)!} />}
+                {i.origem === "arquivo" && (
+                  <details className="mt-2 rounded-xl border-2 border-linha p-3">
+                    <summary className="cursor-pointer text-sm font-bold">Trocar arquivo</summary>
+                    <p className="my-2 text-sm text-tinta-suave">
+                      Mudou o cardápio ou os preços? Mande o arquivo novo aqui. A IA lê, troca o texto acima e passa a mandar o novo. O antigo sai.
+                    </p>
+                    <Anexar id={id} trocar={i.id} />
+                  </details>
+                )}
                 <div className="mt-2">
                   <Formulario
                     acao={acaoRemoverItem.bind(null, id, i.id)}

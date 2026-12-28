@@ -15,6 +15,7 @@ const MODELO_LEITURA = "claude-haiku-5-5";
 const PEDIDO =
   "Transcreva FIELMENTE todo o conteúdo deste arquivo em texto simples, em português, para servir de base de dados de um atendente. " +
   "Mantenha todos os nomes, preços, quantidades, horários, endereços e observações, na mesma ordem. Use listas quando ajudar. " +
+  "Se um nome ou preço estiver ilegível, escreva [ilegível] no lugar; nunca adivinhe. " +
   "Não resuma, não invente e não comente: devolva só o conteúdo.";
 
 export type Anexo = { nome: string; tipo: string; dados: Buffer };
@@ -38,6 +39,8 @@ export async function transcreverAnexo(db: Db, a: Anexo, criar: (k: string) => C
     max_tokens: 16_000,
     messages: [{ role: "user", content: [bloco, { type: "text", text: PEDIDO }] }],
   });
+  // cortado no meio: melhor recusar do que a IA atender com meio cardápio (28/12/2026)
+  if (r.stop_reason === "max_tokens") throw new Error("O arquivo tem texto demais para ler de uma vez. Divida em dois arquivos.");
   const texto = r.content
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
     .join("")

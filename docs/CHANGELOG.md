@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 28/12/2026
+
+- **Base de dados (ver e trocar o arquivo)** — **Agora dá para ver o cardápio em PDF na tela e, quando ele mudar, é só mandar o arquivo novo: a IA lê, passa a usar os preços novos e manda o PDF novo.** Link: https://admin.syngroup.online/clinicas (abra o cliente → Base de dados → "Trocar arquivo"). O texto e o arquivo mudam juntos, então nunca fica o PDF novo com preço velho. Se a leitura falhar, o antigo continua valendo. Anexar um arquivo com o mesmo nome também troca, sem duplicar. Preço ilegível vira "[ilegível]" em vez de um chute.
+
 ## 27/12/2026
 
 - **Contratos** — **Contrato versão 2: sem a parte da Meta, com fidelidade de 3, 6 ou 12 meses e sem os 30 dias de aviso para sair.** Pedido do Breno, porque hoje a conexão é pela Evolution. O contrato diz que a conexão com o WhatsApp não é oficial e que o cliente conhece o risco. Depois da fidelidade, os dois lados podem sair a qualquer momento, sem multa. A multa por uso proibido passa a ser de 3 mensalidades ou a da fidelidade, a que for maior. A versão 1 continua guardada. Ainda é rascunho: falta o advogado revisar e colar o texto como modelo novo no painel. Ver em docs/contratos/
