@@ -7,6 +7,7 @@ import type { Quem } from "./catalogos";
 import { hojeDoCliente } from "./datas-especiais";
 import { temExclusiva } from "./exclusivos";
 import { acharArquivoPeloNome, BASE_MAX_CARACTERES, itensComArquivo, listarBase, receberArquivoDaBase, TIPOS_ARQUIVO_ENVIAVEL } from "./ia-contexto";
+import { trocarPrecos, type MudancaPreco } from "./precos-texto";
 import { ARQUIVO_MAX_BYTES, transcreverAnexo } from "./transcrever";
 
 /**
@@ -21,8 +22,10 @@ export const NOME_CARDAPIO = "Cardápio";
 /** Cada envio é uma leitura paga pela SYN. */
 export const MAX_ENVIOS_POR_DIA = 10;
 export const MAX_CARDAPIOS = 5;
-type Marca = { em: string; quem: string; dia: string; envios: number; adotado?: boolean; por?: Record<string, string> };
-export type Cardapio = { id: string; nome: string; texto: string; tipo: "pdf" | "imagem" | null; versao: number; em: string | null; quem: string | null };
+type Marca = { em: string; quem: string; dia: string; envios: number; adotado?: boolean; por?: Record<string, string>;
+  /** Cardápios com preço mudado na tela Preços: o arquivo ainda mostra o antigo, até mandarem outro. */
+  arquivoAntigo?: string[] };
+export type Cardapio = { id: string; nome: string; texto: string; tipo: "pdf" | "imagem" | null; versao: number; em: string | null; quem: string | null; arquivoAntigo: boolean };
 
 const chave = (clinicaId: string) => `cardapio:${clinicaId}`;
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -52,7 +55,7 @@ export async function listarCardapios(db: Db, clinicaId: string): Promise<Cardap
     .sort((a, b) => Number(principal(b.nome)) - Number(principal(a.nome)))
     .map((i) => {
       const a = arquivos.get(i.id);
-      return { id: i.id, nome: i.nome, texto: i.texto, tipo: !a ? null : a.tipo === "application/pdf" ? "pdf" : "imagem", versao: a?.em.getTime() ?? 0, em: a?.em.toISOString() ?? null, quem: marca?.por?.[i.id] ?? marca?.quem ?? null };
+      return { id: i.id, nome: i.nome, texto: i.texto, tipo: !a ? null : a.tipo === "application/pdf" ? "pdf" : "imagem", versao: a?.em.getTime() ?? 0, em: a?.em.toISOString() ?? null, quem: marca?.por?.[i.id] ?? marca?.quem ?? null, arquivoAntigo: !!a && !!marca?.arquivoAntigo?.includes(i.id) };
     });
 }
 /** O principal (o único, no normal). */
@@ -105,7 +108,7 @@ export async function enviarCardapio(
   const agoraValem = await listarCardapios(db, clinicaId);
   const mexido = trocarId ?? agoraValem.find((c) => c.nome === (outro ?? NOME_CARDAPIO))?.id;
   const por = Object.fromEntries(agoraValem.map((c) => [c.id, c.id === mexido ? quem.nome : (c.quem ?? "SYN")]));
-  await gravarMarca(db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia, envios: envios + 1, por });
+  await gravarMarca(db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia, envios: envios + 1, por, arquivoAntigo: antes?.arquivoAntigo?.filter((x) => x !== mexido) });
   await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.trocar", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado, arquivo: arquivo.nome }, sucesso: true });
   avisarTelaMudou();
 }
@@ -164,7 +167,7 @@ export async function removerCardapio(db: Db, quem: Quem, clinicaId: string, id:
   await db.transaction(async (tx) => {
     // o arquivo guardado sai junto (apagar o item apaga o arquivo dele)
     await tx.delete(baseConhecimento).where(and(eq(baseConhecimento.clinicaId, clinicaId), inArray(baseConhecimento.id, saem.map((i) => i.id))));
-    await gravarMarca(tx as unknown as Db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia: antes?.dia ?? "", envios: antes?.envios ?? 0, por: antes?.por });
+    await gravarMarca(tx as unknown as Db, clinicaId, { em: agora.toISOString(), quem: quem.nome, dia: antes?.dia ?? "", envios: antes?.envios ?? 0, por: antes?.por, arquivoAntigo: antes?.arquivoAntigo });
   });
   await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.remover", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado, itens: saem.map((i) => i.nome) }, sucesso: true });
   avisarTelaMudou();
@@ -178,7 +181,36 @@ export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, id
   if (t.length > BASE_MAX_CARACTERES) throw new Error("O texto está grande demais (máx. 80 mil letras).");
   if (!(await listarCardapios(db, clinicaId)).some((c) => c.id === id)) throw new Error("Esse cardápio não existe mais. Atualize a página.");
   await db.update(baseConhecimento).set({ texto: t, atualizadoEm: new Date() }).where(and(eq(baseConhecimento.id, id), eq(baseConhecimento.clinicaId, clinicaId)));
+  await valeMaisQueOPrompt(db, clinicaId);
   await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.corrigir", alvo: clinicaId, depois: { quem: quem.nome, lado: quem.lado }, sucesso: true });
+  avisarTelaMudou();
+}
+
+/**
+ * O cardápio adotado valia junto com o prompt. Mudou um preço nele, os dois deixam de bater: daqui para a
+ * frente vale o cardápio (29/12/2026; antes, a correção podia perder para o preço antigo do prompt).
+ */
+async function valeMaisQueOPrompt(db: Db, clinicaId: string, precoMudouEm?: string) {
+  const { adotado: _, ...m } = (await lerMarca(db, clinicaId)) ?? { em: new Date().toISOString(), quem: "SYN", dia: "", envios: 0 };
+  await gravarMarca(db, clinicaId, precoMudouEm ? { ...m, arquivoAntigo: [...new Set([...(m.arquivoAntigo ?? []), precoMudouEm])] } : m);
+}
+
+/** Muda só os preços de algumas linhas (tela Preços, 29/12/2026). O resto do texto fica igual. */
+export async function mudarPrecosCardapio(db: Db, quem: Quem, clinicaId: string, id: string, mudancas: MudancaPreco[]) {
+  const c = (await listarCardapios(db, clinicaId)).find((x) => x.id === id);
+  if (!c) throw new Error("Esse cardápio não existe mais. Atualize a página.");
+  const texto = trocarPrecos(c.texto, mudancas);
+  if (texto === c.texto) throw new Error("Nenhum preço mudou.");
+  // só grava se o texto ainda for o que foi lido: duas pessoas salvando juntas não se atropelam
+  const [ok] = await db
+    .update(baseConhecimento)
+    .set({ texto, atualizadoEm: new Date() })
+    .where(and(eq(baseConhecimento.id, id), eq(baseConhecimento.clinicaId, clinicaId), eq(baseConhecimento.texto, c.texto)))
+    .returning({ id: baseConhecimento.id });
+  if (!ok) throw new Error("O cardápio mudou enquanto você editava. Atualize a página e tente de novo.");
+  await valeMaisQueOPrompt(db, clinicaId, id);
+  const novas = texto.split("\n");
+  await registrarAuditoria(db, { adminId: quem.adminId, acao: "ia.cardapio.precos", alvo: clinicaId, antes: mudancas.map((m) => m.texto), depois: { quem: quem.nome, lado: quem.lado, linhas: mudancas.map((m) => novas[m.linha]) }, sucesso: true });
   avisarTelaMudou();
 }
 
@@ -189,7 +221,8 @@ export async function corrigirCardapio(db: Db, quem: Quem, clinicaId: string, id
 export async function blocoCardapioVale(db: Db, clinicaId: string): Promise<string> {
   const marca = await lerMarca(db, clinicaId);
   if (!marca) return "";
-  const nomes = (await listarCardapios(db, clinicaId)).map((c) => c.nome);
+  const cardapios = await listarCardapios(db, clinicaId);
+  const nomes = cardapios.map((c) => c.nome);
   if (!nomes.length)
     return [
       "SEM CARDÁPIO NO MOMENTO: o cardápio da empresa foi retirado e o novo ainda não chegou.",
@@ -208,5 +241,6 @@ export async function blocoCardapioVale(db: Db, clinicaId: string): Promise<stri
     "- Continuam valendo as instruções da empresa sobre rodízio, promoções, happy hour, aniversário, taxa de entrega, horários e sobre quando falar ou não falar de preço.",
     "- Onde estiver [ilegível], com ou sem explicação, não adivinhe nem mostre isso à pessoa: diga que a equipe confirma.",
     varios ? "- Pediram o cardápio: mande todos os arquivos de cardápio; se quiserem só uma parte (ex.: bebidas), mande só o dela." : `- Pediram o cardápio: mande o arquivo "${nomes[0]}".`,
+    ...(cardapios.some((c) => c.arquivoAntigo) ? ["- Alguns preços mudaram e o arquivo do cardápio ainda mostra os antigos. Ao mandar o arquivo, avise em uma frase que alguns preços foram atualizados e que você informa o valor certo de qualquer item. Vale sempre o preço do texto da base de dados."] : []),
   ].join("\n");
 }

@@ -1,10 +1,13 @@
 import { ExternalLink, FileText, Type } from "lucide-react";
 import { EditorCardapio } from "@/components/cardapio/editor";
+import { EditorPrecos } from "@/components/precos/editor";
+import { acaoPrecosAdmin, acaoPrecosCardapioAdmin } from "./precos-acoes";
 import { EditorCatalogos } from "@/components/catalogos/editor";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Campo, Painel } from "@/components/ui";
 import { db } from "@/db";
 import { listarCardapios } from "@/lib/cardapio";
+import { lerPrecos } from "@/lib/precos";
 import { soCardapio, temExclusiva } from "@/lib/exclusivos";
 import { catalogosLigados, listarCatalogos } from "@/lib/catalogos";
 import { hojeDoCliente } from "@/lib/datas-especiais";
@@ -43,6 +46,7 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
   // com a tela Cardápio (Rock's e SYN), ele tem o lugar dele no topo e sai da lista de baixo
   const comCardapio = temExclusiva(c.nome, "cardapio");
   const cardapios = comCardapio ? await listarCardapios(banco, id) : [];
+  const precos = comCardapio ? await lerPrecos(banco, id) : null;
   const todos = await listarBase(banco, id);
   const itens = todos.filter((i) => !cardapios.some((c) => c.id === i.id));
   const comArquivo = await itensComArquivo(banco, id);
@@ -53,6 +57,11 @@ export default async function AbaBase({ params }: PageProps<"/clinicas/[id]/base
       {comCardapio && (
         <Painel titulo="Cardápio" faixa="amarelo" descricao={`Só mandar o PDF ou a foto: a IA lê, responde pelos preços dele e manda o arquivo para quem pedir. É o mesmo que aparece no painel de ${c.nome}.`}>
           <EditorCardapio lista={cardapios} endereco={`/api/clinicas/${id}/cardapio`} />
+        </Painel>
+      )}
+      {precos && (
+        <Painel titulo="Preços e promoções" descricao={`Rodízio, adicionais, entrega, promoções e os preços do cardápio. É a mesma tela Preços do painel de ${c.nome}. O que for salvo aqui vale mais do que o prompt.`}>
+          <EditorPrecos inicial={precos} cardapios={cardapios} salvar={acaoPrecosAdmin.bind(null, id)} salvarCardapio={acaoPrecosCardapioAdmin.bind(null, id)} />
         </Painel>
       )}
       <Painel

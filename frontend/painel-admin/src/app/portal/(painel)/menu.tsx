@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BookOpen, Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, ScrollText, Settings, Smartphone, UserCheck, UtensilsCrossed, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, CalendarHeart, ClipboardList, ChartNoAxesColumn, FileSignature, House, KanbanSquare, Lock, Menu, MessagesSquare, ScrollText, Settings, Smartphone, Tag, UserCheck, UtensilsCrossed, X } from "lucide-react";
 
 const ITENS: [string, string, typeof House][] = [
   ["/", "Início", House],
@@ -15,6 +15,8 @@ const ITENS: [string, string, typeof House][] = [
   ["/datas-especiais", "Datas especiais", CalendarHeart],
   // 28/12/2026: só a Rock's e a SYN (lib/exclusivos.ts)
   ["/cardapio", "Cardápio", ScrollText],
+  // 29/12/2026: junto com o Cardápio, para os mesmos clientes
+  ["/precos", "Preços", Tag],
   // 28/12/2026: só aparece para quem tem a tela Catálogos ligada pela SYN
   ["/catalogos", "Catálogos", BookOpen],
   ["/relatorios", "Relatórios", ChartNoAxesColumn],
@@ -36,7 +38,7 @@ export function ItensMenu({ aoClicar, bloqueados = [], formulario, reservas = fa
   const caminho = usePathname().replace(/^\/portal/, "") || "/";
   return (
     <nav aria-label="Menu" className="space-y-1">
-      {ITENS.filter(([href]) => (href !== "/reservas" || reservas) && (href !== "/catalogos" || catalogos) && (href !== "/cardapio" || cardapio)).map(([href, nome, Icone]) => {
+      {ITENS.filter(([href]) => (href !== "/reservas" || reservas) && (href !== "/catalogos" || catalogos) && ((href !== "/cardapio" && href !== "/precos") || cardapio)).map(([href, nome, Icone]) => {
         const atual = href === "/" ? caminho === "/" : caminho.startsWith(href);
         return (
           <Link

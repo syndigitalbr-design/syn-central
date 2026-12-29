@@ -24,7 +24,7 @@ export async function mudarCardapio(entrada: Request | FormData, db: Db, quem: Q
     if (!(a instanceof File) || !a.size) return Response.json({ erro: "Escolha o arquivo do cardápio." }, { status: 400 });
     if (a.size > ARQUIVO_MAX_BYTES) return Response.json({ erro: "O arquivo passa de 8 MB. Diminua o PDF e tente de novo." }, { status: 400 });
     await enviarCardapio(db, quem, clinicaId, { nome: a.name, tipo: a.type, dados: Buffer.from(await a.arrayBuffer()) }, undefined, undefined, { trocar: id || undefined, outro: form.has("outro") ? String(form.get("outro")) : undefined });
-    return Response.json({ ok: "Cardápio novo no ar! A IA já responde e manda por ele. Confira abaixo se os preços foram lidos certo." });
+    return Response.json({ ok: "Cardápio novo no ar! A IA já responde e manda por ele. Confira abaixo se os preços foram lidos certo. Rodízio, bordas, entrega e promoções ficam na tela Preços." });
   } catch (e) {
     return Response.json({ erro: e instanceof Error ? e.message : "Não deu para enviar." }, { status: 400 });
   }
