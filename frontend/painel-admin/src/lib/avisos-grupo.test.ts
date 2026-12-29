@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
 import {
+  auditoria,
   avisosGrupo,
+  clinicaIa,
   clinicaWhatsapp,
   contatos,
   conversas,
@@ -122,6 +124,7 @@ beforeEach(async () => {
     .update(clinicaWhatsapp)
     .set({ instancia: "syn-alfa", status: "conectado" })
     .where(eq(clinicaWhatsapp.clinicaId, alfa));
+  await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true }).where(eq(clinicaIa.clinicaId, alfa));
   const evo = {
     criarGrupo: async () => "120363001@g.us",
   } as unknown as Evolution;
@@ -232,6 +235,36 @@ describe("avisos do atendimento no grupo", () => {
     expect(t).toContain("Voltou depois do follow-up");
     expect(t).toContain("Pessoas que falaram: *1*");
     expect(t).not.toContain("quero sim"); // mostrar a mensagem está desligado
+  });
+
+  it("IA desligada: ninguém vira 'esperando resposta'; religada, só conta o que chegou depois (29/12/2026)", async () => {
+    await salvarConfigAvisos(db, null, grupo, { tipos: ["sem_resposta"], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+    const modo = (m: "ia" | "desligado" | "teste") => db.update(clinicaIa).set({ modoResposta: m, ligada: m === "ia" }).where(eq(clinicaIa.clinicaId, alfa));
+    await (await conversa(alfa, "Antes")).msg("paciente", "oi", ha(100));
+    const f = deps();
+    for (const m of ["desligado", "teste"] as const) {
+      await modo(m);
+      expect((await rodarAvisos(db, f.d)).enviados).toBe(0);
+    }
+
+    // religou há 60 min: quem escreveu com ela desligada não vira um monte de aviso atrasado
+    await modo("ia");
+    await db.insert(auditoria).values({ acao: "ia.modo", alvo: alfa, depois: { modo: "ia" }, sucesso: true, criadoEm: ha(60) });
+    await (await conversa(alfa, "Depois")).msg("paciente", "oi", ha(40));
+    expect((await rodarAvisos(db, f.d)).enviados).toBe(1);
+    expect(f.textos()[0]).toContain("Depois");
+  });
+
+  it("religada pelo 'Ligar de novo' da emergência: também só conta o que chegou depois", async () => {
+    await salvarConfigAvisos(db, null, grupo, { tipos: ["sem_resposta"], minutosEspera: 30, horaResumo: 19, mostrarMensagem: true });
+    await (await conversa(alfa, "Antes")).msg("paciente", "oi", ha(100));
+    // a de outro cliente não vale para este
+    await db.insert(auditoria).values({ acao: "ia.religar_todas", depois: { clientes: [beta] }, sucesso: true, criadoEm: ha(50) });
+    await db.insert(auditoria).values({ acao: "ia.religar_todas", depois: { clientes: [alfa] }, sucesso: true, criadoEm: ha(60) });
+    await (await conversa(alfa, "Depois")).msg("paciente", "oi", ha(55));
+    const f = deps();
+    expect((await rodarAvisos(db, f.d)).enviados).toBe(1);
+    expect(f.textos()[0]).toContain("Depois");
   });
 
   it("marcar com @: lê a lista, só marca quem está no grupo e nunca segura o aviso (23/12/2026)", async () => {

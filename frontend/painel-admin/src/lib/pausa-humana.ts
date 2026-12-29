@@ -3,7 +3,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicaRegras, clinicas, contatos, conversas, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
-import { configAvisos, grupoQuer } from "./avisos-grupo";
+import { configAvisos, grupoQuer, iaLigadaDesde } from "./avisos-grupo";
 import { linhasDoResumo, type Resumir } from "./resumo-humano";
 import { registrarAuditoria } from "./auditoria";
 import { telefone as formatarTelefone } from "./formato";
@@ -112,6 +112,9 @@ export async function humanoAssumiu(
     .where(eq(conversas.id, p.conversaId));
   avisarTelaMudou();
   if (jaPausada || !enviar) return { codigo, avisou: 0 };
+
+  // IA desligada (29/12/2026): é a empresa que atende, ninguém "assumiu" nada
+  if (!(await iaLigadaDesde(db, p.clinicaId))) return { codigo, avisou: 0 };
 
   // só avisa se a IA já tinha falado com este contato
   const [falou] = await db

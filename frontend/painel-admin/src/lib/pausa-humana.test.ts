@@ -81,6 +81,18 @@ describe("humano assumiu: a IA para na hora", () => {
     expect(enviar).toHaveBeenCalledTimes(1);
   });
 
+  it("IA desligada: o dono escreve pelo celular para quem a IA já atendeu e o grupo não recebe nada (29/12/2026)", async () => {
+    const ia = atendente();
+    await receberEvento(db, msg(MARIA, "Oi, quanto custa?"), enviar);
+    expect((await rodarAtendente(db, ia.d)).respondidas).toBe(1);
+    await envelhecer();
+    await db.update(clinicaIa).set({ modoResposta: "desligado", ligada: false }).where(eq(clinicaIa.clinicaId, clinica));
+    await receberEvento(db, msg(MARIA, "Oi Maria, chegou novidade!", true), enviar);
+    expect(enviar).not.toHaveBeenCalled();
+    // a pausa fica: se religarem a IA agora, ela não entra no meio da conversa do dono
+    expect((await conversaDaMaria()).iaPausadaAte).not.toBeNull();
+  });
+
   it("1h30 sem humano falar: a IA volta sozinha; mensagem da equipe recomeça a conta, a do cliente não; fora do horário continua calada (27/12/2026)", async () => {
     const { humanoAssumiu, minutosDePausa, tempoDePausa } = await import("./pausa-humana");
     expect([tempoDePausa(90), tempoDePausa(60), tempoDePausa(45), tempoDePausa(125)]).toEqual(["1h30", "1h", "45 min", "2h05"]);

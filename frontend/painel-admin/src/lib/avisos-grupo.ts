@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { avisosGrupo, clinicaIa, clinicas, contatos, conversas, crmCliente, eventos, followupsIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
+import { auditoria, avisosGrupo, clinicaIa, clinicas, contatos, conversas, crmCliente, eventos, followupsIa, mensagens, recursosControle, respostasIa } from "@/db/schema";
 import { diaParaData, somarDias } from "./agenda-datas";
 import { avisarTelaMudou } from "./ao-vivo";
 import { registrarAuditoria } from "./auditoria";
@@ -30,8 +30,8 @@ export const TIPOS_AVISO = {
   // Ligado em algum grupo do cliente, a IA passa a fazer reservas (src/lib/reservas.ts).
   reserva: { nome: "Reserva de mesa", explica: "A IA fechou, mudou ou cancelou uma reserva de mesa com o cliente (dia, pessoas, nome). Ligado, a IA deste cliente passa a fazer reservas.", padrao: false },
   pediu_humano: { nome: "Contato precisa da equipe (pediu uma pessoa ou a IA passou o assunto)", explica: "Pediu para falar com alguém, ou é algo que a IA não sabe responder ou não resolve: dúvida sem resposta, reclamação, show, parceria, mesa grande. Vem com a situação explicada.", padrao: true },
-  humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
-  sem_resposta: { nome: "Contato esperando resposta", explica: "Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
+  humano_assumiu: { nome: "Equipe assumiu a conversa", explica: "Só com a IA ligada. Alguém respondeu pelo celular e a IA parou. Vem com resumo, jeito da pessoa, sugestão de mensagem e o código para ela voltar.", padrao: true },
+  sem_resposta: { nome: "Contato esperando resposta", explica: "Só com a IA ligada. Ninguém respondeu depois do tempo escolhido abaixo.", padrao: true },
   followup_voltou: { nome: "Voltou depois do follow-up", explica: "O contato respondeu a mensagem de retomada da IA.", padrao: true },
   venda: { nome: "Venda marcada no CRM", explica: "O contato foi movido para a etapa de venda feita.", padrao: true },
   ia_erro: { nome: "A IA não conseguiu responder", explica: "Deu erro ao responder alguém.", padrao: true },
@@ -103,6 +103,28 @@ export function grupoQuer(r: Pick<Recurso, "config">, clinicaId: string, tipo: T
   const c = bruta(r);
   const a = configAvisos(r);
   return c.funcao === "avisos" && !!c.clinicaId && c.clinicaId === clinicaId && !!a.desde && a.tipos[tipo];
+}
+
+/**
+ * Desde quando a IA deste cliente está ligada (null = não está). 29/12/2026, caso do Rafael Modenuti:
+ * com a IA desligada é a própria empresa que atende, então "esperando resposta" e "equipe assumiu" não
+ * saem. A hora vem da Auditoria, para religar a IA não soltar um monte de aviso atrasado.
+ */
+export async function iaLigadaDesde(db: Db, clinicaId: string): Promise<Date | null> {
+  const [ia] = await db.select({ modo: clinicaIa.modoResposta }).from(clinicaIa).where(eq(clinicaIa.clinicaId, clinicaId));
+  if (ia?.modo !== "ia") return null;
+  const [ligou] = await db
+    .select({ em: auditoria.criadoEm })
+    .from(auditoria)
+    .where(
+      or(
+        and(eq(auditoria.acao, "ia.modo"), eq(auditoria.alvo, clinicaId), sql`${auditoria.depois}->>'modo' = 'ia'`),
+        and(eq(auditoria.acao, "ia.religar_todas"), sql`${auditoria.depois}->'clientes' @> ${JSON.stringify([clinicaId])}::jsonb`),
+      ),
+    )
+    .orderBy(desc(auditoria.criadoEm))
+    .limit(1);
+  return ligou?.em ?? new Date(0);
 }
 
 /** Última linha do aviso de "pediu uma pessoa": se a IA parou, como fazê-la voltar. */
@@ -311,10 +333,11 @@ async function reunir(db: Db, g: Recurso, cfg: ConfigAvisos, clinicaId: string, 
     }
   }
 
-  if (t.sem_resposta) {
+  const iaDesde = t.sem_resposta ? await iaLigadaDesde(db, clinicaId) : null;
+  if (iaDesde) {
     const limite = new Date(agora.getTime() - cfg.minutosEspera * 60_000);
     for (const e of await esperandoResposta(db, clinicaId, agora, cfg.minutosEspera)) {
-      if (e.em > limite || e.em < desde) continue;
+      if (e.em > limite || e.em < desde || e.em < iaDesde) continue;
       l.push({ tipo: "sem_resposta", chave: `espera:${e.contatoId}:${e.em.getTime()}`, dados: { contato: e.nome, telefone: e.telefone }, texto: juntar(titulo("⏳", `Esperando resposta há ${cfg.minutosEspera} min`), `Contato: ${quem(e)}`, `Última mensagem: ${hora(e.em)}`) });
     }
   }

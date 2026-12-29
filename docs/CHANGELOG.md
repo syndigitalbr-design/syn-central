@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 29/12/2026
+
+- **Grupos de avisos (IA desligada)** — **Com a IA do cliente desligada, o grupo de alertas não recebe mais "Esperando resposta" nem "Atendimento humano".** Link: https://admin.syngroup.online/controle/grupos. Vale para todos os clientes. O Rafael Modenuti estava com a IA desligada e recebia um alerta de cada contato que escrevia, e também quando ele mesmo chamava alguém que a IA já tinha atendido. Ao ligar a IA, os dois avisos voltam sozinhos e só contam o que chegar dali para a frente. Os outros avisos não mudam.
+
 ## 28/12/2026
 
 - **Painel do cliente (Contatos da IA)** — **O próprio cliente agora escolhe quem a IA nunca responde e, se quiser, os únicos contatos que ela responde.** Link: https://clientes.syngroup.online/contatos-ia. Pedido do Breno, para todos os clientes. Dá para achar o contato pelo nome ou digitar o número. São as mesmas duas listas do admin (cliente → IA): o que muda em um painel aparece no outro. A tela pede confirmação quando a mudança vale para todo mundo: ao colocar o primeiro em "só responde estes" (a IA para de responder os outros) e ao tirar o último (ela volta a responder todos).

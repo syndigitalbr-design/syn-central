@@ -57,6 +57,7 @@ describe("aviso de humano assumiu com o resumo", () => {
     db = await criarDbTeste();
     clinica = await criarClinica(db, null, { nome: "Bella", nicho: "estetica" });
     await db.update(clinicaWhatsapp).set({ instancia: "syn-bella", status: "conectado" }).where(eq(clinicaWhatsapp.clinicaId, clinica));
+    await db.update(clinicaIa).set({ modoResposta: "ia", ligada: true }).where(eq(clinicaIa.clinicaId, clinica));
     [{ id: contato }] = await db.insert(contatos).values({ clinicaId: clinica, telefone: "5511999990000", nome: "Maria" }).returning();
     [{ id: conversa }] = await db.insert(conversas).values({ clinicaId: clinica, contatoId: contato }).returning();
     const [m] = await db.insert(mensagens).values({ clinicaId: clinica, conversaId: conversa, direcao: "entrada", origem: "paciente", texto: "quanto é a limpeza", criadaEm: new Date(Date.now() - 60_000) }).returning();
