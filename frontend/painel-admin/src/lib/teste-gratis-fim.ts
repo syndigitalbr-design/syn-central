@@ -12,11 +12,15 @@ import { ehTeste, lerTeste } from "./teste-gratis";
  * FIM DO TESTE GRÁTIS (30/12/2026, pedido do Matheus para a Rock's): faltando 4, 3, 2 e 1 hora, avisa nos
  * grupos ✍️ Anotar reservas e 🍽️ Reservas; na hora de acabar, os avisos param e a IA do cliente fica
  * desligada no painel. Vale só para quem tem esses grupos (a Rock's), nunca para a própria SYN.
+ * SÓ o teste que acaba na noite de 30/12/2026 (Matheus: "é só hoje, deu meia-noite, já era"): um teste novo,
+ * mesmo da Rock's, não avisa nem desliga nada. Dá para apagar este arquivo depois disso.
  * Trocou o plano ou recomeçou o teste antes do fim: nada disso acontece. Desliga uma vez só por teste: se
  * alguém religar a IA depois, ela continua ligada.
  */
 const HORA_MS = 3600_000;
 const HORAS = 4;
+/** 31/12/2026 às 00:30 de Brasília: teste que acaba depois disto fica de fora. */
+const SO_ATE = Date.parse("2026-12-31T00:30:00-03:00");
 /** Painel parado por muito tempo: não desliga por causa de um teste que acabou há mais de um dia. */
 const ATRASO_MAX_MS = 24 * HORA_MS;
 
@@ -40,7 +44,7 @@ export async function rodarFimDosTestes(db: Db, enviar: Enviar, agora = new Date
   for (const c of clientes) {
     if (!ehTeste(c.plano) || !temExclusiva(c.nome, "reservas") || ehClienteSyn(c.nome)) continue;
     const t = await lerTeste(db, c.id);
-    if (!t) continue;
+    if (!t || t.ate.getTime() > SO_ATE) continue;
     const falta = t.ate.getTime() - agora.getTime();
     if (falta > HORAS * HORA_MS || falta < -ATRASO_MAX_MS) continue;
     const base = `teste-fim:${c.id}:${t.ate.toISOString()}`;

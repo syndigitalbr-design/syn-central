@@ -63,6 +63,14 @@ describe("fim do teste grátis (30/12/2026)", () => {
     for (const id of ids) expect(await modo(id)).toBe("ia");
   });
 
+  it("é só hoje: teste recomeçado para outro dia não avisa nem desliga", async () => {
+    const id = await cliente("Rock's Pizzaria", "r");
+    await salvarTeste(db, null, id, 1, "00:00", new Date("2026-12-31T15:00:00Z"));
+    for (const min of [240, 60, -1]) await rodarFimDosTestes(db, enviar, new Date(antes(min).getTime() + 86_400_000));
+    expect(enviar).not.toHaveBeenCalled();
+    expect(await modo(id)).toBe("ia");
+  });
+
   it("falhou: tenta de novo; já saiu pelo PC: não repete; atrasado demais: não manda", async () => {
     await cliente("Rock's Pizzaria", "r");
     enviar.mockRejectedValueOnce(new Error("fora")).mockRejectedValueOnce(new Error("fora"));
