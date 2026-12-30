@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 30/12/2026
+
+- **Contratos (Rock's)** — **Rascunho do contrato da Rock's Pizza Bar pronto para o Matheus revisar.** Feito a partir da versão 2, com os valores do plano, as reservas de mesa, a data fixa de início, a saída sem multa se o WhatsApp ficar bloqueado e a renegociação se o volume de conversas crescer demais. Faltam os dados cadastrais, a fidelidade, a data de início, o vencimento, a forma de pagamento da implantação e a revisão do advogado. O modelo geral não mudou. Ver em docs/contratos/
+
 ## 29/12/2026
 
 - **Painel (login depois de reiniciar)** — **Se o servidor reiniciar e o painel ligar antes do banco de dados, o login agora volta sozinho.** Link: https://admin.syngroup.online/entrar. Antes, o painel guardava a primeira falha e ninguém conseguia entrar até alguém reiniciar o painel. Vale também para o painel do cliente.
