@@ -87,8 +87,14 @@ export async function abrirDb(url: string): Promise<Db> {
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
   const { migrate } = await import("drizzle-orm/node-postgres/migrator");
-  const db = drizzle(new Pool({ connectionString: url, max: 5 }), { schema });
-  await migrate(db, { migrationsFolder: PASTA_MIGRACOES });
+  const pool = new Pool({ connectionString: url, max: 5 });
+  const db = drizzle(pool, { schema });
+  try {
+    await migrate(db, { migrationsFolder: PASTA_MIGRACOES });
+  } catch (e) {
+    await pool.end().catch(() => {}); // não deixa conexão sobrando a cada tentativa
+    throw e;
+  }
   return db as unknown as Db;
 }
 
@@ -99,9 +105,18 @@ export async function abrirDb(url: string): Promise<Db> {
  */
 const global_ = globalThis as unknown as { __synDb?: Promise<Db> };
 
-/** Conexão única do app (servidor). */
+/**
+ * Conexão única do app (servidor). Se abrir falhar, esquece a falha e a próxima chamada tenta de novo
+ * (29/12/2026: o painel subiu antes do Postgres, guardou o erro e ninguém entrava até reiniciar).
+ */
 export function db(): Promise<Db> {
-  global_.__synDb ??= import("@/lib/env").then(({ env }) => abrirDb(env().DATABASE_URL));
+  if (!global_.__synDb) {
+    const abrindo = import("@/lib/env").then(({ env }) => abrirDb(env().DATABASE_URL));
+    global_.__synDb = abrindo;
+    abrindo.catch(() => {
+      if (global_.__synDb === abrindo) global_.__synDb = undefined;
+    });
+  }
   return global_.__synDb;
 }
 
