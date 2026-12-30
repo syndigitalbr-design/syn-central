@@ -95,6 +95,15 @@ function iniciarEntrada() {
     if (!feito && tentativas > 1) setTimeout(() => void novidade(tentativas - 1), 60_000).unref?.();
   };
   setTimeout(() => void novidade(10), 30_000).unref?.();
+  // fim do teste grátis (30/12/2026): avisa nos grupos de reserva de hora em hora e desliga a IA no fim
+  const fimDosTestes = umaPorVez(async () => {
+    const { db } = await import("@/db");
+    const { depsAvisos } = await import("./avisos-grupo-deps");
+    const { rodarFimDosTestes } = await import("./teste-gratis-fim");
+    const banco = await db();
+    await rodarFimDosTestes(banco, (await depsAvisos(banco)).enviar);
+  });
+  setInterval(fimDosTestes, 30_000).unref?.();
   const avisos = setInterval(conferirAvisos, 30_000);
   avisos.unref?.();
   // fotos de perfil dos contatos (Conversas), de minuto em minuto
