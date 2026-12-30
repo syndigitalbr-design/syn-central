@@ -58,7 +58,7 @@ export async function escreverNoGrupoSimulado(db: Db, clinicaId: string, texto: 
     g.falas = [...g.falas, { id: crypto.randomUUID(), em: new Date().toISOString(), ...f }].slice(-60);
   };
   por({ de: "equipe", texto: t, quem });
-  const r = await responderComandoReserva(db, clinicaId, t, { agora, teste: true });
+  const r = (await responderComandoReserva(db, clinicaId, t, { agora, teste: true })) ?? (await anotarReserva(db, clinicaId, t, { agora, quem: `painel:${quem}`, autor: quem, teste: true, soMudar: true }));
   por({ de: "syn", texto: r ?? `(No grupo de verdade esta mensagem não teria resposta: não é um comando.)\n\n${AJUDA_GRUPO}` });
   avisarTelaMudou();
 }

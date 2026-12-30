@@ -7,6 +7,7 @@
 
 ## 30/12/2026
 
+- **Reservas de mesa (mudar pelo grupo)** — **Agora a equipe muda uma reserva escrevendo no grupo, por exemplo "aumentar a reserva da Carla para 40 lugares" ou "aumenta 5 lugares na da Carla", e a IA muda na hora.** Link: https://admin.syngroup.online/clinicas (abra a Rock's → Reservas). Vale no ✍️ Anotar reservas (também por áudio) e no 🍽️ Reservas (por escrito), para o número de pessoas e para trocar o dia. A resposta mostra como era antes, e o aviso diz quem mudou. Ela só pergunta se houver mais de uma reserva com o nome, se não achar ou se faltar o número. Repetir o mesmo pedido de outro jeito não soma duas vezes. Passar do limite da noite é permitido, com um aviso. Ao entrar no ar em 30/12, o painel atende sozinho o pedido que já estava no grupo e avisa, uma única vez, que a função é nova.
 - **Contratos (Rock's)** — **Rascunho do contrato da Rock's Pizza Bar pronto para o Matheus revisar.** Feito a partir da versão 2, com os valores do plano, as reservas de mesa, a data fixa de início, a saída sem multa se o WhatsApp ficar bloqueado e a renegociação se o volume de conversas crescer demais. Faltam os dados cadastrais, a fidelidade, a data de início, o vencimento, a forma de pagamento da implantação e a revisão do advogado. O modelo geral não mudou. Ver em docs/contratos/
 
 ## 29/12/2026

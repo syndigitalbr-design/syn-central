@@ -607,16 +607,18 @@ async function gravarUma(
     if (grupo && dono.recursoId)
       await codigoNoGrupo(db, dono.recursoId, texto, enviar);
     // grupo de reservas (18/12/2026): "hoje", "amanhã", "cancelar 4821", "fechar sexta"…
+    const quem = deMim ? "celular-da-empresa" : (k.participant?.split("@")[0].replace(/\D/g, "") || d.pushName?.trim() || "equipe");
+    const autor = deMim ? null : d.pushName?.trim() || null;
+    const onde = { conversaId: conversa.id, contatoId: contato.id };
     if (grupo && dono.recursoId) {
-      const { comandoDeReserva } = await import("./reservas-grupo");
-      await comandoDeReserva(db, dono.recursoId, texto, enviar);
+      const { comandoDeReserva, mudarNoGrupoDeReservas } = await import("./reservas-grupo");
+      const comando = await comandoDeReserva(db, dono.recursoId, texto, enviar);
+      // "aumenta 5 lugares na reserva do João" (30/12/2026)
+      if (!comando && !anotar && !audio) await mudarNoGrupoDeReservas(db, dono.recursoId, texto, enviar, { quem, autor, ...onde });
     }
     // grupo ✍️ Anotar reservas (22/12/2026): texto vira reserva na hora; áudio, depois de transcrito
     if (anotar && dono.recursoId) {
       const recursoId = dono.recursoId;
-      const quem = deMim ? "celular-da-empresa" : (k.participant?.split("@")[0].replace(/\D/g, "") || d.pushName?.trim() || "equipe");
-      const autor = deMim ? null : d.pushName?.trim() || null;
-      const onde = { conversaId: conversa.id, contatoId: contato.id };
       const { anotarNoGrupo } = await import("./reservas-grupo");
       if (ouvirAnotar) {
         const mensagemId = m.id;

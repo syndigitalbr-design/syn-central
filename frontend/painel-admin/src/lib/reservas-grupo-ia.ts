@@ -5,6 +5,7 @@ import { contarCusto } from "./ia-atendente";
 import { custoDoUso, tokensEscritos, tokensLidos } from "./ia-modelos";
 import { lerChave } from "./integracoes/chaves";
 import { telefone as formatarTelefone } from "./formato";
+import { chaveMudar, pedirMudar, responderMudar } from "./reservas-grupo-mudar";
 import { DIAS_SEMANA, cancelarReserva, criarReserva, diaDe, diaNoGrupo, fichaReserva, inicioDoDia, lerConfigReservas, limitesDoDia, listaReservas, lugaresDoDia, mesasOcupadas, mesasTxt, mesmoNome, ocupacaoPorDia, reservasDoDia, textoListaDoDia } from "./reservas";
 import { criarClienteIa, type ClienteIa } from "./simulador";
 
@@ -23,10 +24,12 @@ import { criarClienteIa, type ClienteIa } from "./simulador";
  *  - CONSULTAR (23/12/2026): "reservas do dia 22" → a lista do dia, lida do banco na hora (sem dia = hoje);
  *  - CONSULTAR PELO NOME (26/12/2026): "como está a reserva da Marieli?" → a reserva dela, com a situação e
  *    um resumo de como terminou a conversa com ela no WhatsApp (avisa se não combina com o sistema);
+ *  - MUDAR (30/12/2026): "aumenta 5 lugares na do João" → muda na hora (reservas-grupo-mudar.ts);
  *  - assunto que não é nada disso: a IA não responde NADA (ela nunca conversa com a equipe).
  */
 export type Parcial = { dia: string | null; pessoas: number | null; nome: string | null; telefone: string | null; obs: string };
-export type LeituraAnotar = Parcial & { assunto: "reserva" | "cancelar" | "listar" | "outro" };
+/** No "alterar": `pessoas` = o total novo, `somar` = quantas a mais (ou a menos, negativo), `novoDia` = para que dia vai. */
+export type LeituraAnotar = Parcial & { assunto: "reserva" | "cancelar" | "listar" | "alterar" | "outro"; somar?: number | null; novoDia?: string | null };
 /** As últimas falas entre ESTA pessoa e a IA (contexto; 23/12/2026). */
 export type Fala = { de: "pessoa" | "ia"; texto: string };
 /** Onde a IA foi usada: o grupo de verdade (com a conversa dele) ou o simulador. Vai para o livro de gastos. */
@@ -34,18 +37,19 @@ export type OndeGastou = { tipo: "grupo" | "simulador"; conversaId?: string | nu
 export type LerAnotacao = (p: { mensagem: string; pendente: Parcial | null; cancelando?: { nome: string | null; dia: string | null } | null; conversa?: Fala[]; hoje: string; semana: string; clinicaId: string; gasto?: OndeGastou }) => Promise<LeituraAnotar | null>;
 
 export const MODELO_ANOTAR = "claude-sonnet-5-5";
-const VALIDADE_MS = 30 * 60_000;
+export const VALIDADE_MS = 30 * 60_000;
 
 /** As respostas do próprio sistema começam com estes sinais: nunca são lidas de novo. */
 const DO_SISTEMA = /^\s*(🟢|🟡|🔴|✅|✋|🧪|🍽️|⚠️|🔒|🔓|📋|🔎|🙋|🆕|📅|✍️)/u;
 export const ehDoSistema = (t: string) => DO_SISTEMA.test(t);
 
 const SISTEMA = [
-  "Você trabalha em silêncio para um restaurante. Lê UMA mensagem (escrita ou a transcrição de um áudio) que alguém da equipe mandou num grupo de WhatsApp usado só para lançar, cancelar e consultar reservas de mesa, e devolve os dados da reserva. Você nunca conversa: só devolve o JSON.",
+  "Você trabalha em silêncio para um restaurante. Lê UMA mensagem (escrita ou a transcrição de um áudio) que alguém da equipe mandou num grupo de WhatsApp usado só para lançar, mudar, cancelar e consultar reservas de mesa, e devolve os dados da reserva. Você nunca conversa: só devolve o JSON.",
   "Responda SÓ com este JSON, sem nada em volta:",
-  '{"assunto": "reserva"|"cancelar"|"listar"|"outro", "dia": "AAAA-MM-DD"|null, "pessoas": número|null, "nome": "..."|null, "telefone": "só dígitos"|null, "obs": "..."}',
+  '{"assunto": "reserva"|"cancelar"|"listar"|"alterar"|"outro", "dia": "AAAA-MM-DD"|null, "pessoas": número|null, "somar": número|null, "novoDia": "AAAA-MM-DD"|null, "nome": "..."|null, "telefone": "só dígitos"|null, "obs": "..."}',
   "Regras:",
-  '- assunto = "reserva" quando a mensagem pede para lançar uma reserva nova OU traz um dado que falta na reserva pendente (veja "pendente": por exemplo a pessoa só responde "Carla" ou "6 pessoas" ou "15 99999-0000"). Qualquer outra coisa é "outro": conversa, piada, pergunta, recado da cozinha, bom dia, pedido para mudar uma reserva.',
+  '- assunto = "reserva" quando a mensagem pede para lançar uma reserva nova OU traz um dado que falta na reserva pendente (veja "pendente": por exemplo a pessoa só responde "Carla" ou "6 pessoas" ou "15 99999-0000"). Qualquer outra coisa é "outro": conversa, piada, pergunta, recado da cozinha, bom dia.',
+  '- assunto = "alterar" quando a mensagem pede para mudar o número de pessoas (ou lugares) ou o dia de uma reserva que JÁ EXISTE ("aumentar a reserva do João para hoje para 40 lugares", "reserva do João aumenta 5 lugares", "a Carla agora são 10", "tira 2 da mesa da Bia", "passa a Carla de sexta para sábado"). nome = de quem é a reserva; dia = o dia em que ela está HOJE no sistema, só se foi dito. "pessoas" = o TOTAL novo ("para 40" = 40). "somar" = só a diferença, sem total ("aumenta 5" = 5, "tira 2" = -2). Nunca preencha os dois: com o total dito, somar = null; só com a diferença, pessoas = null. novoDia = o dia para onde ela vai, se muda de dia. Se a "ia" perguntou de quem é ou quantas pessoas, junte a resposta com o que a pessoa já tinha pedido na "conversa". Se ainda existe "pendente" e a mensagem só corrige ele, é "reserva". Mudar só a mesa, a observação ou o telefone, ou mudar outra coisa (pedido, escala, cardápio), é "outro". Fora do "alterar", somar e novoDia = null.',
   '- assunto = "cancelar" SÓ quando a mensagem pede para cancelar, desmarcar ou tirar uma RESERVA (ou mesa reservada), ou diz que o cliente da reserva desistiu ou não vem mais ("cancela a Carla de sexta", "a mesa do João de hoje desistiu", "preciso cancelar uma reserva"). Devolva só o que a mensagem disser da reserva a cancelar (nome, dia, pessoas), sem juntar o pendente; o resto null. Cancelar outra coisa (pedido, pizza, folga, compromisso), comentar um cancelamento que já aconteceu ou só conversar é "outro". Na dúvida, "outro".',
   '- assunto = "listar" SÓ quando a mensagem pede para ver ou saber as RESERVAS de um dia ("reservas de hoje", "quais reservas tem sexta?", "me mostra as reservas do dia 22", "quantas reservas amanhã?") ou como está a reserva de ALGUÉM ("como tá a reserva da Marieli Nunes?", "a Carla tem reserva?", "que dia é a do João?", "a Bia cancelou?", "confirma pra mim a mesa do Pedro"). Devolva o nome da pessoa, se disse (e o telefone, se perguntou por ele), e o dia, se disse (pode já ter passado, como no "cancelar"); o que não disse = null, nunca suponha o dia. Perguntar de outra coisa (escala, estoque, mesa livre agora) é "outro".',
   '- "conversa" são as últimas falas entre esta pessoa ("pessoa") e o sistema ("ia"), da mais antiga para a mais nova. Use para entender do que a mensagem fala: se a "ia" acabou de perguntar algo, a mensagem quase sempre é a resposta. No "cancelar", se ela aponta uma reserva da conversa ("essa aí", "a do Daniel"), devolva o nome e o dia dessa reserva. Numa reserva NOVA, nunca copie dados da conversa (só do pendente).',
@@ -70,12 +74,14 @@ export function lerLeituraJson(bruto: string): LeituraAnotar | null {
     const dia = limpar(j.dia, 10);
     const n = typeof j.pessoas === "number" ? j.pessoas : typeof j.pessoas === "string" && /^\d+$/.test(j.pessoas) ? +j.pessoas : null;
     return {
-      assunto: j.assunto === "reserva" || j.assunto === "cancelar" || j.assunto === "listar" ? j.assunto : "outro",
+      assunto: j.assunto === "reserva" || j.assunto === "cancelar" || j.assunto === "listar" || j.assunto === "alterar" ? j.assunto : "outro",
       dia: dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null,
       pessoas: n && Number.isInteger(n) && n > 0 && n < 2000 ? n : null,
       nome: limpar(j.nome, 80),
       telefone: limpar(j.telefone, 20)?.replace(/\D/g, "") || null,
       obs: limpar(j.obs, 200) ?? "",
+      somar: typeof j.somar === "number" && Number.isInteger(j.somar) && j.somar !== 0 && Math.abs(j.somar) < 2000 ? j.somar : null,
+      novoDia: typeof j.novoDia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.novoDia) && !Number.isNaN(Date.parse(`${j.novoDia}T12:00:00Z`)) ? j.novoDia : null,
     };
   } catch {
     return null;
@@ -153,12 +159,12 @@ async function lerCancelar(db: Db, chave: string, agora: Date): Promise<Cancelan
   if (!v?.em || agora.getTime() - Date.parse(v.em) > VALIDADE_MS) return null;
   return { ids: v.ids ?? [], nome: v.nome ?? null, dia: v.dia ?? null, conversou: v.conversou };
 }
-const simples = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-const SIM = /^(sim|s|ss|isso|pode|confirmo|confirma|cancela|cancelar|ok)( (sim|isso|mesmo|pode|cancelar|cancela|essa|esta|ela|ai|por|favor|pf|pfv))*$/;
-const NAO = /^(nao|n|deixa|esquece|nenhuma)( (cancela|cancelar|precisa|deixa|quieto|assim|ai|mais|por|favor))*$/;
+export const simples = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+export const SIM = /^(sim|s|ss|isso|pode|confirmo|confirma|cancela|cancelar|ok)( (sim|isso|mesmo|pode|cancelar|cancela|essa|esta|ela|ai|por|favor|pf|pfv))*$/;
+export const NAO = /^(nao|n|deixa|esquece|nenhuma)( (cancela|cancelar|precisa|deixa|quieto|assim|ai|mais|por|favor))*$/;
 const POR_EXTENSO = ["um", "dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte"];
 /** "2", "a 2", "número dois", "cancela a 2" → 2. Frase com outra coisa junto = 0. */
-function numeroDaLista(t: string) {
+export function numeroDaLista(t: string) {
   const m = t.replace(/^(cancela |pode cancelar |e )?(a |o )?(numero |reserva )?/, "");
   return /^\d{1,2}$/.test(m) ? +m : POR_EXTENSO.indexOf(m === "uma" ? "um" : m === "duas" ? "dois" : m === "catorze" ? "quatorze" : m) + 1;
 }
@@ -320,7 +326,7 @@ export function criarResumirFinal(db: Db, agora: Date, fuso = "America/Sao_Paulo
 }
 
 /** O nome dito bate com o da reserva? Cada palavra precisa aparecer: "marielia nunes" acha "Marieli Costa Nunes". */
-function nomeBate(dito: string, gravado: string) {
+export function nomeBate(dito: string, gravado: string) {
   const nome = simples(gravado).split(" ");
   const palavras = simples(dito).split(" ").filter((x) => x && !/^(da|de|do|das|dos|e)$/.test(x));
   return !!palavras.length && palavras.every((x) => nome.some((y) => y === x || (x.length >= 3 && y.startsWith(x)) || (y.length >= 4 && x.startsWith(y))));
@@ -359,7 +365,10 @@ async function consultarPessoa(db: Db, clinicaId: string, p: LeituraAnotar, o: {
   ].filter(Boolean).join("\n\n");
 }
 
-type OpcoesAnotar = { agora: Date; quem: string; autor?: string | null; teste?: boolean; ler?: LerAnotacao; resumir?: ResumirFinal; temGrupoReservas?: boolean; conversaId?: string; contatoId?: string };
+type OpcoesAnotar = { agora: Date; quem: string; autor?: string | null; teste?: boolean; ler?: LerAnotacao; resumir?: ResumirFinal; temGrupoReservas?: boolean; conversaId?: string; contatoId?: string; /** Grupo 🍽️ Reservas: por texto livre, só MUDAR reserva (30/12/2026). */ soMudar?: boolean };
+
+/** No 🍽️ Reservas a IA só lê o que tem cara de mudança (o resto da conversa do grupo não gasta nada). */
+const PARECE_MUDANCA = /\b(aum|acrescent|adicion|diminu|reduz|mud|alter|troc|pass(a|ar|e)\b|mais \d|menos \d)|\breserva\b.*\d/;
 
 const ddmm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
 
@@ -390,11 +399,16 @@ async function entender(db: Db, clinicaId: string, texto: string, o: OpcoesAnota
   const chave = chavePendente(clinicaId, o.quem, teste);
   const quemTxt = o.autor ? `*${o.autor.replace(/[*_~`\r\n]/g, "").slice(0, 40)}*, ` : "";
   const cancelar = chaveCancelar(clinicaId, o.quem, teste);
-  const cancelando = await lerCancelar(db, cancelar, o.agora);
+  const cancelando = o.soMudar ? null : await lerCancelar(db, cancelar, o.agora);
   if (cancelando) {
     const respondeu = await responderCancelar(db, clinicaId, cancelar, t, cancelando, { agora: o.agora, autor: o.autor, fuso, quemTxt });
     if (respondeu !== undefined) return respondeu;
   }
+  const mudar = chaveMudar(clinicaId, o.quem, teste);
+  const oMudar = { agora: o.agora, fuso, teste, quemTxt, autor: o.autor, temGrupoReservas: o.temGrupoReservas, curta: o.soMudar };
+  const mudou = await responderMudar(db, clinicaId, mudar, t, oMudar);
+  if (mudou !== undefined) return mudou;
+  if (o.soMudar && !PARECE_MUDANCA.test(simples(t)) && o.conversa.at(-1)?.de !== "ia") return null;
   // no meio de um cancelamento, os dados de uma reserva pela metade não se misturam
   const pendente = cancelando && !cancelando.conversou ? null : await lerPendente(db, chave, o.agora);
   const ler = o.ler ?? criarLerAnotacao(db);
@@ -404,6 +418,11 @@ async function entender(db: Db, clinicaId: string, texto: string, o: OpcoesAnota
   });
   // a IA não leu (sem chave, limite de gasto do mês acabou, fora do ar): avisa, para ninguém achar que lançou
   if (!p) return "⚠️ Não consegui ler esta mensagem agora. Se for uma reserva, mande de novo daqui a 1 minuto ou lance pelo painel (aba Reservas).";
+  if (p.assunto === "alterar") {
+    await guardarCancelar(db, cancelar, null, o.agora);
+    return pedirMudar(db, clinicaId, mudar, p, oMudar);
+  }
+  if (o.soMudar) return null;
   // no meio de um cancelamento, dado solto ("sábado", "Daniel dia 28") é a resposta, nunca reserva nova. Só
   // vira reserva se vier completa (23/12/2026: a IA tentou lançar o "Daniel dia 28" que era para cancelar)
   const respostaDoCancelar = !!cancelando && !cancelando.conversou && p.assunto === "reserva" && (!!p.dia || !!p.nome) && !(p.dia && p.pessoas && p.nome);

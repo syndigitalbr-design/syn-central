@@ -506,6 +506,8 @@ export type DadosReserva = {
   motivo?: string;
   antes?: { inicio: string; pessoas: number };
   anotadaPor?: string;
+  /** Quem pediu a mudança no grupo (30/12/2026). */
+  mudadaPor?: string;
   /** Quem mudou ou cancelou foi o cliente, falando com a IA (`origem` é de quem CRIOU a reserva). */
   porIa?: boolean;
 };
@@ -698,7 +700,8 @@ export async function alterarReserva(
   clinicaId: string,
   id: string,
   m: { inicio?: Date; pessoas?: number; nome?: string; telefone?: string; obs?: string },
-  o: { adminId?: string | null; agora: Date; ia?: boolean },
+  /** `forcar` = a equipe já combinou (pedido no grupo): vale mesmo passando da lotação, como ao lançar. */
+  o: { adminId?: string | null; agora: Date; ia?: boolean; forcar?: boolean; mudadaPor?: string },
 ): Promise<Reserva> {
   const cfg = await lerConfigReservas(db, clinicaId);
   const { fuso } = await fusoEEmpresa(db, clinicaId);
@@ -713,11 +716,12 @@ export async function alterarReserva(
       const { de, ate } = limitesDoDia(diaDe(inicio, fuso), fuso);
       const ocup = (await ocupacaoPorDia(tx, clinicaId, de, ate, fuso, atual.id)).get(diaDe(inicio, fuso)) ?? 0;
       // sem o máximo por reserva: a IA confere antes (mesa grande vai para o responsável); a equipe pode tudo
-      const erro = conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: LUGARES_MAX }, inicio, pessoas, ocup, o.agora, fuso, !o.ia);
+      if (!Number.isInteger(pessoas) || pessoas < 1 || pessoas > LUGARES_MAX) throw new Error(`Diga quantas pessoas (de 1 a ${LUGARES_MAX}).`);
+      const erro = o.forcar ? null : conferirReserva({ ...cfg, ligado: cfg.ligado || atual.teste, maxPorReserva: LUGARES_MAX }, inicio, pessoas, ocup, o.agora, fuso, !o.ia);
       if (erro) throw erroDaReserva(erro, cfg, diaDe(inicio, fuso), pessoas, ocup);
     }
     const obsNova = m.obs ?? atual.obs;
-    if (inicio.getTime() !== atual.inicio.getTime() || !ehBistro(atual.obs)) {
+    if (!o.forcar && (inicio.getTime() !== atual.inicio.getTime() || !ehBistro(atual.obs))) {
       const erro = await erroDoBistro(tx, clinicaId, cfg, { inicio, obs: obsNova }, fuso, atual.id);
       if (erro) throw new Error(erro);
     }
@@ -748,7 +752,7 @@ export async function alterarReserva(
   }
   const mudouAlgo = mudouLugar || r.nome !== atual.nome || r.obs !== atual.obs || r.telefone !== atual.telefone;
   if (mudouAlgo) {
-    await registrarEvento(db, final, dadosDe(final, "alterada", { antes: { inicio: atual.inicio.toISOString(), pessoas: atual.pessoas }, ...(o.ia ? { porIa: true } : {}) }));
+    await registrarEvento(db, final, dadosDe(final, "alterada", { antes: { inicio: atual.inicio.toISOString(), pessoas: atual.pessoas }, ...(o.ia ? { porIa: true } : {}), ...(o.mudadaPor ? { mudadaPor: o.mudadaPor } : {}) }));
     await registrarAuditoria(db, { adminId: o.adminId ?? null, acao: "reservas.alterar", alvo: id, antes: { inicio: atual.inicio, pessoas: atual.pessoas }, depois: { inicio: final.inicio, pessoas: final.pessoas }, sucesso: true });
     await espelharReserva(db, final, fuso);
     avisarTelaMudou();
@@ -818,6 +822,7 @@ export function textoAvisoReserva(d: DadosReserva, o: { cliente: string; fuso?: 
     d.obs ? `📝 Observação: *${d.obs}*` : null,
     d.acao === "cancelada" && d.motivo ? `Motivo: ${d.motivo}` : null,
     d.acao === "cancelada" ? null : quem,
+    d.acao === "alterada" && d.mudadaPor ? `✏️ Mudada por: *${d.mudadaPor}*` : null,
   ]
     .filter((l) => l !== null)
     .join("\n");

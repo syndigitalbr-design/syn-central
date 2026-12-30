@@ -80,6 +80,21 @@ function iniciarEntrada() {
     await rodarAvisos(banco, await depsAvisos(banco));
   });
   ligarAvisosAgora(conferirAvisos);
+  // uma vez só (30/12/2026): atende o pedido que o grupo fez antes de a função existir (reservas-novidade-mudar.ts)
+  const novidade = async (tentativas: number) => {
+    let feito = false;
+    try {
+      const { db } = await import("@/db");
+      const { depsAvisos } = await import("./avisos-grupo-deps");
+      const { atenderPedidoPerdido } = await import("./reservas-novidade-mudar");
+      const banco = await db();
+      feito = await atenderPedidoPerdido(banco, (await depsAvisos(banco)).enviar);
+    } catch (e) {
+      console.error("[novidade: mudar reserva]", e instanceof Error ? e.message : e);
+    }
+    if (!feito && tentativas > 1) setTimeout(() => void novidade(tentativas - 1), 60_000).unref?.();
+  };
+  setTimeout(() => void novidade(10), 30_000).unref?.();
   const avisos = setInterval(conferirAvisos, 30_000);
   avisos.unref?.();
   // fotos de perfil dos contatos (Conversas), de minuto em minuto
