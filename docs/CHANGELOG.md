@@ -5,6 +5,10 @@
 > O mais novo fica em cima. Formato: data — área — o que mudou (em português simples).
 > **Link direto (11/12/2026):** todo item com tela leva o endereço completo dela, com `https://` (ex.: `Link: https://admin.syngroup.online/dashboard`, `https://clientes.syngroup.online/conversas`, `https://syngroup.online`). O aviso no WhatsApp põe esse link logo depois da frase da mudança.
 
+## 31/12/2026
+
+- **IA da Rock's (mesa com sofá)** — **Quando o cliente pede "um sofá", a IA agora entende que é uma mesa com sofá e segue a reserva.** Link: https://admin.syngroup.online/clinicas (abra a Rock's → IA). Pedido do Breno: a IA tinha respondido "não fazemos reserva de sofá, só de mesa". Ela anota "Mesa com sofá" na observação, sem garantir, e, se o dia estiver lotado, oferece outro dia. Só o prompt da Rock's mudou, já publicado no painel.
+
 ## 30/12/2026
 
 - **Teste grátis (botão do fim)** — **O admin agora tem um botão para ligar e desligar os avisos nos grupos e o desligamento da IA no fim do teste grátis.** Link: https://admin.syngroup.online/clinicas (abra a Rock's → Acesso do cliente, no quadro do teste grátis). Pedido do Breno. Vem ligado e vale também para os próximos testes da Rock's, até alguém desligar; deixa de ser só na noite de 30/12. Desligado, os grupos não recebem aviso e a IA continua atendendo depois do fim. Religar no meio só manda os avisos das horas que faltam, e religar depois do fim não desliga a IA. Fica no Histórico do cliente.
