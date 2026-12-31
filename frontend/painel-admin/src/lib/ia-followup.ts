@@ -15,7 +15,6 @@ import { avisarTelaMudou } from "./ao-vivo";
 import { extrairSinais } from "./sinais-ia";
 import {
   contarCusto,
-  dentroDoHorario,
   type DepsAtendente,
 } from "./ia-atendente";
 import { anotarEnvioDaIa } from "./envios-ia";
@@ -27,6 +26,7 @@ import {
   tokensLidos,
 } from "./ia-modelos";
 import { mesmoNumero } from "./numero-clinica";
+import { iaAtendeAgora } from "./regras";
 import { montarPedidoIa, type FalaSimulada } from "./simulador";
 
 /**
@@ -174,10 +174,7 @@ async function mandarFollowup(
     !l.ia.numerosIa.some((n) => mesmoNumero(n, l.contato.telefone))
   )
     return "pulado";
-  if (
-    !l.regras?.responderForaHorario &&
-    !dentroDoHorario(l.regras?.horarios ?? {}, agora)
-  )
+  if (!(await iaAtendeAgora(db, l.c.id, l.regras, agora)))
     return "pulado";
   if (l.cv.iaPausadaAte && l.cv.iaPausadaAte > agora) return "pulado";
   if (!modeloDaTabela(l.ia.modelo)) return "pulado";

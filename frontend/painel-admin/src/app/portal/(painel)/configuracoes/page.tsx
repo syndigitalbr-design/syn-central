@@ -5,7 +5,7 @@ import { CampoFoto } from "@/components/campo-foto";
 import { Formulario } from "@/components/formulario";
 import { Campo } from "@/components/ui";
 import { db } from "@/db";
-import { configuracaoCliente, DIAS, NOMES_DIA, resumoHorarios } from "@/lib/cliente/painel";
+import { configuracaoCliente, resumoHorarios } from "@/lib/cliente/painel";
 import { exigirCliente } from "@/lib/cliente/sessao";
 import { FOLLOWUP_MAX } from "@/lib/ia-followup";
 import { telefone } from "@/lib/formato";
@@ -13,7 +13,7 @@ import { conexaoCliente } from "@/lib/integracoes/google";
 import { sairDoPainelCliente } from "../../entrar/acoes";
 import { EscolhaTema } from "../tema";
 import { CabecalhoTela, IconeInstagram, IconeWhatsapp, LogoSyn } from "../ui";
-import { acaoAgenda, acaoAudioCliente, acaoDesconectarGoogle, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoHorarioCliente, acaoLigarIa, acaoPerfilCliente } from "./acoes";
+import { acaoAgenda, acaoAudioCliente, acaoDesconectarGoogle, acaoEspera, acaoFollowup, acaoFollowupLigado, acaoForaDoHorario, acaoLigarIa, acaoPerfilCliente } from "./acoes";
 import { Interruptor } from "./interruptor";
 import { FalarComSyn } from "../suporte";
 import { textoLimites } from "@/lib/audio-ia";
@@ -234,29 +234,12 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
           <Ajuste
             Icone={Clock}
             cor="bg-superficie-2 text-tinta-media"
-            titulo="Horário de atendimento"
+            titulo="Horário da IA"
             texto={horarios.length === 0 ? "Todos os dias, o dia todo." : horarios.map((h) => `${h.dias}: ${h.horas}`).join(" · ")}
             embaixo={
-              <details>
-                <summary className="cursor-pointer text-[13px] font-semibold text-azul">Editar o horário</summary>
-                <p className="mt-2 mb-3 text-xs text-tinta-suave">Marque os dias em que a empresa atende e o horário. Nenhum dia marcado = atende o tempo todo.</p>
-                <Formulario acao={acaoHorarioCliente} textoBotao="Salvar horário" className="space-y-2">
-                  {DIAS.map((d) => {
-                    const faixa = cfg?.horarios?.[d]?.[0];
-                    return (
-                      <div key={d} className="grid grid-cols-[4rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-linha bg-superficie/60 px-3 py-2 sm:flex sm:gap-3">
-                        <label className="flex items-center gap-2 text-sm font-semibold text-tinta sm:w-20">
-                          <input type="checkbox" name={`${d}_aberto`} defaultChecked={!!faixa} className="size-4 accent-azul" />
-                          {NOMES_DIA[d]}
-                        </label>
-                        <input type="time" name={`${d}_de`} defaultValue={faixa?.[0] ?? "08:00"} aria-label={`${NOMES_DIA[d]}: abre`} className="min-w-0 rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta max-sm:text-center max-sm:[&::-webkit-calendar-picker-indicator]:hidden" />
-                        <span className="text-xs text-tinta-suave">até</span>
-                        <input type="time" name={`${d}_ate`} defaultValue={faixa?.[1] ?? "18:00"} aria-label={`${NOMES_DIA[d]}: fecha`} className="min-w-0 rounded-lg border border-linha bg-papel px-2 py-1 text-sm text-tinta max-sm:text-center max-sm:[&::-webkit-calendar-picker-indicator]:hidden" />
-                      </div>
-                    );
-                  })}
-                </Formulario>
-              </details>
+              <Link href="/horario-ia" className="text-[13px] font-semibold text-azul underline">
+                Mudar o horário e os dias específicos
+              </Link>
             }
           />
 
@@ -279,7 +262,7 @@ export default async function ConfiguracoesCliente({ searchParams }: { searchPar
             Icone={MoonStar}
             cor="bg-superficie-2 text-tinta-media"
             titulo="Responder fora do horário"
-            texto="Ligado, a IA continua respondendo à noite, nos fins de semana e nos dias fechados."
+            texto="Ligado, a IA continua respondendo à noite, nos fins de semana e nos dias fechados. Os dias específicos do Horário da IA valem mais."
           >
             <Interruptor ligado={!!cfg?.responderForaHorario} mudar={acaoForaDoHorario} rotulo="Responder fora do horário" />
           </Ajuste>

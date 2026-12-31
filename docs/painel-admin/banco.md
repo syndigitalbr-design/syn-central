@@ -419,6 +419,8 @@ clínica nunca é lido nem alterado. Integração com outro CRM (do cliente): a 
 | atualizado_em | timestamptz | |
 | atualizado_por | uuid | → admins |
 
+Dias específicos do horário da IA (31/12/2026): chave `horario-ia-dias:<clinica_id>`, valor `{ dias: [{ data, modo, de, ate }] }`.
+
 ## Migrations (como o banco é criado e atualizado)
 
 - "Migration" é um arquivo SQL que cria ou muda tabelas. Ficam em `frontend/painel-admin/migracoes/`:

@@ -21,6 +21,15 @@ export async function acaoSalvarRegras(id: string, _: Resultado, form: FormData)
   return r;
 }
 
+/** Dias específicos (a mesma lista que o cliente edita no painel dele). */
+export async function acaoDiasIaAdmin(id: string, _: Resultado, form: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { salvarDiasIa } = await import("@/lib/horario-ia-dias");
+  const r = await tentar("Dias salvos. A IA já segue.", async () => salvarDiasIa(await db(), admin.id, id, JSON.parse(String(form.get("dados") ?? "[]")), "admin"));
+  revalidatePath(`/clinicas/${id}`, "layout");
+  return r;
+}
+
 /** Horário da IA também na conversa de teste (aba IA, Reservas e painel do cliente). */
 export async function acaoHorarioNoTeste(id: string, ligar: boolean, _: Resultado, _form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();

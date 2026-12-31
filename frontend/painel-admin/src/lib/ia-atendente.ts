@@ -1,6 +1,6 @@
 import { anotarPulo } from "./ia-atendente-loop";
 import { AUTOR_AUTOMATICA } from "./pausa-humana";
-import { dentroDoHorario } from "./regras";
+import { dentroDoHorario, iaAtendeAgora } from "./regras";
 export { dentroDoHorario };
 import { whatsappPronto } from "./whatsapp/provedor";
 import { duracaoDoServico, lerConfigAgenda } from "./agenda-config";
@@ -504,10 +504,7 @@ async function atenderConversa(
   ) {
     return pular("fora da lista de números que a IA responde");
   }
-  if (
-    !l.regras?.responderForaHorario &&
-    !dentroDoHorario(l.regras?.horarios ?? {}, agora)
-  )
+  if (!(await iaAtendeAgora(db, l.c.id, l.regras, agora)))
     return pular("fora do horário de atendimento");
   // humano assumiu: alguém da empresa respondeu pelo celular (a IA volta depois de 1h30 sem humano falar, com o código no
   // grupo de alertas ou pelo botão em Conversas)

@@ -4,14 +4,18 @@ import Link from "next/link";
 import { Campo, Painel } from "@/components/ui";
 import { clinicaDaRota } from "@/lib/clinica-da-rota";
 import { DIAS } from "@/lib/regras";
-import { acaoHorarioNoTeste, acaoSalvarRegras } from "./acoes";
+import { EditorDiasIa } from "@/components/horario-ia/editor-dias";
+import { agoraEmBrasilia, lerDiasIa } from "@/lib/horario-ia-dias";
+import { acaoDiasIaAdmin, acaoHorarioNoTeste, acaoSalvarRegras } from "./acoes";
 import { db } from "@/db";
 import { horarioValeNoTeste } from "@/lib/regras";
 
 export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/regras">) {
   const { id } = await params;
   const { regras } = await clinicaDaRota(id);
-  const noTeste = await horarioValeNoTeste(await db(), id);
+  const banco = await db();
+  const [noTeste, dias] = await Promise.all([horarioValeNoTeste(banco, id), lerDiasIa(banco, id)]);
+  const hoje = agoraEmBrasilia(new Date()).data;
 
   return (
     <div className="space-y-6">
@@ -72,6 +76,13 @@ export default async function AbaRegras({ params }: PageProps<"/clinicas/[id]/re
         .
       </p>
     </Formulario>
+
+    <Painel
+      titulo="Dias específicos"
+      descricao="Nestas datas vale só o que está aqui, no lugar do horário da semana (e de responder fora do horário). O cliente edita a mesma lista no painel dele, em Horário da IA."
+    >
+      <EditorDiasIa inicial={dias.filter((d) => d.data >= hoje)} salvar={acaoDiasIaAdmin.bind(null, id)} hoje={hoje} />
+    </Painel>
 
     <Painel
       titulo="Valer também na conversa de teste"

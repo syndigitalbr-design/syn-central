@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "@/db";
 import { clinicaRegras, preferencias, type Horarios } from "@/db/schema";
 import { registrarAuditoria } from "./auditoria";
+import { agoraEmBrasilia, atendePeloDia, lerDiasIa } from "./horario-ia-dias";
 
 export const DIAS = [
   ["seg", "Segunda"],
@@ -102,6 +103,20 @@ export function dentroDoHorario(
   );
 }
 
+/**
+ * A IA pode falar agora? Primeiro o dia específico (horario-ia-dias.ts), que vale mais que tudo; sem ele,
+ * "responder fora do horário" e o horário da semana. É a regra única do WhatsApp, do follow-up e do teste.
+ */
+export async function iaAtendeAgora(
+  db: Db,
+  clinicaId: string,
+  regras: { horarios: Partial<Horarios> | null; responderForaHorario: boolean } | null | undefined,
+  agora: Date,
+): Promise<boolean> {
+  const peloDia = atendePeloDia(await lerDiasIa(db, clinicaId), agora);
+  if (peloDia !== null) return peloDia;
+  return !!regras?.responderForaHorario || dentroDoHorario(regras?.horarios ?? {}, agora);
+}
 
 /**
  * HORÁRIO DA IA TAMBÉM NA CONVERSA DE TESTE (21/12/2026, pedido do Matheus: "pra gente testar sem
@@ -132,9 +147,12 @@ export async function avisoForaDoHorarioNoTeste(db: Db, clinicaId: string, agora
     .select({ horarios: clinicaRegras.horarios, responderForaHorario: clinicaRegras.responderForaHorario })
     .from(clinicaRegras)
     .where(eq(clinicaRegras.clinicaId, clinicaId));
-  if (!r || r.responderForaHorario || dentroDoHorario(r.horarios ?? {}, agora)) return null;
+  if (await iaAtendeAgora(db, clinicaId, r, agora)) return null;
   const local = new Date(agora.getTime() - FUSO_BRASILIA_MS);
-  const hoje = (r.horarios ?? {})[DIAS_CURTOS[local.getUTCDay()]] ?? [];
+  const doDia = (await lerDiasIa(db, clinicaId)).filter((d) => d.data === agoraEmBrasilia(agora).data);
+  const hoje = doDia.length
+    ? doDia.filter((d) => d.modo === "horario").map((d) => [d.de, d.ate])
+    : ((r?.horarios ?? {})[DIAS_CURTOS[local.getUTCDay()]] ?? []);
   const faixa = hoje.length ? `hoje ela atende das ${hoje.map(([a, f]) => `${a} às ${f}`).join(" e das ")}` : "hoje ela não atende";
   return `🕒 Fora do horário da IA (${faixa}). No WhatsApp ela não responderia esta mensagem agora. Para o teste responder sempre, desligue “Valer também na conversa de teste” em Horário da IA.`;
 }

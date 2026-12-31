@@ -7,6 +7,7 @@
 
 ## 31/12/2026
 
+- **Painel do cliente (Horário da IA)** — **Agora todos os clientes escolhem o horário em que a IA atende e podem marcar dias específicos com outro horário.** Link: https://clientes.syngroup.online/horario-ia. Pedido do Breno. Em cada dia específico dá para escolher um horário, o dia todo ou "não atende neste dia". Nesse dia vale só o que foi marcado, no lugar do horário da semana, e depois ele sai sozinho. Vale para as respostas no WhatsApp, os follow-ups e a conversa de teste. A SYN vê e muda a mesma lista no admin (cliente → Horário da IA). O horário da semana, que ficava em Configurações, mudou para esta tela.
 - **IA da Rock's (mesa com sofá)** — **Quando o cliente pede "um sofá", a IA agora entende que é uma mesa com sofá e segue a reserva.** Link: https://admin.syngroup.online/clinicas (abra a Rock's → IA). Pedido do Breno: a IA tinha respondido "não fazemos reserva de sofá, só de mesa". Ela anota "Mesa com sofá" na observação, sem garantir, e, se o dia estiver lotado, oferece outro dia. Só o prompt da Rock's mudou, já publicado no painel.
 
 ## 30/12/2026

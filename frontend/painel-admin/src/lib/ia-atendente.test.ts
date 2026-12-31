@@ -364,5 +364,14 @@ describe("horário de atendimento", () => {
     await db.update(clinicaRegras).set({ responderForaHorario: true }).where(eq(clinicaRegras.clinicaId, clinica));
     await chegou("Oi, tá aberto?");
     expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+
+    // 31/12/2026: o dia específico (23/11, segunda) vale mais que tudo
+    await db.delete(respostasIa);
+    await db.delete(mensagens);
+    const { salvarDiasIa } = await import("./horario-ia-dias");
+    await salvarDiasIa(db, null, clinica, [{ data: "2026-11-23", modo: "desligada" }], "cliente", AGORA);
+    await chegou("Oi, tá aberto?");
+    await rodarAtendente(db, f.d);
+    expect(await status()).toEqual([["pulada", "fora do horário de atendimento"]]);
   });
 });

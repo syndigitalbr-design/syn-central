@@ -315,7 +315,7 @@ export function resumoHorarios(h: Partial<Horarios> | null | undefined): { dias:
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Salva o horário: um intervalo por dia (vazio = fechado). */
+/** Salva o horário: um intervalo por dia (vazio = fechado). Fica no Histórico e atualiza as telas abertas. */
 export async function salvarHorarioCliente(db: Db, clinicaId: string, dias: Partial<Record<keyof Horarios, { de: string; ate: string } | null>>) {
   const horarios: Partial<Horarios> = {};
   for (const d of DIAS) {
@@ -325,7 +325,11 @@ export async function salvarHorarioCliente(db: Db, clinicaId: string, dias: Part
     if (v.de >= v.ate) throw new Error(`${NOMES_DIA[d]}: a hora de fechar tem que ser depois da de abrir.`);
     horarios[d] = [[v.de, v.ate]];
   }
+  const [antes] = await db.select({ horarios: clinicaRegras.horarios }).from(clinicaRegras).where(eq(clinicaRegras.clinicaId, clinicaId));
   await db.insert(clinicaRegras).values({ clinicaId, horarios }).onConflictDoUpdate({ target: clinicaRegras.clinicaId, set: { horarios } });
+  const [{ registrarAuditoria }, { avisarTelaMudou }] = await Promise.all([import("../auditoria"), import("../ao-vivo")]);
+  await registrarAuditoria(db, { adminId: null, acao: "regras.salvar", alvo: clinicaId, antes, depois: { horarios }, sucesso: true });
+  avisarTelaMudou();
 }
 
 export async function definirForaDoHorario(db: Db, clinicaId: string, ligado: boolean) {
