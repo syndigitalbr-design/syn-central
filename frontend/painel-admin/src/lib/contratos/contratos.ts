@@ -5,6 +5,7 @@ import { avisarTelaMudou } from "../ao-vivo";
 import { registrarAuditoria } from "../auditoria";
 import { cifrar, decifrar } from "../seguranca/cripto";
 import { MODELO_CONTRATO_V1 } from "./modelo-v1";
+import { MODELO_CONTRATO_V2 } from "./modelo-v2";
 
 /**
  * CONTRATOS (03/12/2026). O texto do modelo, os campos e os arquivos ficam CIFRADOS no banco
@@ -43,6 +44,10 @@ export const CAMPOS_SYN_FIXOS: [string, string][] = [
   ["CPF DO TITULAR", "CPF do titular"],
 ];
 const CHAVE_DADOS_SYN = "contratos.dados_syn";
+const CHAVE_MODELO_V2 = "contratos.modelo_v2";
+const NOME_V1_ANTIGO = "Prestação de serviços (v1)";
+const NOME_V1 = "Versão 1: com a API oficial da Meta";
+const NOME_V2 = "Versão 2: sem a API oficial da Meta (padrão)";
 const LIMITE_ARQUIVO = 10 * 1024 * 1024;
 
 /** Todos os campos [ASSIM] do texto, na ordem em que aparecem. */
@@ -139,12 +144,27 @@ export async function salvarDadosSyn(db: Db, adminId: string, dados: Record<stri
 export async function garantirModeloInicial(db: Db) {
   const [algum] = await db.select({ id: contratoModelos.id }).from(contratoModelos).limit(1);
   if (algum) return;
-  await db.insert(contratoModelos).values({ nome: "Prestação de serviços (v1)", conteudoCifrado: cifrar(MODELO_CONTRATO_V1) });
+  await db.insert(contratoModelos).values({ nome: NOME_V1, conteudoCifrado: cifrar(MODELO_CONTRATO_V1) });
+}
+
+/** Põe a versão 2 uma vez só (31/12/2026). A marca em `preferencias` evita repetir e respeita o que for mudado no modelo depois. */
+async function garantirModeloV2(db: Db) {
+  const [ja] = await db.select({ c: preferencias.chave }).from(preferencias).where(eq(preferencias.chave, CHAVE_MODELO_V2));
+  if (ja) return;
+  await db.transaction(async (tx) => {
+    const [marcou] = await tx.insert(preferencias).values({ chave: CHAVE_MODELO_V2, valor: { criado: true } }).onConflictDoNothing().returning({ c: preferencias.chave });
+    if (!marcou) return;
+    // o nome diz qual usar; se alguém já tinha trocado o nome da versão 1, fica como está
+    await tx.update(contratoModelos).set({ nome: NOME_V1 }).where(eq(contratoModelos.nome, NOME_V1_ANTIGO));
+    await tx.insert(contratoModelos).values({ nome: NOME_V2, conteudoCifrado: cifrar(MODELO_CONTRATO_V2) });
+  });
 }
 
 export async function listarModelos(db: Db) {
   await garantirModeloInicial(db);
-  const l = await db.select().from(contratoModelos).orderBy(desc(contratoModelos.ativo), asc(contratoModelos.nome));
+  await garantirModeloV2(db);
+  // o mais novo primeiro: é o que já vem escolhido ao criar um contrato
+  const l = await db.select().from(contratoModelos).orderBy(desc(contratoModelos.ativo), desc(contratoModelos.criadoEm), desc(contratoModelos.nome));
   return l.map(({ conteudoCifrado, ...m }) => ({ ...m, conteudo: decifrar(conteudoCifrado) }));
 }
 
@@ -354,6 +374,18 @@ export async function cancelarContrato(db: Db, adminId: string, id: string) {
   await exigirPodeContratos(db, adminId);
   await mudarStatus(db, id, ["rascunho", "aguardando_cliente", "preenchido"], "cancelado", { canceladoEm: new Date() });
   await registrarAuditoria(db, { adminId, acao: "contrato.cancelar", alvo: id, sucesso: true });
+  avisarTelaMudou();
+}
+
+/** Apaga de vez um RASCUNHO, com os anexos (31/12/2026). Do "liberado" em diante o cliente já viu: aí só cancelar. */
+export async function excluirRascunho(db: Db, adminId: string, id: string) {
+  await exigirPodeContratos(db, adminId);
+  const [c] = await db
+    .delete(contratos)
+    .where(and(eq(contratos.id, id), eq(contratos.status, "rascunho")))
+    .returning({ numero: contratos.numero, clinicaId: contratos.clinicaId, cliente: contratos.clienteNome });
+  if (!c) throw new Error("Só dá para excluir rascunho. Se o contrato já foi liberado para o cliente, use Cancelar contrato.");
+  await registrarAuditoria(db, { adminId, acao: "contrato.excluir", alvo: c.clinicaId ?? id, antes: { numero: c.numero, cliente: c.cliente }, sucesso: true });
   avisarTelaMudou();
 }
 

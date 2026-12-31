@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { exigirAdmin } from "@/lib/auth/sessao";
 import { marcarContratosVistos } from "@/lib/pendencias-cliente";
 import { abrirContrato, CAMPOS_CLIENTE, camposDaSyn, contratoEmHtml, podeContratos } from "@/lib/contratos/contratos";
-import { acaoCamposContrato, acaoCancelarContrato, acaoLiberarContrato } from "../acoes";
+import { acaoCamposContrato, acaoCancelarContrato, acaoExcluirRascunho, acaoLiberarContrato } from "../acoes";
 import { dataHora, Etapas, SeloStatus, SemAcesso, tamanho, TextoContrato } from "../comum";
 
 const LONGOS = new Set(["LISTA DE RECURSOS DO PLANO"]);
@@ -82,6 +82,19 @@ export default async function Contrato({ params }: PageProps<"/contratos/[id]">)
                 )}
               </div>
             </Painel>
+
+            {c.status === "rascunho" && (
+              <Painel titulo="Excluir rascunho" descricao="Apaga este rascunho de vez, com os campos preenchidos e os anexos. O cliente ainda não viu nada dele.">
+                <Formulario
+                  acao={acaoExcluirRascunho.bind(null, c.id)}
+                  textoBotao="Excluir rascunho"
+                  textoEnviando="Excluindo…"
+                  variante="perigo"
+                  confirmar={`Excluir o rascunho ${c.numero}, de ${c.clienteNome}? Não dá para desfazer.`}
+                  semRascunho
+                />
+              </Painel>
+            )}
 
             <Painel titulo="Dados do cliente" descricao="Preenchidos pelo próprio cliente.">
               {Object.keys(c.camposCliente).length === 0 ? (

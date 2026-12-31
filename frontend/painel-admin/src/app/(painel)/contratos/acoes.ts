@@ -10,6 +10,7 @@ import {
   cancelarContrato,
   CAMPOS_SYN_FIXOS,
   criarContrato,
+  excluirRascunho,
   liberarContratos,
   liberarParaCliente,
   salvarCamposSyn,
@@ -75,6 +76,15 @@ export async function acaoCancelarContrato(id: string, _: Resultado, _f: FormDat
   const r = await tentar("Contrato cancelado.", async () => cancelarContrato(await db(), admin.id, id));
   atualizar();
   return r;
+}
+
+/** Apaga o rascunho e volta para a lista. */
+export async function acaoExcluirRascunho(id: string, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const r = await tentar("", async () => excluirRascunho(await db(), admin.id, id));
+  if (r?.erro) return r;
+  atualizar();
+  redirect("/contratos");
 }
 
 export async function acaoAcessoContratos(alvoId: string, liberar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {

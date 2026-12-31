@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { criarDbTeste } from "@/db/teste";
 import type { Db } from "@/db";
-import { admins, contratoArquivos, contratos } from "@/db/schema";
+import { admins, contratoArquivos, contratoModelos, contratos } from "@/db/schema";
+import { cifrar } from "../seguranca/cripto";
 import { criarClinica } from "../clinicas";
 import { criarAdmin } from "../auth/admins";
 import { EMAIL_DONO } from "../auth/acessos";
@@ -13,6 +14,7 @@ import {
   contratoEmHtml,
   contratosVisiveisAoCliente,
   criarContrato,
+  excluirRascunho,
   guardarArquivo,
   lerArquivo,
   liberarContratos,
@@ -98,6 +100,32 @@ describe("contratos (03/12/2026)", () => {
     const [arq] = await db.select().from(contratoArquivos);
     const outraClinica = await criarClinica(db, null, { nome: "Outra", nicho: "estetica" });
     await expect(lerArquivo(db, { clinicaId: outraClinica }, arq.id)).rejects.toThrow(/não encontrado/);
+  });
+});
+
+describe("versão 2 e excluir rascunho (31/12/2026)", () => {
+  it("a versão 2 entra uma vez só, vem primeiro e separa os valores por extenso", async () => {
+    // como está no servidor: a versão 1 já existe, com o nome antigo
+    await db.insert(contratoModelos).values({ nome: "Prestação de serviços (v1)", conteudoCifrado: cifrar("texto da versão 1"), criadoEm: new Date("2026-12-03") });
+    const nomes = (await listarModelos(db)).map((m) => m.nome);
+    expect(nomes).toEqual(["Versão 2: sem a API oficial da Meta (padrão)", "Versão 1: com a API oficial da Meta"]);
+    const [v2] = await listarModelos(db);
+    expect(await listarModelos(db)).toHaveLength(2);
+    expect(camposDaSyn(v2.conteudo)).toEqual(expect.arrayContaining(["IMPLANTAÇÃO POR EXTENSO", "MENSALIDADE POR EXTENSO", "PRAZO DE 3, 6 OU 12 MESES"]));
+    expect(camposDaSyn(v2.conteudo)).not.toContain("VALOR POR EXTENSO");
+  });
+
+  it("exclui só rascunho, com os anexos, e só quem tem acesso", async () => {
+    const [modelo] = await listarModelos(db);
+    const id = await criarContrato(db, dono, clinica, modelo.id);
+    const fica = await criarContrato(db, dono, clinica, modelo.id);
+    await guardarArquivo(db, { adminId: dono }, id, { nome: "anexo.txt", tipo: "text/plain", dados: Buffer.from("x"), papel: "anexo" });
+    await expect(excluirRascunho(db, outro, id)).rejects.toThrow(/acesso aos contratos/);
+    await db.update(contratos).set({ status: "aguardando_cliente" }).where(eq(contratos.id, fica));
+    await expect(excluirRascunho(db, dono, fica)).rejects.toThrow(/Só dá para excluir rascunho/);
+    await excluirRascunho(db, dono, id);
+    expect((await db.select().from(contratos)).map((c) => c.id)).toEqual([fica]);
+    expect(await db.select().from(contratoArquivos)).toHaveLength(0);
   });
 });
 

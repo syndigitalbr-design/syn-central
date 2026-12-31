@@ -5,6 +5,7 @@ Formato: data · quem · decisão · motivo.
 
 ---
 
+- **2026-12-31** · Breno · **O contrato versão 2 (sem a API oficial da Meta) é o padrão para todos os clientes**; a versão 1 fica para quem usar a API oficial. Afeta: contratos, painel. · Hoje a conexão com o WhatsApp é a não oficial.
 - **2026-12-27** · Matheus · **A IA volta sozinha depois de 1h30 sem humano falar**, em todos os clientes (antes, 12 h fixas). Só dentro do horário da IA; o tempo pode mudar por cliente em Horário da IA. Afeta: IA, painel, banco (migração 0065). · A conversa ficava parada o dia todo depois que a equipe respondia uma vez.
 - **2026-12-30** · Breno · **Os avisos e o desligamento da IA no fim do teste grátis viram um botão no admin** (Clientes → Rock's → Acesso do cliente): vem ligado e vale para todo teste da Rock's, até alguém desligar. Substitui o "só na noite de 30/12" combinado pelo Matheus no mesmo dia. Afeta: painel, IA, grupos. · A SYN controla sem mexer no código.
 - **2026-12-26** · Matheus · **O que a IA não sabe responder vai para o grupo da empresa**, com a situação explicada em 1 ou 2 frases (aviso "Contato precisa da equipe"); ela não inventa. Vale para todo cliente com esse aviso ligado. Afeta: IA, grupos. · A IA repetia perguntas ou negava o pedido sem a equipe saber.
