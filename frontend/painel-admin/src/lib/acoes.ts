@@ -23,6 +23,7 @@ export const ACOES: Record<string, Acao> = {
   "clinica.excluir": { rotulo: "Mandou cliente para a lixeira", frase: "mandou o cliente {alvo} para a lixeira", tipo: "apagou" },
   "clinica.restaurar": { rotulo: "Restaurou cliente da lixeira", frase: "restaurou o cliente {alvo} da lixeira", tipo: "criou" },
   "clinica.apagar": { rotulo: "Apagou cliente de vez", frase: "apagou o cliente {alvo}", tipo: "apagou" },
+  "clinica.teste_fim": { rotulo: "Ligou ou desligou os avisos e o desligamento da IA no fim do teste grátis", frase: "mudou os avisos de fim do teste grátis do cliente {alvo}", tipo: "alterou" },
   "whatsapp.conectar": { rotulo: "Conectou WhatsApp", frase: "conectou o WhatsApp do cliente {alvo}", tipo: "criou" },
   "whatsapp.vincular": { rotulo: "Vinculou canal de WhatsApp", frase: "vinculou o WhatsApp do cliente {alvo}", tipo: "criou" },
   "whatsapp.numero": { rotulo: "Trocou o número do WhatsApp", frase: "trocou o número do WhatsApp do cliente {alvo}", tipo: "alterou" },

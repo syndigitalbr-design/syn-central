@@ -67,6 +67,18 @@ export async function acaoTesteGratis(clinicaId: string, _: Resultado, form: For
   return r;
 }
 
+/** Liga ou desliga os avisos nos grupos e o desligamento da IA no fim do teste grátis (30/12/2026). */
+export async function acaoFimDoTeste(clinicaId: string, ligar: boolean, _: Resultado, _f: FormData): Promise<Resultado> {
+  const admin = await exigirEscrita();
+  const { ligarFimDoTeste } = await import("@/lib/teste-gratis-fim");
+  const r = await tentar(ligar ? "Ligado. Os grupos recebem os avisos e a IA desliga no fim do teste." : "Desligado. Os grupos não recebem os avisos e a IA continua atendendo depois do fim do teste.", async () =>
+    ligarFimDoTeste(await db(), admin.id, clinicaId, ligar),
+  );
+  revalidatePath(`/clinicas/${clinicaId}/acesso`);
+  revalidatePath("/configuracoes");
+  return r;
+}
+
 /** Limite só deste cliente (04/12/2026). Campo vazio = segue o plano. */
 export async function acaoLimitesDoCliente(clinicaId: string, _: Resultado, form: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();

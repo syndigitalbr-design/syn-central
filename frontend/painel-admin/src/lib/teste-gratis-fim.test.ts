@@ -6,7 +6,7 @@ import { criarDbTeste } from "@/db/teste";
 import { criarClinica } from "./clinicas";
 import { ehDoSistema } from "./reservas-grupo-ia";
 import { salvarTeste } from "./teste-gratis";
-import { rodarFimDosTestes, textoFimDoTeste } from "./teste-gratis-fim";
+import { lerFimDoTeste, ligarFimDoTeste, rodarFimDosTestes, textoFimDoTeste } from "./teste-gratis-fim";
 
 // o teste acaba em 31/12/2026 00:00 de Brasília
 const FIM = new Date("2026-12-31T03:00:00Z").getTime();
@@ -63,11 +63,36 @@ describe("fim do teste grátis (30/12/2026)", () => {
     for (const id of ids) expect(await modo(id)).toBe("ia");
   });
 
-  it("é só hoje: teste recomeçado para outro dia não avisa nem desliga", async () => {
+  it("vale para os próximos testes também", async () => {
     const id = await cliente("Rock's Pizzaria", "r");
-    await salvarTeste(db, null, id, 1, "00:00", new Date("2026-12-31T15:00:00Z"));
-    for (const min of [240, 60, -1]) await rodarFimDosTestes(db, enviar, new Date(antes(min).getTime() + 86_400_000));
+    await salvarTeste(db, null, id, 1, "00:00", new Date("2027-01-05T15:00:00Z"));
+    const fim = new Date("2027-01-06T03:00:00Z").getTime();
+    await rodarFimDosTestes(db, enviar, new Date(fim - 240 * 60_000));
+    expect(enviar).toHaveBeenCalledTimes(2);
+    await rodarFimDosTestes(db, enviar, new Date(fim + 60_000));
+    expect(await modo(id)).toBe("desligado");
+  });
+
+  it("botão: vem ligado; desligado não avisa nem desliga a IA; religado no meio só manda as horas que faltam", async () => {
+    const id = await cliente("Rock's Pizzaria", "r");
+    expect((await lerFimDoTeste(db, id)).ligado).toBe(true);
+    await ligarFimDoTeste(db, null, id, false, antes(250));
+    for (const min of [240, 180]) await rodarFimDosTestes(db, enviar, antes(min));
     expect(enviar).not.toHaveBeenCalled();
+    await ligarFimDoTeste(db, null, id, true, antes(150));
+    for (const min of [149, 120, 60]) await rodarFimDosTestes(db, enviar, antes(min));
+    expect(enviar.mock.calls.filter((c) => c[1] === "r-anotar@g.us").map((c) => c[2].match(/faltam? \d/)![0])).toEqual(["faltam 2", "falta 1"]);
+    await rodarFimDosTestes(db, enviar, antes(-1));
+    expect(await modo(id)).toBe("desligado");
+  });
+
+  it("botão desligado na hora do fim: a IA continua, e religar depois não a derruba", async () => {
+    const id = await cliente("Rock's Pizzaria", "r");
+    await ligarFimDoTeste(db, null, id, false, antes(30));
+    await rodarFimDosTestes(db, enviar, antes(-1));
+    expect(await modo(id)).toBe("ia");
+    await ligarFimDoTeste(db, null, id, true, antes(-10));
+    await rodarFimDosTestes(db, enviar, antes(-11));
     expect(await modo(id)).toBe("ia");
   });
 

@@ -11,7 +11,8 @@ import { dataHora, telefone } from "@/lib/formato";
 import { lerConfigLimites, lerLimitesSalvosDoCliente, usoDeHoje } from "@/lib/limites-plano";
 import { AreaTexto } from "@/components/ui";
 import { ehTeste, lerDiasTestePadrao, lerTeste, nomeDoPlano, nomeDoTeste, PLANO_TESTE, situacaoTeste } from "@/lib/teste-gratis";
-import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoTesteGratis, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
+import { lerFimDoTeste, temFimDoTeste } from "@/lib/teste-gratis-fim";
+import { acaoCriarAcessoCliente, acaoLimitesDoCliente, acaoPlanoDoCliente, acaoFimDoTeste, acaoTesteGratis, acaoRedefinirSenhaCliente, acaoRemoverAcessoCliente } from "./acoes";
 
 const ENDERECO_CLIENTE = "https://clientes.syngroup.online";
 
@@ -74,6 +75,7 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
     lerTeste(banco, id),
   ]);
   const emTeste = ehTeste(c.plano);
+  const fimLigado = emTeste && temFimDoTeste(c.nome) ? (await lerFimDoTeste(banco, id)).ligado : null;
   const diasPadrao = await lerDiasTestePadrao(banco);
   const nomePlano = c.plano ? nomeDoPlano(c.plano, teste?.dias ?? diasPadrao) : null;
   const sitTeste = teste ? situacaoTeste(teste, agora) : null;
@@ -219,6 +221,19 @@ export async function DetalheAcessoCliente({ id }: { id: string }) {
             <p className="mt-2 text-xs text-tinta-suave">
               A contagem recomeça a partir de hoje: o teste termina no último dia, na hora escolhida. Ex.: 3 dias e 18:00, salvo hoje, termina daqui a 3 dias às 18h.
             </p>
+            {fimLigado !== null && (
+              <div className="mt-4 border-t-2 border-dashed border-linha pt-3">
+                <p className="font-bold">
+                  Avisar nos grupos e desligar a IA no fim do teste: <span className={fimLigado ? "text-ok" : "text-falha"}>{fimLigado ? "ligado" : "desligado"}</span>
+                </p>
+                <p className="mb-2 text-sm text-tinta-suave">
+                  {fimLigado
+                    ? "Faltando 4, 3, 2 e 1 hora, os grupos de reserva recebem um aviso. Quando o teste acaba, a IA desliga sozinha."
+                    : "Os grupos não recebem aviso e a IA continua atendendo depois que o teste acabar."}
+                </p>
+                <Formulario key={String(fimLigado)} acao={acaoFimDoTeste.bind(null, id, !fimLigado)} textoBotao={fimLigado ? "Desligar" : "Ligar"} variante="secundario" className="space-y-2" semRascunho />
+              </div>
+            )}
           </div>
         )}
       </Painel>

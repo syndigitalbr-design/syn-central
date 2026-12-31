@@ -2,6 +2,7 @@ import { and, eq, gte, isNull, like } from "drizzle-orm";
 import type { Db } from "@/db";
 import { clinicas, mensagens, preferencias, recursosControle } from "@/db/schema";
 import { avisarTelaMudou } from "./ao-vivo";
+import { registrarAuditoria } from "./auditoria";
 import { grupoQuer } from "./avisos-grupo";
 import { ehClienteSyn, temExclusiva } from "./exclusivos";
 import { definirModo } from "./ia";
@@ -12,17 +13,34 @@ import { ehTeste, lerTeste } from "./teste-gratis";
  * FIM DO TESTE GRÁTIS (30/12/2026, pedido do Matheus para a Rock's): faltando 4, 3, 2 e 1 hora, avisa nos
  * grupos ✍️ Anotar reservas e 🍽️ Reservas; na hora de acabar, os avisos param e a IA do cliente fica
  * desligada no painel. Vale só para quem tem esses grupos (a Rock's), nunca para a própria SYN.
- * SÓ o teste que acaba na noite de 30/12/2026 (Matheus: "é só hoje, deu meia-noite, já era"): um teste novo,
- * mesmo da Rock's, não avisa nem desliga nada. Dá para apagar este arquivo depois disso.
+ * LIGA E DESLIGA no admin (30/12/2026, pedido do Breno; Clientes → cliente → Acesso): vem ligado e vale para todo
+ * teste, até alguém desligar. Substitui o "só na noite de 30/12". Desligado: sem avisos E a IA continua depois do fim.
  * Trocou o plano ou recomeçou o teste antes do fim: nada disso acontece. Desliga uma vez só por teste: se
  * alguém religar a IA depois, ela continua ligada.
  */
 const HORA_MS = 3600_000;
 const HORAS = 4;
-/** 31/12/2026 às 00:30 de Brasília: teste que acaba depois disto fica de fora. */
-const SO_ATE = Date.parse("2026-12-31T00:30:00-03:00");
 /** Painel parado por muito tempo: não desliga por causa de um teste que acabou há mais de um dia. */
 const ATRASO_MAX_MS = 24 * HORA_MS;
+
+const chaveBotao = (clinicaId: string) => `teste-fim-aviso:${clinicaId}`;
+/** Só quem tem os grupos de reserva (a Rock's); nunca a própria SYN. */
+export const temFimDoTeste = (nome: string) => temExclusiva(nome, "reservas") && !ehClienteSyn(nome);
+
+/** O botão do admin. Nunca mexeram nele = ligado. `desde` = quando foi ligado à mão pela última vez. */
+export async function lerFimDoTeste(db: Db, clinicaId: string): Promise<{ ligado: boolean; desde: Date | null }> {
+  const [p] = await db.select({ v: preferencias.valor }).from(preferencias).where(eq(preferencias.chave, chaveBotao(clinicaId)));
+  const v = p?.v as { ligado?: boolean; em?: string } | undefined;
+  return { ligado: v?.ligado !== false, desde: v?.ligado && v.em ? new Date(v.em) : null };
+}
+export async function ligarFimDoTeste(db: Db, adminId: string | null, clinicaId: string, ligado: boolean, agora = new Date()) {
+  const valor = { ligado, em: agora.toISOString() };
+  await db
+    .insert(preferencias)
+    .values({ chave: chaveBotao(clinicaId), valor, atualizadoPor: adminId })
+    .onConflictDoUpdate({ target: preferencias.chave, set: { valor, atualizadoEm: agora, atualizadoPor: adminId } });
+  await registrarAuditoria(db, { adminId, acao: "clinica.teste_fim", alvo: clinicaId, depois: { ligado }, sucesso: true });
+}
 
 const titulo = (h: number) => `Teste grátis: ${h === 1 ? "falta 1 hora" : `faltam ${h} horas`}`;
 /** Começa com ⚠️ de propósito: a IA do grupo Anotar nunca lê as mensagens do próprio sistema. */
@@ -42,9 +60,12 @@ async function marcar(db: Db, chave: string, agora: Date) {
 export async function rodarFimDosTestes(db: Db, enviar: Enviar, agora = new Date()) {
   const clientes = await db.select({ id: clinicas.id, nome: clinicas.nome, plano: clinicas.plano }).from(clinicas).where(isNull(clinicas.excluidaEm));
   for (const c of clientes) {
-    if (!ehTeste(c.plano) || !temExclusiva(c.nome, "reservas") || ehClienteSyn(c.nome)) continue;
+    if (!ehTeste(c.plano) || !temFimDoTeste(c.nome)) continue;
+    const botao = await lerFimDoTeste(db, c.id);
+    if (!botao.ligado) continue;
     const t = await lerTeste(db, c.id);
-    if (!t || t.ate.getTime() > SO_ATE) continue;
+    // religou o botão depois que o teste acabou: não desliga a IA por causa daquele teste
+    if (!t || (botao.desde && botao.desde >= t.ate)) continue;
     const falta = t.ate.getTime() - agora.getTime();
     if (falta > HORAS * HORA_MS || falta < -ATRASO_MAX_MS) continue;
     const base = `teste-fim:${c.id}:${t.ate.toISOString()}`;
