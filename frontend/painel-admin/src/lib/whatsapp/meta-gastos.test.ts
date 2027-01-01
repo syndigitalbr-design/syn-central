@@ -105,7 +105,8 @@ describe("números e gastos do WhatsApp (etapa 6)", () => {
         metaPhoneNumberId: "PN1",
       })
       .where(eq(clinicaWhatsapp.clinicaId, id));
-    const agora = new Date();
+    // meio-dia de Brasília: na noite do último dia do mês, a Meta (UTC) já está no mês seguinte e o teste falhava
+    const agora = new Date(`${new Date().toISOString().slice(0, 10)}T15:00:00Z`);
     const fim = Math.floor(agora.getTime() / 1000);
     const ini = fim - 3600;
     pontos = [
