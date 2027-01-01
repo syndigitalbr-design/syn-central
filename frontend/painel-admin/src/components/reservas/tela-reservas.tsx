@@ -50,6 +50,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
   const janela = janelaDoDia(cfg, dia);
   const ateNoDia = janela && limiteNoDia(cfg, janela);
   const fechado = cfg.fechados.includes(dia);
+  const fechadoNasDatas = !!cfg.fechadosDatas?.includes(dia);
   const pct = Math.min(100, Math.round((ocupados / Math.max(1, limite)) * 100));
   const ir = (d: string) => `${endereco}?dia=${d}`;
   const ativas = lista.filter((r) => r.status !== "cancelada");
@@ -60,7 +61,7 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
       {/* dia escolhido */}
       <Painel
         titulo={`Reservas de ${diaLegivel(dia)}${dia === hoje ? " (hoje)" : ""}`}
-        descricao={fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `A reserva vale para o dia, sem horário.${ateNoDia ? ` No próprio dia, a IA aceita até as ${ateNoDia}.` : ""}` : "Este dia não aceita reservas."}
+        descricao={fechadoNasDatas ? "Fechado neste dia: marcado em Datas especiais. Para abrir, tire a data de lá. As reservas que já existem continuam." : fechado ? "Dia fechado para novas reservas (as que já existem continuam)." : janela ? `A reserva vale para o dia, sem horário.${ateNoDia ? ` No próprio dia, a IA aceita até as ${ateNoDia}.` : ""}` : "Este dia não aceita reservas."}
         acoes={
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link scroll={false} href={ir(somarDia(dia, -1))} className="botao botao-secundario px-2 py-1" aria-label="Dia anterior">
@@ -96,14 +97,14 @@ export function TelaReservas({ dados, acoes, endereco }: { dados: Dados; acoes: 
                   </span>
                 )}
               </span>
-              <Formulario
+              {!fechadoNasDatas && <Formulario
                 acao={acoes.fecharDia(dia, !fechado)}
                 textoBotao={fechado ? "Abrir o dia para reservas" : "Fechar o dia para reservas"}
                 variante="secundario"
                 className="flex items-center gap-2 [&_button]:px-3 [&_button]:py-1 [&_button]:text-sm"
                 semRascunho
                 confirmar={fechado ? undefined : `A IA vai parar de aceitar reservas em ${diaLegivel(dia)}. Fechar?`}
-              />
+              />}
             </div>
             <div className="mt-1.5 h-3 overflow-hidden rounded-full border-2 border-contorno bg-superficie-2" aria-hidden>
               <div className={`h-full ${pct >= 100 ? "bg-falha" : pct >= 80 ? "bg-atencao" : "bg-ok"}`} style={{ width: `${pct}%` }} />

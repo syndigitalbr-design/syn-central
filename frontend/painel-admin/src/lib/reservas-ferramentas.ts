@@ -10,6 +10,7 @@ import {
   criarReserva,
   diaDe,
   diaLegivel,
+  fecharamODia,
   DIAS_SEMANA,
   inicioDoDia,
   limitesDoDia,
@@ -273,6 +274,9 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       const pessoas = inteiro(e.pessoas);
       const obs = obsDoPedido(e);
       const cfg = await lerConfigReservas(db, c.clinicaId);
+      const diaPedido = diaDe(inicio, c.fuso);
+      // dia fechado é fechado para todos: grupo grande também não vai para o responsável (31/12/2026)
+      if (fecharamODia(cfg, diaPedido)) throw new Error(`${diaLegivel(diaPedido)} está fechado para reservas.`);
       if (Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) {
         if (await diaCompleto(db, c, cfg, inicio)) return limiteAtingido(c, inicio);
         return passarMesaGrande(db, c, { inicio, pessoas, nome: str(e.nome, 80), obs }, cfg.maxPorReserva);
@@ -308,6 +312,8 @@ export async function executarReserva(db: Db, c: ContextoReserva, nome: string, 
       if (novo === null) return { ok: false, texto: "ERRO: o novo dia precisa estar no formato AAAA-MM-DD. Nada mudou." };
       const pessoas = e.pessoas === undefined || e.pessoas === null || e.pessoas === "" ? undefined : inteiro(e.pessoas);
       const cfg = await lerConfigReservas(db, c.clinicaId);
+      const diaFinal = diaDe(novo ?? r.inicio, c.fuso);
+      if ((novo || pessoas !== undefined) && fecharamODia(cfg, diaFinal)) throw new Error(`${diaLegivel(diaFinal)} está fechado para reservas.`);
       if (pessoas !== undefined && Number.isInteger(pessoas) && pessoas > cfg.maxPorReserva) {
         if (await diaCompleto(db, c, cfg, novo ?? r.inicio, r.id)) return limiteAtingido(c, novo ?? r.inicio, r);
         return passarMesaGrande(db, c, { inicio: novo ?? r.inicio, pessoas, nome: r.nome, obs: "quer aumentar uma reserva que já existe" }, cfg.maxPorReserva);

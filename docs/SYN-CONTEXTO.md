@@ -30,7 +30,7 @@
   - Dashboard financeiro, Contratos, Auditoria e Configurações: aparência, acessos, APIs,
     comportamento da IA, painel do cliente.
 - **Painel do cliente:**
-  - Início, Conversas (carregam aos poucos), CRM, Agenda, **Datas especiais** (24/12/2026: dia aberto
+  - Início, Conversas (carregam aos poucos), CRM, Agenda, **Datas especiais** (24/12/2026: dia fechado para tudo (31/12/2026), dia aberto
     fora do padrão e happy hour a mais, sem mexer no prompt), **Catálogos** (28/12/2026: PDF ou link com vencimento; a SYN liga por cliente), **Preços** (29/12/2026: rodízio, adicionais, entrega, promoções e preços do cardápio, mudados pelo cliente sem mexer no prompt; só Rock's e SYN), **Horário da IA** (31/12/2026: horário da semana e dias específicos; todos os clientes), **Contatos da IA** (28/12/2026: quem a IA nunca responde e os únicos que ela responde; todos os clientes), Relatórios, Painéis BI (PRO e ELITE),
     Minha IA, WhatsApp, Contrato e Configurações.
   - Um login por cliente, criado pela SYN.

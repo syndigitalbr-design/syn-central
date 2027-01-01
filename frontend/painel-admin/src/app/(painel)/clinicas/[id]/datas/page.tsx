@@ -15,7 +15,7 @@ export default async function AbaDatas({ params }: PageProps<"/clinicas/[id]/dat
   const banco = await db();
   const [lista, hoje] = await Promise.all([lerDatasEspeciais(banco, id), hojeDoCliente(banco, id)]);
   return (
-    <Painel titulo="Datas especiais" descricao="Dias em que o cliente abre fora do padrão e promoções a mais (ex.: happy hour extra). O cliente edita isto no painel dele; o prompt não muda.">
+    <Painel titulo="Datas especiais" descricao="Dias em que o cliente fecha, abre fora do padrão e promoções a mais (ex.: happy hour extra). O cliente edita isto no painel dele; o prompt não muda.">
       <EditorDatasEspeciais inicial={lista} salvar={acaoDatasEspeciaisAdmin.bind(null, id)} hoje={hoje} quem="admin" />
     </Painel>
   );

@@ -270,9 +270,10 @@ export type BloqueioAgenda = { de: string; ate: string; motivo: string };
 /**
  * DATA ESPECIAL (24/12/2026, pedido do Breno para a Rock's Pizza Bar): o dono muda um dia só, sem
  * mexer no padrão nem no prompt. "abre" = abre num dia que normalmente fecha (ex.: segunda);
- * "evento" = uma promoção a mais naquele dia (ex.: happy hour na terça). `das`/`ate` = "HH:MM" ou "".
+ * "evento" = uma promoção a mais naquele dia (ex.: happy hour na terça); "fechado" (31/12/2026) = não
+ * abre nesse dia, para nada. `das`/`ate` = "HH:MM" ou "".
  */
-export type DataEspecial = { tipo: "abre" | "evento"; data: string; nome: string; das: string; ate: string; obs: string };
+export type DataEspecial = { tipo: "abre" | "evento" | "fechado"; data: string; nome: string; das: string; ate: string; obs: string };
 /** Os combinados da agenda que a IA explica (texto livre de cada um; vazio = a IA não fala disso). */
 export type CombinadosAgenda = {
   cancelamento?: string;

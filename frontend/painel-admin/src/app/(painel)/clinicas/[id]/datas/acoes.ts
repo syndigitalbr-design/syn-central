@@ -9,7 +9,8 @@ import { exigirEscrita } from "@/lib/auth/sessao";
 /** A SYN salva as datas especiais do cliente (a mesma lista que o cliente edita no painel dele). */
 export async function acaoDatasEspeciaisAdmin(id: string, _: Resultado, f: FormData): Promise<Resultado> {
   const admin = await exigirEscrita();
-  const { hojeDoCliente, salvarDatasEspeciais } = await import("@/lib/datas-especiais");
+  const { hojeDoCliente, reservasEmDiaFechado, salvarDatasEspeciais } = await import("@/lib/datas-especiais");
+  let marcados = "";
   const r = await tentar("Datas salvas. A IA já usa na próxima resposta.", async () => {
     let dados: unknown;
     try {
@@ -19,8 +20,9 @@ export async function acaoDatasEspeciaisAdmin(id: string, _: Resultado, f: FormD
     }
     const banco = await db();
     const hoje = await hojeDoCliente(banco, id);
-    await salvarDatasEspeciais(banco, admin.id, id, dados, hoje, "admin");
+    const datas = await salvarDatasEspeciais(banco, admin.id, id, dados, hoje, "admin");
+    marcados = await reservasEmDiaFechado(banco, id, datas);
   });
   revalidatePath(`/clinicas/${id}`, "layout");
-  return r;
+  return r?.ok ? { ...r, ok: r.ok + marcados } : r;
 }

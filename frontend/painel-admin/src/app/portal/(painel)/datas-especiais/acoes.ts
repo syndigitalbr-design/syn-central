@@ -9,7 +9,8 @@ import { exigirCliente } from "@/lib/cliente/sessao";
 /** O cliente salva as datas especiais DELE (sempre a empresa da sessão; o navegador não escolhe). */
 export async function acaoDatasEspeciaisCliente(_: Resultado, f: FormData): Promise<Resultado> {
   const c = await exigirCliente();
-  const { hojeDoCliente, salvarDatasEspeciais } = await import("@/lib/datas-especiais");
+  const { hojeDoCliente, reservasEmDiaFechado, salvarDatasEspeciais } = await import("@/lib/datas-especiais");
+  let marcados = "";
   const r = await tentar("Datas salvas. A IA já usa na próxima resposta.", async () => {
     let dados: unknown;
     try {
@@ -19,8 +20,9 @@ export async function acaoDatasEspeciaisCliente(_: Resultado, f: FormData): Prom
     }
     const banco = await db();
     const hoje = await hojeDoCliente(banco, c.clinicaId);
-    await salvarDatasEspeciais(banco, null, c.clinicaId, dados, hoje, c.admin ? "admin" : "cliente");
+    const datas = await salvarDatasEspeciais(banco, null, c.clinicaId, dados, hoje, c.admin ? "admin" : "cliente");
+    marcados = await reservasEmDiaFechado(banco, c.clinicaId, datas);
   });
   revalidatePath("/portal/datas-especiais");
-  return r;
+  return r?.ok ? { ...r, ok: r.ok + marcados } : r;
 }

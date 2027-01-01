@@ -14,7 +14,7 @@ import { blocoAgendaLivre, blocoAgora, fusoMs } from "./agenda-ia";
 import { contaAgendaDoCliente } from "./agenda-conta";
 import { BLOCO_AGENDA_FERRAMENTAS } from "./agenda-ferramentas";
 import { blocoRegrasAgenda, lerConfigAgenda } from "./agenda-config";
-import { blocoDatasEspeciais, hojeDoCliente, lerDatasEspeciais } from "./datas-especiais";
+import { avisoFechado, blocoDatasEspeciais, hojeDoCliente, lerDatasEspeciais } from "./datas-especiais";
 
 /**
  * O QUE VAI PARA A IA ALÉM DO PROMPT (24/11/2026). O prompt do cliente vai EXATAMENTE como foi
@@ -458,7 +458,8 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const hoje = new Date(Date.now() - fusoMs(ia?.fuso)).toISOString().slice(0, 10);
   const regras = ia?.agenda ? blocoRegrasAgenda(await lerConfigAgenda(db, clinicaId), hoje, real) : "";
   // datas especiais (24/12/2026): o próprio cliente cadastra; vão DEPOIS do prompt, com ou sem agenda
-  const datas = blocoDatasEspeciais(await lerDatasEspeciais(db, clinicaId), hoje);
+  const listaDatas = await lerDatasEspeciais(db, clinicaId);
+  const datas = blocoDatasEspeciais(listaDatas, hoje);
   const blocoAgenda = real ? [BLOCO_AGENDA_FERRAMENTAS, regras].filter(Boolean).join("\n\n") : "";
   // reservas de mesa (18/12/2026): com elas ligadas, "sem agenda" deixa claro que reserva de mesa pode
   const { iaReserva, lerConfigReservas, BLOCO_SEM_AGENDA_COM_RESERVA } = await import("./reservas");
@@ -472,7 +473,9 @@ export async function montarSistema(db: Db, clinicaId: string, prompt: string, a
   const checklist = checklistComportamento(categoriasDoCliente(cats, ia?.comportamento ?? null));
   const fixo = [...extras, prompt, ...(cardapio ? [cardapio] : []), ...(precos ? [precos] : []), ...(datas ? [datas] : []), ...(blocoAgenda ? [blocoAgenda] : []), ...(comReservas ? [BLOCO_RESERVAS_FERRAMENTAS] : []), ...(checklist ? [checklist] : []), ...(prioridade ? [LEMBRETE_PRIORIDADE] : [])];
   if (!agora) return fixo;
-  return [...fixo, blocoAgora(agora, ia?.fuso), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora, simulacao) : ""].filter(Boolean);
+  // hoje fechado (31/12/2026): no mesmo bloco da data, para a IA não cair no horário do dia da semana
+  const hojeFechado = avisoFechado(listaDatas, new Date(agora.getTime() - fusoMs(ia?.fuso)).toISOString().slice(0, 10));
+  return [...fixo, [blocoAgora(agora, ia?.fuso), hojeFechado].filter(Boolean).join("\n"), await blocoAgendaLivre(db, clinicaId, agora), comReservas ? await blocoReservasLivres(db, clinicaId, agora, simulacao) : ""].filter(Boolean);
 }
 
 /** Escolhe o comportamento da IA de um cliente (null = voltar ao padrão). */

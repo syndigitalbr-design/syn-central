@@ -3,7 +3,7 @@ import type { Db } from "@/db";
 import { clinicaAgenda, clinicaIa, type BloqueioAgenda, type Horarios } from "@/db/schema";
 import { diaFechado, lerConfigAgenda, type ConfigAgenda } from "./agenda-config";
 import { minutosDoBloco } from "./agenda-resumo";
-import { aberturasDoDia } from "./datas-especiais";
+import { aberturasDoDia, bloqueiosDaAgenda } from "./datas-especiais";
 
 const QUINZE_MIN = 15 * 60_000;
 import { avisarTelaMudou } from "./ao-vivo";
@@ -234,11 +234,11 @@ export async function blocoAgendaLivre(db: Db, clinicaId: string, agora: Date, l
  * fechados e, para serviços com outra duração (até 3 durações diferentes), uma lista própria.
  */
 export function livresComConfig(ocupados: Intervalo[], horarios: Partial<Horarios>, agora: Date, duracaoMin: number, cfg: ConfigAgenda, fuso?: string) {
-  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: cfg.bloqueios, aberturas: aberturasDoDia(cfg.datasEspeciais), fuso };
+  const base = { ocupados, horarios, agora, dias: cfg.diasAFrente, antecedenciaMin: cfg.antecedenciaMin, intervaloMin: cfg.intervaloMin, bloqueios: bloqueiosDaAgenda(cfg), aberturas: aberturasDoDia(cfg.datasEspeciais), fuso };
   const porDuracao = new Map<number, string[]>();
   for (const s of cfg.servicos) if (s.duracaoMin !== duracaoMin) porDuracao.set(s.duracaoMin, [...(porDuracao.get(s.duracaoMin) ?? []), s.nome]);
   const outras = [...porDuracao].slice(0, 3).map(([d, nomes]) => ({ nomes: nomes.join(", "), duracaoMin: d, livres: horariosLivres({ ...base, duracaoMin: d }) }));
-  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras, fuso, janelaDeDias(agora, cfg.diasAFrente, fuso, cfg.bloqueios));
+  return textoLivres(horariosLivres({ ...base, duracaoMin }), duracaoMin, outras, fuso, janelaDeDias(agora, cfg.diasAFrente, fuso, base.bloqueios));
 }
 
 /** "2026-12-03 09:00" (horário do cliente; padrão Brasília) → Date. null se não for uma data válida. */

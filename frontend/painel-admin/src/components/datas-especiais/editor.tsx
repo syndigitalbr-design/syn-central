@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CalendarPlus, PartyPopper, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, CalendarX, PartyPopper, Plus, Trash2 } from "lucide-react";
 import { Formulario, type AcaoFormulario } from "@/components/formulario";
 import type { DataEspecial } from "@/db/schema";
 
@@ -23,6 +23,9 @@ function proximo(hoje: string, alvo: number) {
   return t.toISOString().slice(0, 10);
 }
 
+/** Para comparar o que está na tela com o salvo: o banco devolve os campos e as datas em outra ordem. */
+const chave = (l: DataEspecial[]) => JSON.stringify(l.map((d) => [d.data, d.tipo, d.nome, d.das, d.ate, d.obs.trim()].join("|")).sort());
+
 function Rotulo({ texto, children }: { texto: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
@@ -39,52 +42,60 @@ function Rotulo({ texto, children }: { texto: string; children: ReactNode }) {
  * salvar, a lista se atualiza sozinha.
  */
 export function EditorDatasEspeciais({ inicial, salvar, hoje, quem }: { inicial: DataEspecial[]; salvar: AcaoFormulario; hoje: string; quem: "cliente" | "admin" }) {
-  const textoInicial = JSON.stringify(inicial);
+  const textoInicial = chave(inicial);
   const [salvo, setSalvo] = useState(textoInicial);
   const [lista, setLista] = useState(inicial);
   // chegou versão nova do servidor (salvou aqui, ou o outro painel salvou): sem nada por salvar, mostra ela
   if (textoInicial !== salvo) {
     setSalvo(textoInicial);
-    if (JSON.stringify(lista) === salvo) setLista(inicial);
+    if (chave(lista) === salvo) setLista(inicial);
   }
-  const mexeu = JSON.stringify(lista) !== salvo;
+  const mexeu = chave(lista) !== salvo;
 
   const trocar = (i: number, k: keyof DataEspecial, v: string) => setLista((l) => l.map((d, j) => (j === i ? { ...d, [k]: v } : d)));
   const tirar = (i: number) => setLista((l) => l.filter((_, j) => j !== i));
   const novo = (tipo: DataEspecial["tipo"]) =>
     setLista((l) => [
       ...l,
-      tipo === "abre"
+      tipo === "fechado"
+        ? { tipo, data: hoje, nome: "", das: "", ate: "", obs: "" }
+        : tipo === "abre"
         ? { tipo, data: proximo(hoje, 1), nome: "", das: "18:30", ate: "23:00", obs: "" }
         : { tipo, data: proximo(hoje, 2), nome: "Happy hour", das: "16:00", ate: "19:30", obs: "" },
     ]);
 
   const linha = (d: DataEspecial, i: number) => (
-    <div key={i} className={`grid grid-cols-2 gap-2 rounded-xl border border-linha bg-superficie-2 p-3 sm:grid-cols-[170px_110px_110px_minmax(0,1fr)_40px] sm:items-end ${d.data && d.data < hoje ? "opacity-50" : ""}`}>
-      <div className="col-span-2 sm:col-span-1">
+    <div key={i} className={`grid grid-cols-2 gap-2 rounded-xl border border-linha bg-superficie-2 p-3 lg:grid-cols-[170px_110px_110px_minmax(0,1fr)_40px] lg:items-end ${d.data && d.data < hoje ? "opacity-50" : ""}`}>
+      <div className="col-span-2 lg:col-span-1">
         <Rotulo texto={d.data ? `Dia (${diaDaSemana(d.data)})` : "Dia"}>
           <input className={campo} type="date" required min={hoje} value={d.data} onChange={(e) => trocar(i, "data", e.target.value)} />
         </Rotulo>
       </div>
-      <Rotulo texto={d.tipo === "abre" ? "Abre às" : "Começa às"}>
-        <input className={campo} type="time" value={d.das} onChange={(e) => trocar(i, "das", e.target.value)} />
-      </Rotulo>
-      <Rotulo texto={d.tipo === "abre" ? "Fecha às" : "Termina às"}>
-        <input className={campo} type="time" value={d.ate} onChange={(e) => trocar(i, "ate", e.target.value)} />
-      </Rotulo>
-      <div className="col-span-2 grid gap-2 sm:col-span-1 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)]">
+      {d.tipo === "fechado" ? (
+        <p className="col-span-2 self-end rounded-xl bg-falha/10 px-3 py-2 text-center text-[15px] font-semibold text-falha">Fechado o dia todo</p>
+      ) : (
+        <>
+          <Rotulo texto={d.tipo === "abre" ? "Abre às" : "Começa às"}>
+            <input className={campo} type="time" value={d.das} onChange={(e) => trocar(i, "das", e.target.value)} />
+          </Rotulo>
+          <Rotulo texto={d.tipo === "abre" ? "Fecha às" : "Termina às"}>
+            <input className={campo} type="time" value={d.ate} onChange={(e) => trocar(i, "ate", e.target.value)} />
+          </Rotulo>
+        </>
+      )}
+      <div className="col-span-2 grid gap-2 lg:col-span-1 lg:grid-cols-[minmax(0,140px)_minmax(0,1fr)]">
         {d.tipo === "evento" && (
           <Rotulo texto="Nome">
             <input className={campo} value={d.nome} maxLength={60} placeholder="Happy hour" onChange={(e) => trocar(i, "nome", e.target.value)} />
           </Rotulo>
         )}
-        <div className={d.tipo === "evento" ? "" : "sm:col-span-2"}>
+        <div className={d.tipo === "evento" ? "" : "lg:col-span-2"}>
           <Rotulo texto="Recado para a IA (opcional)">
-            <input className={campo} value={d.obs} maxLength={160} placeholder={d.tipo === "abre" ? "Ex.: aberto por causa do fim de ano" : "Ex.: só no salão"} onChange={(e) => trocar(i, "obs", e.target.value)} />
+            <input className={campo} value={d.obs} maxLength={160} placeholder={d.tipo === "fechado" ? "Ex.: fechado por causa do feriado" : d.tipo === "abre" ? "Ex.: aberto por causa do fim de ano" : "Ex.: só no salão"} onChange={(e) => trocar(i, "obs", e.target.value)} />
           </Rotulo>
         </div>
       </div>
-      <div className="col-span-2 flex justify-end sm:col-span-1">
+      <div className="col-span-2 flex justify-end lg:col-span-1">
         <button type="button" onClick={() => tirar(i)} aria-label="Tirar esta data" title="Tirar esta data" className="grid size-10 place-items-center rounded-xl text-tinta-suave transition hover:bg-falha/10 hover:text-falha">
           <Trash2 aria-hidden className="size-4" />
         </button>
@@ -122,6 +133,7 @@ export function EditorDatasEspeciais({ inicial, salvar, hoje, quem }: { inicial:
       <p className="rounded-xl border border-azul/30 bg-azul/5 p-3 text-sm text-tinta-media">
         {quem === "cliente" ? "O seu horário e as suas promoções de sempre continuam iguais." : "O padrão do cliente (o que está no prompt) continua igual."} Aqui você cadastra <b>só os dias diferentes</b>. A IA passa a falar desses dias já na próxima resposta, e as datas que passaram saem sozinhas.
       </p>
+      {grupo("fechado", CalendarX, "Fechado neste dia", "Não abre para nada: atendimento, reserva, horário, pedido, entrega ou retirada. A IA continua tirando dúvidas e diz quando vocês voltam. O que já estava marcado não é cancelado sozinho: avise essas pessoas.", "Adicionar dia fechado")}
       {grupo("abre", CalendarPlus, "Dias abertos fora do padrão", "Ex.: uma segunda-feira em que vocês vão abrir. Coloque o horário desse dia.", "Adicionar dia aberto")}
       {grupo("evento", PartyPopper, "Happy hour e promoções a mais", "Ex.: happy hour também na terça e na quarta. Os dias de sempre continuam valendo; os descontos são os mesmos de sempre.", "Adicionar happy hour extra")}
       {mexeu && <p className="text-sm font-semibold text-laranja-suave">Você tem mudanças que ainda não foram salvas.</p>}

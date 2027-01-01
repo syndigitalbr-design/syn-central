@@ -65,10 +65,16 @@ export type ConfigReservas = {
    * (src/lib/datas-especiais.ts). Nesse dia vale esta janela, e não a do dia da semana. Nunca é salvo aqui.
    */
   extras?: Record<string, Janela>;
+  /** SÓ LEITURA (31/12/2026): dias "Fechado neste dia" das Datas especiais. Nunca é salvo aqui. */
+  fechadosDatas?: string[];
 };
 
+/** Alguém fechou este dia (na aba Reservas ou nas Datas especiais). */
+export const fecharamODia = (cfg: Pick<ConfigReservas, "fechados" | "fechadosDatas">, dia: string) => cfg.fechados.includes(dia) || !!cfg.fechadosDatas?.includes(dia);
+
 /** Janela de reservas de um dia (AAAA-MM-DD): a da data especial, senão a do dia da semana; null = não aceita. */
-export function janelaDoDia(cfg: Pick<ConfigReservas, "dias" | "extras">, dia: string): Janela | null {
+export function janelaDoDia(cfg: Pick<ConfigReservas, "dias" | "extras" | "fechadosDatas">, dia: string): Janela | null {
+  if (cfg.fechadosDatas?.includes(dia)) return null;
   return cfg.extras?.[dia] ?? cfg.dias[new Date(`${dia}T12:00:00Z`).getUTCDay()] ?? null;
 }
 
@@ -182,8 +188,10 @@ export const iaReserva = (cfg: ConfigReservas, simulacao: Simulacao = false) => 
 export async function lerConfigReservas(db: Db, clinicaId: string): Promise<ConfigReservas> {
   const cfg = await lerConfigReservasSalva(db, clinicaId);
   const { janelasDeReserva, lerDatasEspeciais } = await import("./datas-especiais");
-  const extras = janelasDeReserva(await lerDatasEspeciais(db, clinicaId), cfg.dias);
-  return Object.keys(extras).length ? { ...cfg, extras } : cfg;
+  const datas = await lerDatasEspeciais(db, clinicaId);
+  const extras = janelasDeReserva(datas, cfg.dias);
+  const fechadosDatas = datas.filter((d) => d.tipo === "fechado").map((d) => d.data);
+  return { ...cfg, ...(Object.keys(extras).length ? { extras } : {}), ...(fechadosDatas.length ? { fechadosDatas } : {}) };
 }
 
 async function lerConfigReservasSalva(db: Db, clinicaId: string): Promise<ConfigReservas> {
@@ -402,7 +410,7 @@ export function conferirReserva(cfg: ConfigReservas, inicio: Date, pessoas: numb
   const dia = diaDe(inicio, fuso);
   if (dia < diaDe(agora, fuso)) return "Esse dia já passou.";
   if (dia > somarDia(diaDe(agora, fuso), cfg.diasAFrente)) return `Só dá para reservar até ${cfg.diasAFrente} dias à frente.`;
-  if (cfg.fechados.includes(dia)) return `${diaLegivel(dia)} está fechado para reservas.`;
+  if (fecharamODia(cfg, dia)) return `${diaLegivel(dia)} está fechado para reservas.`;
   const j = janelaDoDia(cfg, dia);
   if (!j) return `Não aceitamos reserva na ${DIAS_SEMANA[semanaDe(dia)]}.`;
   if (!equipe && encerrou(cfg, dia, agora, fuso)) return `As reservas para ${diaLegivel(dia)} já encerraram.`;
