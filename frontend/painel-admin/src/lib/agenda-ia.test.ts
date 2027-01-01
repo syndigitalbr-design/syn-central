@@ -31,6 +31,11 @@ describe("agenda real: horários livres", () => {
 
   it("data e hora de agora, e a data combinada pela IA", () => {
     expect(blocoAgora(AGORA)).toContain("terça-feira, 01/12/2026, 10:00");
+    // 31/12/2026: a IA dizia "sexta-feira, 02/01"; agora recebe o dia da semana de cada data pronto
+    const virada = blocoAgora(new Date("2027-01-01T00:20:00Z"));
+    expect(virada).toContain("quinta-feira, 31/12/2026, 21:20");
+    expect(virada).toContain("amanhã = sexta-feira, 01/01/2027; sábado, 02/01/2027; domingo, 03/01/2027");
+    expect(virada).toContain("quinta-feira, 14/01/2027");
     expect(lerInicio("2026-12-03 09:00")?.toISOString()).toBe("2026-12-03T12:00:00.000Z");
     expect(lerInicio("terça às 9h")).toBeNull();
     expect(lerInicio("2026-02-31 09:00")).toBeNull();

@@ -56,7 +56,10 @@ export const ROTULO_AGORA = "Data e hora agora:";
 export function blocoAgora(agora: Date, fuso?: string) {
   const l = local(agora, fuso);
   const onde = fusoValido(fuso) === FUSO_PADRAO ? "horário de Brasília" : `horário local: ${FUSOS_BR[fusoValido(fuso)].nome}`;
-  return `${ROTULO_AGORA} ${NOMES[l.getUTCDay()]}, ${dois(l.getUTCDate())}/${dois(l.getUTCMonth() + 1)}/${l.getUTCFullYear()}, ${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())} (${onde}). Use isto para entender "hoje", "amanhã" e os dias da semana.`;
+  const dia = (d: Date) => `${NOMES[d.getUTCDay()]}, ${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  // o dia da semana de cada data vai pronto: a IA errava a conta ("sexta-feira, 02/01", 31/12/2026)
+  const proximos = Array.from({ length: 14 }, (_, i) => dia(new Date(l.getTime() + (i + 1) * 86_400_000))).join("; ");
+  return `${ROTULO_AGORA} ${dia(l)}, ${dois(l.getUTCHours())}:${dois(l.getUTCMinutes())} (${onde}). Use isto para entender "hoje", "amanhã" e os dias da semana. Próximos dias: amanhã = ${proximos}. Ao falar de uma data, copie o dia da semana desta lista, sem calcular de cabeça, mesmo que uma mensagem antiga da conversa diga outro.`;
 }
 
 /** Horários livres (início de cada atendimento) nos próximos dias, dentro do horário de atendimento. */
