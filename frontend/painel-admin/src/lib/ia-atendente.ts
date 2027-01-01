@@ -73,7 +73,7 @@ export type CriarEvento = (
 const criarEventoGoogle: CriarEvento = async (db, conta, e, fuso) =>
   (await import("./integracoes/google")).criarEventoNaAgenda(db, conta, e, fuso);
 import { montarSistema } from "./ia-contexto";
-import { conversarIa, marcarDias, montarPedidoIa, notaDasAcoes, type ClienteIa, type FalaSimulada } from "./simulador";
+import { conversarIa, marcarDias, montarPedidoIa, notaDasAcoes, separarConversaNova, type ClienteIa, type FalaSimulada } from "./simulador";
 
 /** Marca a nota do que a IA fez, guardada no motivo da resposta (respondida não usa motivo). */
 const PREFIXO_NOTA = "fez: ";
@@ -677,6 +677,8 @@ async function atenderConversa(
         .join("\n"),
       em: "",
     };
+    // outro dia, depois de horas de silêncio = conversa nova; o assunto antigo não entra como fala (01/01/2027)
+    const daConversa = separarConversaNova(falas, { texto: nova.texto, em: (novas[0] ?? ultima).criadaEm }, l.ia.agendaFuso);
     // quebrar em partes ou não: só o Ritmo das respostas (o nicho "Mensagens picotadas" saiu em 11/12/2026)
     const realista = l.ia.ritmoModo === "realista";
     let sistema = await montarSistema(db, l.c.id, l.ia.prompt, agora);
@@ -746,7 +748,7 @@ async function atenderConversa(
     const pararDigitando = await digitandoEnquantoPensa(db, deps, l.w, l.contato.telefone, ultima.id);
     const conversa = await conversarIa(
       deps.claude(chave),
-      montarPedidoIa(l.ia.modelo, sistema, marcarDias(falas, agora, l.ia.agendaFuso), nova.texto),
+      montarPedidoIa(l.ia.modelo, sistema, marcarDias(daConversa, agora, l.ia.agendaFuso), nova.texto),
       ferramentas,
     ).finally(pararDigitando);
     const r = conversa.r;

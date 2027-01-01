@@ -120,7 +120,8 @@ async function cancelarResto(
     );
 }
 
-async function enviarParte(
+/** A IA ainda pode mandar esta parte? `m` = por que não. Conferido antes e DURANTE o "digitando" (01/01/2027). */
+async function conferirParte(
   db: Db,
   deps: DepsCarteiro,
   parte: typeof enviosIa.$inferSelect,
@@ -174,15 +175,29 @@ async function enviarParte(
             .limit(1)
         ).length > 0
       : false;
-  if (motivo || !l || velha) {
-    const m = motivo ?? (velha ? "o contato escreveu de novo; a IA responde tudo junto" : "cancelado");
-    await db
-      .update(enviosIa)
-      .set({ status: "cancelada", motivo: m })
-      .where(eq(enviosIa.id, parte.id));
-    await cancelarResto(db, parte, m);
-    return;
-  }
+  return { l, m: motivo ?? (velha ? "o contato escreveu de novo; a IA responde tudo junto" : null) };
+}
+
+/** Pedaço de "digitando": entre um e outro, confere se a pessoa escreveu de novo. */
+const DIGITAR_PEDACO_MS = 4_000;
+/** O fim do "digitando" vai junto com o texto, para a mensagem sair logo depois dele. */
+const DIGITAR_FIM_MS = 1_500;
+
+async function cancelarParte(db: Db, parte: typeof enviosIa.$inferSelect, m: string) {
+  await db
+    .update(enviosIa)
+    .set({ status: "cancelada", motivo: m })
+    .where(eq(enviosIa.id, parte.id));
+  await cancelarResto(db, parte, m);
+}
+
+async function enviarParte(
+  db: Db,
+  deps: DepsCarteiro,
+  parte: typeof enviosIa.$inferSelect,
+) {
+  const { l, m: parar } = await conferirParte(db, deps, parte);
+  if (parar || !l) return cancelarParte(db, parte, parar ?? "cancelado");
   if (parte.modelo?.tipo === "lembrete") {
     const { lembreteFoiDesligado } = await import("./reservas");
     if (await lembreteFoiDesligado(db, parte.clinicaId, parte.id)) {
@@ -263,8 +278,22 @@ async function enviarParte(
         nomeArquivo: arquivo.nomeArquivo,
       });
     } else {
+      // 01/01/2027 (Rock's): quem escrevia durante o "digitando" recebia a resposta velha e depois outra igual.
+      // Agora digita em pedaços e confere entre eles. (Na Meta o "digitando" não segura a espera: segue inteiro.)
+      let falta = parte.digitarMs;
+      while (porta.tipo !== "meta" && parte.mensagemId && falta > DIGITAR_FIM_MS) {
+        const pedaco = Math.min(DIGITAR_PEDACO_MS, falta - DIGITAR_FIM_MS);
+        try {
+          await porta.mostrarDigitando(l.contato.telefone, pedaco, respondendo);
+        } catch {
+          break; // o "digitando" nunca atrapalha a resposta: manda com o tempo que falta
+        }
+        falta -= pedaco;
+        const { m } = await conferirParte(db, deps, parte);
+        if (m) return cancelarParte(db, parte, m);
+      }
       idWhats = await porta.enviarTexto(l.contato.telefone, parte.texto, {
-        digitarMs: parte.digitarMs,
+        digitarMs: falta,
         respondendo,
       });
     }

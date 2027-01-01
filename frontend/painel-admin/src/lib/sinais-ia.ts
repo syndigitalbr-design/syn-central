@@ -68,6 +68,8 @@ export const BLOCO_CONVERSA_VIVA = [
   "- NUNCA pergunte o que ela já disse (o que precisa, nome, serviço, quantidade, dia, horário…). Use o que ela disse.",
   "- Se uma mensagem sua ficou velha ou pela metade porque ela escreveu no meio, não repita, não se explique e não peça desculpa: siga do ponto em que a conversa está, respondendo ao que ela disse por último.",
   "- Uma marca [mensagem de domingo, 20/12] mostra que aquilo é ANTIGO: o \"hoje\", o \"amanhã\" e os pedidos dali eram daquele dia e já passaram. Não retome, não ofereça e não comente esse assunto, a não ser que a pessoa fale dele agora. Nunca escreva essa marca.",
+  "- Um trecho entre [CONVERSA ANTERIOR, só para consulta] e [FIM DA CONVERSA ANTERIOR] é de outro dia e já terminou. Trate a mensagem de agora como uma conversa nova. Use o trecho só se ela falar daquele assunto ou estiver claramente respondendo a algo dali (ex.: \"pode ser\", \"confirmado\"). Fora isso, não comente, não corrija e não se explique sobre nada dali (pedidos, prazos, preços, quem atendeu). Nunca escreva essas marcas.",
+  "- As mensagens podem se cruzar: se ela perguntar algo que você ACABOU de dizer, não repita a informação. Confirme em poucas palavras e siga (ex.: \"Isso, hoje não abrimos 😊 Quer reservar para amanhã?\"). Dentro da mesma resposta, uma mensagem nunca repete a outra.",
   "- Se ela mandou várias coisas, responda tudo numa sequência natural, como uma pessoa faria.",
 ].join("\n");
 

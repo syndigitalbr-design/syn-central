@@ -45,6 +45,44 @@ export function marcarDias(falas: FalaSimulada[], agora: Date, fuso?: string): F
   });
 }
 
+const SILENCIO_CONVERSA_NOVA_MS = 6 * 60 * 60_000;
+const CONSULTA_MAX = 3_800; // cabe no corte de 4000 letras por fala do montarPedidoIa
+
+/** Só um cumprimento ("Boa noite", "oi, tudo bem?")? "Beleza", "ok" e "obrigado" não contam: podem ser resposta. */
+export function soCumprimento(texto: string) {
+  const t = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const resto = t.replace(/\b(o+i+e*|ola+|opa|e ai|eai|hey|hello|bom dia|boa tarde|boa noite)\b/g, " ");
+  if (resto === t) return false;
+  return resto.split(" ").filter(Boolean).every((p) => /^(tudo|td|bem|bom|como|vai|vc|vcs|voce|voces|esta|estao|gente|pessoal|amigo|amiga|moco|moca)$/.test(p));
+}
+
+/**
+ * CONVERSA NOVA (01/01/2027, Rock's: a pessoa só disse "Boa noite" e a IA foi corrigir o prazo de uma entrega de
+ * dias antes). Mudou o dia E passaram 6 h sem ninguém escrever = conversa nova. O que veio antes sai das falas:
+ * - a pessoa só cumprimentou: a IA nem recebe o assunto antigo;
+ * - disse mais alguma coisa: vai num texto de consulta, para "pode ser" no dia seguinte ainda fazer sentido.
+ * Um lembrete ou recado NOSSO que abriu a conversa nova vai sempre (ela pode estar respondendo a ele).
+ */
+export function separarConversaNova(falas: FalaSimulada[], nova: { texto: string; em: Date }, fuso?: string): FalaSimulada[] {
+  const dia = (d: Date) => blocoAgora(d, fuso).match(/([^ ]+, \d{2}\/\d{2})\/\d{4}/)?.[1] ?? "";
+  const em = (i: number) => (i < falas.length ? new Date(falas[i].em) : nova.em);
+  let corte = 0;
+  for (let i = falas.length; i > 0 && !corte; i--)
+    if (em(i).getTime() - em(i - 1).getTime() >= SILENCIO_CONVERSA_NOVA_MS && dia(em(i)) !== dia(em(i - 1))) corte = i;
+  if (!corte) return falas;
+  let inicio = corte; // a conversa nova começa na 1ª fala da pessoa
+  while (inicio < falas.length && falas[inicio].de === "ia") inicio++;
+  const atuais = falas.slice(inicio);
+  const cumprimento = [...atuais.filter((f) => f.de === "cliente").map((f) => f.texto), nova.texto].every(soCumprimento);
+  const linhas = falas
+    .slice(cumprimento ? corte : 0, inicio)
+    .filter((f) => f.texto.trim())
+    .map((f) => `${dia(new Date(f.em))} | ${f.de === "cliente" ? "Pessoa" : "Empresa"}: ${f.texto.trim().replace(/\s+/g, " ").slice(0, 500)}${f.nota ? ` (feito no sistema: ${f.nota.replace(/[[\]]/g, "")})` : ""}`);
+  while (linhas.length > 1 && linhas.join("\n").length > CONSULTA_MAX - 200) linhas.shift(); // ficam as mais novas
+  if (!linhas.length) return atuais;
+  return [{ de: "cliente", texto: `[CONVERSA ANTERIOR, só para consulta]\n${linhas.join("\n")}\n[FIM DA CONVERSA ANTERIOR. Daqui para baixo é a conversa de agora]`, em: "" }, ...atuais];
+}
+
 /** O que a IA fez pelas ferramentas nesta resposta, numa linha ("" se nada). */
 export function notaDasAcoes(acoes: { ok: boolean; acao?: string; texto: string }[]) {
   return acoes

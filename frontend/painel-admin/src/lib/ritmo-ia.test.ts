@@ -250,6 +250,60 @@ describe("realista de ponta a ponta (atendente + carteiro)", () => {
     expect(JSON.stringify(segundo.messages)).not.toContain("Quer que eu veja um horário");
   });
 
+  it("escreveu ENQUANTO a IA digitava: a resposta velha nem sai e vem uma só, sem repetir (01/01/2027, caso da Rock's)", async () => {
+    await realista();
+    const f = deps();
+    await chegou("Ola td bem?", 20);
+    await rodarAtendente(db, f.d);
+    let pedacos = 0;
+    const digitando = vi.fn(async () => {
+      if (++pedacos === 1) await chegou("Gostaria de saber se estão atendendo hoje", 0);
+    });
+    const com = (ms: number) => ({ ...f.depois(ms), evo: async () => ({ enviarTexto: f.enviarTexto, digitando }) as unknown as Evolution });
+    await db.update(enviosIa).set({ digitarMs: 8_000 });
+    await rodarCarteiro(db, com(60_000), true);
+    expect(f.enviarTexto).not.toHaveBeenCalled();
+    expect(digitando).toHaveBeenCalledTimes(1);
+    expect(new Set((await db.select().from(enviosIa)).map((e) => e.status))).toEqual(new Set(["cancelada"]));
+    expect((await rodarAtendente(db, f.depois(60_000))).respondidas).toBe(1);
+    const pedido = JSON.stringify((f.create.mock.calls[1][0] as { messages: unknown }).messages);
+    expect(pedido).toContain("Ola td bem?");
+    expect(pedido).toContain("atendendo hoje");
+  });
+
+  it("ninguém escreveu no meio: o tempo de digitando é o mesmo; se o digitando falhar, a mensagem sai igual", async () => {
+    await realista();
+    const f = deps();
+    await chegou("quanto custa a limpeza?", 20);
+    await rodarAtendente(db, f.d);
+    await db.update(enviosIa).set({ digitarMs: 8_000 });
+    const ms: number[] = [];
+    const digitando = vi.fn(async (_i: string, _n: string, t: number) => void ms.push(t));
+    const com = { ...f.depois(60_000), evo: async () => ({ enviarTexto: f.enviarTexto, digitando }) as unknown as Evolution };
+    await rodarCarteiro(db, com, true);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(1);
+    const fim = (f.enviarTexto.mock.calls[0] as unknown[])[3] as number;
+    expect(fim).toBe(1_500);
+    expect(ms.reduce((a, b) => a + b, 0) + fim).toBe(8_000);
+    digitando.mockRejectedValue(new Error("fora"));
+    await rodarCarteiro(db, com, true);
+    expect(f.enviarTexto).toHaveBeenCalledTimes(2);
+    expect((f.enviarTexto.mock.calls[1] as unknown[])[3]).toBe(8_000);
+  });
+
+  it("'Boa noite' dias depois de um pedido: a IA não recebe o pedido antigo (01/01/2027, Rock's)", async () => {
+    const f = deps("Boa noite! Como posso ajudar?");
+    const DIA = 86_400;
+    await chegou("quanto tempo demora a entrega?", 6 * DIA);
+    await db.insert(mensagens).values({
+      clinicaId: clinica, conversaId: conversa, direcao: "saida", origem: "humano", texto: "80/90min", whatsappId: "H-1", criadaEm: segAtras(6 * DIA - 60),
+    });
+    await chegou("Boa noite", 20);
+    expect((await rodarAtendente(db, f.d)).respondidas).toBe(1);
+    const { messages } = f.create.mock.calls[0][0] as { messages: unknown };
+    expect(messages).toEqual([{ role: "user", content: "Boa noite" }]);
+  });
+
   it("mensagem antiga sem resposta (de antes da IA) não cancela nada", async () => {
     await realista();
     const f = deps();
